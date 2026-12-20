@@ -1036,6 +1036,108 @@ FIGS.batch = el => {
   el.addEventListener('input', draw); draw();
 };
 
+// ---------- Second-order: Newton, BFGS ----------
+SIMS.newton1d = {
+  get title() { return L('Newton: eğriliği de bilen adım', 'Newton: a step that also knows the curvature'); },
+  mount(el) {
+    const FN = {
+      a: { f: x => Math.exp(0.6 * x) - 1.5 * x, d: x => 0.6 * Math.exp(0.6 * x) - 1.5, dd: x => 0.36 * Math.exp(0.6 * x), x0: -3, x1: 4, s: -2.5, n: L('Asimetrik kase', 'Lopsided bowl') },
+      q: { f: x => 0.5 * (x - 1) ** 2 + 1, d: x => x - 1, dd: () => 1, x0: -3, x1: 4, s: -2.5, n: L('Tam parabol', 'A perfect parabola') },
+      w: { f: x => 0.1 * x ** 4 - x * x + 0.5 * x + 4, d: x => 0.4 * x ** 3 - 2 * x + 0.5, dd: x => 1.2 * x * x - 2, x0: -3.6, x1: 3.6, s: 0.6, n: L('İki çukur (dikkat!)', 'Two valleys (careful!)') },
+    };
+    let fn = 'a', xN, xG, k = 0;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gradient descent sadece eğimi bilir ve küçük bir adım atar. Newton bulunduğu noktada eğriye bir <b>parabol</b> oturtur (mavi kesikli) ve tek hamlede o parabolün dibine zıplar. Adım adım ilerlet ve ikisini karşılaştır.', 'Gradient descent only knows the slope and takes a small step. Newton fits a <b>parabola</b> to the curve at the current point (dashed blue) and jumps straight to that parabola\'s bottom. Step forward and compare the two.')}</p>
+<div class="sg"><div class="ctl"><label><span>${L('Fonksiyon', 'Function')}</span><select data-k="fn">${Object.entries(FN).map(([k2, o]) => `<option value="${k2}">${o.n}</option>`).join('')}</select></label>
+ <div class="btns"><button data-a="1">+1 ${L('adım', 'step')}</button><button data-a="0">${L('Baştan', 'Reset')}</button></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="n" style="color:var(--h0)"></b><span>Newton |f′|</span></div><div><b data-k="g" style="color:var(--ha)"></b><span>GD (η = 0,3) |f′|</span></div></div>
+ <p class="note" data-k="t"></p></div><svg class="ch" role="img" aria-label="newton steps"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k2 => el.querySelector(`[data-k=${k2}]`);
+    const reset = () => { xN = xG = FN[fn].s; k = 0; };
+    const draw = () => {
+      const F = FN[fn], pts = curve(F.f, F.x0, F.x1, 200), ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+      const G = frame(svg, { x0: F.x0, x1: F.x1, y0: lo - 1, y1: hi, h: 290, l: 36 });
+      const c = F.dd(xN), par = curve(x => F.f(xN) + F.d(xN) * (x - xN) + 0.5 * c * (x - xN) ** 2, F.x0, F.x1, 120).filter(p => p[1] >= lo - 1 && p[1] <= hi);
+      svg.innerHTML = `<defs><clipPath id="nc${uid}"><rect x="${G.L}" y="${G.T}" width="${G.W - G.L - G.R}" height="${G.H - G.T - G.B}"/></clipPath></defs>` + G.ax + `<path d="${path(pts, G.X, G.Y)}" fill="none" stroke="var(--ink)" stroke-width="3"/><path d="${path(par, G.X, G.Y)}" fill="none" stroke="var(--h0)" stroke-width="2" stroke-dasharray="6 4"/>`
+        + (xG >= F.x0 && xG <= F.x1 ? `<circle cx="${G.X(xG)}" cy="${G.Y(F.f(xG))}" r="7" fill="var(--ha)"/>` : '') + (xN >= F.x0 && xN <= F.x1 ? `<circle cx="${G.X(xN)}" cy="${G.Y(F.f(xN))}" r="7" fill="none" stroke="var(--h0)" stroke-width="3"/>` : '');
+      q('n').textContent = fmt(Math.abs(F.d(xN)), 4); q('g').textContent = fmt(Math.abs(F.d(xG)), 4);
+      q('t').innerHTML = c <= 0 ? L('<b>Dikkat:</b> burada eğrilik negatif (f″ < 0), oturtulan "parabol" ters dönmüş. Newton onun <b>tepesine</b> zıplıyor, yani minimum yerine maksimuma gidiyor. Çözüm: Hessian positive definite değilse adımı düzelt (damping) ya da line search kullan.', '<b>Careful:</b> the curvature here is negative (f″ < 0), so the fitted "parabola" is upside down. Newton jumps to its <b>top</b>, heading for a maximum instead of a minimum. The fix: when the Hessian is not positive definite, correct the step (damping) or use a line search.')
+        : fn === 'q' && k >= 1 ? L('Fonksiyon zaten bir parabol olduğu için Newton <b>tek adımda</b> tam dibe indi. Gradient descent hâlâ yolda.', 'Because the function is already a parabola, Newton reached the exact bottom <b>in one step</b>. Gradient descent is still on its way.')
+        : k ? L(`${k}. adım. Newton\'da |f′| her adımda kabaca kendi karesi kadar küçülüyor (quadratic convergence): 0,1 → 0,01 → 0,0001.`, `Step ${k}. With Newton, |f′| shrinks roughly to its own square each step (quadratic convergence): 0.1 → 0.01 → 0.0001.`) : L('İçi boş mavi daire Newton, pembe nokta gradient descent. İkisi de aynı yerden başlıyor.', 'The hollow blue circle is Newton, the pink dot is gradient descent. Both start at the same place.');
+    };
+    el.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a == null) return; const F = FN[fn];
+      if (a === '0') reset(); else { xN = xN - F.d(xN) / F.dd(xN); xG = xG - 0.3 * F.d(xG); k++; } draw(); });
+    q('fn').addEventListener('change', e => { fn = e.target.value; reset(); draw(); });
+    reset(); new ResizeObserver(draw).observe(el);
+  }
+};
+
+// Rosenbrock "muz" vadisi: GD vs Newton vs BFGS (backtracking line search ile)
+SIMS.banana = {
+  get title() { return L('Muz vadisi: gradient descent, Newton, BFGS', 'The banana valley: gradient descent, Newton, BFGS'); },
+  mount(el) {
+    const f = (x, y) => (1 - x) ** 2 + 10 * (y - x * x) ** 2, g = (x, y) => [-2 * (1 - x) - 40 * x * (y - x * x), 20 * (y - x * x)];
+    const H = (x, y) => [[2 - 40 * (y - x * x) + 80 * x * x, -40 * x], [-40 * x, 20]];
+    const R = 2, S = 400, k = S / (2 * R), X = x => S / 2 + x * k, Y = y => S / 2 - (y - 1) * k; // center (0,1)
+    const start = [-1.5, 2.2];
+    const ls = (w, d, gr) => { let t = 1; const f0 = f(...w), gd = gr[0] * d[0] + gr[1] * d[1]; while (f(w[0] + t * d[0], w[1] + t * d[1]) > f0 + 1e-4 * t * gd && t > 1e-8) t *= 0.5; return t; };
+    const runs = () => {
+      const out = {};
+      let w = start.slice(), P = [w.slice()];
+      for (let i = 0; i < 300; i++) { const gr = g(...w); w = [w[0] - 0.012 * gr[0], w[1] - 0.012 * gr[1]]; P.push(w.slice()); }
+      out.gd = P;
+      w = start.slice(); P = [w.slice()];
+      for (let i = 0; i < 30; i++) { const gr = g(...w), h = H(...w), det = h[0][0] * h[1][1] - h[0][1] * h[1][0]; let d = [-(h[1][1] * gr[0] - h[0][1] * gr[1]) / det, -(-h[1][0] * gr[0] + h[0][0] * gr[1]) / det];
+        if (d[0] * gr[0] + d[1] * gr[1] > 0 || det <= 0) d = [-gr[0], -gr[1]]; const t = ls(w, d, gr); w = [w[0] + t * d[0], w[1] + t * d[1]]; P.push(w.slice()); if (Math.hypot(...g(...w)) < 1e-6) break; }
+      out.nt = P;
+      w = start.slice(); P = [w.slice()]; let B = [[1, 0], [0, 1]], gr = g(...w); // B: inverse Hessian approx
+      for (let i = 0; i < 60; i++) { const d = [-(B[0][0] * gr[0] + B[0][1] * gr[1]), -(B[1][0] * gr[0] + B[1][1] * gr[1])], t = ls(w, d, gr), s = [t * d[0], t * d[1]];
+        const wn = [w[0] + s[0], w[1] + s[1]], gn = g(...wn), yv = [gn[0] - gr[0], gn[1] - gr[1]], sy = s[0] * yv[0] + s[1] * yv[1];
+        if (sy > 1e-12) { const r = 1 / sy, By = [B[0][0] * yv[0] + B[0][1] * yv[1], B[1][0] * yv[0] + B[1][1] * yv[1]], yBy = yv[0] * By[0] + yv[1] * By[1];
+          B = [[B[0][0] + (sy + yBy) * r * r * s[0] * s[0] - r * (By[0] * s[0] + s[0] * By[0]), B[0][1] + (sy + yBy) * r * r * s[0] * s[1] - r * (By[0] * s[1] + s[0] * By[1])],
+               [B[1][0] + (sy + yBy) * r * r * s[1] * s[0] - r * (By[1] * s[0] + s[1] * By[0]), B[1][1] + (sy + yBy) * r * r * s[1] * s[1] - r * (By[1] * s[1] + s[1] * By[1])]]; }
+        w = wn; gr = gn; P.push(w.slice()); if (Math.hypot(...gr) < 1e-6) break; }
+      out.bf = P;
+      return out;
+    };
+    const O = [['gd', 'Gradient descent', 'var(--ha)'], ['nt', 'Newton', '#f2a900'], ['bf', 'BFGS', '#ffffff']];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bu, optimizer\'ları test etmek için kullanılan klasik bir arazi: dar, kıvrımlı bir muz şeklinde vadi. Minimum (1, 1)\'de. Slider ile adım sayısını ilerlet.', 'This is a classic terrain for testing optimizers: a narrow, curved, banana-shaped valley. The minimum is at (1, 1). Move the slider to advance the steps.')}</p>
+<div class="sg"><div class="ctl"><label><span>${L('adım', 'step')}</span><output data-k="io"></output><input type="range" min="0" max="60" step="1" value="60" data-k="i"></label>
+ <div class="kp" style="grid-template-columns:1fr">${O.map(o => `<div><b data-k="${o[0]}" style="color:${o[2] === '#ffffff' ? 'var(--band)' : o[2]}"></b><span>${o[1]}: ${L('minimuma uzaklık', 'distance to the minimum')}</span></div>`).join('')}</div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="banana valley"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k2 => el.querySelector(`[data-k=${k2}]`);
+    svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    const bg = heatContour((x, y) => f(x, y + 1), R, S, x => S / 2 + x * k, y => S / 2 - y * k, 14, t => Math.pow(t, 0.3));
+    const P = runs();
+    const draw = () => {
+      const i = +q('i').value; q('io').textContent = i;
+      let s = bg + `<circle cx="${X(1)}" cy="${Y(1)}" r="6" fill="none" stroke="#fff" stroke-width="2"/>`;
+      for (const [id, , col] of O) { const pts = P[id].slice(0, i + 1); s += `<path d="${path(pts, X, Y)}" fill="none" stroke="${col}" stroke-width="2.2"/><circle cx="${X(pts.at(-1)[0])}" cy="${Y(pts.at(-1)[1])}" r="5.5" fill="${col}" stroke="#0b1f4b" stroke-width="1.5"/>`;
+        const w = P[id][Math.min(i, P[id].length - 1)]; q(id).textContent = fmt(Math.hypot(w[0] - 1, w[1] - 1), 4); }
+      svg.innerHTML = s;
+      const done = id => P[id].findIndex(w => Math.hypot(w[0] - 1, w[1] - 1) < 1e-3);
+      q('t').innerHTML = L(`Newton ${done('nt')} adımda, BFGS ${done('bf')} adımda minimuma (0,001 yakınlığına) ulaşıyor. Gradient descent 60 adımda hâlâ vadinin kıvrımında sürünüyor; ${done('gd') < 0 ? '300 adımda bile varamıyor' : done('gd') + ' adım gerekiyor'}. BFGS Hessian\'ı hiç hesaplamadan, gradient\'lerin değişiminden tahmin ediyor.`, `Newton reaches the minimum (within 0.001) in ${done('nt')} steps and BFGS in ${done('bf')}. Gradient descent is still crawling along the bend after 60 steps; ${done('gd') < 0 ? 'it does not arrive even in 300' : 'it needs ' + done('gd')}. BFGS never computes the Hessian; it estimates it from how the gradients change.`);
+    };
+    el.addEventListener('input', draw); draw();
+  }
+};
+
+// Gerçek hayat: hesap makinesi √ nasıl bulur? (Newton-Raphson / Babil yöntemi)
+FIGS.sqrt = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Hesap makinesi √ tuşunda ne yapıyor?', 'What a calculator does when you press √')}</h3>
+  <p class="lead">${L('√a\'yı bulmak, f(x) = x² − a fonksiyonunun sıfırını bulmaktır. Newton\'un kök bulma versiyonu her adımda tahmini x ← (x + a/x) / 2 ile düzeltiyor. Doğru basamak sayısının her adımda kabaca <b>ikiye katlandığına</b> bak.', 'Finding √a means finding the zero of f(x) = x² − a. Newton\'s root-finding version corrects the guess each step with x ← (x + a/x) / 2. Notice that the number of correct digits roughly <b>doubles</b> each step.')}</p>
+  <div class="ctl" style="max-width:320px"><label><span>a</span><input type="number" value="2" min="0.01" step="any" data-k="a"></label><label><span>${L('ilk tahmin', 'first guess')}</span><input type="number" value="1" step="any" data-k="x"></label></div>
+  <div class="tbl"><table><thead><tr><th>${L('adım', 'step')}</th><th>${L('tahmin', 'guess')}</th><th>${L('doğru basamak', 'correct digits')}</th></tr></thead><tbody data-k="b"></tbody></table></div></div>`;
+  const draw = () => {
+    const a = Math.max(1e-6, +el.querySelector('[data-k=a]').value || 2); let x = +el.querySelector('[data-k=x]').value || 1; if (x <= 0) x = 1;
+    const tr = Math.sqrt(a), rows = [];
+    for (let i = 0; i <= 6; i++) { const err = Math.abs(x - tr) / tr, dig = err === 0 ? 16 : Math.max(0, Math.min(16, Math.floor(-Math.log10(err)))); rows.push(`<tr><td>${i}</td><td><code>${x.toPrecision(16)}</code></td><td><b style="color:var(--h0)">${dig >= 16 ? '16+' : dig}</b> ${'█'.repeat(Math.min(16, dig))}</td></tr>`); x = (x + a / x) / 2; }
+    el.querySelector('[data-k=b]').innerHTML = rows.join('');
+  };
+  el.addEventListener('input', draw); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

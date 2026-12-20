@@ -14,7 +14,7 @@ window.CURRICULUM = [
   { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], c: true, sim: 'tangent', k: [] },
   { id: 'optimizasyon', t: ['Gradient descent: univariate ve multivariate', 'Gradient descent: univariate and multivariate'], n: ['14.1'], c: true, sim: 'gd1', k: [] },
   { id: 'sgd', t: ['SGD, mini-batch, momentum ve adaptive optimizers (Adam)', 'SGD, mini-batches, momentum and adaptive optimizers (Adam)'], n: [], c: true, sim: 'optrace', k: [] },
-  { id: 'second-order', t: ['Second-order methods: Newton ve quasi-Newton (BFGS)', 'Second-order methods: Newton and quasi-Newton (BFGS)'], n: [], k: ['Hessian and positive definiteness', 'Newton step as a local quadratic fit', 'Newton vs. steepest descent', 'Quasi-Newton (BFGS)'] },
+  { id: 'second-order', t: ['Second-order methods: Newton ve quasi-Newton (BFGS)', 'Second-order methods: Newton and quasi-Newton (BFGS)'], n: [], c: true, sim: 'newton1d', k: [] },
   { id: 'kisitli-opt', t: ['Constrained optimization: Lagrange multipliers', 'Constrained optimization: Lagrange multipliers'], n: [], k: ['Equality constraints and the tangency picture', 'Meaning of the multiplier (shadow price)', 'Inequality constraints and a first look at KKT', 'Worked problems on a circle and an ellipse'] },
  ]},
  { p: ['Probability', 'Probability'], d: ['Belirsizliği sayılarla ifade etmek: distributions, Bayes ve information theory.', 'Putting numbers on uncertainty: distributions, Bayes and information theory.'], topics: [
@@ -94,7 +94,8 @@ window.CURRICULUM = [
  { p: ['Ensemble methods', 'Ensemble methods'], d: ['Birçok weak learner\'ı birleştirip güçlü model kurmak.', 'Combining many weak learners into a strong model.'], topics: [
   { id: 'bagging', t: ['Bagging ve Random Forest', 'Bagging and Random Forest'], n: ['9.1', '9.2'], k: ['OOB error'] },
   { id: 'boosting', t: ['Boosting: AdaBoost ve Gradient Boosting', 'Boosting: AdaBoost and Gradient Boosting'], n: ['9.3'], k: ['Fitting trees to residuals'] },
-  { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], k: ['Key hyperparameters'] },
+  { id: 'hist-boosting', t: ['Histogram-based gradient boosting', 'Histogram-based gradient boosting'], n: [], k: ['Binning features into histograms (max_bins) and why it is fast', 'Histogram subtraction trick', 'Native missing value and categorical support', 'HistGradientBoostingClassifier/Regressor in scikit-learn', 'Early stopping'] },
+  { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], k: ['Second-order (Newton) boosting and regularization', 'Leaf-wise vs level-wise growth, GOSS, EFB', 'Ordered boosting and target statistics for categoricals', 'Key hyperparameters'] },
   { id: 'stacking', t: ['Stacking ve blending', 'Stacking and blending'], n: [], k: [] },
  ]},
  { p: ['Model evaluation', 'Model evaluation'], d: ['Modelin gerçekten işe yarayıp yaramadığını ölçmek.', 'Measuring whether a model really works.'], topics: [
