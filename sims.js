@@ -526,6 +526,190 @@ FIGS.recipe = el => {
   draw();
 };
 
+// ---------- Eigenvalues, eigenvectors, SVD ----------
+// 2x2 eigen: [{l, v:[x,y]}] (real) veya null (complex)
+const eig2 = (a, b, c, d) => {
+  const tr = a + d, det = a * d - b * c, disc = tr * tr / 4 - det;
+  if (disc < -1e-9) return null;
+  const s = Math.sqrt(Math.max(0, disc)), ls = [tr / 2 + s, tr / 2 - s];
+  return ls.map(l => {
+    let v = Math.abs(b) > 1e-9 ? [b, l - a] : Math.abs(c) > 1e-9 ? [l - d, c] : (Math.abs(l - a) < 1e-9 ? [1, 0] : [0, 1]);
+    if (Math.abs(b) <= 1e-9 && Math.abs(c) <= 1e-9 && ls[0] === ls[1]) v = l === ls[0] ? [1, 0] : [0, 1];
+    const n = Math.hypot(v[0], v[1]); return { l, v: [v[0] / n, v[1] / n] };
+  });
+};
+
+SIMS.eigen = {
+  get title() { return L('Hangi yönler dönmeden sadece uzar?', 'Which directions only stretch, without turning?'); },
+  mount(el) {
+    const pre = { Y: [2, 1, 1, 2], S: [2, 0, 0, 0.5], H: [1, 1, 0, 1], R: [0.71, -0.71, 0.71, 0.71], N: [1, 2, 2, -1] };
+    const p = 'e' + (uid++) + '_';
+    const C = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, label: ['a', 'b', 'c', 'd'][i], min: -2, max: 2.5, step: 0.05, val: pre.Y[i], f: x => fmt(x, 2) }));
+    C.push({ id: 't', label: L('v\'nin açısı', 'angle of v'), min: 0, max: 359, step: 1, val: 20, f: x => x + '°' });
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Mavi ok v, pembe ok Av (matrix uygulandıktan sonraki hâli). Açı slider\'ını çevir ya da <b>Tara</b>\'ya bas: pembe ok bazı anlarda maviyle <b>aynı doğruya</b> oturur. O yönler eigenvector\'lerdir (sarı kesikli çizgiler), uzama oranı da eigenvalue.', 'The blue arrow is v, the pink arrow is Av (v after the matrix acts). Turn the angle slider or press <b>Sweep</b>: at some moments the pink arrow lines up <b>on the same line</b> as the blue one. Those directions are the eigenvectors (dashed yellow lines), and the stretch factor is the eigenvalue.')}</p>
+<div class="sg"><div class="ctl">
+ <div class="btns" style="margin:0 0 6px">${[['Y', L('Simetrik', 'Symmetric')], ['S', 'Scale'], ['H', 'Shear'], ['R', 'Rotate'], ['N', L('Negatif λ', 'Negative λ')]].map(([k, n]) => `<button data-m="${k}">${n}</button>`).join('')}<button data-sw="1">▶ ${L('Tara', 'Sweep')}</button></div>
+ ${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="l1"></b><span>λ₁</span></div><div><b data-k="l2"></b><span>λ₂</span></div><div><b data-k="tr"></b><span>trace = λ₁ + λ₂</span></div><div><b data-k="det"></b><span>det = λ₁ · λ₂</span></div></div>
+ <p class="note" data-k="txt"></p>
+</div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="eigenvectors"></svg></div>`;
+    const svg = el.querySelector('[data-c=pl]'), P = plane(svg, 5, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = m => {
+      const T = (x, y) => [m.a * x + m.b * y, m.c * x + m.d * y], th = m.t * Math.PI / 180, v = [1.5 * Math.cos(th), 1.5 * Math.sin(th)], Av = T(v[0], v[1]);
+      const E = eig2(m.a, m.b, m.c, m.d);
+      let g = P.grid;
+      // radius-2 circle and its image (ellipse)
+      const circ = [], ell = [];
+      for (let i = 0; i <= 120; i++) { const t = i / 120 * 2 * Math.PI, x = 1.5 * Math.cos(t), y = 1.5 * Math.sin(t); circ.push([x, y]); ell.push(T(x, y)); }
+      g += `<path d="${path(circ, P.X, P.Y)}" fill="none" stroke="var(--h0)" stroke-opacity=".35" stroke-dasharray="3 4"/><path d="${path(ell, P.X, P.Y)}" fill="var(--ha)" fill-opacity=".06" stroke="var(--ha)" stroke-opacity=".45"/>`;
+      if (E) for (const e of E) { const [x, y] = e.v; g += `<line x1="${P.X(-8 * x)}" y1="${P.Y(-8 * y)}" x2="${P.X(8 * x)}" y2="${P.Y(8 * y)}" stroke="#f2a900" stroke-width="2.5" stroke-dasharray="7 5"/>`; }
+      g += arrow(P, Av[0], Av[1], 'var(--ha)', 4) + arrow(P, v[0], v[1], 'var(--h0)', 4);
+      g += lbl(P.X(v[0]) + 8, P.Y(v[1]) - 8, 'v', 'var(--h0)') + lbl(P.X(Av[0]) + 8, P.Y(Av[1]) + 18, 'Av', 'var(--ha)');
+      svg.innerHTML = g;
+      const cr = v[0] * Av[1] - v[1] * Av[0], nA = Math.hypot(...Av), along = nA < 1e-6 || Math.abs(cr) / (1.5 * nA) < Math.sin(2.5 * Math.PI / 180);
+      q('l1').textContent = E ? fmt(E[0].l, 2) : L('complex', 'complex'); q('l2').textContent = E ? fmt(E[1].l, 2) : L('complex', 'complex');
+      q('tr').textContent = fmt(m.a + m.d, 2); q('det').textContent = fmt(m.a * m.d - m.b * m.c, 2);
+      const lam = (v[0] * Av[0] + v[1] * Av[1]) / 2.25;
+      q('txt').innerHTML = !E ? L('Bu matrix her oku <b>döndürüyor</b>: hiçbir yön kendi doğrusunda kalmıyor, bu yüzden <b>real eigenvector yok</b> (eigenvalue\'lar complex sayı).', 'This matrix <b>turns</b> every arrow: no direction stays on its own line, so there is <b>no real eigenvector</b> (the eigenvalues are complex numbers).')
+        : along ? L(`<b>Yakaladın!</b> Av, v ile aynı doğruda: Av = ${fmt(lam, 2)} · v. Bu v bir <b>eigenvector</b>, ${fmt(lam, 2)} de eigenvalue${lam < 0 ? ' (negatif: ok ters yöne döndü)' : ''}.`, `<b>Got it!</b> Av lies on the same line as v: Av = ${fmt(lam, 2)} · v. This v is an <b>eigenvector</b> and ${fmt(lam, 2)} is its eigenvalue${lam < 0 ? ' (negative: the arrow flipped)' : ''}.`)
+        : L('Şu an Av, v\'den farklı yöne bakıyor: matrix bu oku hem uzattı hem <b>döndürdü</b>. Sarı çizgilere gelince dönme sıfırlanır.', 'Right now Av points in a different direction from v: the matrix both stretched and <b>turned</b> this arrow. On the yellow lines the turning drops to zero.');
+    };
+    const W = wire(el, C, p, draw);
+    let anim = 0;
+    el.addEventListener('click', e => {
+      const k = e.target.closest('[data-m]')?.dataset.m;
+      if (k) { C.slice(0, 4).forEach((c, i) => el.querySelector('#' + p + c.id).value = pre[k][i]); draw(W.read()); return; }
+      if (e.target.closest('[data-sw]')) {
+        cancelAnimationFrame(anim); const t0 = performance.now(), s0 = +el.querySelector('#' + p + 't').value;
+        const step = now => { const f = Math.min(1, (now - t0) / 6000); W.set('t', Math.round(s0 + 360 * f) % 360); if (f < 1 && el.isConnected) anim = requestAnimationFrame(step); };
+        anim = requestAnimationFrame(step);
+      }
+    });
+  }
+};
+
+// Gerçek hayat: bisiklet paylaşımı, Markov matrix'in eigenvalue 1 eigenvector'ü = kalıcı dağılım
+FIGS.bikes = el => {
+  const M = [[0.8, 0.3], [0.2, 0.7]];
+  let x = [1000, 0], hist = [x.slice()];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Bisikletler sonunda nerede toplanır?', 'Where do the bikes end up?')}</h3>
+  <p class="lead">${L('İki istasyon: Kadıköy ve Beşiktaş. Her gün Kadıköy\'deki bisikletlerin %80\'i yerinde kalıyor, %20\'si Beşiktaş\'a gidiyor. Beşiktaş\'takilerin %70\'i kalıyor, %30\'u Kadıköy\'e geçiyor. Bu oranlar bir matrix. Günleri ilerlet ve başlangıç ne olursa olsun nereye oturduğunu izle.', 'Two stations: Kadıköy and Beşiktaş. Each day 80% of the bikes in Kadıköy stay and 20% ride to Beşiktaş. In Beşiktaş 70% stay and 30% ride to Kadıköy. These rates form a matrix. Step through the days and watch where it settles, whatever the starting point.')}</p>
+  <div class="btns"><button data-a="1">+1 ${L('gün', 'day')}</button><button data-a="10">+10 ${L('gün', 'days')}</button><button data-s="K">${L('Hepsi Kadıköy\'de başlasın', 'Start all in Kadıköy')}</button><button data-s="B">${L('Hepsi Beşiktaş\'ta başlasın', 'Start all in Beşiktaş')}</button></div>
+  <div class="two" style="align-items:center"><div><div class="kp" style="grid-template-columns:1fr 1fr 1fr"><div><b data-k="d"></b><span>${L('gün', 'day')}</span></div><div><b data-k="k" style="color:var(--h0)"></b><span>Kadıköy</span></div><div><b data-k="b" style="color:var(--ha)"></b><span>Beşiktaş</span></div></div>
+  <p class="note" data-k="t"></p></div><svg class="ch" role="img" aria-label="bikes over days"></svg></div></div>`;
+  const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const n = Math.max(15, hist.length - 1), F = frame(svg, { x0: 0, x1: n, y0: 0, y1: 1000, h: 220, l: 46, xl: L('gün', 'day') });
+    let g = F.ax + `<line x1="${F.X(0)}" x2="${F.X(n)}" y1="${F.Y(600)}" y2="${F.Y(600)}" stroke="#f2a900" stroke-width="2" stroke-dasharray="6 4"/><text class="lb" x="${F.X(n) - 4}" y="${F.Y(600) - 6}" text-anchor="end">600 = ${L('eigenvector', 'eigenvector')}</text>`;
+    for (const [j, col] of [[0, 'var(--h0)'], [1, 'var(--ha)']]) { const pts = hist.map((h, i) => [i, h[j]]); g += `<path d="${path(pts, F.X, F.Y)}" fill="none" stroke="${col}" stroke-width="2.5"/>` + pts.map(p => `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="3" fill="${col}"/>`).join(''); }
+    svg.innerHTML = g;
+    q('d').textContent = hist.length - 1; q('k').textContent = fmt(x[0], 0); q('b').textContent = fmt(x[1], 0);
+    const gap = Math.abs(x[0] - 600);
+    q('t').innerHTML = gap < 1 ? L('Dağılım <b>600 / 400</b>\'e oturdu ve artık değişmiyor: M · x = 1 · x. Bu, eigenvalue\'su <b>1</b> olan eigenvector. Operatör her istasyona kaç park yeri koyacağını buradan bilir.', 'The split has settled at <b>600 / 400</b> and no longer changes: M · x = 1 · x. This is the eigenvector with eigenvalue <b>1</b>. The operator uses it to decide how many docks each station needs.')
+      : L(`Kalıcı dağılıma (600) uzaklık: <b>${fmt(gap, 0)}</b>. Her gün bu fark tam <b>yarıya</b> iniyor, çünkü matrix\'in ikinci eigenvalue\'su 0,5.`, `Distance from the steady state (600): <b>${fmt(gap, 0)}</b>. Each day this gap is exactly <b>halved</b>, because the matrix's second eigenvalue is 0.5.`);
+  };
+  el.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]')?.dataset.a, s = e.target.closest('[data-s]')?.dataset.s;
+    if (s) { x = s === 'K' ? [1000, 0] : [0, 1000]; hist = [x.slice()]; }
+    if (a) for (let i = 0; i < +a; i++) { x = [M[0][0] * x[0] + M[0][1] * x[1], M[1][0] * x[0] + M[1][1] * x[1]]; hist.push(x.slice()); }
+    if (a || s) draw();
+  });
+  new ResizeObserver(draw).observe(el);
+};
+
+// Covariance matrix'in eigenvector'leri = verinin yayıldığı yönler (PCA'ya köprü)
+FIGS.covpca = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Boy ve kilo: veri hangi yönde yayılıyor?', 'Height and weight: in which direction does the data spread?')}</h3>
+  <p class="lead">${L('Her nokta bir kişi (standardize edilmiş boy ve kilo). Oklar covariance matrix\'in eigenvector\'leri, uzunlukları da √eigenvalue. Correlation\'ı değiştir.', 'Each point is a person (standardised height and weight). The arrows are the eigenvectors of the covariance matrix, with length √eigenvalue. Change the correlation.')}</p>
+  <div class="sg"><div class="ctl"><label><span>correlation r</span><output data-k="ro"></output><input type="range" min="-0.95" max="0.95" step="0.05" value="0.8" data-k="r"></label>
+  <div class="btns"><button data-n="1">${L('Yeni örneklem', 'New sample')}</button></div>
+  <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="l1" style="color:var(--h0)"></b><span>λ₁</span></div><div><b data-k="l2" style="color:var(--ha)"></b><span>λ₂</span></div></div>
+  <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:400px;display:block;margin:auto" role="img" aria-label="scatter with eigenvectors"></svg></div></div>`;
+  const svg = el.querySelector('svg'), P = plane(svg, 4, 400), q = k => el.querySelector(`[data-k=${k}]`);
+  let Z = Array.from({ length: 260 }, () => [randn(), randn()]);
+  const draw = () => {
+    const r = +q('r').value; q('ro').textContent = fmt(r, 2);
+    const pts = Z.map(([u, w]) => [u, r * u + Math.sqrt(1 - r * r) * w]);
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of pts) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+    const n1 = pts.length - 1, E = eig2(sxx / n1, sxy / n1, sxy / n1, syy / n1);
+    let g = P.grid + pts.map(([x, y]) => `<circle cx="${P.X(x).toFixed(1)}" cy="${P.Y(y).toFixed(1)}" r="3" fill="var(--ink)" fill-opacity=".28"/>`).join('');
+    E.forEach((e, i) => { const s = 2 * Math.sqrt(Math.max(0, e.l)), col = i ? 'var(--ha)' : 'var(--h0)'; g += arrow(P, mx + e.v[0] * s, my + e.v[1] * s, col, 4, mx, my) + arrow(P, mx - e.v[0] * s, my - e.v[1] * s, col, 4, mx, my); });
+    g += `<text class="lb" x="392" y="214" text-anchor="end">${L('boy', 'height')}</text><text class="lb" x="206" y="14">${L('kilo', 'weight')}</text>`;
+    svg.innerHTML = g;
+    q('l1').textContent = fmt(E[0].l, 2); q('l2').textContent = fmt(E[1].l, 2);
+    const sh = E[0].l / (E[0].l + E[1].l);
+    q('t').innerHTML = L(`Mavi yön toplam varyansın <b>${pct(sh, 0)}</b>\'ini taşıyor. Güçlü correlation\'da bu yön "genel beden ölçüsü" gibi tek bir gizli özelliği temsil eder; iki sütun yerine tek bir sayı neredeyse yeter. PCA tam olarak bu fikir.`, `The blue direction carries <b>${pct(sh, 0)}</b> of the total variance. With strong correlation it stands for a single hidden trait, something like "overall body size", so one number almost replaces two columns. That is exactly the idea of PCA.`);
+  };
+  el.addEventListener('input', draw);
+  el.addEventListener('click', e => { if (e.target.closest('[data-n]')) { Z = Z.map(() => [randn(), randn()]); draw(); } });
+  draw();
+};
+
+// One-sided Jacobi SVD: A (m×n, satır dizisi) -> {U (m×n sütunlar), S, V (n×n sütunlar)}, S azalan
+function svdJacobi(A) {
+  const m = A.length, n = A[0].length, W = [], V = [];
+  for (let j = 0; j < n; j++) { W.push(Float64Array.from(A, r => r[j])); const v = new Float64Array(n); v[j] = 1; V.push(v); }
+  for (let sweep = 0; sweep < 30; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) {
+      const wp = W[p], wq = W[q]; let al = 0, be = 0, ga = 0;
+      for (let i = 0; i < m; i++) { al += wp[i] * wp[i]; be += wq[i] * wq[i]; ga += wp[i] * wq[i]; }
+      if (Math.abs(ga) <= 1e-12 * Math.sqrt(al * be) || ga === 0) continue;
+      off = Math.max(off, Math.abs(ga) / Math.sqrt(al * be));
+      const z = (be - al) / (2 * ga), t = Math.sign(z || 1) / (Math.abs(z) + Math.sqrt(1 + z * z)), c = 1 / Math.sqrt(1 + t * t), s = c * t;
+      for (let i = 0; i < m; i++) { const x = wp[i], y = wq[i]; wp[i] = c * x - s * y; wq[i] = s * x + c * y; }
+      const vp = V[p], vq = V[q]; for (let i = 0; i < n; i++) { const x = vp[i], y = vq[i]; vp[i] = c * x - s * y; vq[i] = s * x + c * y; }
+    }
+    if (off < 1e-9) break;
+  }
+  const S = W.map(w => Math.hypot(...w)), ord = S.map((_, i) => i).sort((i, j) => S[j] - S[i]);
+  return { S: ord.map(i => S[i]), U: ord.map(i => W[i].map(x => S[i] ? x / S[i] : 0)), V: ord.map(i => V[i]) };
+}
+
+SIMS.svdimg = {
+  get title() { return L('SVD ile fotoğraf sıkıştırma', 'Compressing a picture with SVD'); },
+  mount(el) {
+    const N = 96, p = 's' + (uid++) + '_';
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Soldaki resim 96×96 = 9.216 sayıdan oluşan bir matrix. SVD onu "katmanlara" ayırır; her katman bir sütun vector\'ü × bir satır vector\'ü × bir singular value. Sadece ilk k katmanı tut ve sağda ne kaldığına bak.', 'The picture on the left is a 96×96 matrix of 9,216 numbers. SVD splits it into "layers"; each layer is a column vector × a row vector × one singular value. Keep only the first k layers and see what is left on the right.')}</p>
+<div class="sg"><div class="ctl">${controls([{ id: 'k', label: L('tutulan katman k', 'layers kept k'), min: 1, max: 60, step: 1, val: 8 }], p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="st"></b><span>${L('saklanan sayı', 'numbers stored')}</span></div><div><b data-k="en"></b><span>${L('korunan "enerji"', '"energy" kept')}</span></div></div>
+ <p class="note" data-k="t"></p><svg class="ch" data-c="sv" role="img" aria-label="singular values"></svg></div>
+ <div class="two" style="gap:10px"><figure style="margin:0"><canvas data-c="o" width="${N}" height="${N}" style="width:100%;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap">${L('orijinal', 'original')}</figcaption></figure>
+ <figure style="margin:0"><canvas data-c="r" width="${N}" height="${N}" style="width:100%;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" data-k="rc"></figcaption></figure></div></div>`;
+    // Prosedürel sahne: gökyüzü, güneş, dağlar, ev
+    const co = el.querySelector('[data-c=o]'), cx = co.getContext('2d');
+    const sky = cx.createLinearGradient(0, 0, 0, 60); sky.addColorStop(0, '#5b86d6'); sky.addColorStop(1, '#dfe9f8'); cx.fillStyle = sky; cx.fillRect(0, 0, N, N);
+    cx.fillStyle = '#ffd34d'; cx.beginPath(); cx.arc(74, 20, 10, 0, 7); cx.fill();
+    cx.fillStyle = '#5d6b7d'; cx.beginPath(); cx.moveTo(0, 62); cx.lineTo(22, 34); cx.lineTo(40, 52); cx.lineTo(58, 30); cx.lineTo(96, 64); cx.lineTo(96, 96); cx.lineTo(0, 96); cx.fill();
+    cx.fillStyle = '#3f8f4a'; cx.fillRect(0, 66, N, 30);
+    cx.fillStyle = '#f4efe6'; cx.fillRect(16, 56, 30, 24); cx.fillStyle = '#b23a3a'; cx.beginPath(); cx.moveTo(12, 57); cx.lineTo(31, 42); cx.lineTo(50, 57); cx.fill();
+    cx.fillStyle = '#4a3423'; cx.fillRect(27, 66, 8, 14); cx.fillStyle = '#6fa8dc'; cx.fillRect(19, 60, 6, 6); cx.fillRect(38, 60, 6, 6);
+    cx.strokeStyle = '#e8e3d8'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(60, 96); cx.quadraticCurveTo(66, 80, 80, 70); cx.stroke();
+    const px = cx.getImageData(0, 0, N, N).data, A = [];
+    for (let i = 0; i < N; i++) { const r = []; for (let j = 0; j < N; j++) { const o = 4 * (i * N + j); r.push(0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2]); } A.push(r); }
+    const og = cx.createImageData(N, N); A.flat().forEach((v, i) => { og.data.set([v, v, v, 255], 4 * i); }); cx.putImageData(og, 0, 0);
+    const { S, U, V } = svdJacobi(A), tot = S.reduce((a, s) => a + s * s, 0);
+    const cr = el.querySelector('[data-c=r]').getContext('2d'), img = cr.createImageData(N, N), q = k => el.querySelector(`[data-k=${k}]`), sv = el.querySelector('[data-c=sv]');
+    const draw = v => {
+      const k = v.k, R = new Float64Array(N * N);
+      for (let t = 0; t < k; t++) { const u = U[t], w = V[t], s = S[t]; for (let i = 0; i < N; i++) { const a = s * u[i]; for (let j = 0; j < N; j++) R[i * N + j] += a * w[j]; } }
+      for (let i = 0; i < N * N; i++) { const g = Math.max(0, Math.min(255, R[i])); img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = g; img.data[4 * i + 3] = 255; }
+      cr.putImageData(img, 0, 0);
+      const st = k * (2 * N + 1), en = S.slice(0, k).reduce((a, s) => a + s * s, 0) / tot;
+      q('st').textContent = fmt(st, 0); q('en').textContent = pct(en, 1); q('rc').textContent = `rank ${k}: ${pct(st / (N * N), 0)} ${L('yer', 'of the space')}`;
+      q('t').innerHTML = k <= 2 ? L('Sadece birkaç katmanla bile genel ışık dağılımı (üst açık, alt koyu) belli oluyor: en büyük singular value\'lar resmin "kaba hatlarını" taşıyor.', 'Even a couple of layers capture the overall lighting (bright top, dark bottom): the largest singular values carry the picture\'s "broad strokes".')
+        : st >= N * N ? L('Bu noktada saklanan sayı orijinalden fazla: sıkıştırma anlamını yitirdi.', 'At this point you store more numbers than the original: compression no longer pays off.')
+        : L(`Orijinalin ${pct(st / (N * N), 0)}\'i kadar sayıyla enerjinin ${pct(en, 1)}\'i korunuyor. Küçük singular value\'lar çoğunlukla ince detay ve gürültü.`, `With ${pct(st / (N * N), 0)} of the numbers you keep ${pct(en, 1)} of the energy. The small singular values are mostly fine detail and noise.`);
+      const F = frame(sv, { x0: 0, x1: 60, y0: 0, y1: Math.ceil(Math.log10(S[0])), h: 150, l: 34, b: 30, xl: L('katman', 'layer'), yl: 'log₁₀ σ', tf: x => fmt(x, 0) });
+      sv.innerHTML = F.ax + `<rect x="${F.X(0)}" y="${F.T}" width="${F.X(k) - F.X(0)}" height="${F.Y(0) - F.T}" fill="var(--h0)" fill-opacity=".08"/>` + S.slice(0, 60).map((s, i) => `<circle cx="${F.X(i + 1)}" cy="${F.Y(Math.max(0, Math.log10(s)))}" r="2.6" fill="${i < k ? 'var(--h0)' : '#b9c1d3'}"/>`).join('');
+    };
+    wire(el, [{ id: 'k', f: x => fmt(x, 0) }], p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

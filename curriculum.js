@@ -10,11 +10,11 @@ window.CURRICULUM = [
  ]},
  { p: ['Matematik temelleri', 'Math foundations'], d: ['ML formüllerini okuyabilmek için gereken linear algebra, calculus ve optimization.', 'The linear algebra, calculus and optimization needed to read ML formulas.'], topics: [
   { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], c: true, sim: 'vectors', k: [] },
-  { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], k: ['Eigendecomposition', 'SVD and low-rank approximation', 'Link to PCA'] },
-  { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], k: ['Partial derivative, gradient, Jacobian', 'Chain rule as the basis of backpropagation'] },
+  { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], c: true, sim: 'eigen', k: [] },
+  { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], k: ['Functions of many variables', 'Partial derivative, gradient, Jacobian', 'Taylor approximation', 'Convex and concave functions', 'Chain rule as the basis of backpropagation'] },
   { id: 'optimizasyon', t: ['Gradient descent: univariate ve multivariate', 'Gradient descent: univariate and multivariate'], n: ['14.1'], k: ['Convexity', 'Learning rate effects and oscillation', 'Steepest descent with line search', 'Fitting a model with gradient descent in Python', 'Feature scaling and conditioning'] },
   { id: 'sgd', t: ['SGD, mini-batch, momentum ve adaptive optimizers (Adam)', 'SGD, mini-batches, momentum and adaptive optimizers (Adam)'], n: [], k: ['Saddle points and non-convexity', 'AdaGrad, RMSProp, Adam'] },
-  { id: 'second-order', t: ['Second-order methods: Newton ve quasi-Newton (BFGS)', 'Second-order methods: Newton and quasi-Newton (BFGS)'], n: [], k: ['Hessian', 'Newton step as a local quadratic fit'] },
+  { id: 'second-order', t: ['Second-order methods: Newton ve quasi-Newton (BFGS)', 'Second-order methods: Newton and quasi-Newton (BFGS)'], n: [], k: ['Hessian and positive definiteness', 'Newton step as a local quadratic fit', 'Newton vs. steepest descent', 'Quasi-Newton (BFGS)'] },
   { id: 'kisitli-opt', t: ['Constrained optimization: Lagrange multipliers', 'Constrained optimization: Lagrange multipliers'], n: [], k: ['Equality constraints and the tangency picture', 'Meaning of the multiplier (shadow price)', 'Inequality constraints and a first look at KKT', 'Worked problems on a circle and an ellipse'] },
  ]},
  { p: ['Probability', 'Probability'], d: ['Belirsizliği sayılarla ifade etmek: distributions, Bayes ve information theory.', 'Putting numbers on uncertainty: distributions, Bayes and information theory.'], topics: [
@@ -113,6 +113,17 @@ window.CURRICULUM = [
   { id: 'pca', t: ['PCA ve dimensionality reduction', 'PCA and dimensionality reduction'], n: ['12.1', '12.2'], k: ['t-SNE and UMAP'] },
   { id: 'apriori', t: ['Association rules (Apriori)', 'Association rules (Apriori)'], n: ['13'], k: [] },
  ]},
+ { p: ['Graph theory ve network analysis', 'Graph theory and network analysis'], d: ['İlişkileri modellemek: sosyal ağlar, yollar, ödeme ağları ve graph üzerinde ML.', 'Modelling relationships: social networks, roads, payment networks and ML on graphs.'], topics: [
+  { id: 'graph-temel', t: ['Graph temelleri: node, edge, degree', 'Graph basics: nodes, edges, degree'], n: [], k: ['Directed, weighted, bipartite graphs and multigraphs', 'Degree, handshake lemma, degree distribution', 'Subgraphs and graph isomorphism', 'Adjacency matrix, adjacency list, incidence matrix', 'Graphs in networkx'] },
+  { id: 'graph-gezinme', t: ['Walk, path, connectivity: BFS ve DFS', 'Walks, paths, connectivity: BFS and DFS'], n: [], k: ['Walks, trails, paths and cycles', 'Connected components', 'Eulerian and Hamiltonian paths (the bridges puzzle)', 'BFS and DFS traversal'] },
+  { id: 'shortest-path', t: ['Shortest path: Dijkstra, Bellman-Ford, Floyd-Warshall', 'Shortest paths: Dijkstra, Bellman-Ford, Floyd-Warshall'], n: [], k: ['Weighted distance', 'Dijkstra step by step', 'Negative weights and arbitrage cycles', 'All-pairs shortest paths'] },
+  { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], k: ['Properties of trees (|E| = |V| − 1)', 'Kruskal and Prim step by step', 'MST for clustering'] },
+  { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], k: ['Which centrality answers which question', 'PageRank as an eigenvector'] },
+  { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], k: ['Density and clustering coefficient', 'Random graphs', 'Small-world networks', 'Scale-free networks and hubs', 'Cliques and independent sets'] },
+  { id: 'community', t: ['Community detection', 'Community detection'], n: [], k: ['Modularity', 'Louvain and label propagation', 'Spectral clustering'] },
+  { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], k: ['Fraud rings in payment networks', 'Link prediction', 'Graph features for tabular models'] },
+  { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], k: [] },
+ ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [
   { id: 'anomali-istatistik', t: ['Statistical methods ve extreme value analysis', 'Statistical methods and extreme value analysis'], n: [], k: ['Z-score, IQR, Grubbs test', 'Extreme value theory', 'Angle-based and depth-based methods'] },
   { id: 'anomali-dogrusal', t: ['Linear methods: regression, PCA, one-class SVM', 'Linear methods: regression, PCA, one-class SVM'], n: [], k: [] },
@@ -157,7 +168,6 @@ window.CURRICULUM = [
   { id: 'recsys', t: ['Recommender systems', 'Recommender systems'], n: [], k: ['Collaborative filtering, matrix factorization', 'Ranking metrics'] },
   { id: 'rl', t: ['Reinforcement learning', 'Reinforcement learning'], n: [], k: ['MDP, Q-learning', 'Multi-armed bandits'] },
   { id: 'bayesian-ml', t: ['Bayesian ML: MCMC, variational inference, Gaussian processes', 'Bayesian ML: MCMC, variational inference, Gaussian processes'], n: [], k: [] },
-  { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], k: [] },
   { id: 'generative', t: ['Generative models: VAE, GAN, diffusion', 'Generative models: VAE, GAN, diffusion'], n: [], k: [] },
  ]},
  { p: ['Privacy ve trustworthy ML', 'Privacy and trustworthy ML'], d: ['Data\'yı korumak, adil ve güvenilir model kurmak.', 'Protecting data and building fair, reliable models.'], topics: [
