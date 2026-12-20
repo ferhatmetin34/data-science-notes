@@ -1417,6 +1417,80 @@ FIGS.shoelace = el => {
   draw();
 };
 
+// ---------- Orthogonality, projection, least squares ----------
+SIMS.proj = {
+  get title() { return L('Projection: öğlen güneşinde gölge', 'Projection: a shadow under the noon sun'); },
+  mount(el) {
+    let a = [4, 1], b = [2, 3], drag = null;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Pembe b vector\'ünün, mavi a doğrultusu üzerine düşen gölgesi (sarı p) projection\'dır. Gri kesikli e = b − p hatası her zaman a\'ya <b>diktir</b>: doğru üzerindeki en yakın nokta, dik inilen noktadır. Uçları sürükle.', 'The shadow of the pink vector b on the blue direction a (yellow p) is the projection. The grey dashed error e = b − p is always <b>perpendicular</b> to a: the closest point on the line is where you drop straight down. Drag the tips.')}</p>
+<div class="sg"><div class="ctl"><div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="p"></b><span>p = (a·b / a·a) a</span></div><div><b data-k="e"></b><span>‖e‖ = ${L('en kısa uzaklık', 'shortest distance')}</span></div><div><b data-k="d"></b><span>e · a</span></div><div><b data-k="c"></b><span>cos θ</span></div></div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;touch-action:none;display:block;margin:auto" role="img" aria-label="projection"></svg></div>`;
+    const svg = el.querySelector('svg'), P = plane(svg, 5, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = () => {
+      const aa = a[0] * a[0] + a[1] * a[1] || 1e-9, t = (a[0] * b[0] + a[1] * b[1]) / aa, p = [t * a[0], t * a[1]], e = [b[0] - p[0], b[1] - p[1]], na = Math.sqrt(aa);
+      let g = P.grid + `<line x1="${P.X(-8 * a[0] / na)}" y1="${P.Y(-8 * a[1] / na)}" x2="${P.X(8 * a[0] / na)}" y2="${P.Y(8 * a[1] / na)}" stroke="var(--h0)" stroke-opacity=".25" stroke-width="2"/>`;
+      // right-angle marker
+      const u = [a[0] / na, a[1] / na], en = Math.hypot(...e), w = en > 1e-6 ? [e[0] / en, e[1] / en] : [0, 0], s = 0.3;
+      if (en > 0.35) g += `<path d="M${P.X(p[0] - u[0] * s * Math.sign(t || 1))},${P.Y(p[1] - u[1] * s * Math.sign(t || 1))}L${P.X(p[0] - u[0] * s * Math.sign(t || 1) + w[0] * s)},${P.Y(p[1] - u[1] * s * Math.sign(t || 1) + w[1] * s)}L${P.X(p[0] + w[0] * s)},${P.Y(p[1] + w[1] * s)}" fill="none" stroke="var(--mute)" stroke-width="1.5"/>`;
+      g += `<line x1="${P.X(b[0])}" y1="${P.Y(b[1])}" x2="${P.X(p[0])}" y2="${P.Y(p[1])}" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4"/>`;
+      g += arrow(P, p[0], p[1], '#f2a900', 6) + arrow(P, a[0], a[1], 'var(--h0)', 3.5) + arrow(P, b[0], b[1], 'var(--ha)', 3.5);
+      g += lbl(P.X(a[0]) + 8, P.Y(a[1]) + 16, 'a', 'var(--h0)') + lbl(P.X(b[0]) + 8, P.Y(b[1]) - 6, 'b', 'var(--ha)') + lbl(P.X(p[0]) + 6, P.Y(p[1]) + 20, 'p', '#b37d00') + lbl(P.X((b[0] + p[0]) / 2) + 6, P.Y((b[1] + p[1]) / 2), 'e', 'var(--mute)');
+      g += `<circle data-h="a" cx="${P.X(a[0])}" cy="${P.Y(a[1])}" r="16" fill="var(--h0)" fill-opacity=".15" style="cursor:grab"/><circle data-h="b" cx="${P.X(b[0])}" cy="${P.Y(b[1])}" r="16" fill="var(--ha)" fill-opacity=".15" style="cursor:grab"/>`;
+      svg.innerHTML = g;
+      const sep = L('; ', ', ');
+      q('p').textContent = `(${fmt(p[0], 2)}${sep}${fmt(p[1], 2)})`; q('e').textContent = fmt(en, 2); { const dd = e[0] * a[0] + e[1] * a[1]; q('d').textContent = fmt(Math.abs(dd) < 5e-4 ? 0 : dd, 3); } q('c').textContent = fmt(na && Math.hypot(...b) ? (a[0] * b[0] + a[1] * b[1]) / (na * Math.hypot(...b)) : 0, 2);
+      q('t').innerHTML = en < 0.05 ? L('b zaten a\'nın doğrusu üzerinde: projection kendisi, hata sıfır.', 'b already lies on a\'s line: the projection is b itself and the error is zero.')
+        : t < 0 ? L('b, a\'ya geniş açı yapıyor: gölge a\'nın <b>ters</b> tarafına düşüyor (dot product negatif).', 'b makes an obtuse angle with a: the shadow falls on the <b>opposite</b> side of a (negative dot product).')
+        : L('e · a her zaman 0: hata, doğruya dik. Bu dik açı, least squares\'in bütün sırrı.', 'e · a is always 0: the error is perpendicular to the line. This right angle is the whole secret of least squares.');
+    };
+    const snap = v => Math.max(-4.6, Math.min(4.6, Math.round(v * 2) / 2));
+    svg.addEventListener('pointerdown', e => { const h = e.target.closest('[data-h]'); if (!h) return; drag = h.dataset.h; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (!drag) return; const v = P.inv(e).map(snap); if (drag === 'a') { if (Math.hypot(...v) > 0.4) a = v; } else b = v; draw(); });
+    svg.addEventListener('pointerup', () => drag = null);
+    draw();
+  }
+};
+
+// Least squares: doğruyu elle oynat vs. en iyi doğru
+SIMS.lsq = {
+  get title() { return L('Least squares: en iyi doğruyu elle bulmaya çalış', 'Least squares: try to find the best line by hand'); },
+  mount(el) {
+    let D = [[14, 120], [17, 160], [20, 210], [23, 230], [26, 300], [29, 320], [32, 390], [35, 400], [22, 260], [30, 330]], drag = -1;
+    const p = 'r' + (uid++) + '_';
+    const C = [{ id: 'b0', label: L('intercept b₀', 'intercept b₀'), min: -300, max: 200, step: 5, val: 0, f: x => fmt(x, 0) }, { id: 'b1', label: L('eğim b₁', 'slope b₁'), min: 0, max: 25, step: 0.25, val: 10, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Noktalar günlük sıcaklık (°C) ve satılan dondurma sayısı. Bütün noktalardan geçen bir doğru yok, yani Ax = b\'nin tam çözümü yok. Slider\'larla hataların karelerinin toplamını (SSE, kırmızı kareler) küçültmeye çalış, sonra "Least squares"e bas. Noktaları da sürükleyebilirsin.', 'The points are daily temperature (°C) and ice creams sold. No line goes through all the points, so Ax = b has no exact solution. Use the sliders to make the sum of squared errors (SSE, the red squares) small, then press "Least squares". You can drag the points too.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}<div class="btns"><button data-l="1">${L('Least squares', 'Least squares')}</button></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="s"></b><span>${L('senin SSE\'n', 'your SSE')}</span></div><div><b data-k="o" style="color:var(--h0)"></b><span>${L('en küçük SSE', 'smallest SSE')}</span></div></div>
+ <p class="note" data-k="t"></p></div><svg class="ch" role="img" aria-label="least squares fit"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const fit = () => { const n = D.length, mx = D.reduce((a, d) => a + d[0], 0) / n, my = D.reduce((a, d) => a + d[1], 0) / n; let sxy = 0, sxx = 0; D.forEach(d => { sxy += (d[0] - mx) * (d[1] - my); sxx += (d[0] - mx) ** 2; }); const b1 = sxy / sxx; return [my - b1 * mx, b1]; };
+    let G;
+    const draw = v => {
+      G = frame(svg, { x0: 10, x1: 40, y0: 0, y1: 500, h: 320, l: 44, xl: L('sıcaklık °C', 'temperature °C'), yl: L('dondurma', 'ice creams') });
+      const sse = D.reduce((a, d) => a + (v.b0 + v.b1 * d[0] - d[1]) ** 2, 0), [o0, o1] = fit(), sso = D.reduce((a, d) => a + (o0 + o1 * d[0] - d[1]) ** 2, 0);
+      const px = G.X(1) - G.X(0), py = G.Y(0) - G.Y(1);
+      let g = G.ax;
+      D.forEach(d => { const yh = v.b0 + v.b1 * d[0], r = d[1] - yh, side = Math.abs(r) * py / px; g += `<rect x="${G.X(d[0])}" y="${G.Y(Math.max(d[1], yh))}" width="${Math.min(Math.abs(r) * py, 200)}" height="${Math.abs(r) * py}" fill="#d62828" fill-opacity=".12" stroke="#d62828" stroke-opacity=".35"/>`; });
+      g += `<line x1="${G.X(10)}" y1="${G.Y(o0 + o1 * 10)}" x2="${G.X(40)}" y2="${G.Y(o0 + o1 * 40)}" stroke="var(--h0)" stroke-width="2" stroke-dasharray="6 4" opacity=".6"/>`;
+      g += `<line x1="${G.X(10)}" y1="${G.Y(v.b0 + v.b1 * 10)}" x2="${G.X(40)}" y2="${G.Y(v.b0 + v.b1 * 40)}" stroke="var(--ink)" stroke-width="3"/>`;
+      g += D.map((d, i) => `<circle data-i="${i}" cx="${G.X(d[0])}" cy="${G.Y(d[1])}" r="7" fill="var(--ha)" style="cursor:grab"/>`).join('');
+      svg.innerHTML = `<defs><clipPath id="${p}c"><rect x="${G.L}" y="${G.T}" width="${G.W - G.L - G.R}" height="${G.H - G.T - G.B}"/></clipPath></defs>` + g.replace(G.ax, G.ax + `<g clip-path="url(#${p}c)">`) + '</g>';
+      q('s').textContent = fmt(sse, 0); q('o').textContent = fmt(sso, 0);
+      const ratio = sse / sso;
+      q('t').innerHTML = ratio < 1.005 ? L(`Tam isabet: bu, least squares doğrusu. b₁ = ${fmt(o1, 2)}: sıcaklık 1 °C artınca yaklaşık ${fmt(o1, 1)} dondurma daha satılıyor. Geometrik olarak tahmin vector\'ü, gerçek değerlerin sütun uzayına <b>projection</b>\'ı.`, `Spot on: this is the least squares line. b₁ = ${fmt(o1, 2)}: each extra 1 °C sells about ${fmt(o1, 1)} more ice creams. Geometrically, the prediction vector is the <b>projection</b> of the true values onto the column space.`)
+        : L(`Senin SSE\'n en iyisinin ${fmt(ratio, 2)} katı. Mavi kesikli çizgi en iyi doğru. Uzaktaki bir noktanın karesi çok büyük olduğu için least squares aykırı değerlere (outlier) çok duyarlı: bir noktayı yukarı sürükleyip dene.`, `Your SSE is ${fmt(ratio, 2)} times the best. The dashed blue line is the best line. Because a far-away point's square is huge, least squares is very sensitive to outliers: drag one point up and see.`);
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { if (!e.target.closest('[data-l]')) return; const [o0, o1] = fit(); W.set('b0', Math.round(o0 / 5) * 5); el.querySelector('#' + p + 'b1').value = o1; el.querySelector('#' + p + 'b0').value = o0; draw(W.read()); });
+    const inv = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const r = pt.matrixTransform(svg.getScreenCTM().inverse()); return [10 + (r.x - G.L) / (G.W - G.L - G.R) * 30, (G.H - G.B - r.y) / (G.H - G.B - G.T) * 500]; };
+    svg.addEventListener('pointerdown', e => { const h = e.target.closest('[data-i]'); if (!h) return; drag = +h.dataset.i; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (drag < 0) return; const [x, y] = inv(e); D[drag] = [Math.max(11, Math.min(39, x)), Math.max(0, Math.min(500, y))]; draw(W.read()); });
+    svg.addEventListener('pointerup', () => drag = -1);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
