@@ -1,0 +1,124 @@
+## Why this topic?
+
+The gradient descent of the previous topic looked at **all** the data at every step. Fine for 8 homes. But with a dataset of 10 million photos, passing over all of them for a single step takes hours. This topic covers the three ideas that train models in real life: **SGD/mini-batches** (taking a step after looking at part of the data), **momentum** (building up speed) and **adaptive optimizers** (giving each parameter its own step size, like Adam).
+
+## Mini-batches: tasting the soup with a spoon
+
+To check the salt in a soup you do not drink the whole pot; you taste a spoonful. The spoon may taste a little different from the pot's average, but it is enough for direction and far quicker.
+
+**Stochastic gradient descent (SGD)** is the same idea: the true gradient is an average over all the data; instead, we use the average over a small randomly chosen group (a mini-batch):
+
+$$w \leftarrow w - \eta \, \frac{1}{B} \sum_{i \in \text{batch}} \nabla L_i(w)$$
+
+| Type | Data per step | Character |
+|---|---|---|
+| Batch (full) gradient descent | All of it | Stable, but every step is expensive |
+| Stochastic (B = 1) | 1 example | Very cheap, very noisy |
+| Mini-batch | Usually 32-512 | The practical standard: uses the GPU well, reasonable noise |
+
+One full pass over the data is called an **epoch**. With 2,000 rows and batch size 32, one epoch is 63 steps.
+
+<!-- fig:batch -->
+
+> **In real life:** Election polls are not put to every voter but to a sample of a few thousand. Quadruple the sample and the margin of error only halves; going from 1,000 to 4,000 people quadruples the cost but only doubles the precision. Mini-batches have the same economics: very large batches are expensive per step and the returns diminish.
+
+The noise has a surprising benefit too: noisy steps can shake the model out of shallow pits and saddles. Models trained with small batches are often observed to **generalize** better.
+
+## Momentum: a ball rolling downhill
+
+Plain gradient descent only looks at the current slope at each step; it does not remember the previous step. In a narrow valley this means bouncing from wall to wall and creeping along the floor.
+
+**Momentum** behaves like a rolling ball: it carries a weighted average of past gradients (a velocity).
+
+$$v \leftarrow \beta v + \nabla L(w) \qquad w \leftarrow w - \eta v$$
+
+$\beta$ (usually 0.9) is the length of the memory. Gradients that keep pointing the same way add up and the speed grows; gradients that flip left and right cancel out. The result: acceleration along the valley and less bouncing between the walls.
+
+> **In real life:** Think of a full supermarket trolley. Once it is moving, small bumps do not stop it, and changing direction takes time. That is both the strength and the risk of momentum: it rolls over bumps but may overshoot the target and come back.
+
+## RMSProp and Adam: each parameter gets its own step
+
+We saw in the previous topic that when one direction is steep and another flat, a single learning rate cannot suit both. **Adaptive optimizers** track the typical size of the gradient for each parameter and divide the step by it.
+
+- **AdaGrad:** adds up past squared gradients. Parameters that are updated often get smaller steps. The problem: since the sum only grows, the steps shrink to zero over time.
+- **RMSProp:** uses a **moving average** instead of a sum, so the steps do not die:
+
+$$s \leftarrow \beta s + (1-\beta)\, g^2 \qquad w \leftarrow w - \eta \, \frac{g}{\sqrt{s} + \epsilon}$$
+
+- **Adam** = momentum + RMSProp. It tracks both the average of the gradient ($m$, direction) and the average of its square ($s$, scale), and corrects their initial bias towards zero (bias correction):
+
+$$m \leftarrow \beta_1 m + (1-\beta_1) g \quad s \leftarrow \beta_2 s + (1-\beta_2) g^2 \quad w \leftarrow w - \eta \frac{\hat m}{\sqrt{\hat s} + \epsilon}$$
+
+The default settings ($\eta = 0.001$, $\beta_1 = 0.9$, $\beta_2 = 0.999$) work well on most problems; this is deep learning's "try this first" optimizer.
+
+<!-- sim:optrace -->
+
+> **In real life:** On a hike you take long strides on a flat path and short ones on slippery rocks. Each foot feels its own ground. Adam does this for every parameter: cautious steps where the gradient is always large and jumpy, bold steps where it is small and consistent. In a recommender, the embeddings of rarely seen products get sparse gradients; adaptive optimizers give them bigger steps than popular products.
+
+## Saddle points and plateaus
+
+In high dimensions "bad local minima" are less common than people think. The more frequent obstacle is the **saddle point**: a valley in one direction, a ridge in another, with a gradient close to zero. In millions of dimensions it is hard for a point to be a valley in every direction; some direction almost always leads down. But because the gradient is tiny there, plain SGD moves slowly. Noise, momentum and Adam's scaling help escape these plateaus. Try the "Saddle + two valleys" terrain in the simulation with the noise set to 0.
+
+## Learning rate schedules: slow down when parking
+
+Big steps at the start of training make fast progress; small steps at the end let you settle precisely at the bottom. That is why the learning rate is usually changed over time:
+
+- **Step decay:** divide η by 10 at certain epochs.
+- **Cosine decay:** η falls to zero along a smooth curve.
+- **Warmup:** raise η slowly from zero over the first few hundred steps. Standard for Transformers; big steps with the random initial weights can wreck training.
+
+> **In real life:** You do not floor it when entering a car park: fast on the road, slower once inside, inch by inch into the space. A learning rate schedule does the same.
+
+## Python
+
+```python
+import torch
+from torch import nn
+
+model = nn.Sequential(nn.Linear(20, 64), nn.ReLU(), nn.Linear(64, 1))
+loss_fn = nn.MSELoss()
+
+# Choosing an optimizer
+opt = torch.optim.SGD(model.parameters(), lr=0.01, momentum=0.9)
+opt = torch.optim.Adam(model.parameters(), lr=1e-3)      # the deep learning default
+opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
+
+# Learning rate schedule
+sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=50)
+
+loader = torch.utils.data.DataLoader(dataset, batch_size=64, shuffle=True)  # mini-batches
+for epoch in range(50):
+    for xb, yb in loader:
+        opt.zero_grad()                 # clear the previous gradient
+        loss = loss_fn(model(xb), yb)
+        loss.backward()                 # backpropagation
+        opt.step()                      # one optimizer step
+    sched.step()
+```
+
+In scikit-learn, `SGDClassifier` and `SGDRegressor` apply the same idea to linear models; with `partial_fit` you can teach data that does not fit in memory piece by piece.
+
+## Common mistakes
+
+- **Not shuffling the data (`shuffle=False`).** If the data is sorted by date or class, every mini-batch is a biased sample and the model zigzags.
+- **Forgetting `zero_grad()`.** PyTorch accumulates gradients; if they are not reset each step, earlier steps' gradients get added in.
+- **Changing the batch size but keeping the learning rate.** A bigger batch means less noise and usually tolerates a bigger learning rate. Tune the two together.
+- **Assuming Adam is always best.** Adam starts fast, but on some vision problems well-tuned SGD + momentum generalizes better. For weight decay, use AdamW rather than Adam.
+- **Adding epochs without looking at the validation loss.** The training loss can keep falling while the validation loss rises: overfitting. Use early stopping.
+
+## Test yourself
+
+<details><summary><b>1. How many optimizer steps is 10 epochs on a 50,000-row dataset with batch size 100?</b></summary>
+
+One epoch is 50,000 / 100 = 500 steps; 10 epochs are 5,000 steps.
+</details>
+
+<details><summary><b>2. If you raise the batch size from 16 to 256, roughly what happens to the noise (standard deviation) in the gradient estimate?</b></summary>
+
+The batch grew 16 times, so the noise shrinks by √16 = 4 times.
+</details>
+
+<details><summary><b>3. In an optimizer with momentum, β = 0.9 and the gradient is always the same (g). What is the velocity v in the long run?</b></summary>
+
+At the balance $v = 0.9v + g$ we get $v = g / (1 - 0.9) = 10g$. Momentum multiplies the effective step about 10 times in a consistent direction.
+</details>

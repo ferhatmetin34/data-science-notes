@@ -13,7 +13,7 @@ window.CURRICULUM = [
   { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], c: true, sim: 'eigen', k: [] },
   { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], c: true, sim: 'tangent', k: [] },
   { id: 'optimizasyon', t: ['Gradient descent: univariate ve multivariate', 'Gradient descent: univariate and multivariate'], n: ['14.1'], c: true, sim: 'gd1', k: [] },
-  { id: 'sgd', t: ['SGD, mini-batch, momentum ve adaptive optimizers (Adam)', 'SGD, mini-batches, momentum and adaptive optimizers (Adam)'], n: [], k: ['Saddle points and non-convexity', 'AdaGrad, RMSProp, Adam'] },
+  { id: 'sgd', t: ['SGD, mini-batch, momentum ve adaptive optimizers (Adam)', 'SGD, mini-batches, momentum and adaptive optimizers (Adam)'], n: [], c: true, sim: 'optrace', k: [] },
   { id: 'second-order', t: ['Second-order methods: Newton ve quasi-Newton (BFGS)', 'Second-order methods: Newton and quasi-Newton (BFGS)'], n: [], k: ['Hessian and positive definiteness', 'Newton step as a local quadratic fit', 'Newton vs. steepest descent', 'Quasi-Newton (BFGS)'] },
   { id: 'kisitli-opt', t: ['Constrained optimization: Lagrange multipliers', 'Constrained optimization: Lagrange multipliers'], n: [], k: ['Equality constraints and the tangency picture', 'Meaning of the multiplier (shadow price)', 'Inequality constraints and a first look at KKT', 'Worked problems on a circle and an ellipse'] },
  ]},
@@ -157,9 +157,12 @@ window.CURRICULUM = [
  ]},
  { p: ['NLP ve LLM', 'NLP and LLMs'], d: ['Text ile çalışmak ve large language models.', 'Working with text, and large language models.'], topics: [
   { id: 'metin', t: ['Text preprocessing, TF-IDF ve embeddings', 'Text preprocessing, TF-IDF and embeddings'], n: [], k: [] },
-  { id: 'llm', t: ['Bir LLM nasıl çalışır', 'How an LLM works'], n: ['17.1'], k: ['Transformer and tokens'] },
-  { id: 'llm-uyarlama', t: ['Fine-tuning, RAG ve prompt engineering', 'Fine-tuning, RAG and prompt engineering'], n: ['17.2', '17.3'], k: [] },
-  { id: 'ajanlar', t: ['Agents, MCP ve security', 'Agents, MCP and security'], n: ['17.4'], k: [] },
+  { id: 'llm', t: ['Bir LLM nasıl çalışır', 'How an LLM works'], n: ['17.1'], k: ['Next-token prediction', 'Tokenization (and why Turkish costs more tokens)', 'Embeddings: similar meaning = nearby vectors', 'Attention with Q, K, V', 'Context window and lost-in-the-middle'] },
+  { id: 'prompt', t: ['Prompt engineering ve LLM API parametreleri', 'Prompt engineering and LLM API parameters'], n: ['17.3'], k: ['Zero-shot, few-shot, chain-of-thought', 'System messages and role prompting', 'Temperature, top-p, max tokens', 'Structured output (JSON) and multi-turn conversations', 'One API for many providers (LiteLLM)'] },
+  { id: 'rag', t: ['RAG: semantic search ile LLM\'e bilgi vermek', 'RAG: giving an LLM knowledge with semantic search'], n: [], k: ['Chunking and indexing', 'Vector search and hybrid search', 'Two-stage retrieval with reranking', 'HyDE', 'Citing sources and keeping the index fresh'] },
+  { id: 'llm-uyarlama', t: ['Fine-tuning: ne zaman, nasıl (LoRA)', 'Fine-tuning: when and how (LoRA)'], n: ['17.2'], k: ['Fine-tuning vs RAG vs prompting', 'LoRA and parameter-efficient fine-tuning', 'Preparing training data'] },
+  { id: 'ajanlar', t: ['Function calling, agents, MCP ve security', 'Function calling, agents, MCP and security'], n: ['17.4'], k: ['Function calling step by step', 'RAG + function calling', 'Agent loops and tool use', 'MCP', 'Prompt injection and guardrails'] },
+  { id: 'llmops', t: ['LLMOps: evaluation, monitoring ve maliyet', 'LLMOps: evaluation, monitoring and cost'], n: [], k: ['Test sets and LLM-as-a-judge', 'Logging prompts, versions, retrieved documents and tool calls', 'Tokens, cost, latency (p95)', 'Drift in user questions and "not found" rates'] },
  ]},
  { p: ['Advanced ML', 'Advanced ML'], d: ['Temel modellerin ötesi: label noise, semi-supervised, RL, recommender systems, generative models.', 'Beyond the core models: label noise, semi-supervised learning, RL, recommender systems, generative models.'], topics: [
   { id: 'confident-learning', t: ['Confident learning ve label noise', 'Confident learning and label noise'], n: [], k: ['Finding mislabeled examples', 'cleanlab'] },
@@ -243,7 +246,7 @@ window.CURRICULUM = [
  ]},
  { p: ['MLOps ve deployment', 'MLOps and deployment'], d: ['Modeli production\'da yaşatmak.', 'Keeping a model alive in production.'], topics: [
   { id: 'mlops', t: ['MLOps nedir, ML lifecycle', 'What MLOps is, the ML lifecycle'], n: ['16.1'], k: ['Roles and process'] },
-  { id: 'reproducibility', t: ['Reproducibility ve versioning', 'Reproducibility and versioning'], n: ['16.2'], k: [] },
+  { id: 'reproducibility', t: ['Reproducibility, versioning ve experiment tracking (MLflow)', 'Reproducibility, versioning and experiment tracking (MLflow)'], n: ['16.2'], k: ['Logging parameters, metrics and artifacts', 'Comparing runs: is the difference real?', 'Model registry'] },
   { id: 'deployment', t: ['Deployment architectures, Docker ve cloud', 'Deployment architectures, Docker and the cloud'], n: ['16.3', '16.5', '16.6'], k: [] },
   { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], k: ['Data drift and concept drift', 'Retraining'] },
  ]},

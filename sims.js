@@ -935,6 +935,107 @@ FIGS.fitline = el => {
   new ResizeObserver(draw).observe(el);
 };
 
+// ---------- SGD, momentum, Adam ----------
+// Isı haritası + contour çizen yardımcı (R: yarı genişlik, S: piksel)
+function heatContour(F, R, S, X, Y, levels = 12, warp = t => t) {
+  const n = 50, c = S / n, vals = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) vals.push(F(-R + (j + .5) * 2 * R / n, R - (i + .5) * 2 * R / n));
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  let bg = '<g shape-rendering="crispEdges">' + vals.map((v, i) => { const t = warp((v - lo) / (hi - lo)); return `<rect x="${(i % n) * c}" y="${Math.floor(i / n) * c}" width="${c + .5}" height="${c + .5}" fill="hsl(222,${45 - 25 * t}%,${30 + 65 * t}%)"/>`; }).join('') + '</g>';
+  const m = 60, h = 2 * R / m, Z = []; for (let i = 0; i <= m; i++) { Z.push([]); for (let j = 0; j <= m; j++) Z[i].push(F(-R + j * h, -R + i * h)); }
+  for (let lv = 1; lv < levels; lv++) { const z = lo + (hi - lo) * (lv / levels) ** 2; let d = '';
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { const a = Z[i][j], b = Z[i][j + 1], cc = Z[i + 1][j + 1], dd = Z[i + 1][j], P = [];
+      const e = (v1, v2, x1, y1, x2, y2) => { if ((v1 - z) * (v2 - z) < 0) { const t = (z - v1) / (v2 - v1); P.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]); } };
+      const x0 = -R + j * h, y0 = -R + i * h; e(a, b, x0, y0, x0 + h, y0); e(b, cc, x0 + h, y0, x0 + h, y0 + h); e(cc, dd, x0 + h, y0 + h, x0, y0 + h); e(dd, a, x0, y0 + h, x0, y0);
+      if (P.length >= 2) d += `M${X(P[0][0]).toFixed(1)},${Y(P[0][1]).toFixed(1)}L${X(P[1][0]).toFixed(1)},${Y(P[1][1]).toFixed(1)}`; }
+    bg += `<path d="${d}" stroke="#fff" stroke-opacity=".5" stroke-width="1" fill="none"/>`; }
+  return bg;
+}
+
+SIMS.optrace = {
+  get title() { return L('Optimizer yarışı: SGD, Momentum, RMSProp, Adam', 'Optimizer race: SGD, Momentum, RMSProp, Adam'); },
+  mount(el) {
+    const T = {
+      v: { f: (x, y) => 0.08 * x * x + 2 * y * y, g: (x, y) => [0.16 * x, 4 * y], s: [-4.5, 1.4], R: 5, n: L('Dar vadi (ravine)', 'Narrow valley (ravine)') },
+      s: { f: (x, y) => x ** 4 / 4 - x * x / 2 + y * y, g: (x, y) => [x ** 3 - x, 2 * y], s: [0.02, 1.8], R: 2, n: L('Eyer + iki çukur', 'Saddle + two valleys') },
+    };
+    const O = [['sgd', 'SGD', '#e0115f'], ['mom', 'Momentum', '#f2a900'], ['rms', 'RMSProp', '#16a34a'], ['adam', 'Adam', '#ffffff']];
+    const p = 'o' + (uid++) + '_';
+    const C = [{ id: 'lr', label: 'learning rate η', min: 0.01, max: 0.45, step: 0.01, val: 0.4, f: x => fmt(x, 2) },
+      { id: 'nz', label: L('gradient gürültüsü (küçük batch = çok gürültü)', 'gradient noise (small batch = lots of noise)'), min: 0, max: 2, step: 0.1, val: 0.4, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Dört optimizer aynı noktadan aynı araziye bırakılıyor. <b>Yarış</b>\'a bas ve izle. Gürültü, mini-batch\'ten gelen tahmin hatasını taklit ediyor.', 'Four optimizers are dropped at the same point on the same terrain. Press <b>Race</b> and watch. The noise mimics the estimation error that comes from mini-batches.')}</p>
+<div class="sg"><div class="ctl"><label><span>${L('Arazi', 'Terrain')}</span><select data-k="tr">${Object.entries(T).map(([k, o]) => `<option value="${k}">${o.n}</option>`).join('')}</select></label>
+ ${controls(C, p)}
+ <div class="btns"><button data-r="1">▶ ${L('Yarış', 'Race')}</button></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr">${O.map(o => `<div><b data-k="${o[0]}" style="color:${o[2] === '#ffffff' ? 'var(--band)' : o[2]}"></b><span>${o[1]} loss</span></div>`).join('')}</div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="optimizer paths"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), S = 400;
+    svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    let tr = 'v', bg = '', paths = {}, anim = 0, X, Y;
+    const setT = () => { const R = T[tr].R, k = S / (2 * R); X = x => S / 2 + x * k; Y = y => S / 2 - y * k; bg = heatContour(T[tr].f, R, S, X, Y, 12, t => Math.sqrt(t)); };
+    const run = v => {
+      const t = T[tr], N = 150, out = {};
+      let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+      const noise = Array.from({ length: N }, () => [nrm(), nrm()]);
+      for (const [id] of O) {
+        let w = t.s.slice(), m = [0, 0], s2 = [0, 0]; const P = [w.slice()];
+        for (let i = 0; i < N; i++) {
+          const g0 = t.g(...w), g = [g0[0] + v.nz * noise[i][0] * 0.5, g0[1] + v.nz * noise[i][1] * 0.5];
+          if (id === 'sgd') w = [w[0] - v.lr * g[0], w[1] - v.lr * g[1]];
+          else if (id === 'mom') { m = [0.9 * m[0] + g[0], 0.9 * m[1] + g[1]]; w = [w[0] - v.lr * 0.3 * m[0], w[1] - v.lr * 0.3 * m[1]]; }
+          else if (id === 'rms') { s2 = s2.map((s, j) => 0.9 * s + 0.1 * g[j] ** 2); w = w.map((x, j) => x - v.lr * 0.4 * g[j] / (Math.sqrt(s2[j]) + 1e-8)); }
+          else { m = m.map((a, j) => 0.9 * a + 0.1 * g[j]); s2 = s2.map((s, j) => 0.999 * s + 0.001 * g[j] ** 2); const mh = m.map(a => a / (1 - 0.9 ** (i + 1))), sh = s2.map(s => s / (1 - 0.999 ** (i + 1))); w = w.map((x, j) => x - v.lr * 0.4 * mh[j] / (Math.sqrt(sh[j]) + 1e-8)); }
+          w = w.map(x => Math.max(-t.R * 3, Math.min(t.R * 3, x))); P.push(w.slice());
+        }
+        out[id] = P;
+      }
+      return out;
+    };
+    const draw = (v, upto = 150) => {
+      let g = bg;
+      for (const [id, , col] of O) { const P = paths[id].slice(0, upto + 1); g += `<path d="${path(P, X, Y)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-opacity=".95"/><circle cx="${X(P.at(-1)[0])}" cy="${Y(P.at(-1)[1])}" r="5.5" fill="${col}" stroke="#0b1f4b" stroke-width="1.5"/>`; }
+      g += `<circle cx="${X(T[tr].s[0])}" cy="${Y(T[tr].s[1])}" r="7" fill="none" stroke="#fff" stroke-width="2.5"/>`;
+      svg.innerHTML = g;
+      for (const [id] of O) { const w = paths[id][Math.min(upto, 150)]; q(id).textContent = fmt(T[tr].f(...w), 3); }
+      const L0 = id => T[tr].f(...paths[id][150]);
+      q('t').innerHTML = tr === 'v' ? L('Dar vadide düz SGD dik duvarlar arasında sekiyor ve vadi boyunca yavaş ilerliyor. Momentum hız biriktirip vadi boyunca kayıyor. RMSProp ve Adam her parametrenin adımını kendi gradient büyüklüğüne bölüyor; dik ve düz yön eşitleniyor.', 'In the narrow valley plain SGD bounces between the steep walls and creeps along the floor. Momentum builds up speed and slides down the valley. RMSProp and Adam divide each parameter\'s step by its own gradient size, which evens out the steep and flat directions.')
+        : L('Başlangıç bir eyer noktasının (0, 0) hemen yanında. Orada gradient neredeyse sıfır; düz SGD gürültü olmadan saatlerce takılabilir. Gürültüyü 0 yapıp dene. Momentum ve Adam küçük eğimi büyütüp eyerden kaçıyor. Deep learning\'de asıl engel çoğu zaman local minimum değil, bu tür eyerler ve düzlüklerdir.', 'The start is right next to a saddle point at (0, 0). The gradient is almost zero there; without noise plain SGD can sit there for ages. Try setting the noise to 0. Momentum and Adam amplify the tiny slope and escape the saddle. In deep learning the real obstacle is usually not local minima but saddles and plateaus like this.');
+    };
+    setT();
+    const W = wire(el, C, p, v => { paths = run(v); draw(v); });
+    q('tr').addEventListener('change', e => { tr = e.target.value; setT(); paths = run(W.read()); draw(W.read()); });
+    el.addEventListener('click', e => { if (!e.target.closest('[data-r]')) return; cancelAnimationFrame(anim); const v = W.read(), t0 = performance.now();
+      const step = now => { const f = Math.min(1, (now - t0) / 3500); draw(v, Math.round(150 * f)); if (f < 1 && el.isConnected) anim = requestAnimationFrame(step); }; anim = requestAnimationFrame(step); });
+    setT(); paths = run(W.read()); draw(W.read());
+  }
+};
+
+// Gerçek hayat: mini-batch = anket. Küçük örneklem gürültülü ama ucuz.
+FIGS.batch = el => {
+  const N = 2000, xs = Array.from({ length: N }, () => randn()), ys = xs.map(x => 2 * x + 1 + randn() * 1.5);
+  const trueG = (w, b) => { let g = 0; for (let i = 0; i < N; i++) g += 2 * (w * xs[i] + b - ys[i]) * xs[i]; return g / N; };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Mini-batch: çorbayı kaşıkla tatmak', 'Mini-batch: tasting the soup with a spoon')}</h3>
+  <p class="lead">${L('Gerçek gradient için 2.000 satırın hepsine bakmak gerekiyor. Mini-batch yalnızca rastgele birkaç satıra bakıp tahmin ediyor. Batch size\'ı değiştir: her nokta bir mini-batch\'in gradient tahmini, kesikli çizgi gerçek değer.', 'The true gradient needs all 2,000 rows. A mini-batch looks at a few random rows and estimates it. Change the batch size: each dot is one mini-batch\'s gradient estimate; the dashed line is the true value.')}</p>
+  <div class="sg"><div class="ctl"><label><span>batch size</span><output data-k="bo"></output><input type="range" min="0" max="7" step="1" value="2" data-k="b"></label>
+  <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="sd"></b><span>${L('tahminin std. sapması', 'std. dev. of the estimate')}</span></div><div><b data-k="ep"></b><span>${L('1 epoch\'taki adım sayısı', 'steps per epoch')}</span></div></div>
+  <p class="note" data-k="t"></p></div><svg class="ch" role="img" aria-label="gradient estimates"></svg></div></div>`;
+  const B = [1, 4, 16, 32, 64, 256, 1024, 2000], q = k => el.querySelector(`[data-k=${k}]`), svg = el.querySelector('svg');
+  const draw = () => {
+    const bs = B[+q('b').value], w = 0, b = 0, tg = trueG(w, b), est = [];
+    for (let r = 0; r < 40; r++) { let g = 0; for (let i = 0; i < bs; i++) { const j = bs === N ? i : Math.floor(Math.random() * N); g += 2 * (w * xs[j] + b - ys[j]) * xs[j]; } est.push(g / bs); }
+    const mu = est.reduce((a, v) => a + v, 0) / est.length, sd = Math.sqrt(est.reduce((a, v) => a + (v - mu) ** 2, 0) / est.length);
+    const F = frame(svg, { x0: 0, x1: 41, y0: tg - 12, y1: tg + 12, h: 210, l: 40, xl: L('tekrar', 'draw'), yl: L('gradient tahmini', 'gradient estimate'), tf: v => fmt(v, 0) });
+    svg.innerHTML = F.ax + `<line x1="${F.X(0)}" x2="${F.X(41)}" y1="${F.Y(tg)}" y2="${F.Y(tg)}" stroke="var(--ink)" stroke-dasharray="6 4" stroke-width="2"/>` + est.map((v, i) => `<circle cx="${F.X(i + 1)}" cy="${F.Y(Math.max(tg - 12, Math.min(tg + 12, v)))}" r="4.5" fill="var(--h0)"/>`).join('');
+    q('bo').textContent = bs; q('sd').textContent = fmt(sd, 2); q('ep').textContent = fmt(Math.ceil(N / bs), 0);
+    q('t').innerHTML = bs === 1 ? L('Tek satır: tahmin çok gürültülü ama her adım çok ucuz. Bu saf SGD.', 'A single row: the estimate is very noisy, but each step is very cheap. This is pure SGD.')
+      : bs === N ? L('Bütün data: gürültü yok ama her adım pahalı (full-batch gradient descent).', 'All the data: no noise, but each step is expensive (full-batch gradient descent).')
+      : L(`Batch size 4 katına çıkınca gürültü sadece yarıya iner (√n kuralı). Bu yüzden pratikte 32 ile 512 arası batch\'ler en iyi dengeyi verir.`, `Quadrupling the batch size only halves the noise (the √n rule). That is why batches of 32 to 512 give the best balance in practice.`);
+  };
+  el.addEventListener('input', draw); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
