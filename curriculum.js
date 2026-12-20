@@ -5,8 +5,8 @@
    Rule: technical terms stay in English in both languages. */
 window.CURRICULUM = [
  { p: ['Başlarken', 'Getting started'], d: ['Data science ne işe yarar, bir proje nasıl ilerler, data hangi biçimlerde gelir.', 'What data science is for, how a project runs, what shapes data comes in.'], topics: [
-  { id: 'veri-bilimi', t: ['Data science nedir, project lifecycle', 'What is data science, project lifecycle'], n: ['1.1', '1.2'], k: ['CRISP-DM', 'Framing a business problem as an ML problem'] },
-  { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], k: ['Nominal, ordinal, interval, ratio', 'Structured vs unstructured data'] },
+  { id: 'veri-bilimi', t: ['Data science nedir, project lifecycle', 'What is data science, project lifecycle'], n: ['1.1', '1.2'], c: true, sim: 'lifecycle', k: [] },
+  { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], c: true, sim: 'scales', k: [] },
  ]},
  { p: ['Matematik temelleri', 'Math foundations'], d: ['ML formüllerini okuyabilmek için gereken linear algebra, calculus ve optimization.', 'The linear algebra, calculus and optimization needed to read ML formulas.'], topics: [
   { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], k: ['Dot product and norms', 'Matrix multiplication geometrically', 'Rank, inverse, linear independence'] },

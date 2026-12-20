@@ -251,6 +251,131 @@ FIGS['mult-alpha'] = el => multiples(el, [0.10, 0.05, 0.01].map(a => ({ a, n: 10
 FIGS['mult-n'] = el => multiples(el, [25, 100, 400].map(n => ({ a: 0.05, n, s: 300, m0: 1200, ma: 1265, label: `n = ${n}` })),
   L('α sabit (%5), sadece sample size değişiyor. n büyüdükçe iki eğri daralıp birbirinden ayrılıyor; β küçülüyor, power artıyor.', 'α fixed at 5%, only the sample size changes. As n grows both curves narrow and pull apart; β shrinks and power rises.'));
 
+// ================= 1. Başlarken =================
+FIGS.venn = el => {
+  const c = (x, y, col) => `<circle cx="${x}" cy="${y}" r="92" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="2"/>`;
+  const t = (x, y, txt, w = 700, sz = 14) => `<text x="${x}" y="${y}" text-anchor="middle" style="font:${w} ${sz}px 'Red Hat Text',sans-serif;fill:var(--ink)">${txt}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 420 380" style="width:100%;max-width:460px;display:block;margin:auto" role="img" aria-label="Data science Venn">
+   ${c(150, 140, '#2457c5')}${c(270, 140, '#e0115f')}${c(210, 245, '#f2a900')}
+   ${t(118, 112, 'Math &amp;')}${t(118, 129, 'statistics')}${t(300, 108, 'Programming')}
+   ${t(210, 296, L('Alan bilgisi', 'Domain'))}${t(210, 312, L('(domain knowledge)', 'knowledge'), 400, 12.5)}
+   ${t(210, 118, 'Machine', 400, 12.5)}${t(210, 133, 'learning', 400, 12.5)}
+   ${t(146, 232, L('Klasik', 'Traditional'), 400, 12.5)}${t(146, 247, L('araştırma', 'research'), 400, 12.5)}
+   ${t(274, 232, L('Tehlikeli', 'Danger'), 400, 12.5)}${t(274, 247, L('bölge', 'zone'), 400, 12.5)}
+   <rect x="160" y="164" width="100" height="34" rx="8" fill="var(--band)"/>${`<text x="210" y="186" text-anchor="middle" style="font:800 14px 'Red Hat Display',sans-serif;fill:#fff">Data science</text>`}
+  </svg>`;
+};
+FIGS.infer = el => {
+  let pop = '', smp = '';
+  const r = (i => () => (i = (i * 9301 + 49297) % 233280) / 233280)(7);
+  for (let i = 0; i < 140; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 78; pop += `<circle cx="${100 + d * Math.cos(a)}" cy="${120 + d * Math.sin(a)}" r="3.4" fill="${r() < .3 ? 'var(--ha)' : 'var(--h0)'}"/>`; }
+  for (let i = 0; i < 14; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 26; smp += `<circle cx="${430 + d * Math.cos(a)}" cy="${120 + d * Math.sin(a)}" r="3.4" fill="${i % 3 === 0 ? 'var(--ha)' : 'var(--h0)'}"/>`; }
+  const t = (x, y, s, w = 700) => `<text x="${x}" y="${y}" text-anchor="middle" style="font:${w} 13.5px 'Red Hat Text',sans-serif;fill:var(--ink)">${s}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 530 250" style="width:100%;max-width:600px;display:block;margin:auto" role="img" aria-label="Population and sample">
+   <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10Z" fill="var(--ink)"/></marker></defs>
+   <circle cx="100" cy="120" r="88" fill="var(--soft)" stroke="var(--line)"/>${pop}<circle cx="430" cy="120" r="36" fill="var(--soft)" stroke="var(--line)"/>${smp}
+   ${t(100, 228, 'Population')}${t(100, 244, L('(herkes)', '(everyone)'), 400)}${t(430, 180, 'Sample')}${t(430, 196, L('(gözlediğimiz kısım)', '(what we observe)'), 400)}
+   <path d="M200,80 C260,46 330,46 386,86" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah)"/>${t(293, 40, 'Probability')}
+   <path d="M386,154 C330,196 260,196 200,160" fill="none" stroke="var(--acc)" stroke-width="2.5" marker-end="url(#ah)"/><text x="290" y="216" text-anchor="middle" style="font:700 13.5px 'Red Hat Text',sans-serif;fill:var(--acc)">Statistics (inference)</text>
+  </svg>`;
+};
+SIMS.lifecycle = {
+  get title() { return L('Bir projenin yaşam döngüsü: adımlara tıkla', 'The life of a project: click the steps'); },
+  mount(el) {
+    const S = [
+      { s: 'Business', n: 'Business understanding', q: L('Hangi problemi çözüyoruz? Başarıyı nasıl ölçeceğiz?', 'What problem are we solving? How will we measure success?'),
+        ex: L('Kahve zinciri: "Gelecek ay hangi müşteriler gelmeyi bırakacak (churn)?" Başarı metriği: churn edecek müşterilerin en az %60\'ını yakalamak, kampanya maliyeti bütçeyi aşmadan.', 'Coffee chain: "Which customers will stop coming next month (churn)?" Success metric: catch at least 60% of churners without the campaign going over budget.'), p: 10 },
+      { s: 'Data', n: 'Data understanding', q: L('Elimizde hangi data var, nereden geliyor, güvenilir mi?', 'What data do we have, where does it come from, can we trust it?'),
+        ex: L('Sadakat kartı işlemleri, uygulama girişleri, şikâyet kayıtları. İlk EDA: müşterilerin %30\'unun doğum tarihi boş, bazı şubelerin verisi iki ay eksik.', 'Loyalty card transactions, app logins, complaint records. First EDA: 30% of customers have no birth date, some branches are missing two months.'), p: 15 },
+      { s: 'Preparation', n: 'Data preparation', q: L('Data\'yı modelin anlayacağı tabloya nasıl çevireceğiz?', 'How do we turn the data into a table a model can use?'),
+        ex: L('Her müşteri için bir satır: son ziyaretten beri geçen gün, aylık harcama, favori şube... Missing value\'lar doldurulur, outlier\'lar incelenir. Projenin en uzun adımı.', 'One row per customer: days since last visit, monthly spend, favourite branch... Missing values are filled, outliers checked. The longest step of the project.'), p: 45 },
+      { s: 'Model', n: 'Modeling', q: L('Hangi model? Önce basit bir baseline.', 'Which model? Start with a simple baseline.'),
+        ex: L('Baseline: "30 gündür gelmeyen churn eder" kuralı. Sonra logistic regression, sonra gradient boosting. Her biri baseline\'ı geçmek zorunda.', 'Baseline: the rule "no visit in 30 days means churn". Then logistic regression, then gradient boosting. Each must beat the baseline.'), p: 10 },
+      { s: 'Eval', n: 'Evaluation', q: L('Model gerçekten iş hedefini karşılıyor mu?', 'Does the model really meet the business goal?'),
+        ex: L('Görmediği bir ayın data\'sında test edilir. Recall %64, kampanya maliyeti bütçe içinde: hedef tuttu. Tutmasaydı başa, data\'ya dönülürdü.', 'Tested on a month it never saw. Recall 64%, campaign cost within budget: goal met. If not, back to the data.'), p: 10 },
+      { s: 'Deploy', n: 'Deployment & monitoring', q: L('Model nasıl kullanılacak ve bozulduğunu nasıl anlayacağız?', 'How will the model be used, and how will we know when it breaks?'),
+        ex: L('Her pazartesi riskli müşteri listesi pazarlama ekibine gider. Müşteri davranışı değiştikçe (yeni rakip, zam) performans düşer; izlenir ve model yeniden eğitilir.', 'Every Monday a list of at-risk customers goes to marketing. As behaviour changes (a new competitor, a price rise) performance drops; it is monitored and the model is retrained.'), p: 10 },
+    ];
+    let cur = 0;
+    el.innerHTML = `<span class="tag">${L('İnteraktif', 'Interactive')}</span><h3>${this.title}</h3>
+<p class="lead">${L('Örnek proje: bir kahve zinciri, kaybetmek üzere olduğu müşterileri önceden bulmak istiyor. Halkadaki her adıma tıkla.', 'Example project: a coffee chain wants to find customers it is about to lose. Click each step on the ring.')}</p>
+<div class="sg lc"><svg viewBox="0 0 340 340" style="width:100%;max-width:340px" data-c="ring" role="group" aria-label="CRISP-DM"></svg><div data-k="info"></div></div>
+<p class="cap" style="margin-top:14px">${L('Gerçek projelerde zamanın kabaca nereye gittiği', 'Roughly where the time goes in real projects')}</p><div class="bar" data-k="time"></div>`;
+    const ring = el.querySelector('[data-c=ring]'), info = el.querySelector('[data-k=info]');
+    const pos = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / S.length; return [170 + 122 * Math.cos(a), 170 + 122 * Math.sin(a)]; };
+    const draw = () => {
+      let g = `<defs><marker id="lc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10Z" fill="var(--mute)"/></marker></defs><circle cx="170" cy="170" r="122" fill="none" stroke="var(--line)" stroke-width="10"/>`;
+      g += `<text x="170" y="164" text-anchor="middle" style="font:800 17px 'Red Hat Display',sans-serif;fill:var(--ink)">CRISP-DM</text><text x="170" y="184" text-anchor="middle" style="font:13px 'Red Hat Text',sans-serif;fill:var(--mute)">${L('döngü, düz çizgi değil', 'a loop, not a line')}</text>`;
+      S.forEach((s, i) => {
+        const [x, y] = pos(i), on = i === cur;
+        g += `<g data-i="${i}" tabindex="0" role="button" aria-label="${s.n}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="34" fill="${on ? 'var(--acc)' : 'var(--panel)'}" stroke="${on ? 'var(--acc)' : 'var(--band)'}" stroke-width="2.5"/><text x="${x}" y="${y + 6}" text-anchor="middle" style="font:800 18px 'Red Hat Display',sans-serif;fill:${on ? '#fff' : 'var(--band)'}">${i + 1}</text></g>`;
+      });
+      ring.innerHTML = g;
+      const s = S[cur];
+      info.innerHTML = `<p class="cap" style="margin:0">${L('Adım', 'Step')} ${cur + 1} / ${S.length}</p><h3 style="font-size:20px;margin:2px 0 6px">${s.n}</h3><p style="margin:0 0 8px"><b>${s.q}</b></p><p class="note" style="margin:0">${s.ex}</p>
+       <div class="btns"><button data-x="-1">${L('← Önceki adım', '← Previous step')}</button><button class="p" data-x="1">${L('Sonraki adım →', 'Next step →')}</button></div>`;
+    };
+    const cols = ['#2457c5', '#5b7fd6', '#e0115f', '#0b1f4b', '#8ea2d6', '#b9c1d3'];
+    el.querySelector('[data-k=time]').innerHTML = S.map((s, i) => `<i style="width:${s.p}%;background:${cols[i]}" title="${s.n}">${s.s} ${s.p}%</i>`).join('');
+    el.addEventListener('click', e => {
+      const g = e.target.closest('[data-i]'); if (g) { cur = +g.dataset.i; draw(); return; }
+      const b = e.target.closest('[data-x]'); if (b) { cur = (cur + +b.dataset.x + S.length) % S.length; draw(); }
+    });
+    el.addEventListener('keydown', e => { const g = e.target.closest('[data-i]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); cur = +g.dataset.i; draw(); } });
+    draw();
+  }
+};
+
+FIGS.ladder = el => {
+  const R = [
+    ['Nominal', '= ≠', L('Sadece isim/etiket', 'Just names or labels'), L('şehir, kan grubu', 'city, blood type')],
+    ['Ordinal', '+ < >', L('Sıralanabilir, aralıklar belirsiz', 'Can be ordered, gaps unknown'), L('S/M/L, 1-5 yıldız', 'S/M/L, 1-5 stars')],
+    ['Interval', '+ + −', L('Aralıklar eşit, sıfır keyfi', 'Equal gaps, arbitrary zero'), L('°C, takvim yılı', '°C, calendar year')],
+    ['Ratio', '+ × ÷', L('Gerçek sıfır var, "iki katı" anlamlı', 'True zero, "twice as much" makes sense'), L('maaş, boy, yaş', 'salary, height, age')],
+  ];
+  el.innerHTML = `<div class="ladder">${R.map((r, i) => `<div style="--h:${40 + i * 30}%"><div class="st"><b>${r[0]}</b><code>${r[1]}</code></div><p>${r[2]}</p><small>${r[3]}</small></div>`).join('')}</div>
+  <p class="cap">${L('Her basamak bir öncekinin yapabildiği her şeyi yapar, üstüne bir işlem ekler.', 'Each step can do everything the one before it can, plus one more operation.')}</p>`;
+};
+SIMS.scales = {
+  get title() { return L('Mini quiz: bu değişken hangi scale?', 'Mini quiz: which scale is this variable?'); },
+  mount(el) {
+    const K = ['Nominal', 'Ordinal', 'Interval', 'Ratio'];
+    const Q = [
+      [L('Müşterinin yaşadığı şehir', 'The city a customer lives in'), 0, L('Şehirleri sıralayamazsın; sadece aynı mı farklı mı diye bakılır.', 'Cities cannot be ordered; you can only check same or different.')],
+      [L('T-shirt bedeni: S, M, L, XL', 'T-shirt size: S, M, L, XL'), 1, L('Sıra var (S < M < L) ama S ile M arasındaki fark M ile L arasındakiyle aynı değil.', 'There is an order (S < M < L) but the gap from S to M is not the same as from M to L.')],
+      [L('Hava sıcaklığı (°C)', 'Air temperature (°C)'), 2, L('20°C ile 30°C arası fark, 10°C ile 20°C arasıyla aynı. Ama 0°C "sıcaklık yok" demek değil, o yüzden 20°C, 10°C\'nin iki katı sıcak değildir.', 'The gap from 20°C to 30°C equals that from 10°C to 20°C. But 0°C does not mean "no temperature", so 20°C is not twice as hot as 10°C.')],
+      [L('Aylık maaş', 'Monthly salary'), 3, L('0 TL gerçekten "hiç maaş yok" demek; 20.000 TL, 10.000 TL\'nin iki katı.', 'Zero really means "no salary"; 20,000 is twice 10,000.')],
+      [L('Uygulama puanı: 1-5 yıldız', 'App rating: 1-5 stars'), 1, L('Sıralı ama 4 yıldızın 2 yıldızdan "iki kat iyi" olduğu söylenemez. Pratikte ortalaması alınsa da teknik olarak ordinal.', 'Ordered, but 4 stars is not "twice as good" as 2. People often average it, but technically it is ordinal.')],
+      [L('Kan grubu (A, B, AB, 0)', 'Blood type (A, B, AB, O)'), 0, L('Kategoriler arasında sıra yok.', 'No order between the categories.')],
+      [L('Doğum yılı', 'Year of birth'), 2, L('Yıllar arası farklar anlamlı ama "0 yılı" zamanın başlangıcı değil, keyfi bir başlangıç.', 'Differences between years are meaningful, but year 0 is not the start of time, just a chosen origin.')],
+      [L('Bir sitede geçirilen süre (saniye)', 'Time spent on a website (seconds)'), 3, L('0 saniye gerçekten hiç süre yok; 60 sn, 30 sn\'nin iki katı.', 'Zero seconds really means none; 60 s is twice 30 s.')],
+      [L('Eğitim düzeyi: ilkokul, lise, lisans, yüksek lisans', 'Education level: primary, high school, bachelor, master'), 1, L('Sıralı kategoriler; basamaklar arası "mesafe" tanımlı değil.', 'Ordered categories; the "distance" between levels is not defined.')],
+      [L('Posta kodu', 'Postal code'), 0, L('Sayı gibi görünür ama sadece bir etikettir. Toplayıp ortalamasını almak anlamsız.', 'It looks like a number but is only a label. Adding or averaging them is meaningless.')],
+    ];
+    let i = 0, score = 0, answered = false;
+    el.innerHTML = `<span class="tag">Quiz</span><h3>${this.title}</h3><p class="lead">${L('Her değişken için doğru measurement scale\'ı seç. Açıklamayı okuyup sonrakine geç.', 'Pick the right measurement scale for each variable. Read the explanation, then move on.')}</p><div data-k="q"></div>`;
+    const box = el.querySelector('[data-k=q]');
+    const draw = () => {
+      if (i >= Q.length) { box.innerHTML = `<div class="kp"><div><b>${score} / ${Q.length}</b><span>${L('doğru', 'correct')}</span></div></div><div class="btns"><button class="p" data-r="1">${L('Tekrar başla', 'Start again')}</button></div>`; return; }
+      const [txt] = Q[i];
+      box.innerHTML = `<p class="cap">${L('Soru', 'Question')} ${i + 1} / ${Q.length} · ${L('Puan', 'Score')} ${score}</p><p style="font:700 20px/1.3 'Red Hat Display',sans-serif;margin:4px 0 12px">${txt}</p>
+       <div class="btns">${K.map((k, j) => `<button data-a="${j}">${k}</button>`).join('')}</div><p class="note" data-k="fb"></p>`;
+      answered = false;
+    };
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-r]')) { i = 0; score = 0; draw(); return; }
+      if (e.target.closest('[data-n]')) { i++; draw(); return; }
+      const b = e.target.closest('[data-a]'); if (!b || answered) return;
+      answered = true; const [, ok, why] = Q[i], a = +b.dataset.a;
+      if (a === ok) score++;
+      box.querySelectorAll('[data-a]').forEach(x => { const j = +x.dataset.a; if (j === ok) x.style.cssText = 'background:var(--band);color:#fff;border-color:var(--band)'; else if (j === a) x.style.cssText = 'background:#fdebf2;border-color:var(--acc);color:var(--acc)'; });
+      box.querySelector('[data-k=fb]').innerHTML = `<b>${a === ok ? L('Doğru.', 'Correct.') : L('Doğrusu: ', 'Answer: ') + K[ok] + '.'}</b> ${why}`;
+      box.insertAdjacentHTML('beforeend', `<div class="btns"><button class="p" data-n="1">${i + 1 < Q.length ? L('Sonraki soru →', 'Next question →') : L('Sonucu gör', 'See result')}</button></div>`);
+    });
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
