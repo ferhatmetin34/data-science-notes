@@ -830,6 +830,111 @@ FIGS.chain = el => {
   draw(); txt();
 };
 
+// ---------- Gradient descent ----------
+SIMS.gd1 = {
+  get title() { return L('Learning rate: küçük adım, büyük adım, uçurum', 'Learning rate: small steps, big steps, falling off'); },
+  mount(el) {
+    const FN = { q: { f: w => (w - 3) ** 2 + 1, d: w => 2 * (w - 3), x0: -2, x1: 8, y1: 30 }, n: { f: w => 0.1 * w ** 4 - w * w + 0.5 * w + 4, d: w => 0.4 * w ** 3 - 2 * w + 0.5, x0: -3.6, x1: 3.6, y1: 12 } };
+    const p = 'd' + (uid++) + '_';
+    const C = [{ id: 'fn', label: 'Loss', opts: [['q', L('Kase (convex)', 'Bowl (convex)')], ['n', L('İki çukur (non-convex)', 'Two valleys (non-convex)')]], val: 'q' },
+      { id: 'lr', label: 'learning rate η', min: 0.01, max: 1.1, step: 0.01, val: 0.1, f: x => fmt(x, 2) },
+      { id: 'w0', label: L('başlangıç w₀', 'start w₀'), min: -2, max: 8, step: 0.1, val: -1, f: x => fmt(x, 1) },
+      { id: 'n', label: L('adım sayısı', 'steps'), min: 1, max: 40, step: 1, val: 12 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Sisli bir dağda sadece ayağının altındaki eğimi hissedebiliyorsun. Her adımda eğimin tersine, eğim × η kadar yürüyorsun. η\'yı değiştir ve izle: çok küçükse yavaş, iyi ayarlıysa hızlı, büyükse zikzak, çok büyükse uçuruma.', 'On a foggy mountain you can only feel the slope under your feet. Each step you walk against the slope, by slope × η. Change η and watch: too small is slow, well tuned is fast, large zigzags, too large falls off the cliff.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="w"></b><span>${L('son w', 'final w')}</span></div><div><b data-k="l"></b><span>${L('son loss', 'final loss')}</span></div></div>
+ <p class="note" data-k="t"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="loss curve with steps"></svg><svg class="ch" data-c="b" role="img" aria-label="loss by step"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), sb = el.querySelector('[data-c=b]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const F = FN[v.fn]; let w = Math.max(F.x0, Math.min(F.x1, v.w0)); const ws = [w];
+      for (let i = 0; i < v.n; i++) { w = w - v.lr * F.d(w); ws.push(w); if (!Number.isFinite(w) || Math.abs(w) > 1e6) break; }
+      const G = frame(sa, { x0: F.x0, x1: F.x1, y0: 0, y1: F.y1, h: 230, l: 36, xl: 'w', yl: 'loss' });
+      const inR = w => w >= F.x0 && w <= F.x1 && F.f(w) <= F.y1;
+      let g = G.ax + `<path d="${path(curve(F.f, F.x0, F.x1, 200).filter(p => p[1] <= F.y1 * 1.02), G.X, G.Y)}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+      for (let i = 0; i < ws.length - 1; i++) { const a = ws[i], b = ws[i + 1]; if (!inR(a) || !inR(b)) break; g += `<line x1="${G.X(a)}" y1="${G.Y(F.f(a))}" x2="${G.X(b)}" y2="${G.Y(F.f(b))}" stroke="var(--ha)" stroke-width="2" opacity=".8"/>`; }
+      ws.forEach((a, i) => { if (inR(a)) g += `<circle cx="${G.X(a)}" cy="${G.Y(F.f(a))}" r="${i ? 4.5 : 7}" fill="${i ? 'var(--ha)' : 'var(--h0)'}"/>`; });
+      sa.innerHTML = g;
+      const ls = ws.map(F.f).filter(Number.isFinite), lmax = Math.min(Math.max(...ls), F.y1 * 3);
+      const H = frame(sb, { x0: 0, x1: v.n, y0: 0, y1: lmax * 1.05 || 1, h: 150, l: 36, xl: L('adım', 'step'), yl: 'loss' });
+      sb.innerHTML = H.ax + `<path d="${path(ls.map((l, i) => [i, Math.min(l, lmax * 1.05)]), H.X, H.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/>`;
+      const wl = ws.at(-1), ll = F.f(wl), dl = Math.abs(F.d(wl));
+      q('w').textContent = Number.isFinite(wl) && Math.abs(wl) < 1e5 ? fmt(wl, 2) : '∞'; q('l').textContent = Number.isFinite(ll) && ll < 1e9 ? fmt(ll, 2) : '∞';
+      const div = !Number.isFinite(ll) || Math.abs(wl) > 50 || ll > F.f(ws[0]) * 1.5 + 1;
+      const osc = ws.length > 3 && ws.slice(1).some((a, i) => Math.sign(F.d(a)) !== Math.sign(F.d(ws[i])) && Math.abs(F.d(a)) > 1e-3);
+      q('t').innerHTML = div ? L('<b>Diverge etti:</b> adım o kadar büyük ki her seferinde çukurun öbür tarafına, daha yükseğe fırlıyor. Loss patlıyor.', '<b>It diverged:</b> each step is so big it jumps to the other side of the valley, higher up. The loss explodes.')
+        : dl < 0.01 ? (osc ? L('Dibe ulaştı ama yol boyunca <b>zikzak</b> çizdi: η biraz büyük.', 'It reached the bottom, but <b>zigzagged</b> on the way: η is a little large.') : L('Dibe ulaştı. ', 'It reached the bottom. ') + (v.fn === 'n' ? L('Ama hangi çukura? Başlangıcı değiştir: non-convex loss\'ta sonuç nereden başladığına bağlı (<b>local minimum</b>).', 'But which valley? Change the start: with a non-convex loss, the result depends on where you begin (<b>local minimum</b>).') : ''))
+        : osc ? L('Çukurun iki yanı arasında <b>zikzak</b> çiziyor. η\'yı biraz küçült.', 'It is <b>zigzagging</b> between the two sides of the valley. Lower η a little.')
+        : L('Hâlâ iniyor ama yavaş: η küçük ya da adım sayısı az.', 'Still descending, but slowly: η is small or there are too few steps.');
+    };
+    wire(el, C, p, draw);
+  }
+};
+
+// 2D: kötü ölçeklenmiş feature'lar → zikzak
+SIMS.gd2 = {
+  get title() { return L('Feature scaling neden önemli?', 'Why feature scaling matters'); },
+  mount(el) {
+    const p = 'z' + (uid++) + '_';
+    const C = [{ id: 'k', label: L('ölçek farkı (condition number)', 'scale gap (condition number)'), min: 1, max: 25, step: 1, val: 12 },
+      { id: 'lr', label: L('learning rate (en iyi değere oranı)', 'learning rate (share of the best value)'), min: 0.1, max: 1.05, step: 0.01, val: 0.95, f: x => pct(x, 0) },
+      { id: 'n', label: L('adım sayısı', 'steps'), min: 1, max: 60, step: 1, val: 25 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Loss = ½(a·w₁² + w₂²). Bir feature çok büyük birimlerle ölçülürse (m² ile oda sayısı gibi) kase basık bir ellipse olur. Güvenli learning rate dik yöne göre seçilmek zorunda, bu yüzden düz yönde adımlar minicik kalır ve yol zikzak çizer. Ölçek farkını 1\'e indir: feature scaling budur.', 'Loss = ½(a·w₁² + w₂²). When one feature is measured in big units (m² versus number of rooms, say) the bowl becomes a squashed ellipse. A safe learning rate has to be chosen for the steep direction, so steps along the flat direction stay tiny and the path zigzags. Bring the scale gap down to 1: that is feature scaling.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}<div class="btns"><button data-s="1">${L('Feature\'ları ölçekle (a = 1)', 'Scale the features (a = 1)')}</button></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="it"></b><span>${L('loss < 0,01 için adım', 'steps to loss < 0.01')}</span></div><div><b data-k="l"></b><span>${L('son loss', 'final loss')}</span></div></div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="zigzag path"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), S = 400, R = 5.5, k = S / (2 * R), X = x => S / 2 + x * k, Y = y => S / 2 - y * k;
+    svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    const draw = v => {
+      const a = v.k, lr = v.lr * 2 / (a + 1), f = (x, y) => 0.5 * (a * x * x + y * y); // 2/(a+1): optimal fixed step
+      let w = [4.5 / Math.sqrt(a) + 0.6, 4.5], P = [w], hit = '–';
+      for (let i = 0; i < 400; i++) { w = [w[0] - lr * a * w[0], w[1] - lr * w[1]]; if (i < v.n) P.push(w); if (hit === '–' && f(...w) < 0.01) hit = i + 1; if (Math.abs(w[0]) > 1e6) break; }
+      let g = `<rect width="${S}" height="${S}" fill="var(--soft)"/>`;
+      for (const c of [0.05, 0.3, 1, 2.5, 5, 9, 14]) { const rx = Math.sqrt(2 * c / a) * k, ry = Math.sqrt(2 * c) * k; g += `<ellipse cx="${S / 2}" cy="${S / 2}" rx="${rx}" ry="${ry}" fill="none" stroke="var(--h0)" stroke-opacity=".35"/>`; }
+      g += `<line x1="0" x2="${S}" y1="${S / 2}" y2="${S / 2}" stroke="var(--line)"/><line y1="0" y2="${S}" x1="${S / 2}" x2="${S / 2}" stroke="var(--line)"/>`;
+      const Pc = P.filter(p => Math.abs(p[0]) < R * 1.5 && Math.abs(p[1]) < R * 1.5);
+      g += `<path d="${path(Pc, X, Y)}" fill="none" stroke="var(--ha)" stroke-width="2"/>` + Pc.map((p, i) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${i ? 3 : 6}" fill="${i ? 'var(--ha)' : 'var(--ink)'}"/>`).join('');
+      g += `<text class="lb" x="${S - 6}" y="${S / 2 + 18}" text-anchor="end">w₁ (${L('büyük birimli feature', 'big-unit feature')})</text><text class="lb" x="${S / 2 + 6}" y="14">w₂</text>`;
+      svg.innerHTML = g;
+      const fl = f(...P.at(-1));
+      q('it').textContent = hit; q('l').textContent = Number.isFinite(fl) && fl < 1e6 ? fmt(fl, 3) : '∞';
+      q('t').innerHTML = v.lr > 1 ? L('Learning rate güvenli sınırı aştı: dik yönde (w₁) her adım daha da uzağa fırlıyor.', 'The learning rate is past the safe limit: in the steep direction (w₁) each step overshoots further.')
+        : a === 1 ? L('Kase artık yuvarlak: gradient doğrudan merkezi gösteriyor ve iniş dümdüz. Feature scaling\'in bütün sırrı bu.', 'The bowl is round now: the gradient points straight at the centre and the descent is a straight line. That is the whole secret of feature scaling.')
+        : L(`Ölçek farkı ${a}: dik yönde zikzak, düz yönde sürünme. Hedefe ${hit} adımda ulaşıyor; a = 1 iken bu sayı çok daha az.`, `Scale gap ${a}: zigzag in the steep direction, crawling in the flat one. It reaches the target in ${hit} steps; with a = 1 that number is far smaller.`);
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { if (e.target.closest('[data-s]')) W.set('k', 1); });
+  }
+};
+
+// Gerçek hayat: gradient descent ile ev fiyatına doğru uydurmak
+FIGS.fitline = el => {
+  const D = [[60, 2.1], [75, 2.6], [90, 3.0], [110, 3.9], [130, 4.3], [150, 5.2], [85, 3.1], [120, 4.0]]; // m², milyon TL
+  const xs = D.map(d => (d[0] - 100) / 30); // standardize
+  let b0 = 0, b1 = 0, it = 0, hist = [];
+  const loss = () => D.reduce((s, d, i) => s + (b0 + b1 * xs[i] - d[1]) ** 2, 0) / D.length;
+  hist.push(loss());
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Gradient descent bir doğruyu nasıl "öğrenir"?', 'How gradient descent "learns" a line')}</h3>
+  <p class="lead">${L('Noktalar evler: m² ve milyon TL fiyat. Model fiyat = b₀ + b₁·m². Başta ikisi de 0, yani doğru yerde yatıyor. Her adımda iki parametre loss\'un (MSE) gradient\'ine göre biraz düzeltiliyor.', 'The points are homes: m² and price in millions of TL. The model is price = b₀ + b₁·m². Both start at 0, so the line lies flat on the floor. Each step nudges the two parameters along the gradient of the loss (MSE).')}</p>
+  <div class="btns"><button data-a="1">+1 ${L('adım', 'step')}</button><button data-a="10">+10 ${L('adım', 'steps')}</button><button data-a="0">${L('Baştan', 'Reset')}</button></div>
+  <div class="two"><svg class="ch" data-c="a" role="img" aria-label="fitted line"></svg><svg class="ch" data-c="b" role="img" aria-label="loss curve"></svg></div><p class="note" data-k="t"></p></div>`;
+  const sa = el.querySelector('[data-c=a]'), sb = el.querySelector('[data-c=b]');
+  const draw = () => {
+    const G = frame(sa, { x0: 50, x1: 160, y0: 0, y1: 6, h: 230, l: 34, xl: 'm²', yl: L('fiyat (M TL)', 'price (M TL)') });
+    const yhat = m => b0 + b1 * (m - 100) / 30;
+    sa.innerHTML = G.ax + D.map(d => `<line x1="${G.X(d[0])}" x2="${G.X(d[0])}" y1="${G.Y(d[1])}" y2="${G.Y(Math.max(0, Math.min(6, yhat(d[0]))))}" stroke="var(--ha)" stroke-opacity=".5" stroke-dasharray="3 3"/><circle cx="${G.X(d[0])}" cy="${G.Y(d[1])}" r="5" fill="var(--ink)"/>`).join('') + `<line x1="${G.X(50)}" y1="${G.Y(Math.max(-1, yhat(50)))}" x2="${G.X(160)}" y2="${G.Y(Math.min(7, yhat(160)))}" stroke="var(--h0)" stroke-width="3"/>`;
+    const H = frame(sb, { x0: 0, x1: Math.max(20, hist.length - 1), y0: 0, y1: Math.ceil(hist[0]), h: 230, l: 34, xl: L('adım', 'step'), yl: 'MSE' });
+    sb.innerHTML = H.ax + `<path d="${path(hist.map((l, i) => [i, l]), H.X, H.Y)}" fill="none" stroke="var(--ha)" stroke-width="2.5"/>`;
+    el.querySelector('[data-k=t]').innerHTML = L(`Adım ${it}: b₀ = ${fmt(b0, 2)}, b₁ = ${fmt(b1, 2)}, MSE = <b>${fmt(hist.at(-1), 3)}</b>. `, `Step ${it}: b₀ = ${fmt(b0, 2)}, b₁ = ${fmt(b1, 2)}, MSE = <b>${fmt(hist.at(-1), 3)}</b>. `) + (it === 0 ? L('Pembe kesikli çizgiler hatalar (residual). Loss, bunların karelerinin ortalaması.', 'The dashed pink lines are the errors (residuals). The loss is the mean of their squares.') : hist.at(-1) < 0.03 ? L('Doğru oturdu. Model, 30 m² daha büyük bir evin yaklaşık ' + fmt(b1, 2) + ' milyon TL daha pahalı olduğunu öğrendi.', 'The line has settled. The model has learned that a home 30 m² bigger costs about ' + fmt(b1, 2) + ' million TL more.') : L('Her adımda doğru noktalara biraz daha yaklaşıyor; loss hızla, sonra yavaşça düşüyor.', 'Each step moves the line a little closer to the points; the loss drops fast, then slowly.'));
+  };
+  el.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a == null) return;
+    if (a === '0') { b0 = b1 = it = 0; hist = [loss()]; }
+    for (let s = 0; s < +a; s++) { let g0 = 0, g1 = 0; D.forEach((d, i) => { const r = b0 + b1 * xs[i] - d[1]; g0 += 2 * r / D.length; g1 += 2 * r * xs[i] / D.length; }); b0 -= 0.2 * g0; b1 -= 0.2 * g1; it++; hist.push(loss()); }
+    draw(); });
+  new ResizeObserver(draw).observe(el);
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
