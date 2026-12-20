@@ -1293,6 +1293,71 @@ FIGS.elim = el => {
   draw();
 };
 
+// ---------- Vector spaces: span, basis, rank ----------
+SIMS.span = {
+  get title() { return L('Span: iki vector\'le nerelere ulaşabilirim?', 'Span: where can two vectors take me?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [['u1', 'u₁', 2], ['u2', 'u₂', 0.5], ['v1', 'v₁', 0.5], ['v2', 'v₂', 1.5]].map(([id, lb, val]) => ({ id, label: lb, min: -3, max: 3, step: 0.25, val, f: x => fmt(x, 2) }));
+    C.push({ id: 'al', label: 'α', min: -3, max: 3, step: 0.1, val: 1.2, f: x => fmt(x, 1) }, { id: 'be', label: 'β', min: -3, max: 3, step: 0.1, val: 0.8, f: x => fmt(x, 1) });
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Mavi u ve pembe v vector\'lerini ayarla, α ve β ile karıştır: siyah nokta α·u + β·v. Gri noktalar, α ve β\'nın bütün değerleriyle ulaşılabilen yerler: <b>span</b>. v\'yi u ile aynı doğruya getir ve ne kaybettiğine bak.', 'Set the blue u and pink v vectors and mix them with α and β: the black dot is α·u + β·v. The grey dots are the places reachable with all values of α and β: the <b>span</b>. Put v on the same line as u and see what you lose.')}</p>
+<div class="sg"><div class="ctl"><div class="btns" style="margin:0 0 6px"><button data-m="ind">${L('Bağımsız', 'Independent')}</button><button data-m="dep">${L('Aynı doğrultu', 'Same line')}</button><button data-m="std">${L('Standart basis', 'Standard basis')}</button></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">${controls(C, p)}</div>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="r"></b><span>rank</span></div><div><b data-k="sp"></b><span>span</span></div></div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="span"></svg></div>`;
+    const pre = { ind: [2, 0.5, 0.5, 1.5], dep: [2, 1, -1, -0.5], std: [1, 0, 0, 1] };
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), P = plane(svg, 6, 400);
+    const draw = v => {
+      const u = [v.u1, v.u2], w = [v.v1, v.v2], det = u[0] * w[1] - u[1] * w[0], nu = Math.hypot(...u), nw = Math.hypot(...w);
+      const rank = Math.abs(det) > 1e-9 ? 2 : nu > 1e-9 || nw > 1e-9 ? 1 : 0;
+      let g = P.grid;
+      if (rank === 2) g += `<rect width="400" height="400" fill="var(--h0)" fill-opacity=".07"/>`;
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const a = i / 2, b = j / 2, x = a * u[0] + b * w[0], y = a * u[1] + b * w[1]; if (Math.abs(x) < 6 && Math.abs(y) < 6) g += `<circle cx="${P.X(x).toFixed(1)}" cy="${P.Y(y).toFixed(1)}" r="2.2" fill="var(--mute)" fill-opacity=".55"/>`; }
+      if (rank === 1) { const d = nu > 1e-9 ? u : w, n = Math.hypot(...d); g += `<line x1="${P.X(-9 * d[0] / n)}" y1="${P.Y(-9 * d[1] / n)}" x2="${P.X(9 * d[0] / n)}" y2="${P.Y(9 * d[1] / n)}" stroke="var(--h0)" stroke-width="6" stroke-opacity=".18"/>`; }
+      const pt = [v.al * u[0] + v.be * w[0], v.al * u[1] + v.be * w[1]];
+      g += arrow(P, v.al * u[0], v.al * u[1], 'var(--h0)', 2, 0, 0) + arrow(P, pt[0], pt[1], 'var(--ha)', 2, v.al * u[0], v.al * u[1]);
+      g += arrow(P, u[0], u[1], 'var(--h0)', 4) + arrow(P, w[0], w[1], 'var(--ha)', 4) + lbl(P.X(u[0]) + 6, P.Y(u[1]) + 16, 'u', 'var(--h0)') + lbl(P.X(w[0]) + 6, P.Y(w[1]) - 6, 'v', 'var(--ha)');
+      g += `<circle cx="${P.X(pt[0])}" cy="${P.Y(pt[1])}" r="6" fill="var(--ink)"/>`;
+      svg.innerHTML = g;
+      q('r').textContent = rank; q('sp').textContent = rank === 2 ? L('düzlem', 'the plane') : rank === 1 ? L('doğru', 'a line') : L('nokta', 'a point');
+      let nul = '';
+      if (rank === 1 && nu > 1e-9 && nw > 1e-9) { const k = Math.abs(u[0]) > 1e-9 ? w[0] / u[0] : w[1] / u[1]; nul = L(` v = ${fmt(k, 2)} · u olduğu için ${fmt(k, 2)}·u − 1·v = 0: sıfırdan farklı bir karışım sıfıra gidiyor. Bu (${fmt(k, 2)}, −1) yönü <b>null space</b>. Aynı noktaya sonsuz farklı (α, β) ile ulaşılır.`, ` Since v = ${fmt(k, 2)} · u, ${fmt(k, 2)}·u − 1·v = 0: a non-zero mix lands on zero. That direction (${fmt(k, 2)}, −1) is the <b>null space</b>. The same point is reached with infinitely many (α, β).`); }
+      q('t').innerHTML = rank === 2 ? L('u ve v <b>linearly independent</b>: birlikte bütün düzlemi kaplıyorlar. Düzlemdeki her noktaya <b>tek bir</b> (α, β) çiftiyle ulaşılır; {u, v} bir <b>basis</b>, boyut 2.', 'u and v are <b>linearly independent</b>: together they cover the whole plane. Every point in the plane is reached by <b>exactly one</b> (α, β) pair; {u, v} is a <b>basis</b>, dimension 2.')
+        : L('u ve v <b>aynı doğrultuda</b> (linearly dependent): ikinci vector yeni bir yön getirmiyor. Span bir doğruya çöktü; doğrunun dışındaki noktalara hiçbir karışımla ulaşılamaz.', 'u and v point <b>along the same line</b> (linearly dependent): the second vector adds no new direction. The span has collapsed to a line; no mix reaches the points off it.') + nul;
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { const k = e.target.closest('[data-m]')?.dataset.m; if (!k) return; ['u1', 'u2', 'v1', 'v2'].forEach((id, i) => el.querySelector('#' + p + id).value = pre[k][i]); draw(W.read()); });
+  }
+};
+
+// Gerçek hayat: renk karıştırma = span
+FIGS.rgbspan = el => {
+  const SETS = {
+    full: { n: L('Kırmızı, yeşil, mavi', 'Red, green, blue'), v: [[255, 0, 0], [0, 255, 0], [0, 0, 255]], names: [L('Kırmızı', 'Red'), L('Yeşil', 'Green'), L('Mavi', 'Blue')] },
+    two: { n: L('Sadece kırmızı ve mavi', 'Only red and blue'), v: [[255, 0, 0], [0, 0, 255]], names: [L('Kırmızı', 'Red'), L('Mavi', 'Blue')] },
+    red: { n: L('Kırmızı, yeşil, sarı (= kırmızı + yeşil)', 'Red, green, yellow (= red + green)'), v: [[255, 0, 0], [0, 255, 0], [255, 255, 0]], names: [L('Kırmızı', 'Red'), L('Yeşil', 'Green'), L('Sarı', 'Yellow')] },
+  };
+  let set = 'full', amt = [0.4, 0.7, 0.3], target = [60, 180, 90];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Ekrandaki renkler: span, basis ve gereksiz vector', 'Colours on a screen: span, basis and a redundant vector')}</h3>
+  <p class="lead">${L('Ekranındaki her piksel kırmızı, yeşil ve mavi ışığın karışımı: her renk 3 boyutlu bir vector. Elindeki "ışık kaynaklarını" seç ve hedef rengi (yeşilimsi) yakalamaya çalış.', 'Every pixel on your screen is a mix of red, green and blue light: every colour is a 3-dimensional vector. Choose your "light sources" and try to match the target colour (a greenish one).')}</p>
+  <label class="ctl" style="max-width:360px"><span>${L('Işık kaynakları', 'Light sources')}</span><select data-k="set">${Object.entries(SETS).map(([k, s]) => `<option value="${k}">${s.n}</option>`).join('')}</select></label>
+  <div class="two" style="align-items:center"><div class="ctl" data-k="sl"></div><div style="display:flex;gap:14px;align-items:center;justify-content:center"><div style="text-align:center"><div data-k="mix" style="width:110px;height:110px;border-radius:14px;border:1px solid var(--line)"></div><span class="cap">${L('senin karışımın', 'your mix')}</span></div><div style="text-align:center"><div style="width:110px;height:110px;border-radius:14px;border:1px solid var(--line);background:rgb(${target})"></div><span class="cap">${L('hedef', 'target')}</span></div></div></div>
+  <p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const sliders = () => { const S = SETS[set]; amt = S.v.map((_, i) => amt[i] ?? 0.3); q('sl').innerHTML = S.names.map((n, i) => `<label><span>${n}</span><output>${fmt(amt[i], 2)}</output><input type="range" min="0" max="1" step="0.01" value="${amt[i]}" data-i="${i}"></label>`).join(''); };
+  const draw = () => {
+    const S = SETS[set], c = [0, 1, 2].map(j => Math.min(255, S.v.reduce((a, v, i) => a + amt[i] * v[j], 0)));
+    q('mix').style.background = `rgb(${c.map(Math.round)})`; el.querySelectorAll('[data-i]').forEach(r => r.previousElementSibling.textContent = fmt(amt[+r.dataset.i], 2));
+    q('t').innerHTML = set === 'full' ? L('Üç bağımsız vector, 3 boyutlu renk uzayının tamamını kaplar: rank 3. Her renk <b>tek bir</b> karışımla elde edilir. {R, G, B} bir basis.', 'Three independent vectors cover the whole 3-dimensional colour space: rank 3. Every colour comes from <b>exactly one</b> mix. {R, G, B} is a basis.')
+      : set === 'two' ? L('İki vector\'ün span\'ı 3 boyutlu uzayda bir <b>düzlem</b>: rank 2. Yeşil hiçbir karışımda yok, hedefe ulaşamazsın. Eksik bir feature\'la eğitilen model de bazı desenleri asla öğrenemez.', 'The span of two vectors is a <b>plane</b> in 3-dimensional space: rank 2. No mix contains green, so you cannot reach the target. A model trained without a needed feature likewise can never learn some patterns.')
+      : L('Üç vector var ama rank hâlâ 2: sarı = kırmızı + yeşil, yeni bir yön getirmiyor. Mavi hiç yok, bu yüzden span sadece kırmızı-yeşil düzlemi. Üstelik aynı renge sonsuz farklı karışımla ulaşılır (null space). Regression\'da bu, multicollinearity\'nin ta kendisi.', 'Three vectors, but the rank is still 2: yellow = red + green adds no new direction. There is no blue at all, so the span is just the red-green plane. On top of that, the same colour is reached by infinitely many mixes (the null space). In regression this is exactly multicollinearity.');
+  };
+  el.addEventListener('input', e => { const i = e.target.dataset.i; if (i == null) return; amt[+i] = +e.target.value; draw(); });
+  q('set').addEventListener('change', e => { set = e.target.value; amt = [0.4, 0.7, 0.3]; sliders(); draw(); });
+  sliders(); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
