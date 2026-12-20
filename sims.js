@@ -1041,7 +1041,7 @@ SIMS.newton1d = {
   get title() { return L('Newton: eğriliği de bilen adım', 'Newton: a step that also knows the curvature'); },
   mount(el) {
     const FN = {
-      a: { f: x => Math.exp(0.6 * x) - 1.5 * x, d: x => 0.6 * Math.exp(0.6 * x) - 1.5, dd: x => 0.36 * Math.exp(0.6 * x), x0: -3, x1: 4, s: -2.5, n: L('Asimetrik kase', 'Lopsided bowl') },
+      a: { f: x => Math.exp(0.6 * x) - 1.5 * x, d: x => 0.6 * Math.exp(0.6 * x) - 1.5, dd: x => 0.36 * Math.exp(0.6 * x), x0: -3, x1: 4, s: 0.3, n: L('Asimetrik kase', 'Lopsided bowl') },
       q: { f: x => 0.5 * (x - 1) ** 2 + 1, d: x => x - 1, dd: () => 1, x0: -3, x1: 4, s: -2.5, n: L('Tam parabol', 'A perfect parabola') },
       w: { f: x => 0.1 * x ** 4 - x * x + 0.5 * x + 4, d: x => 0.4 * x ** 3 - 2 * x + 0.5, dd: x => 1.2 * x * x - 2, x0: -3.6, x1: 3.6, s: 0.6, n: L('İki çukur (dikkat!)', 'Two valleys (careful!)') },
     };
