@@ -376,6 +376,128 @@ SIMS.scales = {
   }
 };
 
+// ================= 2. Math foundations: linear algebra =================
+// Kare bir koordinat düzlemi: world [-R, R]. Pointer'ı world koordinatına çevirir.
+function plane(svg, R = 5, size = 400) {
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  const k = size / (2 * R), X = x => size / 2 + x * k, Y = y => size / 2 - y * k;
+  const inv = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [(q.x - size / 2) / k, (size / 2 - q.y) / k]; };
+  let grid = '';
+  for (let i = -R; i <= R; i++) grid += `<line x1="${X(i)}" x2="${X(i)}" y1="0" y2="${size}" stroke="var(--line)" stroke-width="${i ? 1 : 2}"/><line y1="${Y(i)}" y2="${Y(i)}" x1="0" x2="${size}" stroke="var(--line)" stroke-width="${i ? 1 : 2}"/>`;
+  return { X, Y, inv, grid, k };
+}
+const arrow = (P, x, y, col, w = 3, x0 = 0, y0 = 0) => {
+  const X1 = P.X(x0), Y1 = P.Y(y0), X2 = P.X(x), Y2 = P.Y(y), a = Math.atan2(Y2 - Y1, X2 - X1), h = 11;
+  if (Math.hypot(X2 - X1, Y2 - Y1) < 2) return '';
+  return `<line x1="${X1}" y1="${Y1}" x2="${X2 - Math.cos(a) * h * .8}" y2="${Y2 - Math.sin(a) * h * .8}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/><path d="M${X2},${Y2}L${X2 - h * Math.cos(a - .4)},${Y2 - h * Math.sin(a - .4)}L${X2 - h * Math.cos(a + .4)},${Y2 - h * Math.sin(a + .4)}Z" fill="${col}"/>`;
+};
+const lbl = (x, y, t, col, anc = 'start') => `<text x="${x}" y="${y}" text-anchor="${anc}" style="font:700 15px 'Red Hat Text',sans-serif;fill:${col};paint-order:stroke;stroke:var(--panel);stroke-width:4px">${t}</text>`;
+
+FIGS.rowvec = el => {
+  const rows = [['Ayşe', 34, 820, '#2457c5'], ['Mert', 27, 150, '#e0115f'], ['Can', 45, 1240, '#f2a900']];
+  el.innerHTML = `<div class="two" style="align-items:center"><div class="tbl"><table><thead><tr><th>${L('müşteri', 'customer')}</th><th>${L('yaş', 'age')}</th><th>${L('aylık harcama', 'monthly spend')}</th><th>vector</th></tr></thead><tbody>${rows.map(r => `<tr><td style="color:${r[3]};font-weight:700">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><code>[${r[1]}, ${r[2]}]</code></td></tr>`).join('')}</tbody></table></div>
+  <svg class="ch" role="img" aria-label="customers as vectors"></svg></div><p class="cap">${L('Tablodaki her satır bir vector, yani feature space\'te bir nokta (ya da orijinden o noktaya bir ok).', 'Every row of the table is a vector: a point in feature space, or an arrow from the origin to that point.')}</p>`;
+  const svg = el.querySelector('svg');
+  const draw = () => {
+    const F = frame(svg, { x0: 0, x1: 50, y0: 0, y1: 1400, h: 230, l: 46, xl: L('yaş', 'age'), yl: L('harcama', 'spend') });
+    let g = F.ax;
+    for (const r of rows) g += `<line x1="${F.X(0)}" y1="${F.Y(0)}" x2="${F.X(r[1])}" y2="${F.Y(r[2])}" stroke="${r[3]}" stroke-width="2" opacity=".5"/><circle cx="${F.X(r[1])}" cy="${F.Y(r[2])}" r="6" fill="${r[3]}"/><text class="lb" x="${F.X(r[1]) + 9}" y="${F.Y(r[2]) + 4}">${r[0]}</text>`;
+    svg.innerHTML = g;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(el);
+};
+
+SIMS.vectors = {
+  get title() { return L('İki vector: sürükle, topla, benzerliğini ölç', 'Two vectors: drag them, add them, measure similarity'); },
+  mount(el) {
+    let a = [3, 1], b = [1, 2.5], drag = null, show = 'sum';
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Mavi (a) ve pembe (b) okların uçlarını sürükle. Sağdaki sayılar anında güncellenir.', 'Drag the tips of the blue (a) and pink (b) arrows. The numbers update instantly.')}</p>
+<div class="sg" style="align-items:start"><div class="ctl">
+ <label for="vshow"><span>${L('Göster', 'Show')}</span><select id="vshow"><option value="sum">a + b ${L('(toplama)', '(addition)')}</option><option value="diff">a − b ${L('(fark = uzaklık)', '(difference = distance)')}</option><option value="proj">${L('b\'nin a üzerine projection\'ı', 'projection of b onto a')}</option></select></label>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="dot"></b><span>a · b (dot product)</span></div><div><b data-k="ang"></b><span>${L('aradaki açı', 'angle between')}</span></div><div><b data-k="cos"></b><span>cosine similarity</span></div><div><b data-k="dist"></b><span>‖a − b‖ ${L('(uzaklık)', '(distance)')}</span></div></div>
+ <p class="note" data-k="txt"></p>
+ <div class="btns"><button data-p="same">${L('Aynı yön', 'Same direction')}</button><button data-p="perp">${L('Dik', 'Perpendicular')}</button><button data-p="opp">${L('Zıt yön', 'Opposite')}</button></div>
+</div><svg data-c="pl" style="width:100%;max-width:440px;touch-action:none;display:block;margin:auto" role="img" aria-label="vector plane"></svg></div>`;
+    const svg = el.querySelector('[data-c=pl]'), P = plane(svg, 5, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const dot = (u, v) => u[0] * v[0] + u[1] * v[1], nrm = u => Math.hypot(u[0], u[1]);
+    const draw = () => {
+      let g = P.grid;
+      const d = dot(a, b), na = nrm(a), nb = nrm(b), cs = na && nb ? d / (na * nb) : 0, ang = Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI;
+      if (show === 'sum') {
+        const s2 = [a[0] + b[0], a[1] + b[1]];
+        g += `<path d="M${P.X(0)},${P.Y(0)}L${P.X(a[0])},${P.Y(a[1])}L${P.X(s2[0])},${P.Y(s2[1])}L${P.X(b[0])},${P.Y(b[1])}Z" fill="var(--soft)" stroke="var(--mute)" stroke-dasharray="4 4"/>`;
+        g += arrow(P, s2[0], s2[1], 'var(--ink)', 3) + lbl(P.X(s2[0]) + (s2[0] > 3 ? -10 : 8), P.Y(s2[1]) - 8, 'a + b', 'var(--ink)', s2[0] > 3 ? 'end' : 'start');
+      } else if (show === 'diff') {
+        g += arrow(P, a[0], a[1], '#f2a900', 3, b[0], b[1]) + lbl((P.X(a[0]) + P.X(b[0])) / 2 + 8, (P.Y(a[1]) + P.Y(b[1])) / 2, 'a − b', '#b37d00');
+      } else {
+        const t = na ? d / (na * na) : 0, pr = [a[0] * t, a[1] * t];
+        g += `<line x1="${P.X(b[0])}" y1="${P.Y(b[1])}" x2="${P.X(pr[0])}" y2="${P.Y(pr[1])}" stroke="var(--mute)" stroke-dasharray="4 4"/>` + arrow(P, pr[0], pr[1], '#f2a900', 5) + lbl(P.X(pr[0]) + 8, P.Y(pr[1]) + 18, 'proj', '#b37d00');
+      }
+      g += arrow(P, a[0], a[1], 'var(--h0)') + arrow(P, b[0], b[1], 'var(--ha)');
+      g += `<circle data-h="a" cx="${P.X(a[0])}" cy="${P.Y(a[1])}" r="16" fill="var(--h0)" fill-opacity=".15" style="cursor:grab"/><circle data-h="b" cx="${P.X(b[0])}" cy="${P.Y(b[1])}" r="16" fill="var(--ha)" fill-opacity=".15" style="cursor:grab"/>`;
+      const cf = v => fmt(v, v % 1 ? 1 : 0), sep = L('; ', ', ');
+      const tag = (v, n, col) => { const right = v[0] > 1.5; return lbl(P.X(v[0]) + (right ? -14 : 14), P.Y(v[1]) + (v[1] >= 0 ? -14 : 24), `${n} = (${cf(v[0])}${sep}${cf(v[1])})`, col, right ? 'end' : 'start'); };
+      g += tag(a, 'a', 'var(--h0)') + tag(b, 'b', 'var(--ha)');
+      svg.innerHTML = g;
+      q('dot').textContent = fmt(d, 2); q('ang').textContent = fmt(ang, 0) + '°'; q('cos').textContent = fmt(cs, 2); q('dist').textContent = fmt(nrm([a[0] - b[0], a[1] - b[1]]), 2);
+      q('txt').innerHTML = Math.abs(cs) < 0.05 ? L('Vector\'ler <b>dik</b>: dot product ≈ 0. Birbirleri hakkında hiçbir şey söylemiyorlar.', 'The vectors are <b>perpendicular</b>: dot product ≈ 0. They say nothing about each other.')
+        : cs > 0.95 ? L('Neredeyse <b>aynı yön</b>: cosine similarity ≈ 1. Uzunlukları farklı olsa da "aynı zevke" sahipler.', 'Almost the <b>same direction</b>: cosine similarity ≈ 1. Even with different lengths, they have "the same taste".')
+        : cs < -0.95 ? L('Neredeyse <b>zıt yön</b>: cosine similarity ≈ −1.', 'Almost <b>opposite</b>: cosine similarity ≈ −1.')
+        : cs > 0 ? L('Dar açı: dot product pozitif, vector\'ler aynı tarafa bakıyor.', 'Acute angle: positive dot product, the vectors point the same way.') : L('Geniş açı: dot product negatif, vector\'ler zıt taraflara bakıyor.', 'Obtuse angle: negative dot product, the vectors point away from each other.');
+    };
+    const snap = v => Math.max(-4.8, Math.min(4.8, Math.round(v * 2) / 2));
+    svg.addEventListener('pointerdown', e => { const h = e.target.closest('[data-h]'); if (!h) return; drag = h.dataset.h; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = P.inv(e); const v = [snap(x), snap(y)]; if (drag === 'a') a = v; else b = v; draw(); });
+    svg.addEventListener('pointerup', () => drag = null);
+    el.querySelector('#vshow').addEventListener('change', e => { show = e.target.value; draw(); });
+    el.addEventListener('click', e => { const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return; a = [3, 1]; b = p === 'same' ? [4.5, 1.5] : p === 'perp' ? [-1, 3] : [-3, -1]; draw(); });
+    draw();
+  }
+};
+
+SIMS.matrix = {
+  get title() { return L('Bir matrix uzayı nasıl büker?', 'How a matrix bends space'); },
+  mount(el) {
+    const pre = { I: [1, 0, 0, 1], S: [2, 0, 0, 0.5], R: [0.71, -0.71, 0.71, 0.71], H: [1, 1, 0, 1], F: [-1, 0, 0, 1], Z: [1, 2, 0.5, 1] };
+    const p = 'm' + (uid++) + '_';
+    const C = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, label: ['a (i → x)', 'b (j → x)', 'c (i → y)', 'd (j → y)'][i], min: -2, max: 2, step: 0.05, val: pre.H[i], f: x => fmt(x, 2) }));
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('2×2 matrix [[a, b], [c, d]], her noktayı yeni bir yere taşır. Gri ızgara eski uzay, renkli ızgara yeni uzay. Mavi ok i = [1, 0]\'ın, pembe ok j = [0, 1]\'in nereye gittiğini gösteriyor: matrix\'in sütunları tam olarak bunlar.', 'A 2×2 matrix [[a, b], [c, d]] moves every point somewhere new. The grey grid is the old space, the coloured grid the new one. The blue arrow shows where i = [1, 0] lands and the pink one where j = [0, 1] lands: those are exactly the columns of the matrix.')}</p>
+<div class="sg"><div class="ctl">
+ <div class="btns" style="margin:0 0 6px">${[['I', 'Identity'], ['S', 'Scale'], ['R', 'Rotate 45°'], ['H', 'Shear'], ['F', 'Reflect'], ['Z', L('Tekil (singular)', 'Singular')]].map(([k, n]) => `<button data-m="${k}">${n}</button>`).join('')}</div>
+ ${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="mat" style="font-size:18px"></b><span>matrix A</span></div><div><b data-k="det"></b><span>determinant</span></div></div>
+ <p class="note" data-k="txt"></p>
+</div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="transformed grid"></svg></div>`;
+    const svg = el.querySelector('[data-c=pl]'), P = plane(svg, 4, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const T = (x, y) => [v.a * x + v.b * y, v.c * x + v.d * y], det = v.a * v.d - v.b * v.c;
+      let g = P.grid;
+      for (let i = -6; i <= 6; i++) {
+        const l1 = [T(i, -6), T(i, 6)], l2 = [T(-6, i), T(6, i)];
+        g += `<line x1="${P.X(l1[0][0])}" y1="${P.Y(l1[0][1])}" x2="${P.X(l1[1][0])}" y2="${P.Y(l1[1][1])}" stroke="var(--h0)" stroke-opacity="${i ? .28 : .7}" stroke-width="${i ? 1.2 : 2}"/>`;
+        g += `<line x1="${P.X(l2[0][0])}" y1="${P.Y(l2[0][1])}" x2="${P.X(l2[1][0])}" y2="${P.Y(l2[1][1])}" stroke="var(--ha)" stroke-opacity="${i ? .28 : .7}" stroke-width="${i ? 1.2 : 2}"/>`;
+      }
+      const sq = [T(0, 0), T(1, 0), T(1, 1), T(0, 1)];
+      g += `<path d="M${sq.map(p => P.X(p[0]) + ',' + P.Y(p[1])).join('L')}Z" fill="#f2a900" fill-opacity=".35" stroke="#b37d00" stroke-width="2"/>`;
+      // "F" harfi: yönelimin (reflection) görünmesi için
+      const Fp = [[-2.6, 1], [-2.6, 3], [-1.4, 3], [-1.4, 2.6], [-2.2, 2.6], [-2.2, 2.1], [-1.6, 2.1], [-1.6, 1.7], [-2.2, 1.7], [-2.2, 1]].map(([x, y]) => T(x, y));
+      g += `<path d="M${Fp.map(p => P.X(p[0]) + ',' + P.Y(p[1])).join('L')}Z" fill="var(--band)" fill-opacity=".8"/>`;
+      g += arrow(P, v.a, v.c, 'var(--h0)', 4) + arrow(P, v.b, v.d, 'var(--ha)', 4) + lbl(P.X(v.a) + 8, P.Y(v.c) + 18, 'Ai', 'var(--h0)') + lbl(P.X(v.b) + 8, P.Y(v.d) - 8, 'Aj', 'var(--ha)');
+      svg.innerHTML = g;
+      const mf = x => fmt(x, Math.abs(x % 1) > 1e-9 ? 2 : 0);
+      q('mat').innerHTML = `<span style="display:inline-grid;grid-template-columns:auto auto;gap:0 14px;border-left:2px solid;border-right:2px solid;padding:0 8px;font-size:18px">${[v.a, v.b, v.c, v.d].map(mf).join('</span><span>').replace(/^/, '<span>')}</span></span>`;
+      q('det').textContent = fmt(det, 2);
+      q('txt').innerHTML = Math.abs(det) < 0.03 ? L('<b>Determinant ≈ 0:</b> bütün düzlem tek bir doğruya ezildi. Bilgi kayboldu; geri dönmenin yolu yok, yani matrix\'in <b>inverse\'ü yok</b>. Sütunlar <b>linearly dependent</b>, rank = 1.', '<b>Determinant ≈ 0:</b> the whole plane is squashed onto a line. Information is lost and there is no way back, so the matrix has <b>no inverse</b>. The columns are <b>linearly dependent</b>, rank = 1.')
+        : det < 0 ? L(`Determinant negatif: alanlar ${fmt(Math.abs(det), 2)} katına çıktı ve uzay <b>ters yüz oldu</b> (F harfine bak).`, `Negative determinant: areas scale by ${fmt(Math.abs(det), 2)} and space is <b>flipped</b> (look at the F).`)
+        : L(`Determinant = ${fmt(det, 2)}: sarı kare (alanı 1) artık alanı ${fmt(det, 2)} olan bir paralelkenar. Determinant, alanların kaç katına çıktığıdır.`, `Determinant = ${fmt(det, 2)}: the yellow square (area 1) is now a parallelogram of area ${fmt(det, 2)}. The determinant is how much areas get scaled.`);
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { const k = e.target.closest('[data-m]')?.dataset.m; if (!k) return; C.forEach((c, i) => el.querySelector('#' + p + c.id).value = pre[k][i]); draw(W.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

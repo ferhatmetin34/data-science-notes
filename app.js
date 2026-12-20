@@ -114,7 +114,7 @@ async function topic(t) {
   if (own) {
     // içerikte <!-- sim --> işaretinin olduğu yere simülasyon konur
     h += renderMd(own).replace(/<!--\s*sim\s*-->/, t.sim ? `<div class="sim" id="sim" data-sim="${t.sim}"></div>` : '')
-      .replace(/<!--\s*sim:([\w-]+)\s*-->/g, '<div class="sim" data-sim="$1"></div>');
+      .replace(/<!--\s*sim:([\w-]+)\s*-->/g, (_, k) => `<div class="sim"${k === t.sim ? ' id="sim"' : ''} data-sim="${k}"></div>`);
     if (t.sim && !/<!--\s*sim(:[\w-]+)?\s*-->/.test(own)) h += `<div class="sim" id="sim" data-sim="${t.sim}"></div>`;
   } else {
     if (t.k.length) h += `<div class="todo"><h3>${t.n.length ? u.todo1 : u.todo2}</h3><ul>${t.k.map(k => `<li>${esc(k)}</li>`).join('')}</ul></div>`;

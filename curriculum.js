@@ -9,7 +9,7 @@ window.CURRICULUM = [
   { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], c: true, sim: 'scales', k: [] },
  ]},
  { p: ['Matematik temelleri', 'Math foundations'], d: ['ML formüllerini okuyabilmek için gereken linear algebra, calculus ve optimization.', 'The linear algebra, calculus and optimization needed to read ML formulas.'], topics: [
-  { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], k: ['Dot product and norms', 'Matrix multiplication geometrically', 'Rank, inverse, linear independence'] },
+  { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], c: true, sim: 'vectors', k: [] },
   { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], k: ['Eigendecomposition', 'SVD and low-rank approximation', 'Link to PCA'] },
   { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], k: ['Partial derivative, gradient, Jacobian', 'Chain rule as the basis of backpropagation'] },
   { id: 'optimizasyon', t: ['Gradient descent: univariate ve multivariate', 'Gradient descent: univariate and multivariate'], n: ['14.1'], k: ['Convexity', 'Learning rate effects and oscillation', 'Feature scaling and conditioning'] },
