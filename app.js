@@ -141,6 +141,8 @@ function post() {
   }
   for (const el of doc.querySelectorAll('.sim[data-sim]')) SIMS[el.dataset.sim]?.mount(el);
   for (const el of doc.querySelectorAll('.fig[data-fig]')) FIGS[el.dataset.fig]?.(el);
+  // "> **Gerçek hayatta:** ..." blokları ayrı stil alır
+  for (const q of doc.querySelectorAll('blockquote')) { const s = q.querySelector('strong'); if (s && /^(Gerçek hayatta|In real life)/.test(s.textContent)) { q.classList.add('irl'); q.dataset.t = LANG === 'en' ? 'In real life' : 'Gerçek hayatta'; s.remove(); } }
   if (doc.querySelector('.mermaid') && window.mermaid) {
     mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict' });
     mermaid.run({ querySelector: '#doc .mermaid' }).catch(e => console.warn('mermaid', e));

@@ -16,7 +16,11 @@ A real customer has 200 features, not 2. We cannot picture 200-dimensional space
 
 **Addition:** place them tip to tail. $[3, 1] + [1, 2] = [4, 3]$. Geometrically, the diagonal of a parallelogram.
 
+> **In real life:** The Kadıköy branch sold [40 lattes, 25 cappuccinos] on Monday and [35, 30] on Tuesday. The two-day total is the vector sum: [75, 55]. A navigation app also treats "walk 300 m north, then 400 m east" as the sum of two vectors; the straight-line distance is the length of the sum, 500 m.
+
 **Scalar multiplication:** stretch or shrink. $2 \cdot [3, 1] = [6, 2]$. Same direction, twice the length. Multiply by a negative number and the direction flips.
+
+> **In real life:** Menu prices are [95, 110, 70] TL. A 10% price rise gives the new price vector $1.1 \cdot [95, 110, 70] = [104.5, 121, 77]$. Converting the prices to dollars is also multiplying by a scalar: every item is multiplied by the same rate, and the ratios do not change.
 
 **Dot product:** turns two vectors into a single number:
 
@@ -24,7 +28,15 @@ $$a \cdot b = a_1 b_1 + a_2 b_2 = \lVert a \rVert\, \lVert b \rVert \cos\theta$$
 
 This number says **how much the two vectors point the same way**. Large and positive if they point the same way, zero if perpendicular, negative if opposite.
 
+It sounds abstract, but you use a dot product every day:
+
+<!-- fig:cart -->
+
+> **In real life:** Your course grade is a dot product too: the weights [0.3, 0.3, 0.4] (midterm, homework, final) times the grades [70, 90, 60], summed: $0.3\cdot70 + 0.3\cdot90 + 0.4\cdot60 = 72$. A linear regression prediction is exactly this: coefficient vector · feature vector.
+
 **Norm (length):** $\lVert a \rVert = \sqrt{a_1^2 + a_2^2}$, Pythagoras. The **Euclidean distance** between two points is the length of their difference: $\lVert a - b \rVert$.
+
+> **In real life:** When a property site lists "homes most similar to this one", it stores each home as a vector [square metres, rooms, building age] and shows the homes with the smallest distance to yours. The k-NN algorithm does exactly this.
 
 Now try it. Drag the arrow tips:
 
@@ -40,13 +52,19 @@ Think of two users' movie ratings as vectors. One rates everything generously (a
 
 ## A matrix: a machine that transforms vectors
 
-A **matrix** is a rule that takes a vector and returns another vector:
+A **matrix** is a rule that takes a vector and returns another vector. The easiest way in is to think of it as a table:
+
+<!-- fig:recipe -->
+
+In math:
 
 $$\begin{bmatrix} a & b \\ c & d \end{bmatrix} \begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} ax + by \\ cx + dy \end{bmatrix}$$
 
 Here is the secret: to understand what a matrix does, you only need to watch two points. $i = [1, 0]$ goes to the first column $[a, c]$ and $j = [0, 1]$ goes to the second column $[b, d]$. Every other point is a combination of these two, so it moves the same way. **The columns of a matrix are the new positions of the axes.**
 
 <!-- sim:matrix -->
+
+> **In real life:** When you rotate a photo on your phone, zoom in or "fix perspective", every pixel's coordinates are multiplied by a matrix. A character turning in a game and zooming a map are the same operation. The determinant is concrete here too: zoom a map 2× (2 on each axis) and areas grow 4×, determinant = 4.
 
 Lessons from the simulation:
 

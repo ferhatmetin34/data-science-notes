@@ -498,6 +498,34 @@ SIMS.matrix = {
   }
 };
 
+// Gerçek hayat: dot product = sepet tutarı
+FIGS.cart = el => {
+  const items = [[L('Latte', 'Latte'), 95, 2], [L('Kruvasan', 'Croissant'), 70, 1], [L('Su', 'Water'), 20, 3]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Dot product = sepet tutarı', 'Dot product = the bill')}</h3>
+  <p class="lead">${L('Adetleri değiştir. Kasadaki toplam, fiyat vector\'ü ile adet vector\'ünün dot product\'ıdır.', 'Change the quantities. The total at the till is the dot product of the price vector and the quantity vector.')}</p>
+  <div class="cart" data-k="rows"></div><p class="note" data-k="eq" style="font-size:16px"></p></div>`;
+  const draw = () => {
+    el.querySelector('[data-k=rows]').innerHTML = items.map((it, i) => `<div class="ci"><b>${it[0]}</b><span>${it[1]} TL</span><div class="step"><button data-i="${i}" data-d="-1" aria-label="-">−</button><output>${it[2]}</output><button data-i="${i}" data-d="1" aria-label="+">+</button></div><span>= ${fmt(it[1] * it[2], 0)} TL</span></div>`).join('');
+    const tot = items.reduce((a, it) => a + it[1] * it[2], 0);
+    el.querySelector('[data-k=eq]').innerHTML = `<code>price = [${items.map(i => i[1]).join(', ')}]</code> · <code>qty = [${items.map(i => i[2]).join(', ')}]</code> = ${items.map(i => `${i[1]}×${i[2]}`).join(' + ')} = <b style="font-size:20px">${fmt(tot, 0)} TL</b>`;
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; const it = items[+b.dataset.i]; it[2] = Math.max(0, Math.min(9, it[2] + +b.dataset.d)); draw(); });
+  draw();
+};
+// Gerçek hayat: matrix = tarif tablosu, matrix × vector = malzeme listesi
+FIGS.recipe = el => {
+  const prods = [L('Latte', 'Latte'), 'Cappuccino', L('Sıcak çikolata', 'Hot chocolate')], ingr = [L('Süt (ml)', 'Milk (ml)'), L('Espresso (shot)', 'Espresso (shots)'), L('Kakao (g)', 'Cocoa (g)')];
+  const M = [[250, 150, 200], [1, 2, 0], [0, 0, 30]], ord = [40, 25, 15];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Matrix = tarif tablosu', 'Matrix = the recipe table')}</h3>
+  <p class="lead">${L('Her sütun bir içeceğin tarifi. Bugünkü sipariş sayılarını (vector) değiştir; matrix × vector sana sabah depodan ne kadar malzeme çıkarman gerektiğini söylüyor.', 'Each column is one drink\'s recipe. Change today\'s order counts (the vector); matrix × vector tells you how much of each ingredient to take from storage.')}</p>
+  <div class="tbl"><table class="rec"><thead><tr><th></th>${prods.map(p => `<th>${p}</th>`).join('')}<th style="color:var(--acc)">${L('Toplam ihtiyaç', 'Total needed')}</th></tr></thead><tbody data-k="b"></tbody><tfoot><tr><th>${L('Sipariş adedi', 'Orders')}</th>${ord.map((o, j) => `<td><input type="number" min="0" max="500" value="${o}" data-j="${j}" aria-label="${prods[j]}"></td>`).join('')}<td></td></tr></tfoot></table></div></div>`;
+  const draw = () => {
+    el.querySelector('[data-k=b]').innerHTML = ingr.map((n, i) => `<tr><th>${n}</th>${M[i].map(v => `<td>${v}</td>`).join('')}<td style="font-weight:800;color:var(--acc)">${fmt(M[i].reduce((a, v, j) => a + v * ord[j], 0), 0)}</td></tr>`).join('');
+  };
+  el.addEventListener('input', e => { const j = e.target.dataset.j; if (j == null) return; ord[+j] = Math.max(0, +e.target.value || 0); draw(); });
+  draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

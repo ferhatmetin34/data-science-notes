@@ -16,7 +16,11 @@ Gerçek hayatta bir müşterinin 2 değil 200 feature'ı olur. 200 boyutlu uzay�
 
 **Toplama:** uç uca ekle. $[3, 1] + [1, 2] = [4, 3]$. Geometrik olarak paralelkenarın köşegeni.
 
+> **Gerçek hayatta:** Kadıköy şubesi pazartesi [40 latte, 25 cappuccino], salı [35, 30] sattı. İki günün toplamı vector toplamıdır: [75, 55]. Bir navigasyon uygulaması da "300 m kuzey, sonra 400 m doğu" yürüyüşünü iki vector'ün toplamı olarak hesaplar; kuş uçuşu mesafe toplam vector'ün uzunluğu, 500 m.
+
 **Scalar ile çarpma:** uzat veya kısalt. $2 \cdot [3, 1] = [6, 2]$. Yön aynı, uzunluk iki katı. Negatif sayıyla çarparsan yön döner.
+
+> **Gerçek hayatta:** Menüdeki fiyatlar [95, 110, 70] TL. Bütün fiyatlara %10 zam gelince yeni fiyat vector'ü $1{,}1 \cdot [95, 110, 70] = [104{,}5;\ 121;\ 77]$ olur. Fiyatları dolara çevirmek de bir scalar ile çarpmaktır: her eleman aynı kurla çarpılır, oranlar değişmez.
 
 **Dot product (iç çarpım):** iki vector'den tek bir sayı üretir:
 
@@ -24,7 +28,15 @@ $$a \cdot b = a_1 b_1 + a_2 b_2 = \lVert a \rVert\, \lVert b \rVert \cos\theta$$
 
 Bu sayı iki vector'ün **ne kadar aynı yöne baktığını** söyler. Aynı yöne bakıyorlarsa büyük ve pozitif, dikseler sıfır, zıtlarsa negatif olur.
 
+Kulağa soyut gelse de dot product'ı her gün kullanıyorsun:
+
+<!-- fig:cart -->
+
+> **Gerçek hayatta:** Dönem notun da bir dot product: ağırlıklar [0,3; 0,3; 0,4] (vize, ödev, final) ile notlar [70, 90, 60] çarpılıp toplanır: $0{,}3\cdot70 + 0{,}3\cdot90 + 0{,}4\cdot60 = 72$. Bir linear regression modelinin tahmini de tam olarak budur: katsayılar vector'ü · feature'lar vector'ü.
+
 **Norm (uzunluk):** $\lVert a \rVert = \sqrt{a_1^2 + a_2^2}$, Pisagor teoremi. İki nokta arasındaki **Euclidean distance** ise farklarının uzunluğudur: $\lVert a - b \rVert$.
+
+> **Gerçek hayatta:** Bir emlak sitesi "bu eve en çok benzeyen evler" listesini çıkarırken her evi [metrekare, oda sayısı, bina yaşı] vector'ü olarak tutar ve aradığın eve olan distance'ı en küçük evleri gösterir. k-NN algoritması tam olarak bunu yapar.
 
 Şimdi kendin dene. Okların uçlarını sürükle:
 
@@ -40,13 +52,19 @@ $$\text{cosine similarity}(a, b) = \frac{a \cdot b}{\lVert a \rVert\, \lVert b \
 
 ## Matrix: vector'leri dönüştüren makine
 
-Bir **matrix**, bir vector'ü alıp başka bir vector veren bir kuraldır:
+Bir **matrix**, bir vector'ü alıp başka bir vector veren bir kuraldır. En kolay hâli bir tablo olarak düşünmek:
+
+<!-- fig:recipe -->
+
+Matematik olarak:
 
 $$\begin{bmatrix} a & b \\ c & d \end{bmatrix} \begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} ax + by \\ cx + dy \end{bmatrix}$$
 
 İşin sırrı şu: bir matrix'in ne yaptığını anlamak için sadece iki noktaya bakmak yeter. $i = [1, 0]$ birinci sütuna $[a, c]$, $j = [0, 1]$ ikinci sütuna $[b, d]$ gider. Geri kalan her nokta bu ikisinin kombinasyonu olduğu için, onlar da aynı şekilde taşınır. Matrix'in **sütunları, eksenlerin yeni yeridir.**
 
 <!-- sim:matrix -->
+
+> **Gerçek hayatta:** Telefonunda bir fotoğrafı döndürdüğünde, yakınlaştırdığında ya da "perspektif düzelt" dediğinde, her pikselin koordinatı bir matrix ile çarpılır. Bir oyunda karakterin dönmesi, haritada yakınlaştırma da aynı işlemdir. Determinant da burada somut: haritayı 2 kat büyütürsen (her eksende 2) alanlar 4 kat büyür, determinant = 4.
 
 Simulation'dan çıkan dersler:
 
