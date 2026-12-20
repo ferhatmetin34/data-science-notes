@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Science Notları</title>
+<meta name="claude:search" content="Türkçe veri bilimi ve makine öğrenmesi ders notları, interaktif simülasyonlarla bir çalışma sitesi. Kaydırıcılarla hipotez testinde alfa, beta ve gücün nasıl değiştiği, merkezi limit teoremi, güven aralıkları, korelasyon, Bayes, ROC eğrisi, bias-varyans, k-means ve gradient descent denenebilir. Lacivert başlık bandı, beyaz paneller ve formüllerle bir istatistik laboratuvarı ya da interaktif ders kitabı görünümünde.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:ital,wght@0,400;0,500;0,700;1,400&family=Red+Hat+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light;
+--bg:#fff;--panel:#fff;--ink:#0e1630;--mute:#56607a;
+--line:#dde2ec;--band:#0b1f4b;--acc:#e0115f;--h0:#2457c5;--ha:#e0115f;
+--soft:#f1f4f9;--ok:#11795a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+a{color:var(--h0)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font:0.9em "Red Hat Mono",monospace}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* band */
+.band{background:var(--band);color:#fff;padding:56px 16px 40px}
+.band{position:relative}.lang{position:absolute;top:14px;right:16px;display:flex;border:1px solid #3a5291;border-radius:8px;overflow:hidden}.lang button{background:none;border:0;color:#c9d3ee;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:700}.lang button.on{background:#fff;color:var(--band)}
+.crumb{margin:0 0 8px!important;color:#9fb2e6!important;font-size:15px!important}.crumb a{color:#c9d3ee}
+.band .in{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 40px;align-items:end}
+.band h1{font-size:clamp(34px,5vw,52px);font-weight:800;letter-spacing:-.01em}
+.band p{margin:10px 0 0;max-width:60ch;color:#c9d3ee;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips a{color:#fff;text-decoration:none;border:1px solid #3a5291;border-radius:99px;padding:8px 14px;font-size:14px;min-height:40px;display:inline-flex;align-items:center}
+.chips a:hover{background:#1b3473;border-color:#6c86c9}
+.hero{max-width:1240px;margin:-96px auto 0;padding:0 16px;position:relative}
+.hero .sim{margin:0;box-shadow:0 10px 40px rgba(5,15,45,.25)}
+@media(max-width:820px){.band .in{grid-template-columns:minmax(0,1fr)}}
+
+/* nav */
+nav.chap{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+nav.chap .scroll{display:flex;gap:4px;max-width:1240px;margin:auto;padding:6px 16px;scrollbar-width:thin}
+nav.chap a{flex:none;text-decoration:none;color:var(--mute);padding:10px 12px;border-radius:8px;font-size:14.5px;white-space:nowrap}
+nav.chap a.on,nav.chap a:hover{color:var(--ink);background:var(--soft)}
+nav.chap a.on{box-shadow:inset 0 -3px 0 var(--acc)}
+@media(max-width:900px){nav.chap{position:static}}
+
+/* layout */
+.wrap{max-width:1240px;margin:auto;padding:24px 16px 60px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px}
+aside.toc{position:sticky;top:70px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;font-size:14px;padding-right:6px}
+aside.toc b{display:block;margin:14px 0 4px;font-family:"Red Hat Display",system-ui,sans-serif;font-size:14.5px}
+aside.toc a{display:block;color:var(--mute);text-decoration:none;padding:3px 0 3px 10px;border-left:2px solid var(--line)}
+aside.toc a.on{color:var(--ink);border-left-color:var(--acc)}
+aside.toc a.sx::after{content:" ●";color:var(--acc);font-size:10px}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}aside.toc{display:none}}
+
+article{max-width:820px}
+article h1{font-size:clamp(30px,4vw,42px);margin:56px 0 8px;padding-top:28px;border-top:3px solid var(--band)}
+article h1:first-child{margin-top:0}
+article h2{font-size:24px;margin:40px 0 10px}
+article h3{font-size:19px;margin:24px 0 8px}
+article p,article li{max-width:70ch}
+article blockquote{margin:16px 0;padding:10px 16px;border-left:4px solid var(--acc);background:var(--soft);border-radius:0 8px 8px 0}
+article blockquote p{margin:4px 0}
+article img{display:block;max-width:100%;height:auto;margin:16px 0;border-radius:10px;background:#fff;padding:8px;border:1px solid var(--line)}
+article hr{display:none}
+article table{border-collapse:collapse;margin:14px 0;font-size:15px;width:100%}
+article th,article td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+article th{font-family:"Red Hat Display",system-ui,sans-serif;background:var(--soft)}
+.tbl{overflow-x:auto}
+article pre{background:var(--soft);padding:12px 14px;border-radius:8px;position:relative;font-size:14px}
+article pre button{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.mermaid{margin:16px 0;text-align:center}.mermaid svg{max-width:min(100%,620px);height:auto}
+.load{color:var(--mute);padding:40px 0}
+
+/* sims */
+.sim{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:24px 0}
+article .sim{margin-inline:-20px}
+@media(max-width:600px){article .sim{margin-inline:-8px;padding:14px}}
+.sim h3{font-size:21px;margin:0 0 4px}
+.sim .lead{color:var(--mute);margin:0 0 14px;max-width:75ch}
+.sim .tag{display:inline-block;background:var(--acc);color:#fff;font-size:12.5px;padding:2px 8px;border-radius:99px;margin-bottom:8px;font-weight:700}
+.sg{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px}
+.hero .sg{grid-template-columns:280px minmax(0,1fr)}
+@media(max-width:760px){.sg,.hero .sg{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctl label{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:14.5px;gap:0 8px;align-items:center}
+.ctl label output{font-weight:700;font-variant-numeric:tabular-nums}
+.ctl input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc);margin:0}
+.ctl select{grid-column:1/-1;min-height:40px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btns button,.sim button.b{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:500}
+.btns button.p{background:var(--band);color:#fff;border-color:var(--band)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14.5px;min-height:36px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+svg.ch{width:100%;display:block;overflow:visible;touch-action:none}
+svg.ch text{fill:var(--mute);font:12.5px "Red Hat Text",sans-serif}
+svg.ch .ax{stroke:var(--line)}
+svg.ch .lb{fill:var(--ink);font-weight:700;font-size:13.5px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
+.kp div{background:var(--soft);border-radius:10px;padding:8px 12px}
+.kp b{display:block;font:800 24px/1.15 "Red Hat Display",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.kp span{font-size:13px;color:var(--mute)}
+.kp .a b{color:var(--h0)}.kp .x b{color:var(--ha)}
+.note{font-size:15px;margin:8px 0 0;max-width:75ch}
+.note b{color:var(--acc)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.cap{font-size:13px;color:var(--mute);margin:2px 0 6px}
+.bar{display:flex;height:30px;border-radius:6px;overflow:hidden;font-size:13px;color:#fff;font-weight:700}
+.bar i{display:flex;align-items:center;padding:0 8px;white-space:nowrap;font-style:normal;transition:width .2s}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) 60px;gap:10px;align-items:center;font-size:14px;margin:4px 0}
+.row .t{background:var(--soft);height:14px;border-radius:7px;overflow:hidden}.row .t i{display:block;height:100%}
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;font-size:14px;text-align:center;max-width:340px}
+.cm div{padding:8px;border-radius:6px;background:var(--soft)}.cm .h{background:none;font-weight:700;color:var(--mute)}
+/* yol haritası */
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.part{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.part h2{font-size:19px;margin:0 0 4px!important}.part h2 small{color:var(--acc);font-size:14px;margin-right:6px}
+.part p{margin:0 0 10px;color:var(--mute);font-size:14.5px}
+.part ol{margin:0;padding:0;list-style:none}
+.part li{border-top:1px solid var(--line)}
+.part li a{display:flex;gap:10px;align-items:flex-start;padding:8px 0;text-decoration:none;color:var(--ink);font-size:15px;line-height:1.35}
+.part li a:hover{color:var(--h0)}
+.dot{flex:none;width:11px;height:11px;border-radius:50%;margin-top:4px;border:2px solid var(--mute)}
+.dot.n{background:var(--mute);border-color:var(--mute);opacity:.55}.dot.d{background:var(--acc);border-color:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;color:var(--mute);margin:0 0 18px}.legend span{display:flex;gap:6px;align-items:center}
+.prog{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#24396f;max-width:420px;margin-top:14px}.prog i{display:block}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.meta span{background:var(--soft);border-radius:99px;padding:4px 12px;font-size:13.5px}
+.fb{background:#fff4f8;border:1px solid #f6c3d6;border-radius:12px;padding:12px 16px;margin:0 0 18px;font-size:15px}
+.todo{background:var(--soft);border-radius:12px;padding:14px 18px;margin:18px 0}.todo h3{margin:0 0 6px;font-size:17px}.todo ul{margin:0;padding-left:20px}
+.pn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:40px}
+.pn a{display:block;border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-decoration:none;color:var(--ink);background:var(--panel)}
+.pn a small{display:block;color:var(--mute)}.pn a.nx{text-align:right;grid-column:2}
+article.wide{max-width:none}
+aside.toc a.cur{color:var(--ink);border-left-color:var(--acc);font-weight:700}
+.fig{margin:22px 0}
+.smoke{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;max-width:640px}
+.smoke .hd{font-size:14px;text-align:center;align-self:end;padding:4px}.smoke .hd small{display:block;color:var(--mute);font-size:12.5px}
+.smoke .hd.r{align-self:center;text-align:right;max-width:110px}
+.sc{border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sc svg{max-width:100%;height:auto}.sc b{font-size:15px}.sc span{font-size:13px;color:var(--mute)}
+.sc.ok{background:var(--soft)}.sc.bad{background:#fdebf2;border:1px solid #f6c3d6}.sc.bad b{color:var(--acc)}
+.mult{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:640px){.mult{grid-template-columns:minmax(0,1fr)}}
+footer{background:var(--band);color:#c9d3ee;padding:28px 16px;font-size:14px}
+footer div{max-width:1240px;margin:auto}
+</style>
+</head>
+<body>
+<header class="band"><div class="lang" role="group" aria-label="Language"><button type="button" data-l="tr">TR</button><button type="button" data-l="en">EN</button></div><div class="in">
+ <div>
+  <p class="crumb" id="crumb"></p>
+  <h1 id="bt">Data Science Notları</h1>
+  <p id="bl">Veri bilimi ve makine öğrenmesinin tüm konuları tek yerde, sırayla. Her konuda teori, formül, çözümlü örnek ve kaydırıcılarla oynayıp sonucu anında gördüğün simülasyonlar.</p>
+ </div>
+ <div class="chips" id="chips"></div>
+</div></header>
+<nav class="chap" aria-label="Bölümler"><div class="scroll" id="chap"></div></nav>
+<div class="wrap">
+ <aside class="toc" id="toc" aria-label="Konular"></aside>
+ <article id="doc"><p class="load">Yükleniyor…</p></article>
+</div>
+<footer><div id="foot"></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="curriculum.js"></script>
+<script src="sims.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
