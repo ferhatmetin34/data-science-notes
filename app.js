@@ -71,7 +71,7 @@ let NOTES = {};
 const CONTENT = {};
 async function content(id) {
   const key = LANG + '/' + id;
-  if (!(key in CONTENT)) { try { const r = await fetch(`content/${key}.md`); CONTENT[key] = r.ok ? await r.text() : null; } catch { CONTENT[key] = null; } }
+  if (!(key in CONTENT)) { try { const r = await fetch(`content/${key}.md?v=${window.V}`); CONTENT[key] = r.ok ? await r.text() : null; } catch { CONTENT[key] = null; } }
   return CONTENT[key];
 }
 
@@ -169,7 +169,7 @@ for (const b of document.querySelectorAll('.lang button')) b.addEventListener('c
 
 async function load() {
   shell();
-  const res = await fetch('notes.md');
+  const res = await fetch('notes.md?v=' + window.V);
   NOTES = splitNotes(await res.text());
   addEventListener('hashchange', () => route());
   route();
