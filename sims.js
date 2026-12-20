@@ -710,6 +710,126 @@ SIMS.svdimg = {
   }
 };
 
+// ---------- Derivative, gradient, chain rule ----------
+SIMS.tangent = {
+  get title() { return L('Eğim: secant\'tan tangent\'e', 'Slope: from secant to tangent'); },
+  mount(el) {
+    const FN = {
+      q: { f: x => x * x, d: x => 2 * x, tex: 'x²', x0: -3, x1: 3 },
+      c: { f: x => x ** 3 / 3 - x, d: x => x * x - 1, tex: 'x³/3 − x', x0: -2.6, x1: 2.6 },
+      s: { f: x => Math.sin(x), d: x => Math.cos(x), tex: 'sin x', x0: -3.2, x1: 3.2 },
+      r: { f: x => 10 * Math.sqrt(Math.max(0, x)), d: x => 5 / Math.sqrt(Math.max(1e-6, x)), tex: L('gelir = 10√reklam', 'revenue = 10√ads'), x0: 0, x1: 9 },
+    };
+    const p = 'g' + (uid++) + '_';
+    const C = [{ id: 'fn', label: L('Fonksiyon', 'Function'), opts: [['q', 'f(x) = x²'], ['c', 'f(x) = x³/3 − x'], ['s', 'f(x) = sin x'], ['r', L('Reklam → gelir', 'Ads → revenue')]], val: 'q' },
+      { id: 'x', label: L('nokta x (0–1 arası konum)', 'point x (position 0–1)'), min: 0.02, max: 0.98, step: 0.01, val: 0.7, f: x => fmt(x, 2) },
+      { id: 'h', label: L('adım h', 'step h'), min: 0.01, max: 2, step: 0.01, val: 1.5, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Pembe çizgi iki noktadan geçiyor (secant): x ve x + h. Eğimi "h kadar ilerleyince f ne kadar değişti, birim başına" demek. h\'yi küçült: pembe çizgi mavi tangent\'e yapışır. O limitteki eğim derivative.', 'The pink line passes through two points (a secant): x and x + h. Its slope means "how much f changed per unit as we moved h". Shrink h: the pink line sticks to the blue tangent. The slope in that limit is the derivative.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="sec" style="color:var(--ha)"></b><span>${L('secant eğimi', 'secant slope')} Δf/h</span></div><div><b data-k="der" style="color:var(--h0)"></b><span>derivative f′(x)</span></div></div>
+ <p class="note" data-k="t"></p></div><svg class="ch" data-c="c" role="img" aria-label="tangent line"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const F = FN[v.fn], x = F.x0 + (F.x1 - F.x0) * v.x, h = v.h, pts = curve(F.f, F.x0, F.x1, 200);
+      const ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * 0.25 || 1;
+      const G = frame(svg, { x0: F.x0, x1: F.x1, y0: lo - pad, y1: hi + pad, h: 300, l: 40, tf: t => fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0) });
+      const clip = (a, b) => [[F.x0, a + b * (F.x0 - x)], [F.x1, a + b * (F.x1 - x)]].map(([px, py]) => [px, Math.max(lo - pad, Math.min(hi + pad, py))]);
+      const fx = F.f(x), x2 = Math.min(F.x1, x + h), fx2 = F.f(x2), sec = (fx2 - fx) / (x2 - x), d = F.d(x);
+      const line = (m, col, dash) => { const a = [F.x0, fx + m * (F.x0 - x)], b = [F.x1, fx + m * (F.x1 - x)]; return `<line x1="${G.X(a[0])}" y1="${G.Y(a[1])}" x2="${G.X(b[0])}" y2="${G.Y(b[1])}" stroke="${col}" stroke-width="2.5"${dash ? ' stroke-dasharray="6 4"' : ''}/>`; };
+      svg.innerHTML = `<defs><clipPath id="${p}cp"><rect x="${G.L}" y="${G.T}" width="${G.W - G.L - G.R}" height="${G.H - G.T - G.B}"/></clipPath></defs>` + G.ax + `<g clip-path="url(#${p}cp)"><path d="${path(pts, G.X, G.Y)}" fill="none" stroke="var(--ink)" stroke-width="3"/>${line(d, 'var(--h0)', true)}${line(sec, 'var(--ha)')}</g>
+      <line x1="${G.X(x)}" y1="${G.Y(fx)}" x2="${G.X(x2)}" y2="${G.Y(fx)}" stroke="#b37d00" stroke-width="2"/><line x1="${G.X(x2)}" y1="${G.Y(fx)}" x2="${G.X(x2)}" y2="${G.Y(fx2)}" stroke="#b37d00" stroke-width="2"/>
+      <text class="lb" x="${(G.X(x) + G.X(x2)) / 2}" y="${G.Y(fx) + (fx2 >= fx ? 16 : -6)}" text-anchor="middle">h</text><text class="lb" x="${G.X(x2) + 6}" y="${(G.Y(fx) + G.Y(fx2)) / 2}">Δf</text>
+      <circle cx="${G.X(x)}" cy="${G.Y(fx)}" r="6" fill="var(--h0)"/><circle cx="${G.X(x2)}" cy="${G.Y(fx2)}" r="5" fill="var(--ha)"/>`;
+      q('sec').textContent = fmt(sec, 3); q('der').textContent = fmt(d, 3);
+      const err = Math.abs(sec - d);
+      q('t').innerHTML = (err < 0.02 ? L('h çok küçük: secant ile tangent neredeyse aynı. ', 'h is tiny: the secant and the tangent are almost the same. ') : L(`Secant ile tangent arasındaki fark ${fmt(err, 3)}. h\'yi küçült. `, `The gap between secant and tangent is ${fmt(err, 3)}. Shrink h. `))
+        + (Math.abs(d) < 0.05 ? L('<b>Derivative ≈ 0:</b> düz bir noktadasın (tepe, çukur ya da düzlük). Optimization tam bu noktaları arar.', '<b>Derivative ≈ 0:</b> you are on a flat spot (a peak, a valley or a plateau). Optimization looks for exactly these points.')
+        : v.fn === 'r' ? L(`Bu noktada 1 birim daha reklam yaklaşık <b>${fmt(d, 2)}</b> birim gelir getiriyor. Reklam arttıkça bu sayı düşüyor: azalan getiri.`, `At this point one more unit of ads brings about <b>${fmt(d, 2)}</b> units of revenue. The number falls as ads grow: diminishing returns.`)
+        : d > 0 ? L('Derivative pozitif: x artınca f artıyor (yokuş yukarı).', 'Positive derivative: as x grows, f grows (uphill).') : L('Derivative negatif: x artınca f azalıyor (yokuş aşağı).', 'Negative derivative: as x grows, f falls (downhill).'));
+    };
+    wire(el, C, p, draw);
+  }
+};
+
+// Contour map + gradient: tepede yürüyüş
+SIMS.gradfield = {
+  get title() { return L('Gradient: dağda en dik yokuş', 'The gradient: the steepest way up a hill'); },
+  mount(el) {
+    const FN = {
+      b: { f: (x, y) => 0.5 * x * x + 1.5 * y * y, g: (x, y) => [x, 3 * y], n: L('Kase (ellipse)', 'Bowl (elliptic)') },
+      h: { f: (x, y) => -3 * Math.exp(-((x - 1) ** 2 + (y - 0.5) ** 2) / 2) - 2 * Math.exp(-((x + 1.6) ** 2 + (y + 1.2) ** 2) / 1.2), g: (x, y) => { const a = 3 * Math.exp(-((x - 1) ** 2 + (y - 0.5) ** 2) / 2), b = 2 * Math.exp(-((x + 1.6) ** 2 + (y + 1.2) ** 2) / 1.2); return [a * (x - 1) + b * (x + 1.6) / 0.6, a * (y - 0.5) + b * (y + 1.2) / 0.6]; }, n: L('İki çukur', 'Two valleys') },
+      s: { f: (x, y) => 0.4 * (x * x - y * y), g: (x, y) => [0.8 * x, -0.8 * y], n: L('Eyer (saddle)', 'Saddle') },
+    };
+    let fn = 'b', pt = [2, 1.3], trail = [], drag = false;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bu bir yükseklik haritası: koyu bölgeler alçak, açık bölgeler yüksek, çizgiler eş yükseklik (contour). Noktayı sürükle. Pembe ok gradient: en hızlı <b>yükselen</b> yön. Mavi ok −gradient: en hızlı <b>inen</b> yön. "Aşağı in" her basışta mavi ok yönünde küçük bir adım atar.', 'This is a height map: dark areas are low, light areas are high, and the lines are equal heights (contours). Drag the point. The pink arrow is the gradient: the direction of fastest <b>ascent</b>. The blue arrow is −gradient: the direction of fastest <b>descent</b>. "Step down" takes one small step along the blue arrow each time.')}</p>
+<div class="sg"><div class="ctl"><label><span>${L('Arazi', 'Terrain')}</span><select data-k="fn">${Object.entries(FN).map(([k, o]) => `<option value="${k}">${o.n}</option>`).join('')}</select></label>
+ <div class="btns"><button data-a="1">${L('Aşağı in (1 adım)', 'Step down (1 step)')}</button><button data-a="20">${L('20 adım', '20 steps')}</button><button data-a="0">${L('Temizle', 'Clear')}</button></div>
+ <div class="kp" style="grid-template-columns:1fr"><div><b data-k="f"></b><span>${L('yükseklik f(x, y)', 'height f(x, y)')}</span></div><div><b data-k="g" style="color:var(--ha)"></b><span>∇f = [∂f/∂x, ∂f/∂y]</span></div></div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:420px;touch-action:none;display:block;margin:auto" role="img" aria-label="contour map"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), R = 3, S = 400, k = S / (2 * R), X = x => S / 2 + x * k, Y = y => S / 2 - y * k;
+    svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    let bg = '';
+    const heat = () => {
+      const F = FN[fn].f, n = 50, c = S / n, vals = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) vals.push(F(-R + (j + .5) * 2 * R / n, R - (i + .5) * 2 * R / n));
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      bg = vals.map((v, i) => { const t = (v - lo) / (hi - lo), l = 30 + 65 * t; return `<rect x="${(i % n) * c}" y="${Math.floor(i / n) * c}" width="${c + .5}" height="${c + .5}" fill="hsl(222,${45 - 25 * t}%,${l}%)"/>`; }).join('');
+      bg = `<g shape-rendering="crispEdges">${bg}</g>`;
+      // contour lines via marching squares (simple)
+      const m = 60, h = 2 * R / m, Z = []; for (let i = 0; i <= m; i++) { Z.push([]); for (let j = 0; j <= m; j++) Z[i].push(F(-R + j * h, -R + i * h)); }
+      for (let lv = 1; lv < 12; lv++) { const z = lo + (hi - lo) * lv / 12; let d = '';
+        for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { const a = Z[i][j], b = Z[i][j + 1], cc = Z[i + 1][j + 1], dd = Z[i + 1][j], P = [];
+          const e = (v1, v2, x1, y1, x2, y2) => { if ((v1 - z) * (v2 - z) < 0) { const t = (z - v1) / (v2 - v1); P.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]); } };
+          const x0 = -R + j * h, y0 = -R + i * h; e(a, b, x0, y0, x0 + h, y0); e(b, cc, x0 + h, y0, x0 + h, y0 + h); e(cc, dd, x0 + h, y0 + h, x0, y0 + h); e(dd, a, x0, y0 + h, x0, y0);
+          if (P.length >= 2) d += `M${X(P[0][0]).toFixed(1)},${Y(P[0][1]).toFixed(1)}L${X(P[1][0]).toFixed(1)},${Y(P[1][1]).toFixed(1)}`; }
+        bg += `<path d="${d}" stroke="#fff" stroke-opacity=".55" stroke-width="1" fill="none"/>`; }
+    };
+    const P = { X, Y };
+    const draw = () => {
+      const o = FN[fn], g = o.g(...pt), gn = Math.hypot(...g), sc = gn > 1e-9 ? Math.min(0.9, 0.4 + gn * 0.25) / gn : 0;
+      let s = bg;
+      if (trail.length) s += `<path d="${path([...trail, pt], X, Y)}" fill="none" stroke="#f2a900" stroke-width="2.5"/>` + trail.map(t => `<circle cx="${X(t[0])}" cy="${Y(t[1])}" r="3" fill="#f2a900"/>`).join('');
+      s += arrow(P, pt[0] + g[0] * sc, pt[1] + g[1] * sc, 'var(--ha)', 4, pt[0], pt[1]) + arrow(P, pt[0] - g[0] * sc, pt[1] - g[1] * sc, 'var(--h0)', 4, pt[0], pt[1]);
+      s += `<circle cx="${X(pt[0])}" cy="${Y(pt[1])}" r="9" fill="#fff" stroke="var(--ink)" stroke-width="3" style="cursor:grab" data-h="1"/>`;
+      svg.innerHTML = s;
+      q('f').textContent = fmt(o.f(...pt), 2); q('g').textContent = `[${fmt(g[0], 1)}${L('; ', ', ')}${fmt(g[1], 1)}]`;
+      q('t').innerHTML = gn < 0.03 ? (fn === 's' ? L('Gradient ≈ 0 ama bu bir <b>saddle point</b>: bir yönde çukur, diğerinde tepe. Gradient tek başına bunu ayırt edemez.', 'Gradient ≈ 0, but this is a <b>saddle point</b>: a valley one way, a ridge the other. The gradient alone cannot tell.') : L('Gradient ≈ 0: düz bir noktadasın, buradan her yön yukarı. Bir <b>minimum</b> bulduk.', 'Gradient ≈ 0: you are on a flat spot and every direction leads up. We found a <b>minimum</b>.'))
+        : L(`Gradient\'in uzunluğu ${fmt(gn, 2)}: yokuşun dikliği. Gradient her zaman contour çizgilerine <b>dik</b>.`, `The gradient's length is ${fmt(gn, 2)}: how steep the slope is. The gradient is always <b>perpendicular</b> to the contour lines.`);
+    };
+    const inv = e => { const p2 = svg.createSVGPoint(); p2.x = e.clientX; p2.y = e.clientY; const r = p2.matrixTransform(svg.getScreenCTM().inverse()); return [Math.max(-R + .1, Math.min(R - .1, (r.x - S / 2) / k)), Math.max(-R + .1, Math.min(R - .1, (S / 2 - r.y) / k))]; };
+    svg.addEventListener('pointerdown', e => { drag = true; svg.setPointerCapture(e.pointerId); pt = inv(e); trail = []; draw(); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (drag) { pt = inv(e); draw(); } });
+    svg.addEventListener('pointerup', () => drag = false);
+    q('fn').addEventListener('change', e => { fn = e.target.value; pt = fn === 's' ? [0.05, 2.2] : fn === 'h' ? [2.5, -2] : [2, 1.3]; trail = []; heat(); draw(); });
+    el.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a == null) return;
+      if (a === '0') { trail = []; draw(); return; }
+      for (let i = 0; i < +a; i++) { const g = FN[fn].g(...pt); trail.push(pt); pt = [Math.max(-R + .05, Math.min(R - .05, pt[0] - 0.15 * g[0])), Math.max(-R + .05, Math.min(R - .05, pt[1] - 0.15 * g[1]))]; }
+      draw(); });
+    heat(); draw();
+  }
+};
+
+// Gerçek hayat: chain rule = oranlar çarpılır (reklam → tıklama → satış → kâr)
+FIGS.chain = el => {
+  const st = [[L('Reklam bütçesi', 'Ad budget'), 'TL'], [L('Tıklama', 'Clicks'), ''], [L('Satış', 'Sales'), ''], [L('Kâr', 'Profit'), 'TL']];
+  const r = [0.5, 0.04, 120];
+  const lab = [L('tıklama / TL', 'clicks / TL'), L('satış / tıklama', 'sales / click'), L('TL kâr / satış', 'TL profit / sale')];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Chain rule = oranları çarpmak', 'Chain rule = multiplying rates')}</h3>
+  <p class="lead">${L('Reklama harcanan her TL bir zincirden geçerek kâra dönüşüyor. Her halkanın kendi oranı (yerel derivative) var. Bütün zincirin oranı, yani "1 TL daha reklam kaç TL kâr getirir", bu oranların çarpımı.', 'Every lira spent on ads turns into profit by passing through a chain. Each link has its own rate (a local derivative). The rate of the whole chain, "how much profit does 1 more lira of ads bring", is the product of these rates.')}</p>
+  <div class="chainrow" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px" data-k="row"></div><p class="note" data-k="t" style="font-size:16px"></p></div>`;
+  const draw = () => {
+    el.querySelector('[data-k=row]').innerHTML = st.map((s, i) => `<div style="background:var(--soft);border-radius:10px;padding:8px 12px;font-weight:700">${s[0]}</div>` + (i < 3 ? `<div style="display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--mute)"><input type="number" step="any" min="0" value="${r[i]}" data-i="${i}" style="width:74px;text-align:center" aria-label="${lab[i]}"><span>→ ${lab[i]}</span></div>` : '')).join('');
+  };
+  const txt = () => {
+    const tot = r[0] * r[1] * r[2];
+    el.querySelector('[data-k=t]').innerHTML = `${fmt(r[0], 2)} × ${fmt(r[1], 3)} × ${fmt(r[2], 0)} = <b style="font-size:20px">${fmt(tot, 2)}</b> ${L('TL kâr / TL reklam', 'TL profit per TL of ads')}. ` + (tot > 1 ? L('1\'den büyük: reklam kendini fazlasıyla ödüyor.', 'Above 1: the ads more than pay for themselves.') : L('1\'den küçük: harcanan her TL\'nin bir kısmı geri gelmiyor.', 'Below 1: part of every lira spent does not come back.')) + L(' Backpropagation bir neural network\'te aynı çarpımı katman katman yapar.', ' Backpropagation does the same multiplication layer by layer in a neural network.');
+  };
+  el.addEventListener('input', e => { const i = e.target.dataset.i; if (i == null) return; r[+i] = Math.max(0, +e.target.value || 0); txt(); });
+  draw(); txt();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
