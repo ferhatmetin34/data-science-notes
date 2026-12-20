@@ -1491,6 +1491,74 @@ SIMS.lsq = {
   }
 };
 
+
+// Positive definite: quadratic form x^T A x as a landscape
+SIMS.quadform = {
+  get title() { return L('Quadratic form: kâse mi, eyer mi, oluk mu?', 'Quadratic form: bowl, saddle or trough?'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_', R = 3, S = 360;
+    const C = [{ id: 'a', label: 'a', min: -3, max: 3, step: 0.25, val: 2, f: x => fmt(x, 2) }, { id: 'b', label: 'b', min: -3, max: 3, step: 0.25, val: 1, f: x => fmt(x, 2) }, { id: 'c', label: 'c', min: -3, max: 3, step: 0.25, val: 1.5, f: x => fmt(x, 2) }];
+    const pre = { bowl: [2, 1, 1.5], round: [1, 0, 1], valley: [1, 1, 1], saddle: [1, 0, -1], dome: [-2, 0.5, -1], tilt: [1, 2, 1] };
+    const pn = { bowl: L('Kâse', 'Bowl'), round: L('Yuvarlak kâse', 'Round bowl'), valley: L('Oluk', 'Trough'), saddle: L('Eyer', 'Saddle'), dome: L('Tepe', 'Dome'), tilt: L('Gizli eyer', 'Hidden saddle') };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Simetrik matrix A = [[a, b], [b, c]] için f(x, y) = ax² + 2bxy + cy² yüzeyinin kuşbakışı haritası: koyu = alçak, açık = yüksek. Sarı oklar eigenvector\'ler, uzunlukları eigenvalue ile orantılı. A positive definite ise yüzey her yönde yukarı kıvrılan bir kâsedir ve tek bir en alçak noktası vardır.', 'A bird\'s-eye map of the surface f(x, y) = ax² + 2bxy + cy² for the symmetric matrix A = [[a, b], [b, c]]: dark = low, light = high. The yellow arrows are the eigenvectors, their length set by the eigenvalue. If A is positive definite the surface is a bowl curving up in every direction, with a single lowest point.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}<div class="btns">${Object.keys(pre).map(k => `<button data-p="${k}">${pn[k]}</button>`).join('')}</div>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="l1"></b><span>λ₁</span></div><div><b data-k="l2"></b><span>λ₂</span></div><div><b data-k="d"></b><span>det A = ac − b²</span></div><div><b data-k="v" style="font-size:17px"></b><span>${L('karar', 'verdict')}</span></div></div>
+ <p class="note" data-k="t"></p></div><svg style="width:100%;max-width:${S}px;display:block;margin:auto" role="img" aria-label="quadratic form"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), k = S / (2 * R), X = x => S / 2 + x * k, Y = y => S / 2 - y * k;
+    svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+    const draw = v => {
+      const { a, b, c } = v, F = (x, y) => a * x * x + 2 * b * x * y + c * y * y, det = a * c - b * b;
+      const flat = Math.abs(a) + Math.abs(b) + Math.abs(c) < 1e-9;
+      let g = flat ? `<rect width="${S}" height="${S}" fill="hsl(222,30%,70%)"/>` : heatContour(F, R, S, X, Y, 12, t => Math.sqrt(t));
+      g += `<line x1="0" x2="${S}" y1="${S / 2}" y2="${S / 2}" stroke="#fff" stroke-opacity=".35"/><line y1="0" y2="${S}" x1="${S / 2}" x2="${S / 2}" stroke="#fff" stroke-opacity=".35"/>`;
+      // f = 0 lines for indefinite / semidefinite
+      const zl = [];
+      if (Math.abs(c) > 1e-9) { const D = b * b - a * c; if (D >= -1e-9) { const r = Math.sqrt(Math.max(0, D)); [(-b + r) / c, (-b - r) / c].forEach(m => zl.push([1, m])); } }
+      else if (!flat) { zl.push([0, 1]); if (Math.abs(b) > 1e-9) zl.push([2 * b, -a]); }
+      if (det <= 1e-9 && !flat) zl.forEach(([dx, dy]) => { const n = Math.hypot(dx, dy) || 1, t = 2 * R; g += `<line x1="${X(-t * dx / n)}" y1="${Y(-t * dy / n)}" x2="${X(t * dx / n)}" y2="${Y(t * dy / n)}" stroke="#fff" stroke-width="2" stroke-dasharray="6 4"/>`; });
+      const E = eig2(a, b, b, c);
+      if (E) E.forEach((e, i) => { const len = Math.max(0.35, Math.min(2.6, Math.abs(e.l) * 0.8)), col = e.l > 1e-9 ? '#f2a900' : e.l < -1e-9 ? '#ff6b6b' : '#fff';
+        g += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(e.v[0] * len)}" y2="${Y(e.v[1] * len)}" stroke="${col}" stroke-width="4" stroke-linecap="round"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(-e.v[0] * len)}" y2="${Y(-e.v[1] * len)}" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-opacity=".5"/>`;
+        g += `<text x="${X(e.v[0] * len) + 6}" y="${Y(e.v[1] * len) - 6}" fill="#fff" font-weight="700" font-size="14" stroke="#1c2b4a" stroke-width="3" paint-order="stroke">λ${i ? '₂' : '₁'}</text>`; });
+      g += `<circle cx="${X(0)}" cy="${Y(0)}" r="5" fill="#fff" stroke="#1c2b4a" stroke-width="2"/>`;
+      svg.innerHTML = g;
+      const l1 = E ? E[0].l : 0, l2 = E ? E[1].l : 0, ep = 1e-9;
+      q('l1').textContent = fmt(l1, 2); q('l2').textContent = fmt(Math.abs(l2) < 1e-9 ? 0 : l2, 2); q('d').textContent = fmt(Math.abs(det) < 1e-9 ? 0 : det, 2);
+      let vd, t;
+      if (l2 > ep) { vd = 'Positive definite'; t = L('Her yönde yukarı: kâse. Merkez tek minimum. Test: a > 0 ve det > 0. Gradient descent buraya kesin yuvarlanır.', 'Up in every direction: a bowl. The centre is the only minimum. Test: a > 0 and det > 0. Gradient descent is sure to roll here.'); }
+      else if (l2 > -ep && l1 > ep) { vd = 'Positive semidefinite'; t = L('Bir yön tamamen düz (λ₂ = 0): oluk. Kesikli çizgi boyunca f = 0; minimum tek değil, bir doğru boyunca yayılıyor. Multicollinearity\'de X<sup>T</sup>X böyle olur.', 'One direction is completely flat (λ₂ = 0): a trough. Along the dashed line f = 0; the minimum is not unique but spread along a line. With multicollinearity, X<sup>T</sup>X looks like this.'); }
+      else if (l1 > ep && l2 < -ep) { vd = 'Indefinite'; t = L('Bir yönde yukarı, öbür yönde aşağı: eyer (saddle). Kesikli çizgilerde f = 0. det < 0 olduğu için test hemen söyler. ' + (a > 0 && c > 0 ? '<b>Dikkat:</b> a ve c pozitif, köşegene bakan biri kâse sanırdı; b çok büyük.' : ''), 'Up in one direction, down in the other: a saddle. Along the dashed lines f = 0. Since det < 0 the test tells at once. ' + (a > 0 && c > 0 ? '<b>Careful:</b> a and c are positive, so a glance at the diagonal suggests a bowl; b is too large.' : '')); }
+      else if (l1 < -ep) { vd = 'Negative definite'; t = L('Her yönde aşağı: tepe. Merkez maximum. −A positive definite.', 'Down in every direction: a dome. The centre is a maximum. −A is positive definite.'); }
+      else if (flat) { vd = L('Sıfır', 'Zero'); t = L('Her yer düz.', 'Flat everywhere.'); }
+      else { vd = 'Negative semidefinite'; t = L('Bir yönde aşağı, bir yönde düz.', 'Down in one direction, flat in the other.'); }
+      q('v').textContent = vd; q('t').innerHTML = t;
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const [a, bb, c] = pre[b.dataset.p]; el.querySelector('#' + p + 'a').value = a; el.querySelector('#' + p + 'b').value = bb; el.querySelector('#' + p + 'c').value = c; draw(W.read()); });
+  }
+};
+
+// Cholesky: generating correlated data from independent noise
+FIGS.cholcorr = el => {
+  const p = 'r' + (uid++) + '_', C = [{ id: 'r', label: L('istenen correlation ρ', 'target correlation ρ'), min: -0.95, max: 0.95, step: 0.05, val: 0.7, f: x => fmt(x, 2) }];
+  let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const Z = Array.from({ length: 300 }, () => { const u = rnd() || 1e-9, w = rnd(); const r = Math.sqrt(-2 * Math.log(u)); return [r * Math.cos(2 * Math.PI * w), r * Math.sin(2 * Math.PI * w)]; });
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Risk simülasyonu: birlikte hareket eden hisseler', 'Risk simulation: stocks that move together')}</h3>
+  <p class="lead">${L('Bir banka iki hissenin günlük getirisini simüle etmek istiyor, ama bunlar birbirinden bağımsız değil. Soldaki bağımsız gürültü z, covariance matrix\'in Cholesky çarpanı L ile çarpılınca (x = Lz) istenen correlation\'a sahip veri çıkar.', 'A bank wants to simulate daily returns of two stocks, but they are not independent. Multiply the independent noise z on the left by the Cholesky factor L of the covariance matrix (x = Lz) and you get data with the desired correlation.')}</p>
+  <div class="ctl" style="max-width:420px">${controls(C, p)}</div><div class="two"><svg data-k="a" style="width:100%;max-width:300px;display:block;margin:auto"></svg><svg data-k="b" style="width:100%;max-width:300px;display:block;margin:auto"></svg></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), S = 300, k = S / 8, X = x => S / 2 + x * k, Y = y => S / 2 - y * k;
+  const sc = (svg, P, col, ttl) => { svg.setAttribute('viewBox', `0 0 ${S} ${S}`); let g = `<rect width="${S}" height="${S}" fill="#fff"/><line x1="0" x2="${S}" y1="${S / 2}" y2="${S / 2}" stroke="var(--line)" stroke-width="2"/><line y1="0" y2="${S}" x1="${S / 2}" x2="${S / 2}" stroke="var(--line)" stroke-width="2"/>`;
+    P.forEach(([x, y]) => { if (Math.abs(x) < 4 && Math.abs(y) < 4) g += `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="2.6" fill="${col}" fill-opacity=".55"/>`; });
+    svg.innerHTML = g + `<text x="10" y="20" font-weight="700" fill="var(--ink)">${ttl}</text>`; };
+  wire(el, C, p, v => {
+    const r = v.r, l21 = r, l22 = Math.sqrt(1 - r * r), Xd = Z.map(([a, b]) => [a, l21 * a + l22 * b]);
+    const n = Xd.length, m0 = Xd.reduce((s, d) => s + d[0], 0) / n, m1 = Xd.reduce((s, d) => s + d[1], 0) / n; let sxy = 0, sxx = 0, syy = 0; Xd.forEach(d => { sxy += (d[0] - m0) * (d[1] - m1); sxx += (d[0] - m0) ** 2; syy += (d[1] - m1) ** 2; });
+    sc(q('a'), Z, 'var(--mute)', L('bağımsız z', 'independent z')); sc(q('b'), Xd, 'var(--ha)', 'x = L z');
+    q('t').innerHTML = `Σ = [[1, ${fmt(r, 2)}], [${fmt(r, 2)}, 1]] &nbsp;→&nbsp; L = [[1, 0], [${fmt(l21, 2)}, ${fmt(l22, 2)}]]. ${L('Örnekteki correlation', 'Sample correlation')}: <b>${fmt(sxy / Math.sqrt(sxx * syy), 2)}</b>`;
+  });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

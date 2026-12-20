@@ -22,7 +22,7 @@ window.CURRICULUM = [
   { id: 'determinant', t: ['Determinant', 'Determinants'], n: [], c: true, sim: 'det2', k: [] },
   { id: 'ortogonallik', t: ['Orthogonality, projection ve least squares', 'Orthogonality, projections and least squares'], n: [], c: true, sim: 'proj', k: [] },
   { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], c: true, sim: 'eigen', k: [] },
-  { id: 'positive-definite', t: ['Positive definite matrices ve quadratic forms', 'Positive definite matrices and quadratic forms'], n: [], k: ['Quadratic forms as bowls and saddles', 'Five tests for positive definiteness', 'Cholesky decomposition', 'Covariance and Hessian matrices'] },
+  { id: 'positive-definite', t: ['Positive definite matrices ve quadratic forms', 'Positive definite matrices and quadratic forms'], n: [], c: true, sim: 'quadform', k: [] },
   { id: 'norm-kosul', t: ['Norms, condition number, pseudo-inverse ve numerical linear algebra', 'Norms, condition number, pseudo-inverse and numerical linear algebra'], n: [], k: ['Vector norms (L1, L2, L∞) and matrix norms', 'Condition number and numerical stability', 'Moore-Penrose pseudo-inverse', 'Sparsity: what a sparse vector or matrix is, and why real data is mostly zeros (ratings, one-hot, text, graphs)', 'Storing sparse matrices: COO, CSR, CSC, with memory savings shown', 'Which algorithms accept sparse input and which silently densify it', 'Iterative solvers and power iteration'] },
   { id: 'matris-kalkulus', t: ['Matrix calculus: ML formüllerinin türevleri', 'Matrix calculus: derivatives of ML formulas'], n: [], k: ['Gradients of aᵀx, xᵀAx, ‖Ax − b‖²', 'Deriving the least squares solution', 'Jacobians of layers in a neural network'] },
  ]},
