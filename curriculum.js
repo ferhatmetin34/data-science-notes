@@ -6,13 +6,20 @@
 window.CURRICULUM = [
  { p: ['Başlarken', 'Getting started'], d: ['Data science ne işe yarar, bir proje nasıl ilerler, data hangi biçimlerde gelir.', 'What data science is for, how a project runs, what shapes data comes in.'], topics: [
   { id: 'veri-bilimi', t: ['Data science nedir, project lifecycle', 'What is data science, project lifecycle'], n: ['1.1', '1.2'], c: true, sim: 'lifecycle', k: [] },
+  { id: 'roller', t: ['Roller ve kariyer: data analyst, data scientist, ML engineer, data engineer', 'Roles and careers: data analyst, data scientist, ML engineer, data engineer'], n: [], k: ['What each role does in a typical week', 'Skills map and overlaps', 'How teams work together on one project'] },
+  { id: 'problem-cercevesi', t: ['Problem framing: iş sorusundan data sorusuna', 'Problem framing: from a business question to a data question'], n: [], k: ['Turning a vague request into a measurable target', 'Choosing the success metric before the model', 'When not to use ML', 'Baselines and simple rules first'] },
+  { id: 'ml-haritasi', t: ['ML\'in büyük haritası: supervised, unsupervised, reinforcement, generative', 'The big map of ML: supervised, unsupervised, reinforcement, generative'], n: [], k: ['Regression vs classification vs clustering vs ranking', 'Where statistics, ML, deep learning and AI meet', 'An interactive "which method for which problem" chooser'] },
+  { id: 'istatistik-turleri', t: ['İstatistiğin türleri: descriptive vs inferential, frequentist vs Bayesian', 'Kinds of statistics: descriptive vs inferential, frequentist vs Bayesian'], n: [], k: ['Describing the data you have vs saying something about what you have not seen', 'Two philosophies of probability: long-run frequency vs degree of belief', 'The same coin, the same clinic and the same A/B test seen through both lenses', 'Where each approach shines and a map of where they appear on this site'] },
   { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], c: true, sim: 'scales', k: [] },
+  { id: 'veri-toplama', t: ['Data nereden gelir: kaynaklar, sampling ve bias', 'Where data comes from: sources, sampling and bias'], n: [], k: ['Databases, logs, APIs, surveys, sensors, web data', 'Sampling methods', 'Selection, survivorship and measurement bias', 'Data quality dimensions'] },
+  { id: 'python-ortami', t: ['Araç kutusu: Python, Jupyter, NumPy, pandas, scikit-learn', 'The toolbox: Python, Jupyter, NumPy, pandas, scikit-learn'], n: [], k: ['Setting up an environment (venv, conda, uv)', 'Notebook hygiene and reproducibility', 'A first end-to-end mini project'] },
+  { id: 'etik', t: ['Data ethics, privacy ve sorumlu kullanım', 'Data ethics, privacy and responsible use'], n: [], k: ['Consent, KVKK and GDPR basics', 'Bias and fairness at a glance', 'Misleading charts and p-hacking'] },
  ]},
  { p: ['Linear algebra', 'Linear algebra'], d: ['Data\'nın dili: vector\'ler, matrix\'ler, uzaylar ve ayrıştırmalar.', 'The language of data: vectors, matrices, spaces and decompositions.'], topics: [
   { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], c: true, sim: 'vectors', k: [] },
   { id: 'denklem-sistemleri', t: ['Linear equation systems: Gaussian elimination ve LU', 'Systems of linear equations: Gaussian elimination and LU'], n: [], c: true, sim: 'linsys', k: [] },
   { id: 'vektor-uzaylari', t: ['Vector spaces: span, basis, dimension ve rank', 'Vector spaces: span, basis, dimension and rank'], n: [], c: true, sim: 'span', k: [] },
-  { id: 'determinant', t: ['Determinant', 'Determinants'], n: [], k: ['Determinant as area/volume scale', 'Properties and cofactor expansion', 'Determinant, invertibility and singular matrices'] },
+  { id: 'determinant', t: ['Determinant', 'Determinants'], n: [], c: true, sim: 'det2', k: [] },
   { id: 'ortogonallik', t: ['Orthogonality, projection ve least squares', 'Orthogonality, projections and least squares'], n: [], k: ['Inner product, orthogonal vectors and subspaces', 'Projection onto a line and a subspace', 'Least squares and the normal equations', 'Gram-Schmidt and QR decomposition', 'Orthogonal matrices'] },
   { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], c: true, sim: 'eigen', k: [] },
   { id: 'positive-definite', t: ['Positive definite matrices ve quadratic forms', 'Positive definite matrices and quadratic forms'], n: [], k: ['Quadratic forms as bowls and saddles', 'Five tests for positive definiteness', 'Cholesky decomposition', 'Covariance and Hessian matrices'] },
@@ -33,7 +40,7 @@ window.CURRICULUM = [
   { id: 'cok-degiskenli', t: ['Multiple random variables: joint, marginal, conditional', 'Multiple random variables: joint, marginal, conditional'], n: [], k: ['Joint tables and joint densities', 'Marginal and conditional distributions', 'Independence', 'Covariance and correlation', 'Sum of random variables'] },
   { id: 'kesikli-dagilim', t: ['Discrete distributions: Bernoulli, binomial, Poisson', 'Discrete distributions: Bernoulli, binomial, Poisson'], n: ['3.3'], k: ['Binomial as a sum of Bernoullis', 'Binomial to Poisson', 'Geometric and negative binomial: waiting for success', 'Memorylessness'] },
   { id: 'surekli-dagilim', t: ['Continuous distributions: normal, exponential, t, χ², F', 'Continuous distributions: normal, exponential, t, χ², F'], n: ['3.4'], k: ['Uniform and exponential', 'Z-score and normal tables', 'Normal approximation with continuity correction', 'Moments: skewness and kurtosis', 'Multivariate normal', 'Where each distribution shows up'] },
-  { id: 'bayes-frekansci', t: ['Bayesian ve frequentist yaklaşım', 'Bayesian vs frequentist'], n: ['3.5'], k: ['Prior, likelihood, posterior', 'Beta-binomial model', 'MLE and MAP'] },
+  { id: 'bayes-frekansci', t: ['Bayesian ve frequentist yaklaşım', 'Bayesian vs frequentist'], n: ['3.5'], k: ['Prior, likelihood, posterior', 'Updating beliefs step by step: an interactive prior-to-posterior simulation', 'Beta-binomial model', 'MLE and MAP', 'Worked examples side by side: a new restaurant\'s ratings, a medical test, a conversion rate'] },
   { id: 'markov', t: ['Variable types ve Markov chains', 'Variable types and Markov chains'], n: ['3.6'], k: ['Transition matrix', 'Stationary distribution'] },
   { id: 'bilgi-teorisi', t: ['Information theory: entropy, cross-entropy, KL divergence', 'Information theory: entropy, cross-entropy, KL divergence'], n: [], k: ['Entropy and decision trees', 'Why log-loss is cross-entropy', 'KL divergence'] },
  ]},
@@ -50,6 +57,7 @@ window.CURRICULUM = [
   { id: 'standart-hata', t: ['Standard deviation ve standard error', 'Standard deviation and standard error'], n: ['4.3'], k: [] },
   { id: 'tahmin', t: ['Point estimation: MLE ve estimator properties', 'Point estimation: MLE and estimator properties'], n: [], k: ['Unbiasedness, consistency, efficiency', 'Maximum likelihood'] },
   { id: 'guven-araligi', t: ['Confidence intervals ve t-distribution', 'Confidence intervals and the t-distribution'], n: ['4.4', '4.5'], k: ['Correct and wrong interpretation', 'z or t'] },
+  { id: 'bayes-cikarim', t: ['Bayesian inference: credible interval ve Bayesian A/B testing', 'Bayesian inference: credible intervals and Bayesian A/B testing'], n: [], k: ['Confidence interval vs credible interval, with the same data', 'Choosing priors: informative, weak, conjugate', 'Bayesian A/B test: probability that B beats A, expected loss', 'Bayes factors vs p-values', 'PyMC in practice'] },
   { id: 'bootstrap', t: ['Bootstrap ve resampling', 'Bootstrap and resampling'], n: ['4.6'], k: ['Permutation test'] },
  ]},
  { p: ['Hypothesis testing ve experiment design', 'Hypothesis testing and experiment design'], d: ['Karar vermek: p-value, error types, power ve A/B testing.', 'Making decisions: p-values, error types, power and A/B tests.'], topics: [
@@ -110,7 +118,7 @@ window.CURRICULUM = [
   { id: 'stacking', t: ['Stacking ve blending', 'Stacking and blending'], n: [], k: [] },
  ]},
  { p: ['Model evaluation', 'Model evaluation'], d: ['Modelin gerçekten işe yarayıp yaramadığını ölçmek.', 'Measuring whether a model really works.'], topics: [
-  { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], k: ['Precision, recall, F1, MCC'] },
+  { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], k: ['A memory trick for TP/FP/TN/FN: the second word is the prediction, the first says if it was right', 'Many worked scenarios: medical test, spam filter, fraud alarm, airport security, court verdict, smoke alarm', 'Interactive confusion matrix with a threshold slider', 'Precision, recall, specificity, F1, MCC', 'Which error is more costly in each scenario', 'Accuracy paradox on imbalanced data', 'A practice quiz: classify cases into TP/FP/TN/FN'] },
   { id: 'roc-pr', t: ['ROC ve precision-recall curves', 'ROC and precision-recall curves'], n: ['10.4'], k: ['Threshold selection', 'PR-AUC on imbalanced data'] },
   { id: 'kalibrasyon', t: ['Calibration ve Brier score', 'Calibration and the Brier score'], n: ['10.5'], k: [] },
   { id: 'cost-sensitive', t: ['Cost-sensitive learning', 'Cost-sensitive learning'], n: ['10.6'], k: [] },

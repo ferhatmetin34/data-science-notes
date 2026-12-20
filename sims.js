@@ -1358,6 +1358,65 @@ FIGS.rgbspan = el => {
   sliders(); draw();
 };
 
+// ---------- Determinant ----------
+SIMS.det2 = {
+  get title() { return L('Determinant = paralelkenarın (işaretli) alanı', 'Determinant = the (signed) area of a parallelogram'); },
+  mount(el) {
+    let a = [3, 1], b = [1, 2], drag = null;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Matrix\'in iki sütunu mavi ve pembe oklar. Uçlarını sürükle. Oluşan paralelkenarın alanı determinant\'ın mutlak değeri; okların sırası saat yönüne dönerse işaret eksiye döner.', 'The matrix\'s two columns are the blue and pink arrows. Drag their tips. The area of the parallelogram they span is the absolute value of the determinant; if the arrows\' order turns clockwise, the sign becomes negative.')}</p>
+<div class="sg"><div class="ctl"><div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="m" style="font-size:18px"></b><span>A = [a b]</span></div><div><b data-k="d"></b><span>det A = a₁b₂ − a₂b₁</span></div></div>
+ <div class="btns"><button data-p="sq">${L('Birim kare', 'Unit square')}</button><button data-p="sw">${L('Sütunları değiştir', 'Swap columns')}</button><button data-p="par">${L('Paralel yap', 'Make parallel')}</button></div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;touch-action:none;display:block;margin:auto" role="img" aria-label="determinant as area"></svg></div>`;
+    const svg = el.querySelector('svg'), P = plane(svg, 5, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = () => {
+      const d = a[0] * b[1] - a[1] * b[0], col = d >= 0 ? 'var(--h0)' : 'var(--ha)';
+      let g = P.grid + `<path d="M${P.X(0)},${P.Y(0)}L${P.X(a[0])},${P.Y(a[1])}L${P.X(a[0] + b[0])},${P.Y(a[1] + b[1])}L${P.X(b[0])},${P.Y(b[1])}Z" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-dasharray="4 3"/>`;
+      g += arrow(P, a[0], a[1], 'var(--h0)', 4) + arrow(P, b[0], b[1], 'var(--ha)', 4) + lbl(P.X(a[0]) + 8, P.Y(a[1]) + 16, 'a', 'var(--h0)') + lbl(P.X(b[0]) + 8, P.Y(b[1]) - 6, 'b', 'var(--ha)');
+      g += `<circle data-h="a" cx="${P.X(a[0])}" cy="${P.Y(a[1])}" r="16" fill="var(--h0)" fill-opacity=".15" style="cursor:grab"/><circle data-h="b" cx="${P.X(b[0])}" cy="${P.Y(b[1])}" r="16" fill="var(--ha)" fill-opacity=".15" style="cursor:grab"/>`;
+      svg.innerHTML = g;
+      const mf = x => fmt(x, x % 1 ? 1 : 0);
+      q('m').innerHTML = `<span style="display:inline-grid;grid-template-columns:auto auto;gap:0 14px;border-left:2px solid;border-right:2px solid;padding:0 8px"><span>${mf(a[0])}</span><span>${mf(b[0])}</span><span>${mf(a[1])}</span><span>${mf(b[1])}</span></span>`;
+      q('d').textContent = fmt(d, 2);
+      q('t').innerHTML = Math.abs(d) < 1e-9 ? L('<b>det = 0:</b> oklar aynı doğrultuda, paralelkenar ezildi, alanı yok. Matrix singular: bilgi kaybolur, inverse yok.', '<b>det = 0:</b> the arrows lie on one line, the parallelogram is flattened and has no area. The matrix is singular: information is lost and there is no inverse.')
+        : d < 0 ? L(`Alan ${fmt(-d, 2)}, ama işaret <b>negatif</b>: a\'dan b\'ye dönüş saat yönünde. Dönüşüm uzayı ayna gibi ters çeviriyor.`, `Area ${fmt(-d, 2)}, but the sign is <b>negative</b>: turning from a to b goes clockwise. The transformation flips space like a mirror.`)
+        : L(`Paralelkenarın alanı <b>${fmt(d, 2)}</b>. Bu matrix, alanı 1 olan birim kareyi alanı ${fmt(d, 2)} olan bu şekle çeviriyor; her şeklin alanı ${fmt(d, 2)} katına çıkıyor.`, `The parallelogram's area is <b>${fmt(d, 2)}</b>. This matrix turns the unit square (area 1) into this shape; every shape's area is multiplied by ${fmt(d, 2)}.`);
+    };
+    const snap = v => Math.max(-4.5, Math.min(4.5, Math.round(v * 2) / 2));
+    svg.addEventListener('pointerdown', e => { const h = e.target.closest('[data-h]'); if (!h) return; drag = h.dataset.h; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (!drag) return; const v = P.inv(e).map(snap); if (drag === 'a') a = v; else b = v; draw(); });
+    svg.addEventListener('pointerup', () => drag = null);
+    el.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) return; if (k === 'sq') { a = [1, 0]; b = [0, 1]; } else if (k === 'sw') [a, b] = [b, a]; else b = [a[0] / 2, a[1] / 2]; draw(); });
+    draw();
+  }
+};
+
+// Gerçek hayat: arsa alanı köşe koordinatlarından (shoelace = determinant'ların toplamı)
+FIGS.shoelace = el => {
+  let pts = [[1, 1], [8, 0.5], [9, 6], [4, 8], [0.5, 5]], drag = -1;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Tapudaki arsa alanı: köşe koordinatlarından alan', 'A plot of land: area from corner coordinates')}</h3>
+  <p class="lead">${L('Harita mühendisi arsanın köşelerini ölçer ve alanı, ardışık köşe çiftlerinin 2×2 determinant\'larını toplayarak bulur (shoelace / ayakkabı bağı formülü). Köşeleri sürükle.', 'A surveyor measures the corners of a plot and finds its area by adding the 2×2 determinants of consecutive pairs of corners (the shoelace formula). Drag the corners.')}</p>
+  <div class="two" style="align-items:center"><svg data-c="pl" style="width:100%;max-width:380px;touch-action:none;display:block;margin:auto" role="img" aria-label="land plot"></svg><div><p class="note" data-k="f" style="font-size:15px"></p><div class="kp" style="grid-template-columns:1fr"><div><b data-k="a"></b><span>${L('alan (m², 1 birim = 10 m)', 'area (m², 1 unit = 10 m)')}</span></div></div></div></div></div>`;
+  const svg = el.querySelector('svg'), S = 380, k = S / 10, X = x => x * k, Y = y => S - y * k, q = n => el.querySelector(`[data-k=${n}]`);
+  svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
+  const draw = () => {
+    let A2 = 0; const terms = [];
+    pts.forEach((p, i) => { const n = pts[(i + 1) % pts.length], d = p[0] * n[1] - n[0] * p[1]; A2 += d; terms.push(fmt(d, 1)); });
+    const area = Math.abs(A2) / 2;
+    let g = ''; for (let i = 0; i <= 10; i++) g += `<line x1="${X(i)}" x2="${X(i)}" y1="0" y2="${S}" stroke="var(--line)"/><line y1="${Y(i)}" y2="${Y(i)}" x1="0" x2="${S}" stroke="var(--line)"/>`;
+    g += `<path d="M${pts.map(p => X(p[0]) + ',' + Y(p[1])).join('L')}Z" fill="#3f8f4a" fill-opacity=".25" stroke="#2c6b35" stroke-width="2.5"/>`;
+    g += pts.map((p, i) => `<circle data-i="${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="10" fill="#2c6b35" style="cursor:grab"/><text class="lb" x="${X(p[0]) + 12}" y="${Y(p[1]) - 8}">P${i + 1}</text>`).join('');
+    svg.innerHTML = g;
+    q('f').innerHTML = L('Alan = ½ |', 'Area = ½ |') + pts.map((p, i) => `det[P${i + 1}, P${(i + 1) % pts.length + 1}]`).join(' + ') + '|<br>= ½ |' + terms.join(' + ').replace(/\+ -/g, '− ') + '|';
+    q('a').textContent = fmt(area * 100, 0);
+  };
+  const inv = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const r = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.max(0, Math.min(10, Math.round(r.x / k * 2) / 2)), Math.max(0, Math.min(10, Math.round((S - r.y) / k * 2) / 2))]; };
+  svg.addEventListener('pointerdown', e => { const h = e.target.closest('[data-i]'); if (!h) return; drag = +h.dataset.i; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  svg.addEventListener('pointermove', e => { if (drag < 0) return; pts[drag] = inv(e); draw(); });
+  svg.addEventListener('pointerup', () => drag = -1);
+  draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
