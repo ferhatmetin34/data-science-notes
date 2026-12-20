@@ -1227,6 +1227,72 @@ SIMS.lagcircle = {
   }
 };
 
+// ---------- Linear equation systems ----------
+SIMS.linsys = {
+  get title() { return L('İki denklem, iki bakış: satır resmi ve sütun resmi', 'Two equations, two views: the row picture and the column picture'); },
+  mount(el) {
+    const pre = { one: [1, 2, 3, 1, 1, 2], none: [1, 2, 3, 2, 4, 2], inf: [1, 2, 3, 2, 4, 6] };
+    const p = 'q' + (uid++) + '_';
+    const C = [['a', 'a'], ['b', 'b'], ['e', 'e'], ['c', 'c'], ['d', 'd'], ['f', 'f']].map(([id, lb]) => ({ id, label: lb, min: -4, max: 6, step: 0.5, val: { a: 1, b: 2, e: 3, c: 1, d: 1, f: 2 }[id], f: x => fmt(x, 1) }));
+    C.push({ id: 'view', label: L('Görünüm', 'View'), opts: [['row', L('Satır resmi (iki doğru)', 'Row picture (two lines)')], ['col', L('Sütun resmi (sütunları birleştir)', 'Column picture (combine the columns)')]], val: 'row' });
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Sistem: <b>a·x + b·y = e</b> ve <b>c·x + d·y = f</b>. Satır resminde her denklem bir doğru, çözüm kesişim noktası. Sütun resminde soru şu: [a, c] sütununun kaç katı ile [b, d] sütununun kaç katını toplarsam [e, f] hedefine ulaşırım?', 'The system: <b>a·x + b·y = e</b> and <b>c·x + d·y = f</b>. In the row picture each equation is a line and the solution is where they cross. In the column picture the question is: how many of column [a, c] plus how many of column [b, d] reach the target [e, f]?')}</p>
+<div class="sg"><div class="ctl"><div class="btns" style="margin:0 0 6px"><button data-m="one">${L('Tek çözüm', 'One solution')}</button><button data-m="none">${L('Çözüm yok', 'No solution')}</button><button data-m="inf">${L('Sonsuz çözüm', 'Infinitely many')}</button></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px">${controls(C.slice(0, 6), p)}</div>${controls(C.slice(6), p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="sol"></b><span>${L('çözüm (x, y)', 'solution (x, y)')}</span></div><div><b data-k="det"></b><span>det = ad − bc</span></div></div>
+ <p class="note" data-k="t"></p></div><svg data-c="pl" style="width:100%;max-width:440px;display:block;margin:auto" role="img" aria-label="system of equations"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), P = plane(svg, 6, 400);
+    const draw = v => {
+      const det = v.a * v.d - v.b * v.c, x = det ? (v.e * v.d - v.b * v.f) / det : NaN, y = det ? (v.a * v.f - v.e * v.c) / det : NaN;
+      const consistent = Math.abs(det) > 1e-9 || (Math.abs(v.a * v.f - v.c * v.e) < 1e-9 && Math.abs(v.b * v.f - v.d * v.e) < 1e-9);
+      let g = P.grid;
+      if (v.view === 'row') {
+        const line = (a, b, c2, col) => { if (Math.abs(b) > 1e-9) return `<line x1="${P.X(-7)}" y1="${P.Y((c2 + 7 * a) / b)}" x2="${P.X(7)}" y2="${P.Y((c2 - 7 * a) / b)}" stroke="${col}" stroke-width="3"/>`; if (Math.abs(a) > 1e-9) return `<line x1="${P.X(c2 / a)}" y1="0" x2="${P.X(c2 / a)}" y2="400" stroke="${col}" stroke-width="3"/>`; return ''; };
+        g += line(v.a, v.b, v.e, 'var(--h0)') + line(v.c, v.d, v.f, 'var(--ha)');
+        if (Number.isFinite(x)) g += `<circle cx="${P.X(x)}" cy="${P.Y(y)}" r="7" fill="#f2a900" stroke="var(--ink)" stroke-width="2"/>`;
+        g += lbl(8, 20, L('mavi: 1. denklem', 'blue: equation 1'), 'var(--h0)') + lbl(8, 40, L('pembe: 2. denklem', 'pink: equation 2'), 'var(--ha)');
+      } else {
+        const c1 = [v.a, v.c], c2 = [v.b, v.d];
+        g += arrow(P, v.e, v.f, 'var(--ink)', 2, 0, 0) + `<circle cx="${P.X(v.e)}" cy="${P.Y(v.f)}" r="6" fill="none" stroke="var(--ink)" stroke-width="2.5"/>` + lbl(P.X(v.e) + 8, P.Y(v.f) - 8, L('hedef', 'target'), 'var(--ink)');
+        if (Number.isFinite(x)) { const m = [x * c1[0], x * c1[1]]; g += arrow(P, m[0], m[1], 'var(--h0)', 4) + arrow(P, m[0] + y * c2[0], m[1] + y * c2[1], 'var(--ha)', 4, m[0], m[1]) + lbl(P.X(m[0] / 2) + 6, P.Y(m[1] / 2) + 16, `${fmt(x, 2)} × [a, c]`, 'var(--h0)') + lbl(P.X(m[0] + y * c2[0] / 2) + 6, P.Y(m[1] + y * c2[1] / 2) - 6, `${fmt(y, 2)} × [b, d]`, 'var(--ha)'); }
+        else { g += arrow(P, c1[0], c1[1], 'var(--h0)', 4) + arrow(P, c2[0], c2[1], 'var(--ha)', 4); g += `<line x1="${P.X(-8 * c1[0])}" y1="${P.Y(-8 * c1[1])}" x2="${P.X(8 * c1[0])}" y2="${P.Y(8 * c1[1])}" stroke="var(--h0)" stroke-dasharray="5 4" stroke-opacity=".6"/>`; }
+      }
+      svg.innerHTML = g;
+      q('sol').textContent = Number.isFinite(x) ? `(${fmt(x, 2)}${L('; ', ', ')}${fmt(y, 2)})` : consistent ? '∞' : L('yok', 'none');
+      q('det').textContent = fmt(det, 2);
+      q('t').innerHTML = Number.isFinite(x) ? L('Determinant sıfır değil: doğrular tek bir noktada kesişiyor, sütunlar düzlemin her yerine ulaşabiliyor. <b>Tek çözüm</b> var.', 'The determinant is not zero: the lines cross at a single point and the columns can reach anywhere in the plane. There is <b>exactly one solution</b>.')
+        : consistent ? L('Determinant 0 ve iki denklem <b>aynı doğru</b>: aslında tek bir bilgi var. Sütunlar aynı doğru üzerinde ve hedef de o doğruda: <b>sonsuz çözüm</b>.', 'Determinant 0 and both equations are <b>the same line</b>: there is really only one piece of information. The columns lie on one line and so does the target: <b>infinitely many solutions</b>.')
+        : L('Determinant 0 ve doğrular <b>paralel</b>: hiç kesişmiyorlar. Sütunlar aynı doğru üzerinde (kesikli), hedef ise dışında; ne kadar karıştırırsan karıştır ulaşamazsın. <b>Çözüm yok.</b> Gerçek data\'da bu genelde least squares ile "en yakın" çözüme döner.', 'Determinant 0 and the lines are <b>parallel</b>: they never meet. The columns lie on one line (dashed) and the target is off it; no mix reaches it. <b>No solution.</b> With real data this usually turns into a "closest" solution via least squares.');
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { const k = e.target.closest('[data-m]')?.dataset.m; if (!k) return; ['a', 'b', 'e', 'c', 'd', 'f'].forEach((id, i) => el.querySelector('#' + p + id).value = pre[k][i]); draw(W.read()); });
+  }
+};
+
+// Gauss eliminasyonu adım adım (kafe fiyat bulmacası)
+FIGS.elim = el => {
+  const fr = (n, d = 1) => { const g = (a, b) => b ? g(b, a % b) : Math.abs(a); const k = g(n, d) || 1; return [n / k * Math.sign(d), Math.abs(d) / k]; };
+  const A0 = [[2, 1, 1, 230], [1, 2, 1, 215], [1, 1, 2, 195]].map(r => r.map(v => fr(v)));
+  const add = (a, b) => fr(a[0] * b[1] + b[0] * a[1], a[1] * b[1]), mul = (a, b) => fr(a[0] * b[0], a[1] * b[1]), div = (a, b) => fr(a[0] * b[1], a[1] * b[0]), neg = a => [-a[0], a[1]];
+  const show = a => a[1] === 1 ? fmt(a[0], 0) : `${a[0]}/${a[1]}`;
+  const steps = []; let M = A0.map(r => r.slice());
+  steps.push([M.map(r => r.slice()), L('Başlangıç. Satırlar üç müşterinin fişi: 2 latte + 1 kurabiye + 1 su = 230 TL, vb. Bilinmeyenler: latte (x), kurabiye (y), su (z) fiyatı.', 'Start. The rows are three customers\' receipts: 2 lattes + 1 cookie + 1 water = 230 TL, and so on. Unknowns: the prices of a latte (x), a cookie (y), a water (z).')]);
+  const elim = (i, j, piv) => { const m = div(M[i][piv], M[j][piv]); M[i] = M[i].map((v, k) => add(v, neg(mul(m, M[j][k])))); return m; };
+  let m = elim(1, 0, 0); steps.push([M.map(r => r.slice()), L(`2. satırdan 1. satırın ${show(m)} katını çıkar: x yok oldu.`, `Subtract ${show(m)} × row 1 from row 2: x is gone.`)]);
+  m = elim(2, 0, 0); steps.push([M.map(r => r.slice()), L(`3. satırdan 1. satırın ${show(m)} katını çıkar: 3. satırda da x kalmadı.`, `Subtract ${show(m)} × row 1 from row 3: no x left in row 3 either.`)]);
+  m = elim(2, 1, 1); steps.push([M.map(r => r.slice()), L(`3. satırdan 2. satırın ${show(m)} katını çıkar. Artık matrix <b>üst üçgen</b> (row echelon form): son satırda tek bilinmeyen var.`, `Subtract ${show(m)} × row 2 from row 3. The matrix is now <b>upper triangular</b> (row echelon form): the last row has a single unknown.`)]);
+  const z = div(M[2][3], M[2][2]), y = div(add(M[1][3], neg(mul(M[1][2], z))), M[1][1]), x = div(add(add(M[0][3], neg(mul(M[0][1], y))), neg(mul(M[0][2], z))), M[0][0]);
+  steps.push([M.map(r => r.slice()), L(`<b>Geri yerine koyma (back substitution):</b> son satırdan z = ${show(z)} TL, onu 2. satıra koyup y = ${show(y)} TL, ikisini 1. satıra koyup x = ${show(x)} TL. Latte ${show(x)}, kurabiye ${show(y)}, su ${show(z)} TL.`, `<b>Back substitution:</b> the last row gives z = ${show(z)} TL; plug it into row 2 to get y = ${show(y)} TL; plug both into row 1 to get x = ${show(x)} TL. Latte ${show(x)}, cookie ${show(y)}, water ${show(z)} TL.`)]);
+  let k = 0;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Fişlerden fiyat bulmak: Gaussian elimination', 'Finding prices from receipts: Gaussian elimination')}</h3>
+  <p class="lead">${L('Menüde fiyat yok ama üç müşterinin fişi elinde. Eliminasyon, denklemleri birbirinden çıkararak bilinmeyenleri tek tek yok eder.', 'The menu has no prices, but you have three customers\' receipts. Elimination removes the unknowns one by one by subtracting equations from each other.')}</p>
+  <div class="btns"><button data-s="-1">← ${L('Geri', 'Back')}</button><button data-s="1">${L('Sonraki adım', 'Next step')} →</button></div>
+  <div class="tbl"><table class="rec"><thead><tr><th></th><th>x (latte)</th><th>y (${L('kurabiye', 'cookie')})</th><th>z (${L('su', 'water')})</th><th>= TL</th></tr></thead><tbody data-k="b"></tbody></table></div><p class="note" data-k="t"></p></div>`;
+  const draw = () => { const [Mk, t] = steps[k]; el.querySelector('[data-k=b]').innerHTML = Mk.map((r, i) => `<tr><th>${L('satır', 'row')} ${i + 1}</th>${r.map((v, j) => `<td style="${j < 3 && i > j && v[0] === 0 ? 'color:var(--mute)' : j === i && j < 3 ? 'font-weight:800;color:var(--h0)' : ''}">${show(v)}</td>`).join('')}</tr>`).join(''); el.querySelector('[data-k=t]').innerHTML = `${L('Adım', 'Step')} ${k}/${steps.length - 1}: ${t}`; };
+  el.addEventListener('click', e => { const s = e.target.closest('[data-s]')?.dataset.s; if (!s) return; k = Math.max(0, Math.min(steps.length - 1, k + +s)); draw(); });
+  draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
