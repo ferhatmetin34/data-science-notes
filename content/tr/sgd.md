@@ -55,6 +55,22 @@ Varsayılan ayarlar ($\eta = 0{,}001$, $\beta_1 = 0{,}9$, $\beta_2 = 0{,}999$) �
 
 > **Gerçek hayatta:** Dağ yürüyüşünde düz patikada uzun, kaygan kayalıkta kısa adım atarsın. Her ayağın zemini kendi hisseder. Adam her parametre için bunu yapar: gradient'i sürekli büyük ve dalgalı olan parametrede temkinli, küçük ve tutarlı olanda cesur adımlar. Bir öneri sisteminde nadir görülen ürünlerin embedding'leri seyrek gradient alır; adaptive optimizer'lar onlara, sık görülen ürünlerden daha büyük adımlar verir.
 
+### Optimizer'ların sınav kâğıtları: klasik test fonksiyonları
+
+Yeni bir optimizer geliştiren araştırmacılar onu önce, zorluğu bilinen birkaç "kötü niyetli" fonksiyon üzerinde dener. Her biri farklı bir tuzağı temsil eder. Yukarıdaki simulation'da **Arazi** menüsünden hepsini seçip dört optimizer'ın nasıl davrandığını görebilirsin:
+
+| Fonksiyon | Minimum | Test ettiği tuzak |
+|---|---|---|
+| **Rosenbrock** (muz) $(1-x)^2 + 100(y-x^2)^2$ | (1, 1), değer 0 | Dar, kavisli, tabanı neredeyse düz vadi. Dibi bulmak kolay, tabanda ilerlemek zor. |
+| **Himmelblau** $(x^2+y-11)^2 + (x+y^2-7)^2$ | 4 eşit minimum, ör. (3, 2) | Birden fazla doğru cevap: hangisine gideceğin başlangıca bağlı. |
+| **Beale** | (3, 0,5), değer 0 | Köşelerde aşırı dik duvarlar, ortada düz plato. Tek bir learning rate her yere uymaz. |
+| **Rastrigin** $20 + \sum (x_i^2 - 10\cos 2\pi x_i)$ | (0, 0), değer 0 | Yumurta kolisi: yüzlerce local minimum. Gradient yöntemleri en yakın çukura takılır. |
+| **Ackley** | (0, 0), değer 0 | Dalgalı, neredeyse düz bir ova ve ortada tek derin kuyu. Uzaktan gradient yanıltıcı. |
+
+Çıkan ders: **her arazide en iyi olan tek bir optimizer yok** ("no free lunch"). Dar vadilerde adaptive yöntemler, çok çukurlu yüzeylerde ise ancak çok sayıda başlangıç noktası ya da metaheuristic'ler (genetic algorithm, simulated annealing; Operations Research bölümünde) işe yarar.
+
+> **Gerçek hayatta:** Bir otomobil üreticisi yeni bir lastiği sadece düz asfaltta değil; ıslak zemin, buz, çakıl ve dik yokuşta da dener, çünkü her zemin farklı bir zayıflığı ortaya çıkarır. Test fonksiyonları optimizer'lar için bu test pistleridir.
+
 ## Saddle point ve düzlükler
 
 Yüksek boyutta "kötü local minimum" sanıldığı kadar yaygın değildir. Daha sık karşılaşılan engel **saddle point**'tir: bir yönde çukur, diğer yönde tepe olan, gradient'in sıfıra yakın olduğu noktalar. Milyonlarca boyutta bir noktanın her yönde çukur olması zordur, bazı yönlerde mutlaka aşağı yol vardır. Ama gradient orada çok küçük olduğu için düz SGD yavaş ilerler. Gürültü, momentum ve Adam'ın ölçekleme mekanizması bu düzlüklerden çıkmaya yardım eder. Simulation'daki "Eyer + iki çukur" arazisinde gürültüyü 0'a indirip dene.

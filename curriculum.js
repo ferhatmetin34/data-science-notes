@@ -8,14 +8,23 @@ window.CURRICULUM = [
   { id: 'veri-bilimi', t: ['Data science nedir, project lifecycle', 'What is data science, project lifecycle'], n: ['1.1', '1.2'], c: true, sim: 'lifecycle', k: [] },
   { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], c: true, sim: 'scales', k: [] },
  ]},
- { p: ['Matematik temelleri', 'Math foundations'], d: ['ML formüllerini okuyabilmek için gereken linear algebra, calculus ve optimization.', 'The linear algebra, calculus and optimization needed to read ML formulas.'], topics: [
+ { p: ['Linear algebra', 'Linear algebra'], d: ['Data\'nın dili: vector\'ler, matrix\'ler, uzaylar ve ayrıştırmalar.', 'The language of data: vectors, matrices, spaces and decompositions.'], topics: [
   { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], c: true, sim: 'vectors', k: [] },
+  { id: 'denklem-sistemleri', t: ['Linear equation systems: Gaussian elimination ve LU', 'Systems of linear equations: Gaussian elimination and LU'], n: [], k: ['Row picture vs column picture', 'Elimination, pivots, row echelon form', 'No solution, one solution, infinitely many', 'LU decomposition and why solvers use it', 'Matrix inverse and why you rarely compute it'] },
+  { id: 'vektor-uzaylari', t: ['Vector spaces: span, basis, dimension ve rank', 'Vector spaces: span, basis, dimension and rank'], n: [], k: ['Linear combinations and span', 'Linear independence, basis, dimension', 'Column space and null space', 'The four fundamental subspaces', 'Rank-nullity theorem', 'Change of basis'] },
+  { id: 'determinant', t: ['Determinant', 'Determinants'], n: [], k: ['Determinant as area/volume scale', 'Properties and cofactor expansion', 'Determinant, invertibility and singular matrices'] },
+  { id: 'ortogonallik', t: ['Orthogonality, projection ve least squares', 'Orthogonality, projections and least squares'], n: [], k: ['Inner product, orthogonal vectors and subspaces', 'Projection onto a line and a subspace', 'Least squares and the normal equations', 'Gram-Schmidt and QR decomposition', 'Orthogonal matrices'] },
   { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], c: true, sim: 'eigen', k: [] },
+  { id: 'positive-definite', t: ['Positive definite matrices ve quadratic forms', 'Positive definite matrices and quadratic forms'], n: [], k: ['Quadratic forms as bowls and saddles', 'Five tests for positive definiteness', 'Cholesky decomposition', 'Covariance and Hessian matrices'] },
+  { id: 'norm-kosul', t: ['Norms, condition number, pseudo-inverse ve numerical linear algebra', 'Norms, condition number, pseudo-inverse and numerical linear algebra'], n: [], k: ['Vector norms (L1, L2, L∞) and matrix norms', 'Condition number and numerical stability', 'Moore-Penrose pseudo-inverse', 'Sparse matrices', 'Iterative solvers and power iteration'] },
+  { id: 'matris-kalkulus', t: ['Matrix calculus: ML formüllerinin türevleri', 'Matrix calculus: derivatives of ML formulas'], n: [], k: ['Gradients of aᵀx, xᵀAx, ‖Ax − b‖²', 'Deriving the least squares solution', 'Jacobians of layers in a neural network'] },
+ ]},
+ { p: ['Calculus ve optimization', 'Calculus and optimization'], d: ['Değişimi ölçmek ve en iyi noktayı bulmak: derivative, gradient ve optimizer\'lar.', 'Measuring change and finding the best point: derivatives, gradients and optimizers.'], topics: [
   { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], c: true, sim: 'tangent', k: [] },
   { id: 'optimizasyon', t: ['Gradient descent: univariate ve multivariate', 'Gradient descent: univariate and multivariate'], n: ['14.1'], c: true, sim: 'gd1', k: [] },
   { id: 'sgd', t: ['SGD, mini-batch, momentum ve adaptive optimizers (Adam)', 'SGD, mini-batches, momentum and adaptive optimizers (Adam)'], n: [], c: true, sim: 'optrace', k: [] },
   { id: 'second-order', t: ['Second-order methods: Newton ve quasi-Newton (BFGS)', 'Second-order methods: Newton and quasi-Newton (BFGS)'], n: [], c: true, sim: 'newton1d', k: [] },
-  { id: 'kisitli-opt', t: ['Constrained optimization: Lagrange multipliers', 'Constrained optimization: Lagrange multipliers'], n: [], k: ['Equality constraints and the tangency picture', 'Meaning of the multiplier (shadow price)', 'Inequality constraints and a first look at KKT', 'Worked problems on a circle and an ellipse'] },
+  { id: 'kisitli-opt', t: ['Constrained optimization: Lagrange multipliers', 'Constrained optimization: Lagrange multipliers'], n: [], c: true, sim: 'lagrange', k: [] },
  ]},
  { p: ['Probability', 'Probability'], d: ['Belirsizliği sayılarla ifade etmek: distributions, Bayes ve information theory.', 'Putting numbers on uncertainty: distributions, Bayes and information theory.'], topics: [
   { id: 'olasilik-temel', t: ['Olasılığın temelleri: sample space, events, axioms', 'Probability basics: sample space, events, axioms'], n: [], k: ['Set operations as events', 'Three axioms and what follows (union bound)', 'Counting outcomes', 'Independence'] },

@@ -955,9 +955,24 @@ function heatContour(F, R, S, X, Y, levels = 12, warp = t => t) {
 SIMS.optrace = {
   get title() { return L('Optimizer yarışı: SGD, Momentum, RMSProp, Adam', 'Optimizer race: SGD, Momentum, RMSProp, Adam'); },
   mount(el) {
+    const PI2 = 2 * Math.PI;
     const T = {
       v: { f: (x, y) => 0.08 * x * x + 2 * y * y, g: (x, y) => [0.16 * x, 4 * y], s: [-4.5, 1.4], R: 5, n: L('Dar vadi (ravine)', 'Narrow valley (ravine)') },
       s: { f: (x, y) => x ** 4 / 4 - x * x / 2 + y * y, g: (x, y) => [x ** 3 - x, 2 * y], s: [0.02, 1.8], R: 2, n: L('Eyer + iki çukur', 'Saddle + two valleys') },
+      rb: { f: (x, y) => (1 - x) ** 2 + 100 * (y - x * x) ** 2, g: (x, y) => [-2 * (1 - x) - 400 * x * (y - x * x), 200 * (y - x * x)], s: [-1.2, 1], R: 2.2, gs: 0.0012, as: 0.15, N: 400, w: t => Math.pow(t, 0.25), n: 'Rosenbrock',
+        d: L('<b>Rosenbrock (muz fonksiyonu):</b> minimum (1, 1)\'de, değeri 0. Vadiyi bulmak kolay ama vadinin tabanı kavisli ve neredeyse düz; dibe yürümek zor. Düz SGD dik duvarlar yüzünden çok küçük learning rate\'e mahkûm ve sürünüyor.', '<b>Rosenbrock (the banana function):</b> minimum at (1, 1) with value 0. Finding the valley is easy, but its floor is curved and almost flat, so walking to the bottom is hard. Plain SGD is stuck with a tiny learning rate because of the steep walls, and crawls.') },
+      hb: { f: (x, y) => (x * x + y - 11) ** 2 + (x + y * y - 7) ** 2, g: (x, y) => [4 * x * (x * x + y - 11) + 2 * (x + y * y - 7), 2 * (x * x + y - 11) + 4 * y * (x + y * y - 7)], s: [-0.2, -0.6], R: 5, gs: 0.02, as: 0.5, N: 200, w: t => Math.pow(t, 0.35), n: 'Himmelblau',
+        d: L('<b>Himmelblau:</b> değeri 0 olan <b>dört</b> eşit minimumu var, örneğin (3, 2). Hangisine düşeceğin başlangıca ve optimizer\'a bağlı: aynı noktadan çıkan optimizer\'lar farklı çukurlara gidebilir.', '<b>Himmelblau:</b> it has <b>four</b> equal minima with value 0, for example (3, 2). Which one you land in depends on the start and the optimizer: optimizers leaving the same point can end up in different pits.') },
+      be: { f: (x, y) => (1.5 - x + x * y) ** 2 + (2.25 - x + x * y * y) ** 2 + (2.625 - x + x * y ** 3) ** 2,
+        g: (x, y) => { const a1 = 1.5 - x + x * y, a2 = 2.25 - x + x * y * y, a3 = 2.625 - x + x * y ** 3; return [2 * a1 * (y - 1) + 2 * a2 * (y * y - 1) + 2 * a3 * (y ** 3 - 1), 2 * a1 * x + 4 * a2 * x * y + 6 * a3 * x * y * y]; },
+        s: [0.7, 1.4], R: 4.5, gs: 0.01, as: 0.3, N: 400, w: t => Math.pow(t, 0.15), n: 'Beale',
+        d: L('<b>Beale:</b> minimum (3, 0.5)\'te, değeri 0. Köşelerde duvarlar inanılmaz dik, ortada ise geniş ve düz bir plato var. Gradient\'in büyüklüğü bölgeden bölgeye binlerce kat değiştiği için tek bir learning rate seçmek neredeyse imkânsız; adaptive optimizer\'ların avantajı burada belirgin.', '<b>Beale:</b> minimum at (3, 0.5) with value 0. The walls at the corners are incredibly steep while the middle is a wide flat plateau. The gradient size changes thousands of times between regions, so a single learning rate barely works; the advantage of adaptive optimizers shows here.') },
+      ra: { f: (x, y) => 20 + x * x - 10 * Math.cos(PI2 * x) + y * y - 10 * Math.cos(PI2 * y), g: (x, y) => [2 * x + 10 * PI2 * Math.sin(PI2 * x), 2 * y + 10 * PI2 * Math.sin(PI2 * y)], s: [3.3, -2.7], R: 5.12, gs: 0.006, as: 0.5, N: 200, w: t => t, n: 'Rastrigin',
+        d: L('<b>Rastrigin:</b> yumurta kolisi gibi, yüzlerce local minimum\'u olan bir yüzey. Gerçek minimum (0, 0)\'da. Gradient tabanlı optimizer\'ların hepsi en yakın küçük çukura düşüp kalır. Bu tür yüzeyler için genetic algorithm, simulated annealing gibi metaheuristic\'ler ya da çok sayıda farklı başlangıç kullanılır.', '<b>Rastrigin:</b> like an egg carton, a surface with hundreds of local minima. The true minimum is at (0, 0). Every gradient-based optimizer drops into the nearest small pit and stays. For surfaces like this, metaheuristics such as genetic algorithms or simulated annealing, or many different starting points, are used.') },
+      ak: { f: (x, y) => -20 * Math.exp(-0.2 * Math.sqrt(0.5 * (x * x + y * y))) - Math.exp(0.5 * (Math.cos(PI2 * x) + Math.cos(PI2 * y))) + Math.E + 20,
+        g: (x, y) => { const r = Math.sqrt(0.5 * (x * x + y * y)) || 1e-9, e1 = Math.exp(-0.2 * r), e2 = Math.exp(0.5 * (Math.cos(PI2 * x) + Math.cos(PI2 * y))); return [e1 * x / r + Math.PI * Math.sin(PI2 * x) * e2, e1 * y / r + Math.PI * Math.sin(PI2 * y) * e2]; },
+        s: [2.6, -2.2], R: 4, gs: 0.05, as: 0.5, N: 200, w: t => t, n: 'Ackley',
+        d: L('<b>Ackley:</b> dışarıda neredeyse düz ve dalgalı bir ova, ortada (0, 0)\'da derin tek bir kuyu. Uzaktan bakınca gradient çok küçük ve her yönü gösteren dalgalarla dolu; kuyuyu "hissetmek" zor. Momentum, dalgaların üzerinden geçerek merkeze ulaşma şansını artırır.', '<b>Ackley:</b> an almost flat, rippled plain outside with a single deep well at (0, 0) in the middle. From far away the gradient is tiny and full of ripples pointing every which way, so the well is hard to "feel". Momentum improves the chance of riding over the ripples to the centre.') },
     };
     const O = [['sgd', 'SGD', '#e0115f'], ['mom', 'Momentum', '#f2a900'], ['rms', 'RMSProp', '#16a34a'], ['adam', 'Adam', '#ffffff']];
     const p = 'o' + (uid++) + '_';
@@ -973,41 +988,40 @@ SIMS.optrace = {
     const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), S = 400;
     svg.setAttribute('viewBox', `0 0 ${S} ${S}`);
     let tr = 'v', bg = '', paths = {}, anim = 0, X, Y;
-    const setT = () => { const R = T[tr].R, k = S / (2 * R); X = x => S / 2 + x * k; Y = y => S / 2 - y * k; bg = heatContour(T[tr].f, R, S, X, Y, 12, t => Math.sqrt(t)); };
+    const setT = () => { const R = T[tr].R, k = S / (2 * R); X = x => S / 2 + x * k; Y = y => S / 2 - y * k; bg = heatContour(T[tr].f, R, S, X, Y, 12, T[tr].w || (t => Math.sqrt(t))); };
     const run = v => {
-      const t = T[tr], N = 150, out = {};
+      const t = T[tr], N = t.N || 150, gs = t.gs || 1, as = t.as || 1, out = {};
       let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
       const noise = Array.from({ length: N }, () => [nrm(), nrm()]);
       for (const [id] of O) {
         let w = t.s.slice(), m = [0, 0], s2 = [0, 0]; const P = [w.slice()];
         for (let i = 0; i < N; i++) {
-          const g0 = t.g(...w), g = [g0[0] + v.nz * noise[i][0] * 0.5, g0[1] + v.nz * noise[i][1] * 0.5];
-          if (id === 'sgd') w = [w[0] - v.lr * g[0], w[1] - v.lr * g[1]];
-          else if (id === 'mom') { m = [0.9 * m[0] + g[0], 0.9 * m[1] + g[1]]; w = [w[0] - v.lr * 0.3 * m[0], w[1] - v.lr * 0.3 * m[1]]; }
-          else if (id === 'rms') { s2 = s2.map((s, j) => 0.9 * s + 0.1 * g[j] ** 2); w = w.map((x, j) => x - v.lr * 0.4 * g[j] / (Math.sqrt(s2[j]) + 1e-8)); }
-          else { m = m.map((a, j) => 0.9 * a + 0.1 * g[j]); s2 = s2.map((s, j) => 0.999 * s + 0.001 * g[j] ** 2); const mh = m.map(a => a / (1 - 0.9 ** (i + 1))), sh = s2.map(s => s / (1 - 0.999 ** (i + 1))); w = w.map((x, j) => x - v.lr * 0.4 * mh[j] / (Math.sqrt(sh[j]) + 1e-8)); }
+          const g0 = t.g(...w), ns = t.gs ? Math.sqrt(1 / t.gs) * 0.1 : 0.5, g = [g0[0] + v.nz * noise[i][0] * ns, g0[1] + v.nz * noise[i][1] * ns];
+          if (id === 'sgd') w = [w[0] - v.lr * gs * g[0], w[1] - v.lr * gs * g[1]];
+          else if (id === 'mom') { m = [0.9 * m[0] + g[0], 0.9 * m[1] + g[1]]; w = [w[0] - v.lr * 0.3 * gs * m[0], w[1] - v.lr * 0.3 * gs * m[1]]; }
+          else if (id === 'rms') { s2 = s2.map((s, j) => 0.9 * s + 0.1 * g[j] ** 2); w = w.map((x, j) => x - v.lr * 0.4 * as * g[j] / (Math.sqrt(s2[j]) + 1e-8)); }
+          else { m = m.map((a, j) => 0.9 * a + 0.1 * g[j]); s2 = s2.map((s, j) => 0.999 * s + 0.001 * g[j] ** 2); const mh = m.map(a => a / (1 - 0.9 ** (i + 1))), sh = s2.map(s => s / (1 - 0.999 ** (i + 1))); w = w.map((x, j) => x - v.lr * 0.4 * as * mh[j] / (Math.sqrt(sh[j]) + 1e-8)); }
           w = w.map(x => Math.max(-t.R * 3, Math.min(t.R * 3, x))); P.push(w.slice());
         }
         out[id] = P;
       }
       return out;
     };
-    const draw = (v, upto = 150) => {
+    const draw = (v, upto = T[tr].N || 150) => {
       let g = bg;
       for (const [id, , col] of O) { const P = paths[id].slice(0, upto + 1); g += `<path d="${path(P, X, Y)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-opacity=".95"/><circle cx="${X(P.at(-1)[0])}" cy="${Y(P.at(-1)[1])}" r="5.5" fill="${col}" stroke="#0b1f4b" stroke-width="1.5"/>`; }
       g += `<circle cx="${X(T[tr].s[0])}" cy="${Y(T[tr].s[1])}" r="7" fill="none" stroke="#fff" stroke-width="2.5"/>`;
       svg.innerHTML = g;
-      for (const [id] of O) { const w = paths[id][Math.min(upto, 150)]; q(id).textContent = fmt(T[tr].f(...w), 3); }
-      const L0 = id => T[tr].f(...paths[id][150]);
-      q('t').innerHTML = tr === 'v' ? L('Dar vadide düz SGD dik duvarlar arasında sekiyor ve vadi boyunca yavaş ilerliyor. Momentum hız biriktirip vadi boyunca kayıyor. RMSProp ve Adam her parametrenin adımını kendi gradient büyüklüğüne bölüyor; dik ve düz yön eşitleniyor.', 'In the narrow valley plain SGD bounces between the steep walls and creeps along the floor. Momentum builds up speed and slides down the valley. RMSProp and Adam divide each parameter\'s step by its own gradient size, which evens out the steep and flat directions.')
+      for (const [id] of O) { const w = paths[id][Math.min(upto, paths[id].length - 1)]; q(id).textContent = fmt(T[tr].f(...w), 3); }
+      q('t').innerHTML = T[tr].d ? T[tr].d : tr === 'v' ? L('Dar vadide düz SGD dik duvarlar arasında sekiyor ve vadi boyunca yavaş ilerliyor. Momentum hız biriktirip vadi boyunca kayıyor. RMSProp ve Adam her parametrenin adımını kendi gradient büyüklüğüne bölüyor; dik ve düz yön eşitleniyor.', 'In the narrow valley plain SGD bounces between the steep walls and creeps along the floor. Momentum builds up speed and slides down the valley. RMSProp and Adam divide each parameter\'s step by its own gradient size, which evens out the steep and flat directions.')
         : L('Başlangıç bir eyer noktasının (0, 0) hemen yanında. Orada gradient neredeyse sıfır; düz SGD gürültü olmadan saatlerce takılabilir. Gürültüyü 0 yapıp dene. Momentum ve Adam küçük eğimi büyütüp eyerden kaçıyor. Deep learning\'de asıl engel çoğu zaman local minimum değil, bu tür eyerler ve düzlüklerdir.', 'The start is right next to a saddle point at (0, 0). The gradient is almost zero there; without noise plain SGD can sit there for ages. Try setting the noise to 0. Momentum and Adam amplify the tiny slope and escape the saddle. In deep learning the real obstacle is usually not local minima but saddles and plateaus like this.');
     };
     setT();
     const W = wire(el, C, p, v => { paths = run(v); draw(v); });
     q('tr').addEventListener('change', e => { tr = e.target.value; setT(); paths = run(W.read()); draw(W.read()); });
     el.addEventListener('click', e => { if (!e.target.closest('[data-r]')) return; cancelAnimationFrame(anim); const v = W.read(), t0 = performance.now();
-      const step = now => { const f = Math.min(1, (now - t0) / 3500); draw(v, Math.round(150 * f)); if (f < 1 && el.isConnected) anim = requestAnimationFrame(step); }; anim = requestAnimationFrame(step); });
+      const step = now => { const f = Math.min(1, (now - t0) / 3500); draw(v, Math.round((T[tr].N || 150) * f)); if (f < 1 && el.isConnected) anim = requestAnimationFrame(step); }; anim = requestAnimationFrame(step); });
     setT(); paths = run(W.read()); draw(W.read());
   }
 };
@@ -1136,6 +1150,81 @@ FIGS.sqrt = el => {
     el.querySelector('[data-k=b]').innerHTML = rows.join('');
   };
   el.addEventListener('input', draw); draw();
+};
+
+// ---------- Constrained optimization: Lagrange ----------
+SIMS.lagrange = {
+  get title() { return L('Bütçe kısıtı altında en mutlu sepet', 'The happiest basket within a budget'); },
+  mount(el) {
+    const p = 'l' + (uid++) + '_';
+    const C = [{ id: 'B', label: L('aylık bütçe B (TL)', 'monthly budget B (TL)'), min: 400, max: 1600, step: 50, val: 1000, f: x => fmt(x, 0) },
+      { id: 'px', label: L('kahve fiyatı (TL)', 'coffee price (TL)'), min: 20, max: 120, step: 5, val: 50, f: x => fmt(x, 0) },
+      { id: 'py', label: L('kitap fiyatı (TL)', 'book price (TL)'), min: 50, max: 400, step: 10, val: 200, f: x => fmt(x, 0) },
+      { id: 'a', label: L('kahveye düşkünlük a', 'fondness for coffee a'), min: 0.1, max: 0.9, step: 0.05, val: 0.5, f: x => fmt(x, 2) },
+      { id: 't', label: L('sepet: bütçenin kahveye giden payı', 'basket: share of budget on coffee'), min: 0.02, max: 0.98, step: 0.01, val: 0.25, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir ayda kahve (x) ve kitap (y) alıyorsun. Mutluluğun U = x<sup>a</sup> · y<sup>1−a</sup>; kıvrık çizgiler eşit mutluluk eğrileri. Bütçe doğrusunun (kırmızı) üstünde kalmak zorundasın. Sepeti doğru boyunca kaydır: en mutlu nokta, bir mutluluk eğrisinin doğruya <b>teğet</b> olduğu yer. Orada iki gradient (pembe ve sarı oklar) aynı yöne bakar.', 'Each month you buy coffee (x) and books (y). Your happiness is U = x<sup>a</sup> · y<sup>1−a</sup>; the curved lines are equal-happiness curves. You must stay on the budget line (red). Slide the basket along the line: the happiest point is where a happiness curve <b>touches</b> the line. There the two gradients (pink and yellow arrows) point the same way.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}<div class="btns"><button data-o="1">${L('En iyi sepete git', 'Go to the best basket')}</button></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="u"></b><span>${L('mutluluk U', 'happiness U')}</span></div><div><b data-k="bk"></b><span>${L('kahve, kitap', 'coffee, books')}</span></div><div><b data-k="lam" style="color:#b37d00"></b><span>λ: ${L('1 TL fazla bütçenin getirisi', 'value of 1 more TL')}</span></div><div><b data-k="ang"></b><span>${L('gradient\'ler arası açı', 'angle between gradients')}</span></div></div>
+ <p class="note" data-k="t"></p></div><svg class="ch" role="img" aria-label="budget line and indifference curves"></svg></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const X1 = Math.max(v.B / v.px, 1) * 1.15, Y1 = Math.max(v.B / v.py, 1) * 1.3;
+      const G = frame(svg, { x0: 0, x1: X1, y0: 0, y1: Y1, h: 320, l: 40, xl: L('kahve (fincan)', 'coffee (cups)'), yl: L('kitap', 'books') });
+      const U = (x, y) => x ** v.a * y ** (1 - v.a);
+      const xs = v.t * v.B / v.px, ys = (1 - v.t) * v.B / v.py, u0 = U(xs, ys);
+      const xo = v.a * v.B / v.px, yo = (1 - v.a) * v.B / v.py, uo = U(xo, yo), lam = uo / v.B;
+      let g = `<defs><clipPath id="${p}c"><rect x="${G.L}" y="${G.T}" width="${G.W - G.L - G.R}" height="${G.H - G.T - G.B}"/></clipPath></defs>` + G.ax + `<g clip-path="url(#${p}c)">`;
+      for (const k of [0.4, 0.6, 0.8, 1, 1.2, 1.45]) { const uu = uo * k; g += `<path d="${path(curve(x => (uu / x ** v.a) ** (1 / (1 - v.a)), X1 * 0.01, X1, 160).filter(p2 => p2[1] < Y1 * 2), G.X, G.Y)}" fill="none" stroke="var(--h0)" stroke-opacity="${k === 1 ? .9 : .35}" stroke-width="${k === 1 ? 2 : 1.3}"/>`; }
+      g += `<path d="${path(curve(x => (u0 / x ** v.a) ** (1 / (1 - v.a)), X1 * 0.01, X1, 160).filter(p2 => p2[1] < Y1 * 2), G.X, G.Y)}" fill="none" stroke="var(--ha)" stroke-dasharray="5 4" stroke-width="1.6"/>`;
+      g += `<line x1="${G.X(0)}" y1="${G.Y(v.B / v.py)}" x2="${G.X(v.B / v.px)}" y2="${G.Y(0)}" stroke="#d62828" stroke-width="3"/>`;
+      // gradients in screen space (scaled for visibility)
+      const sx = (G.X(1) - G.X(0)), sy = (G.Y(0) - G.Y(1));
+      const gu = [v.a * u0 / xs, (1 - v.a) * u0 / ys], gb = [v.px, v.py];
+      const ar = (vx, vy, col) => { const dx = vx * sx, dy = -vy * sy, n = Math.hypot(dx, dy), L2 = 46, x0 = G.X(xs), y0 = G.Y(ys), x2 = x0 + dx / n * L2, y2 = y0 + dy / n * L2, a2 = Math.atan2(y2 - y0, x2 - x0);
+        return `<line x1="${x0}" y1="${y0}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3"/><path d="M${x2 + 6 * Math.cos(a2)},${y2 + 6 * Math.sin(a2)}L${x2 + 8 * Math.cos(a2 + 2.5)},${y2 + 8 * Math.sin(a2 + 2.5)}L${x2 + 8 * Math.cos(a2 - 2.5)},${y2 + 8 * Math.sin(a2 - 2.5)}Z" fill="${col}"/>`; };
+      g += ar(gu[0], gu[1], 'var(--ha)') + ar(gb[0], gb[1], '#f2a900');
+      g += `</g><circle cx="${G.X(xo)}" cy="${G.Y(yo)}" r="6" fill="none" stroke="var(--h0)" stroke-width="2.5"/><circle cx="${G.X(xs)}" cy="${G.Y(ys)}" r="7" fill="var(--ink)"/>`;
+      svg.innerHTML = g;
+      const c1 = gu[0] * gb[0] + gu[1] * gb[1], ang = Math.acos(Math.min(1, c1 / (Math.hypot(...gu) * Math.hypot(...gb)))) * 180 / Math.PI;
+      q('u').textContent = fmt(u0, 2); q('bk').textContent = `${fmt(xs, 1)}${L('; ', ', ')}${fmt(ys, 1)}`; q('lam').textContent = fmt(lam, 4); q('ang').textContent = fmt(ang, 1) + '°';
+      q('t').innerHTML = ang < 1 ? L(`<b>En iyi sepet:</b> eğri doğruya teğet, gradient\'ler paralel (∇U = λ∇g). Bütçenin tam <b>${pct(v.a, 0)}</b>\'i kahveye gidiyor, yani düşkünlük oranın kadar. λ = ${fmt(lam, 4)}: bütçe 100 TL artsa mutluluk yaklaşık ${fmt(100 * lam, 2)} artar. Buna <b>shadow price</b> denir.`, `<b>Best basket:</b> the curve touches the line and the gradients are parallel (∇U = λ∇g). Exactly <b>${pct(v.a, 0)}</b> of the budget goes to coffee, the same as your fondness share. λ = ${fmt(lam, 4)}: if the budget rose by 100 TL, happiness would rise by about ${fmt(100 * lam, 2)}. This is called the <b>shadow price</b>.`)
+        : L(`Bu sepetin mutluluğu ${fmt(u0, 2)}, en iyisi ${fmt(uo, 2)}. Kesikli pembe eğri doğruyu <b>kesiyor</b>: doğru boyunca ${xs < xo ? 'kahveye' : 'kitaba'} doğru kayarsan daha yüksek bir eğriye çıkabilirsin. Gradient\'ler arasında ${fmt(ang, 0)}° var.`, `This basket's happiness is ${fmt(u0, 2)}; the best is ${fmt(uo, 2)}. The dashed pink curve <b>crosses</b> the line: slide along the line towards ${xs < xo ? 'coffee' : 'books'} and you reach a higher curve. The gradients are ${fmt(ang, 0)}° apart.`);
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { if (e.target.closest('[data-o]')) W.set('t', W.read().a); });
+  }
+};
+
+// Çember üzerinde f: ekstremumlarda ∇f ∥ ∇g
+SIMS.lagcircle = {
+  get title() { return L('Çember üzerinde gezin: f nerede en büyük, en küçük?', 'Walk around the circle: where is f largest and smallest?'); },
+  mount(el) {
+    const FN = { a: { f: (x, y) => x * x - y * y, g: (x, y) => [2 * x, -2 * y], n: 'f = x² − y²' }, b: { f: (x, y) => x + y, g: () => [1, 1], n: 'f = x + y' }, c: { f: (x, y) => x * y, g: (x, y) => [y, x], n: 'f = x·y' } };
+    const p = 'k' + (uid++) + '_';
+    const C = [{ id: 'fn', label: L('Fonksiyon', 'Function'), opts: Object.entries(FN).map(([k, o]) => [k, o.n]), val: 'a' }, { id: 'th', label: L('çember üzerindeki açı θ', 'angle θ on the circle'), min: 0, max: 360, step: 1, val: 30, f: x => x + '°' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Kısıt: x² + y² = 1 (birim çember). Noktayı çember üzerinde gezdir. Küçük grafik f\'nin çember boyunca nasıl değiştiğini gösteriyor. Tepe ve çukurlarda pembe ok (∇f) ile sarı ok (∇g, çembere dik) aynı doğru üzerine oturur.', 'Constraint: x² + y² = 1 (the unit circle). Move the point around the circle. The small chart shows how f changes along the circle. At the peaks and valleys the pink arrow (∇f) and the yellow arrow (∇g, perpendicular to the circle) line up on the same line.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}<div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="f"></b><span>f(x, y)</span></div><div><b data-k="l"></b><span>λ = ∇f / ∇g</span></div></div><p class="note" data-k="t"></p><svg class="ch" data-c="b" role="img" aria-label="f along the circle"></svg></div>
+<svg data-c="a" style="width:100%;max-width:400px;display:block;margin:auto" role="img" aria-label="circle"></svg></div>`;
+    const sa = el.querySelector('[data-c=a]'), sb = el.querySelector('[data-c=b]'), q = k => el.querySelector(`[data-k=${k}]`), P = plane(sa, 2, 400);
+    const draw = v => {
+      const F = FN[v.fn], th = v.th * Math.PI / 180, x = Math.cos(th), y = Math.sin(th), gf = F.g(x, y), gg = [2 * x, 2 * y];
+      let g = P.grid; const R2 = 2, n = 44; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const xx = -R2 + (j + .5) * 2 * R2 / n, yy = R2 - (i + .5) * 2 * R2 / n, val = F.f(xx, yy); g += `<rect x="${j * 400 / n}" y="${i * 400 / n}" width="${400 / n + .5}" height="${400 / n + .5}" fill="${val > 0 ? 'var(--ha)' : 'var(--h0)'}" fill-opacity="${Math.min(.35, Math.abs(val) * .12)}" shape-rendering="crispEdges"/>`; }
+      g += `<circle cx="${P.X(0)}" cy="${P.Y(0)}" r="${P.k}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+      const nf = Math.hypot(...gf) || 1; g += arrow(P, x + gf[0] / nf * 0.7, y + gf[1] / nf * 0.7, 'var(--ha)', 3.5, x, y) + arrow(P, x + gg[0] / 2 * 0.7, y + gg[1] / 2 * 0.7, '#f2a900', 3.5, x, y);
+      g += `<circle cx="${P.X(x)}" cy="${P.Y(y)}" r="7" fill="var(--ink)"/>`;
+      sa.innerHTML = g;
+      const pts = curve(t => F.f(Math.cos(t * Math.PI / 180), Math.sin(t * Math.PI / 180)), 0, 360, 180), ys = pts.map(q2 => q2[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+      const G = frame(sb, { x0: 0, x1: 360, y0: lo - .2, y1: hi + .2, h: 150, l: 36, b: 30, xl: 'θ', tf: t => fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0) });
+      sb.innerHTML = G.ax + `<path d="${path(pts, G.X, G.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/><circle cx="${G.X(v.th)}" cy="${G.Y(F.f(x, y))}" r="5" fill="var(--ink)"/>`;
+      const cr = gf[0] * gg[1] - gf[1] * gg[0], par = Math.abs(cr) / (nf * 2) < 0.02, lam = (gf[0] * gg[0] + gf[1] * gg[1]) / 4;
+      q('f').textContent = fmt(F.f(x, y), 3); q('l').textContent = par ? fmt(lam, 2) : '–';
+      q('t').innerHTML = par ? L(`<b>Kritik nokta!</b> ∇f = ${fmt(lam, 2)} · ∇g. Burada f ${lam > 0 ? 'çember üzerinde bir <b>maksimum</b>' : lam < 0 ? 'çember üzerinde bir <b>minimum</b>' : 'durağan'}.`, `<b>Critical point!</b> ∇f = ${fmt(lam, 2)} · ∇g. Here f has ${lam > 0 ? 'a <b>maximum</b> on the circle' : lam < 0 ? 'a <b>minimum</b> on the circle' : 'a stationary point'}.`)
+        : L('Pembe okun çembere teğet bir bileşeni var: çember boyunca o yöne gidersen f artar. Demek ki burası ekstremum değil.', 'The pink arrow has a component along the circle: moving that way along the circle raises f. So this is not an extremum.');
+    };
+    wire(el, C, p, draw);
+  }
 };
 
 window.SIMS = SIMS;

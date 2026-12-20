@@ -55,6 +55,22 @@ The default settings ($\eta = 0.001$, $\beta_1 = 0.9$, $\beta_2 = 0.999$) work w
 
 > **In real life:** On a hike you take long strides on a flat path and short ones on slippery rocks. Each foot feels its own ground. Adam does this for every parameter: cautious steps where the gradient is always large and jumpy, bold steps where it is small and consistent. In a recommender, the embeddings of rarely seen products get sparse gradients; adaptive optimizers give them bigger steps than popular products.
 
+### Optimizers' exam papers: classic test functions
+
+Researchers who build a new optimizer first try it on a few "malicious" functions whose difficulty is known. Each stands for a different trap. In the simulation above you can pick each of them from the **Terrain** menu and watch how the four optimizers behave:
+
+| Function | Minimum | The trap it tests |
+|---|---|---|
+| **Rosenbrock** (banana) $(1-x)^2 + 100(y-x^2)^2$ | (1, 1), value 0 | A narrow, curved valley with an almost flat floor. Finding the valley is easy; moving along its floor is hard. |
+| **Himmelblau** $(x^2+y-11)^2 + (x+y^2-7)^2$ | 4 equal minima, e.g. (3, 2) | More than one right answer: which one you reach depends on the start. |
+| **Beale** | (3, 0.5), value 0 | Extremely steep walls at the corners, a flat plateau in the middle. No single learning rate fits everywhere. |
+| **Rastrigin** $20 + \sum (x_i^2 - 10\cos 2\pi x_i)$ | (0, 0), value 0 | An egg carton: hundreds of local minima. Gradient methods get stuck in the nearest pit. |
+| **Ackley** | (0, 0), value 0 | A rippled, almost flat plain with a single deep well in the middle. From afar the gradient misleads. |
+
+The lesson: **there is no single optimizer that is best on every terrain** ("no free lunch"). Adaptive methods help in narrow valleys; on many-pitted surfaces only many starting points or metaheuristics (genetic algorithms, simulated annealing; in the Operations Research part) do the job.
+
+> **In real life:** A car maker tests a new tyre not only on dry asphalt but on wet roads, ice, gravel and steep hills, because each surface exposes a different weakness. Test functions are these test tracks for optimizers.
+
 ## Saddle points and plateaus
 
 In high dimensions "bad local minima" are less common than people think. The more frequent obstacle is the **saddle point**: a valley in one direction, a ridge in another, with a gradient close to zero. In millions of dimensions it is hard for a point to be a valley in every direction; some direction almost always leads down. But because the gradient is tiny there, plain SGD moves slowly. Noise, momentum and Adam's scaling help escape these plateaus. Try the "Saddle + two valleys" terrain in the simulation with the noise set to 0.
