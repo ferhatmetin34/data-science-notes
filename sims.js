@@ -5778,6 +5778,51 @@ SIMS.skewlab = {
   }
 };
 
+SIMS.encodelab = {
+  get title() { return L('Target encoding: smoothing ve sızıntı', 'Target encoding: smoothing and leakage'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('smoothing gücü m (kaç "sanal" işlemle global orana çekilsin)', 'smoothing strength m (how many "virtual" transactions pull toward the global rate)'), min: 0, max: 200, step: 5, val: 0, f: x => fmt(x, 0) },
+      { id: 'oof', label: L('train satırları için encoding', 'encoding for training rows'), opts: [['in', L('aynı satırlardan (in-sample)', 'from the same rows (in-sample)')], ['oof', L('out-of-fold (5-fold)', 'out-of-fold (5-fold)')]], val: 'in' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('300 üye işyeri, her birinin gerçek bir fraud oranı var (ortalama %3). İşyerlerinin çoğu küçük (birkaç işlem), birkaçı çok büyük. "İşyeri" kategorisini target encoding ile sayıya çeviriyoruz: işyerinin train setindeki fraud oranı. Sol grafik: her nokta bir işyeri, yatay eksen gerçek oran, dikey eksen encoding; nokta büyüklüğü işlem sayısı. Sağdaki kutucuklar, sadece bu encoding\'i skor olarak kullanan bir modelin train ve test AUC\'sini gösteriyor.', '300 merchants, each with a true fraud rate (3% on average). Most merchants are small (a few transactions), a few are very large. We turn the "merchant" category into a number with target encoding: the merchant\'s fraud rate in the training set. Left chart: each dot is a merchant, x is the true rate, y the encoding; dot size is the transaction count. The tiles show the train and test AUC of a model that uses only this encoding as its score.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni veri', 'New data')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), J = 300;
+    let M, TR, TE;
+    const gen = () => { M = []; TR = []; TE = []; for (let j = 0; j < J; j++) { const n = Math.max(1, Math.round(Math.exp(1.2 + 1.5 * randn()))), pr = Math.min(0.6, Math.exp(Math.log(0.025) + 0.8 * randn())); M.push({ n: Math.min(n, 3000), p: pr }); for (let i = 0; i < Math.min(n, 3000); i++) TR.push([j, Math.random() < pr ? 1 : 0, Math.floor(Math.random() * 5)]); const nt = Math.max(1, Math.round(Math.min(n, 3000) / 2)); for (let i = 0; i < nt; i++) TE.push([j, Math.random() < pr ? 1 : 0]); } };
+    gen();
+    const auc = (s, y) => { const idx = s.map((v, i) => i).sort((a, b) => s[a] - s[b]); let r = 0, pos = 0, i = 0, rank = 0; while (i < idx.length) { let j = i; while (j + 1 < idx.length && s[idx[j + 1]] === s[idx[i]]) j++; const avg = (rank + 1 + rank + (j - i + 1)) / 2; for (let k = i; k <= j; k++) if (y[idx[k]]) { r += avg; pos++; } rank += j - i + 1; i = j + 1; } const neg = y.length - pos; return (r - pos * (pos + 1) / 2) / (pos * neg); };
+    const draw = v => {
+      const gS = TR.reduce((a, r) => a + r[1], 0), gN = TR.length, glob = gS / gN;
+      const S = new Array(J).fill(0), Nn = new Array(J).fill(0); TR.forEach(r => { S[r[0]] += r[1]; Nn[r[0]]++; });
+      const enc = j => (S[j] + v.m * glob) / (Nn[j] + v.m || 1);
+      // out-of-fold: per fold stats
+      const SF = [...Array(5)].map(() => new Array(J).fill(0)), NF = [...Array(5)].map(() => new Array(J).fill(0)); TR.forEach(r => { SF[r[2]][r[0]] += r[1]; NF[r[2]][r[0]]++; });
+      const encOOF = (j, f) => { const s = S[j] - SF[f][j], n = Nn[j] - NF[f][j]; return n + v.m > 0 ? (s + v.m * glob) / (n + v.m) : glob; };
+      const trS = TR.map(r => v.oof === 'oof' ? encOOF(r[0], r[2]) : enc(r[0])), trY = TR.map(r => r[1]);
+      const teS = TE.map(r => enc(r[0])), teY = TE.map(r => r[1]);
+      const aTr = auc(trS, trY), aTe = auc(teS, teY), aTrue = auc(TE.map(r => M[r[0]].p), teY);
+      const ymax = Math.min(1, Math.max(0.2, ...M.map((_, j) => enc(j))) * 1.05), xmax = Math.max(...M.map(m => m.p)) * 1.05;
+      const g = q('g'), f = frame(g, { x0: 0, x1: xmax, y0: 0, y1: ymax, h: 320, tf: x => pct(x, 0), yf: y => pct(y, 0), xl: L('gerçek fraud oranı', 'true fraud rate'), yl: L('target encoding', 'target encoding') });
+      let s = f.ax + `<line x1="${f.X(0)}" y1="${f.Y(0)}" x2="${f.X(Math.min(xmax, ymax))}" y2="${f.Y(Math.min(xmax, ymax))}" stroke="#e0115f" stroke-dasharray="4 3"/><line x1="${f.X(0)}" x2="${f.X(xmax)}" y1="${f.Y(glob)}" y2="${f.Y(glob)}" stroke="#7048e8" stroke-dasharray="2 3"/>`;
+      M.forEach((m, j) => { s += `<circle cx="${f.X(m.p).toFixed(1)}" cy="${f.Y(Math.min(ymax, enc(j))).toFixed(1)}" r="${(2 + 1.4 * Math.log10(1 + Nn[j]) * 2).toFixed(1)}" fill="#1c7ed6" opacity=".35"/>`; });
+      s += `<text x="${f.X(xmax)}" y="${f.Y(glob) - 5}" text-anchor="end" font-size="11" style="fill:#7048e8">${L('global oran', 'global rate')} ${pct(glob, 1)}</text>`;
+      g.innerHTML = s;
+      let err = 0, w = 0; M.forEach((m, j) => { err += Nn[j] ? 0 : 0; }); let se = 0; M.forEach((m, j) => { se += (enc(j) - m.p) ** 2; }); const rmse = Math.sqrt(se / J);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(aTr, 3), L('train AUC', 'train AUC')) + tile(aTr - aTe > 0.03 ? 'x' : 'a', fmt(aTe, 3), L('test AUC', 'test AUC')) + tile('', fmt(aTrue, 3), L('gerçek oranları bilseydik (tavan)', 'if we knew the true rates (ceiling)')) + tile('', pct(rmse, 1), L('encoding hatası (RMSE, işyeri başına)', 'encoding error (RMSE per merchant)'));
+      q('t').innerHTML = v.oof === 'in' && v.m === 0 ? L(`Smoothing yok, in-sample: tek işlemli bir işyerinde o işlem fraud ise encoding %100, değilse %0. Encoding, satırın <b>kendi etiketini</b> içeriyor. Train AUC ${fmt(aTr, 3)} ama test ${fmt(aTe, 3)}: model ezberledi. Noktaların dikeyde ne kadar dağıldığına bak: küçük işyerleri 0 ya da çok yüksek.`, `No smoothing, in-sample: for a merchant with a single transaction the encoding is 100% if that transaction is fraud and 0% otherwise. The encoding contains the row's <b>own label</b>. Train AUC ${fmt(aTr, 3)} but test ${fmt(aTe, 3)}: the model memorized. Look how far the dots spread vertically: small merchants sit at 0 or very high.`)
+        : v.oof === 'in' ? L(`Smoothing küçük işyerlerini global orana (mor çizgi) çekiyor, gürültü azalıyor. Ama train satırlarının encoding'i hâlâ kendi etiketlerini içeriyor: train AUC (${fmt(aTr, 3)}) testten (${fmt(aTe, 3)}) iyimser. Out-of-fold'a geç.`, `Smoothing pulls small merchants toward the global rate (purple line) and reduces the noise. But the training rows' encoding still contains their own labels: train AUC (${fmt(aTr, 3)}) is more optimistic than test (${fmt(aTe, 3)}). Switch to out-of-fold.`)
+        : L(`Out-of-fold: her train satırının encoding'i, o satırı içermeyen 4 fold'dan hesaplanıyor. Train AUC (${fmt(aTr, 3)}) artık testi (${fmt(aTe, 3)}) dürüstçe yansıtıyor, ve model ezberlenmiş bir sinyale güvenmeyi öğrenmiyor. m'yi 20-50 civarında dene: encoding hatası en aza iniyor.`, `Out-of-fold: each training row's encoding comes from the 4 folds that don't contain it. Train AUC (${fmt(aTr, 3)}) now honestly reflects test (${fmt(aTe, 3)}), and the model doesn't learn to trust a memorized signal. Try m around 20-50: the encoding error is lowest there.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { gen(); draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -101,7 +101,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 1. ✅ [Missing data: mechanisms ve imputation](https://ferhatmetin34.github.io/data-science-notes/#eksik-veri) / Missing data: mechanisms and imputation
 2. ✅ [Outlier handling](https://ferhatmetin34.github.io/data-science-notes/#aykiri-deger)
 3. ✅ [Feature scaling ve transformations](https://ferhatmetin34.github.io/data-science-notes/#olcekleme) / Feature scaling and transformations
-4. ⏳ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
+4. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
 5. ⏳ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
 6. ⏳ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
 7. ⏳ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
