@@ -229,7 +229,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 7. ✅ [VAR ve Granger nedenselliği](https://ferhatmetin34.github.io/data-science-notes/#var-granger) / VAR and Granger causality
 8. ✅ [Kalman filtresi ve durum uzayı modelleri](https://ferhatmetin34.github.io/data-science-notes/#kalman) / Kalman filter and state space models
 9. ✅ [Gizli Markov modelleri](https://ferhatmetin34.github.io/data-science-notes/#hmm) / Hidden Markov models
-10. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
+10. ✅ [Sinyal dönüşümleri: Fourier transform ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
 11. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
 12. ✅ [Zaman serisinde çapraz doğrulama ve geriye dönük test](https://ferhatmetin34.github.io/data-science-notes/#ts-backtest) / Time series cross-validation and backtesting
 

@@ -838,6 +838,61 @@ SIMS.backtestlab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:spectrumlab ----
+SIMS.spectrumlab = {
+  get title() { return L('Periodogram: frekansları görmek, aliasing ve leakage', 'The periodogram: seeing frequencies, aliasing and leakage'); },
+  mount(el) {
+    const pre = 'sp' + (uid++) + '_';
+    const C = [
+      { id: 'f1', label: L('1. dalganın frekansı f₁ (döngü/örnek)', 'frequency of wave 1 f₁ (cycles/sample)'), min: 0.01, max: 0.99, step: 0.001, val: 0.125, f: x => fmt(x, 3) },
+      { id: 'a1', label: L('1. dalganın genliği', 'amplitude of wave 1'), min: 0, max: 3, step: 0.1, val: 2, f: x => fmt(x, 1) },
+      { id: 'f2', label: L('2. dalganın frekansı f₂', 'frequency of wave 2 f₂'), min: 0.01, max: 0.49, step: 0.005, val: 0.27, f: x => fmt(x, 3) },
+      { id: 'a2', label: L('2. dalganın genliği', 'amplitude of wave 2'), min: 0, max: 3, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'sg', label: L('gürültü σ', 'noise σ'), min: 0, max: 3, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'n', label: L('örnek sayısı n', 'number of samples n'), min: 32, max: 512, step: 32, val: 128 },
+      { id: 'w', label: L('pencere (window)', 'window'), opts: [['rect', L('yok (dikdörtgen)', 'none (rectangular)')], ['hann', 'Hann']], val: 'rect' },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki sinüs dalgası ve gürültüden oluşan bir sinyali n noktada örnekliyoruz. Üstteki grafik zaman alanını, alttaki grafik periodogramı (her Fourier frekansındaki gücü) gösterir. Dikey kesikli çizgiler dalgaların gerçek frekanslarıdır; 0,5\'in üstündeki bir frekans Nyquist sınırını aşar ve periodogramda başka bir frekansta görünür.', 'We sample a signal made of two sine waves and noise at n points. The top chart shows the time domain, the bottom chart the periodogram (the power at each Fourier frequency). The dashed vertical lines are the true frequencies of the waves; a frequency above 0.5 exceeds the Nyquist limit and appears at another frequency in the periodogram.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="x"></svg><svg class="ch" data-k="p"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const n = P.n, r = mulb(P.sd * 977 + 3), x = [];
+      for (let t = 0; t < n; t++) x.push(P.a1 * Math.cos(2 * Math.PI * P.f1 * t) + P.a2 * Math.cos(2 * Math.PI * P.f2 * t + 1) + P.sg * nr(r));
+      const m = x.reduce((a, v) => a + v, 0) / n, w = x.map((_, t) => P.w === 'hann' ? 0.5 - 0.5 * Math.cos(2 * Math.PI * t / (n - 1)) : 1);
+      const U = w.reduce((a, v) => a + v * v, 0) / n, K = Math.floor(n / 2), fr = [], pw = [];
+      for (let k = 1; k <= K; k++) { let re = 0, im = 0; for (let t = 0; t < n; t++) { const v = (x[t] - m) * w[t], a = 2 * Math.PI * k * t / n; re += v * Math.cos(a); im -= v * Math.sin(a); } fr.push(k / n); pw.push((re * re + im * im) / (n * U)); }
+      const al = f => { let g = f % 1; if (g > 0.5) g = 1 - g; return g; }, f1a = al(P.f1);
+      const kmax = pw.indexOf(Math.max(...pw)), tot = pw.reduce((a, v) => a + v, 0);
+      const near = (f, d) => pw.reduce((a, v, i) => a + (Math.abs(fr[i] - f) <= d ? v : 0), 0);
+      const conc = near(f1a, 1.5 / n) / Math.max(1e-12, near(f1a, 0.06));
+      const sh = Math.min(n, 128), mx = Math.max(...x.map(Math.abs)) * 1.05 + 0.1;
+      const F = frame(q('x'), { x0: 0, x1: sh - 1, y0: -mx, y1: mx, h: 190, xl: L('örnek', 'sample'), yl: L('sinyal (ilk 128 örnek)', 'signal (first 128 samples)'), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+      let s = F.ax + `<path d="${path(x.slice(0, sh).map((v, t) => [t, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.3"/>` + x.slice(0, sh).map((v, t) => `<circle cx="${F.X(t)}" cy="${F.Y(v)}" r="1.6" fill="#1c7ed6"/>`).join('');
+      q('x').innerHTML = s;
+      const pm = Math.max(...pw) * 1.08 + 1e-9, G = frame(q('p'), { x0: 0, x1: 0.5, y0: 0, y1: pm, h: 210, xl: L('frekans f (döngü/örnek); periyot = 1/f', 'frequency f (cycles/sample); period = 1/f'), yl: L('periodogram I(f)', 'periodogram I(f)'), tf: v => fmt(v, 2), yf: v => fmt(v, 0) });
+      let g = G.ax; [[P.f1, '#e03131'], [P.f2, '#2f9e44']].forEach(([f, c]) => { if (f <= 0.5) g += `<line x1="${G.X(f)}" x2="${G.X(f)}" y1="${G.Y(0)}" y2="${G.Y(pm)}" stroke="${c}" stroke-dasharray="4 3"/>`; });
+      if (P.f1 > 0.5) g += `<line x1="${G.X(f1a)}" x2="${G.X(f1a)}" y1="${G.Y(0)}" y2="${G.Y(pm)}" stroke="#e03131" stroke-dasharray="1 3"/>`;
+      const bw = Math.max(1, (G.X(fr[1] || 0.01) - G.X(fr[0])) * 0.7);
+      g += pw.map((v, i) => `<rect x="${G.X(fr[i]) - bw / 2}" y="${G.Y(v)}" width="${bw}" height="${G.Y(0) - G.Y(v)}" fill="#7048e8"/>`).join('');
+      q('p').innerHTML = g;
+      const tile = (c, v, t) => `<div class="${c}"><b>${v}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile('', `${fmt(fr[kmax], 3)} · ${fmt(1 / fr[kmax], 1)}`, L('en güçlü frekans · karşılık gelen periyot (örnek)', 'strongest frequency · corresponding period (samples)'))
+        + tile('', fmt(f1a, 3), L('1. dalganın periodogramda görüneceği frekans', 'frequency where wave 1 appears in the periodogram'))
+        + tile(conc > 0.8 ? 'a' : 'x', pct(conc), L('1. dalganın gücünün en yakın 3 frekansta toplanan payı', 'share of wave 1\'s power concentrated in the nearest 3 frequencies'))
+        + tile('', fmt(1 / n, 4), L('frekans çözünürlüğü 1/n', 'frequency resolution 1/n'));
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her mor çubuk bir Fourier frekansındaki (k/n) gücü gösterir; bir dalga, kendi frekansında bir tepe olarak görünür. ', 'Each purple bar shows the power at one Fourier frequency (k/n); a wave appears as a peak at its own frequency. ');
+      if (P.f1 > 0.5) msg += L(`f₁ = ${fmt(P.f1, 3)} Nyquist sınırını (0,5) aşıyor: örnekler bu dalgayı f = ${fmt(f1a, 3)} frekanslı bir dalgadan ayırt edemez ve tepe orada çıkar. Bu aliasing\'dir; örnekleme sıklığını artırmadan çözülemez.`, `f₁ = ${fmt(P.f1, 3)} exceeds the Nyquist limit (0.5): the samples cannot distinguish this wave from one with frequency f = ${fmt(f1a, 3)}, and the peak appears there. This is aliasing; it cannot be fixed without sampling more often.`);
+      else if (conc < 0.8 && P.w === 'rect') msg += L('1. dalganın frekansı Fourier frekanslarından birine denk gelmiyor; gücü komşu frekanslara yayılıyor (spectral leakage). Hann penceresini seçip yayılmanın nasıl azaldığına bak.', 'The frequency of wave 1 does not fall on a Fourier frequency; its power spreads to neighbouring frequencies (spectral leakage). Choose the Hann window and see how the spreading drops.');
+      else msg += L('Gürültüyü artırınca tepeler arasındaki taban yükselir ve dalgalanır; periodogramın her frekanstaki değeri, n büyüse de gürültülü kalır.', 'When you increase the noise, the floor between the peaks rises and fluctuates; the periodogram value at each frequency stays noisy even as n grows.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================

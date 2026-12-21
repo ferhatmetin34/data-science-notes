@@ -200,7 +200,7 @@ window.CURRICULUM = [
   { id: 'var-granger', t: ['VAR ve Granger nedenselliği', 'VAR and Granger causality'], n: [], c: true, sim: 'varlab', k: [] },
   { id: 'kalman', t: ['Kalman filtresi ve durum uzayı modelleri', 'Kalman filter and state space models'], n: [], c: true, sim: 'kalmanlab', k: [] },
   { id: 'hmm', t: ['Gizli Markov modelleri', 'Hidden Markov models'], n: [], c: true, sim: 'hmmlab', k: [] },
-  { id: 'sinyal', t: ['Signal transformations: Fourier ve wavelet', 'Signal transformations: Fourier and wavelets'], n: [], k: ['Frequency domain', 'Periodogram'] },
+  { id: 'sinyal', t: ['Sinyal dönüşümleri: Fourier transform ve wavelet', 'Signal transformations: Fourier and wavelets'], n: [], c: true, sim: 'spectrumlab', k: [] },
   { id: 'ts-ml', t: ['ML ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], k: ['Lag features', 'Forecasting with RNN and LSTM'] },
   { id: 'ts-backtest', t: ['Zaman serisinde çapraz doğrulama ve geriye dönük test', 'Time series cross-validation and backtesting'], n: [], c: true, sim: 'backtestlab', k: [] },
  ]},
