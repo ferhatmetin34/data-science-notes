@@ -223,7 +223,7 @@ window.CURRICULUM = [
   { id: 'rag', t: ['RAG: semantic search ile LLM\'e bilgi vermek', 'RAG: giving an LLM knowledge with semantic search'], n: [], c: true, sim: 'annlab', k: [] },
   { id: 'llm-uyarlama', t: ['Fine-tuning: ne zaman, nasıl (LoRA)', 'Fine-tuning: when and how (LoRA)'], n: ['17.2'], k: ['Fine-tuning vs RAG vs prompting', 'LoRA and parameter-efficient fine-tuning', 'Preparing training data'] },
   { id: 'ajanlar', t: ['Function calling, agents, MCP ve security', 'Function calling, agents, MCP and security'], n: ['17.4'], c: true, sim: 'agentlab', k: [] },
-  { id: 'llmops', t: ['LLMOps: evaluation, monitoring ve maliyet', 'LLMOps: evaluation, monitoring and cost'], n: [], k: ['Test sets and LLM-as-a-judge', 'Logging prompts, versions, retrieved documents and tool calls', 'Tokens, cost, latency (p95)', 'Drift in user questions and "not found" rates'] },
+  { id: 'llmops', t: ['LLMOps: evaluation, monitoring ve maliyet', 'LLMOps: evaluation, monitoring and cost'], n: [], c: true, sim: 'opslab', k: [] },
  ]},
  { p: ['Kredi riski modellemesi', 'Credit risk modelling'], d: ['Bir kredinin ne kadar kayıp getirebileceğini ölçmek: PD, LGD, EAD ve düzenleyici çerçeve.', 'Measuring how much a loan can lose: PD, LGD, EAD and the regulatory framework.'], topics: [
   { id: 'kredi-risk-temel', t: ['Kredi riskinin temelleri: PD, LGD, EAD ve beklenen kayıp', 'Credit risk basics: PD, LGD, EAD and expected loss'], n: [], k: ['EL = PD × LGD × EAD by hand', 'Expected vs unexpected loss', 'Basel IRB framework and the logic of the capital formula (Vasicek one-factor model)'] },

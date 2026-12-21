@@ -12794,6 +12794,67 @@ SIMS.iplab = {
   }
 };
 
+SIMS.opslab = {
+  get title() { return L('LLM izleme panosu: bir değişikliği ne zaman fark ederiz?', 'LLM monitoring dashboard: when do we notice a change?'); },
+  mount(el) {
+    const pre = 'op' + (uid++) + '_';
+    const C = [
+      { id: 'v', label: L('izlenen gösterge', 'metric watched'), opts: [['nf', L('"bulunamadı" cevap oranı', '"not found" answer rate')], ['lat', L('p95 gecikme (saniye)', 'p95 latency (seconds)')], ['psi', L('soru konularında kayma (PSI)', 'shift in question topics (PSI)')]], val: 'nf' },
+      { id: 'ev', label: L('30. günde ne oluyor?', 'what happens on day 30?'), opts: [['doc', L('dizinden bir belge grubu siliniyor', 'a group of documents is dropped from the index')], ['model', L('sağlayıcı modeli güncelliyor, cevaplar uzuyor', 'the provider updates the model, answers get longer')], ['topic', L('yeni bir kampanya yeni tür sorular getiriyor', 'a new campaign brings new kinds of questions')], ['none', L('hiçbir şey (yalnızca gürültü)', 'nothing (only noise)')]], val: 'doc' },
+      { id: 'mag', label: L('değişikliğin büyüklüğü', 'size of the change'), min: 0, max: 3, step: 0.25, val: 1, f: v => fmt(v, 2) },
+      { id: 'n', label: L('günlük istek sayısı', 'requests per day'), min: 100, max: 5000, step: 100, val: 500 },
+      { id: 'k', label: L('kontrol sınırı (kaç standart sapma)', 'control limit (how many standard deviations)'), min: 2, max: 4, step: 0.5, val: 3, f: v => fmt(v, 1) },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir müşteri asistanının 60 günlük kayıtlarından üç gösterge hesaplanıyor. İlk 14 gün taban dönemdir: kontrol sınırları bu dönemden hesaplanır. 30. günde seçtiğin değişiklik olur. Amaç, değişikliği olabildiğince erken yakalarken gürültüden doğan yanlış alarmları az tutmaktır.', 'Three metrics are computed from 60 days of a customer assistant\'s logs. The first 14 days are the baseline: the control limits are computed from this period. On day 30 the change you chose happens. The goal is to catch the change as early as possible while keeping false alarms caused by noise low.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const binom = (r, n, p) => { if (n * p > 30 && n * (1 - p) > 30) return Math.max(0, Math.round(n * p + Math.sqrt(n * p * (1 - p)) * nr(r))); let c = 0; for (let i = 0; i < n; i++) if (r() < p) c++; return c; };
+    const D = 60, CH = 30, B = 14, base = [0.40, 0.30, 0.20, 0.10];
+    const draw = P => {
+      const r = mulb(P.seed * 7331 + { nf: 1, lat: 2, psi: 3 }[P.v]), m = P.ev === 'none' ? 0 : P.mag, y = [];
+      for (let d = 0; d < D; d++) { const after = d >= CH;
+        if (P.v === 'nf') { const p = 0.08 + (after && P.ev === 'doc' ? 0.03 * m : 0) + (after && P.ev === 'topic' ? 0.012 * m : 0); y.push(binom(r, P.n, p) / P.n); }
+        else if (P.v === 'lat') { const mu = Math.log(7.5) + (after && P.ev === 'model' ? 0.12 * m : 0) + (after && P.ev === 'doc' ? -0.01 * m : 0), sg = 0.45, k = Math.max(20, Math.round(P.n)), xs = [];
+          for (let i = 0; i < k; i++) xs.push(Math.exp(mu + sg * nr(r))); xs.sort((a, b) => a - b); y.push(xs[Math.floor(0.95 * (k - 1))]); }
+        else { const t = after && P.ev === 'topic' ? [0.40 - 0.10 * m, 0.30 - 0.05 * m, 0.20, 0.10 + 0.15 * m].map(v => Math.max(0.01, v)) : base, s = t.reduce((a, b) => a + b, 0), cnt = [0, 0, 0, 0];
+          for (let i = 0; i < P.n; i++) { let u = r() * s, j = 0; while (j < 3 && (u -= t[j]) > 0) j++; cnt[j]++; }
+          const f = cnt.map(c => (c + 0.5) / (P.n + 2)); y.push(f.reduce((a, v, j) => a + (v - base[j]) * Math.log(v / base[j]), 0)); } }
+      const b0 = y.slice(0, B), mean = b0.reduce((a, v) => a + v, 0) / B, sd = Math.sqrt(b0.reduce((a, v) => a + (v - mean) ** 2, 0) / (B - 1));
+      let up;
+      if (P.v === 'nf') up = mean + P.k * Math.sqrt(mean * (1 - mean) / P.n);
+      else if (P.v === 'lat') up = mean + P.k * sd;
+      else up = 0.1 * P.k / 3;
+      const alarms = y.map((v, d) => v > up ? d : -1).filter(d => d >= 0), pre = alarms.filter(d => d < CH).length, post = alarms.find(d => d >= CH);
+      const ymin = 0, ymax = Math.max(...y, up) * 1.15;
+      const svg = q('g'), yf = P.v === 'nf' ? (v => pct(v, 0)) : P.v === 'lat' ? (v => fmt(v, 0)) : (v => fmt(v, 2));
+      const F = frame(svg, { x0: 0, x1: D - 1, y0: ymin, y1: ymax, h: 260, xl: L('gün', 'day'), yl: { nf: L('bulunamadı oranı', 'not-found rate'), lat: L('p95 gecikme (s)', 'p95 latency (s)'), psi: 'PSI' }[P.v], yf, tf: v => fmt(v, 0) });
+      let g = F.ax + `<rect x="${F.X(0)}" y="${F.Y(ymax)}" width="${F.X(B - 1) - F.X(0)}" height="${F.Y(ymin) - F.Y(ymax)}" fill="#e7f5ff" opacity=".7"/>`;
+      g += `<line x1="${F.X(CH)}" x2="${F.X(CH)}" y1="${F.Y(ymin)}" y2="${F.Y(ymax)}" stroke="#868e96" stroke-dasharray="4 3"/><text x="${F.X(CH) + 4}" y="${F.Y(ymax) + 12}" font-size="11">${L('değişiklik', 'change')}</text>`;
+      g += `<line x1="${F.X(0)}" x2="${F.X(D - 1)}" y1="${F.Y(up)}" y2="${F.Y(up)}" stroke="#c92a2a" stroke-width="1.5"/><text x="${F.X(D - 1)}" y="${F.Y(up) - 4}" text-anchor="end" font-size="11" fill="#c92a2a">${L('alarm sınırı', 'alarm limit')}</text>`;
+      if (P.v !== 'psi') g += `<line x1="${F.X(0)}" x2="${F.X(D - 1)}" y1="${F.Y(mean)}" y2="${F.Y(mean)}" stroke="#adb5bd"/>`;
+      g += `<path d="${path(y.map((v, d) => [d, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.6"/>`;
+      y.forEach((v, d) => { g += `<circle cx="${F.X(d)}" cy="${F.Y(v)}" r="${v > up ? 4 : 2.4}" fill="${v > up ? '#e8590c' : '#1c7ed6'}"/>`; });
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const tf2 = P.v === 'nf' ? (v => pct(v, 1)) : P.v === 'lat' ? (v => fmt(v, 1)) : (v => fmt(v, 3));
+      const delay = post === undefined ? '–' : fmt(post - CH, 0) + L(' gün', ' days');
+      q('kp').innerHTML = tile('a', P.ev === 'none' ? '–' : delay, L('değişiklikten ilk alarma kadar geçen süre', 'time from the change to the first alarm')) + tile('x', pre, L('değişiklikten önceki yanlış alarm', 'false alarms before the change')) + tile('', tf2(up), L('alarm sınırı', 'alarm limit')) + tile('', tf2(mean), L('taban dönem ortalaması', 'baseline mean'));
+      const affects = { nf: ['doc', 'topic'], lat: ['model'], psi: ['topic'] }[P.v];
+      let msg;
+      if (P.ev !== 'none' && !affects.includes(P.ev)) msg = L('Seçtiğin değişiklik bu göstergeyi pek etkilemiyor. Her sorun her göstergede görünmez: silinen belgeler "bulunamadı" oranında, model güncellemesi gecikmede, yeni soru türleri konu dağılımında görünür. Bu yüzden izleme panosunda birden çok gösterge birlikte tutulur.', 'The change you chose barely affects this metric. Not every problem shows up in every metric: dropped documents show in the not-found rate, a model update in latency, new kinds of questions in the topic distribution. That is why a dashboard keeps several metrics together.');
+      else if (P.v === 'nf' && P.n <= 300) msg = L('Günlük istek az olduğunda oran gürültülüdür ve kontrol sınırı geniştir; değişiklik ancak büyükse ya da birkaç gün birikince yakalanır. İstek sayısını artırınca sınır daralır ve aynı değişiklik daha erken görülür.', 'With few requests per day the rate is noisy and the control limit is wide; a change is caught only if it is large or after several days. Raising the number of requests narrows the limit and the same change shows up earlier.');
+      else if (P.k <= 2) msg = L('Sınırı iki standart sapmaya indirmek değişikliği daha erken yakalar ama gürültü yüzünden yanlış alarm sayısı artar; normal dağılımda tek bir gün yaklaşık %2,3 olasılıkla üst sınırı aşar. Üç standart sapmada bu olasılık yaklaşık binde 1,3\'tür.', 'Lowering the limit to two standard deviations catches the change earlier but raises false alarms from noise; under a normal distribution a single day exceeds the upper limit with about 2.3% probability. At three standard deviations this is about 1.3 in a thousand.');
+      else msg = L('Üst sınır taban dönemden hesaplanır: "bulunamadı" oranı için binom varyansı p(1 − p)/n, gecikme için taban günlerinin standart sapması, PSI için yaygın 0,1 eşiği kullanılır. Değişiklikten sonra noktaların sınırın üstüne çıkmaya başladığı gün, sorunu fark ettiğimiz gündür.', 'The upper limit comes from the baseline: binomial variance p(1 − p)/n for the not-found rate, the standard deviation of baseline days for latency and the common 0.1 threshold for PSI. The day the points start rising above the limit after the change is the day we notice the problem.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Mavi çizgi günlük gösterge değeridir; açık mavi alan kontrol sınırının hesaplandığı ilk 14 gündür. Gri yatay çizgi taban ortalaması, kırmızı çizgi alarm sınırıdır; sınırı aşan günler turuncu büyük noktalarla gösterilir. Kesikli dikey çizgi 30. gündeki değişikliktir. Değişiklikten önceki turuncu noktalar yanlış alarmdır. ', 'The blue line is the daily metric value; the light blue area is the first 14 days, from which the control limit is computed. The grey horizontal line is the baseline mean and the red line the alarm limit; days above the limit are shown as large orange dots. The dashed vertical line is the change on day 30. Orange dots before the change are false alarms. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

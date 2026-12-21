@@ -254,7 +254,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 5. ✅ [RAG: semantic search ile LLM'e bilgi vermek](https://ferhatmetin34.github.io/data-science-notes/#rag) / RAG: giving an LLM knowledge with semantic search
 6. ⏳ [Fine-tuning: ne zaman, nasıl (LoRA)](https://ferhatmetin34.github.io/data-science-notes/#llm-uyarlama) / Fine-tuning: when and how (LoRA)
 7. ✅ [Function calling, agents, MCP ve security](https://ferhatmetin34.github.io/data-science-notes/#ajanlar) / Function calling, agents, MCP and security
-8. ⏳ [LLMOps: evaluation, monitoring ve maliyet](https://ferhatmetin34.github.io/data-science-notes/#llmops) / LLMOps: evaluation, monitoring and cost
+8. ✅ [LLMOps: evaluation, monitoring ve maliyet](https://ferhatmetin34.github.io/data-science-notes/#llmops) / LLMOps: evaluation, monitoring and cost
 
 ### 23. Kredi riski modellemesi / Credit risk modelling
 
