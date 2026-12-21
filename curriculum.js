@@ -228,7 +228,7 @@ window.CURRICULUM = [
  { p: ['Kredi riski modellemesi', 'Credit risk modelling'], d: ['Bir kredinin ne kadar kayıp getirebileceğini ölçmek: PD, LGD, EAD ve düzenleyici çerçeve.', 'Measuring how much a loan can lose: PD, LGD, EAD and the regulatory framework.'], topics: [
   { id: 'kredi-risk-temel', t: ['Kredi riskinin temelleri: PD, LGD, EAD ve beklenen kayıp', 'Credit risk basics: PD, LGD, EAD and expected loss'], n: [], c: true, sim: 'ellab', k: [] },
   { id: 'pd-scorecard', t: ['PD modelleme ve scorecard', 'PD modelling and scorecards'], n: [], c: true, sim: 'scorelab', k: [] },
-  { id: 'lgd-ead', t: ['LGD ve EAD modelleme', 'LGD and EAD modelling'], n: [], k: ['Workout LGD', 'Two-stage and beta regression models', 'EAD with the credit conversion factor (CCF)', 'Downturn LGD'] },
+  { id: 'lgd-ead', t: ['LGD ve EAD modelleme', 'LGD and EAD modelling'], n: [], c: true, sim: 'lgdlab', k: [] },
   { id: 'ifrs9-dogrulama', t: ['IFRS 9 ve kredi risk modeli doğrulama', 'IFRS 9 and credit risk model validation'], n: [], k: ['12-month vs lifetime ECL', 'Stage 1/2/3 and SICR', 'Macroeconomic scenarios', 'Validation: Gini/AUC, KS, PSI/CSI', 'Backtesting: binomial test, Hosmer-Lemeshow'] },
  ]},
  { p: ['Advanced ML', 'Advanced ML'], d: ['Temel modellerin ötesi: label noise, semi-supervised, RL, recommender systems, generative models.', 'Beyond the core models: label noise, semi-supervised learning, RL, recommender systems, generative models.'], topics: [

@@ -13676,6 +13676,63 @@ SIMS.iforlab = {
   }
 };
 
+SIMS.lgdlab = {
+  get title() { return L('LGD dağılımı ve kötü ekonomide LGD (Frye–Jacobs)', 'The LGD distribution and LGD in a bad economy (Frye–Jacobs)'); },
+  mount(el) {
+    const pre = 'lg' + (uid++) + '_';
+    const C = [
+      { id: 'cure', label: L('iyileşme (cure) olasılığı', 'cure probability'), min: 0, max: 0.8, step: 0.05, val: 0.5, f: v => pct(v, 0) },
+      { id: 'sev', label: L('iyileşmeyenlerde ortalama kayıp şiddeti', 'mean loss severity of non-cured'), min: 0.1, max: 0.9, step: 0.05, val: 0.55, f: v => pct(v, 0) },
+      { id: 'phi', label: L('şiddetin hassasiyeti φ (büyük = dar)', 'severity precision φ (large = narrow)'), min: 1, max: 30, step: 1, val: 3 },
+      { id: 'pd', label: 'PD', min: 0.005, max: 0.1, step: 0.005, val: 0.02, f: v => pct(v, 1) },
+      { id: 'rho', label: L('varlık korelasyonu ρ', 'asset correlation ρ'), min: 0.03, max: 0.3, step: 0.01, val: 0.15, f: v => fmt(v, 2) },
+      { id: 'seed', label: L('yeni örneklem', 'new sample'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Soldaki grafik temerrüde düşmüş 3.000 kredinin LGD dağılımıdır: bir kısmı iyileşir ve kayıp sıfırdır, kalanların kaybı beta dağılımından gelir. Sağdaki grafik, ortalama LGD\'si soldaki dağılımın ortalaması olan bir portföyde, o yılın temerrüt oranı yükseldikçe LGD\'nin nasıl yükseldiğini Frye–Jacobs formülüyle gösterir.', 'The left chart is the LGD distribution of 3,000 defaulted loans: some cure and lose nothing, the rest have losses drawn from a beta distribution. The right chart uses the Frye–Jacobs formula to show how LGD rises with that year\'s default rate in a portfolio whose average LGD is the mean of the left distribution.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px"><svg class="ch" data-k="h"></svg><svg class="ch" data-k="f"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gam = (a, r) => { if (a < 1) return gam(a + 1, r) * Math.pow(r() || 1e-12, 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d);
+      for (;;) { let x, v; do { x = nr(r); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = r(); if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } };
+    const qn = p => { const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572], c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+      if (p < 0.02425) { const t = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5]) / ((((d[0] * t + d[1]) * t + d[2]) * t + d[3]) * t + 1); }
+      if (p > 0.97575) return -qn(1 - p); const t = p - 0.5, s = t * t; return (((((a[0] * s + a[1]) * s + a[2]) * s + a[3]) * s + a[4]) * s + a[5]) * t / (((((b[0] * s + b[1]) * s + b[2]) * s + b[3]) * s + b[4]) * s + 1); };
+    const draw = P => {
+      const r = mulb(P.seed * 3301 + 17), N = 3000, ys = [];
+      for (let i = 0; i < N; i++) { if (r() < P.cure) { ys.push(0); continue; } const g1 = gam(P.sev * P.phi, r), g2 = gam((1 - P.sev) * P.phi, r); ys.push(g1 / (g1 + g2)); }
+      const mean = ys.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(ys.reduce((a, b) => a + (b - mean) ** 2, 0) / N), z0 = ys.filter(v => v === 0).length / N, hi = ys.filter(v => v > 0.9).length / N;
+      const NB = 20, h = new Array(NB).fill(0); ys.forEach(v => h[Math.min(NB - 1, Math.floor(v * NB))]++);
+      const dens = h.map(c => c / N), ym = Math.max(...dens) * 1.1;
+      const svg = q('h'), F = frame(svg, { x0: 0, x1: 1, y0: 0, y1: ym, h: 250, yt: false, tf: v => pct(v, 0), xl: 'LGD', yl: L('kredilerin payı', 'share of loans') });
+      let s = F.ax; dens.forEach((d, k) => { s += `<rect x="${F.X(k / NB) + 0.5}" y="${F.Y(d)}" width="${F.X(1 / NB) - F.X(0) - 1}" height="${F.Y(0) - F.Y(d)}" fill="${k === 0 ? '#2f9e44' : '#495057'}" opacity=".55"/>`; });
+      const nc = curve(x => Math.exp(-0.5 * ((x - mean) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI)) / NB, -0.0, 1, 120).map(p => [p[0], Math.min(p[1], ym)]);
+      s += `<path d="${path(nc, F.X, F.Y)}" fill="none" stroke="#e8590c" stroke-width="2" stroke-dasharray="5 4"/>`;
+      s += `<line x1="${F.X(mean)}" x2="${F.X(mean)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="#1971c2" stroke-width="2"/><text x="${F.X(mean) + 4}" y="${F.T + 12}" fill="#1971c2" style="font-size:12px">${L('ortalama', 'mean')}</text>`;
+      svg.innerHTML = s;
+      const pdv = P.pd, rho = P.rho, elgd = Math.max(1e-4, mean), k = (qn(pdv) - qn(pdv * elgd)) / Math.sqrt(1 - rho);
+      const fj = c => Phi(qn(c) - k) / c, c999 = Phi((qn(pdv) + Math.sqrt(rho) * qn(0.999)) / Math.sqrt(1 - rho)), xmax = Math.min(0.99, c999 * 1.6);
+      const pts = curve(fj, xmax / 300, xmax, 200);
+      const f2 = q('f'), F2 = frame(f2, { x0: 0, x1: xmax, y0: 0, y1: 1, h: 250, tf: v => pct(v, xmax < 0.1 ? 1 : 0), yf: v => pct(v, 0), xl: L('o yılın temerrüt oranı', 'that year\'s default rate'), yl: 'LGD' });
+      let s2 = F2.ax + `<path d="${path(pts, F2.X, F2.Y)}" fill="none" stroke="#7048e8" stroke-width="2"/>`;
+      const dot = (x, y, col, lab, dy) => `<circle cx="${F2.X(x)}" cy="${F2.Y(y)}" r="5" fill="${col}"/><text x="${F2.X(x) + 7}" y="${F2.Y(y) + dy}" fill="${col}" style="font-size:12px">${lab}</text>`;
+      s2 += dot(pdv, fj(pdv), '#1971c2', L('ortalama yıl', 'average year'), 14) + dot(c999, fj(c999), '#e03131', L('%99,9 kötü yıl', '99.9% bad year'), -8);
+      s2 += `<line x1="${F2.X(0)}" x2="${F2.X(xmax)}" y1="${F2.Y(elgd)}" y2="${F2.Y(elgd)}" stroke="#868e96" stroke-dasharray="4 4"/>`;
+      f2.innerHTML = s2;
+      const below = Phi((0 - mean) / sd), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(mean, 1), L('ortalama LGD = (1 − iyileşme) × şiddet', 'mean LGD = (1 − cure) × severity'))
+        + tile('', pct(z0, 0) + ' / ' + pct(hi, 1), L('LGD = 0 olan / %90\'ı aşan pay', 'share with LGD = 0 / above 90%'))
+        + tile('', pct(sd, 1), L('standart sapma', 'standard deviation'))
+        + tile(below > 0.1 ? 'x' : '', pct(below, 0), L('aynı ortalama ve sapmalı normal dağılımın sıfırın altına koyduğu pay', 'share a normal with the same mean and sd puts below zero'))
+        + tile('', pct(c999, 1), L('%99,9 kötü yılda temerrüt oranı', 'default rate in a 99.9% bad year'))
+        + tile('', pct(fj(c999), 1) + ' (×' + fmt(fj(c999) / elgd, 2) + ')', L('o yıldaki LGD (Frye–Jacobs)', 'LGD in that year (Frye–Jacobs)'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Soldaki yeşil çubuk iyileşen, yani kaybı sıfır olan kredilerdir; gri çubuklar iyileşmeyenlerin kayıp oranlarıdır. Turuncu kesikli eğri aynı ortalama ve standart sapmaya sahip normal dağılımdır: sıradan doğrusal regresyonun örtük varsayımı budur ve bu dağılımın sıfırın altına ya da yüzde yüzün üstüne taşan kısmı, modelin imkânsız tahminler üreteceği yerdir. İyileşme olasılığını artırınca dağılım iki tepeli (U biçimli) hale gelir. Sağdaki mor eğri, temerrütlerin çok olduğu yıllarda LGD\'nin de yüksek olduğunu varsayan Frye–Jacobs ilişkisidir; mavi nokta ortalama yıl, kırmızı nokta Basel\'in %99,9 kötü yılıdır. Kesikli gri çizgi ortalama LGD\'dir; kırmızı noktanın bu çizginin ne kadar üstünde olduğu downturn LGD ile ortalama LGD arasındaki farktır.', 'The green bar on the left is loans that cure and lose nothing; the grey bars are the loss rates of those that do not cure. The dashed orange curve is a normal distribution with the same mean and standard deviation: this is what ordinary linear regression implicitly assumes, and the part of it below zero or above one hundred percent is where that model will make impossible predictions. Raising the cure probability makes the distribution bimodal (U-shaped). The purple curve on the right is the Frye–Jacobs relationship, which assumes that LGD is also high in years with many defaults; the blue dot is the average year and the red dot Basel\'s 99.9% bad year. The dashed grey line is the average LGD; how far the red dot sits above it is the gap between downturn and average LGD.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

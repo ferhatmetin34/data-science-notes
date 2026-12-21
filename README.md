@@ -260,7 +260,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 1. ✅ [Kredi riskinin temelleri: PD, LGD, EAD ve beklenen kayıp](https://ferhatmetin34.github.io/data-science-notes/#kredi-risk-temel) / Credit risk basics: PD, LGD, EAD and expected loss
 2. ✅ [PD modelleme ve scorecard](https://ferhatmetin34.github.io/data-science-notes/#pd-scorecard) / PD modelling and scorecards
-3. ⏳ [LGD ve EAD modelleme](https://ferhatmetin34.github.io/data-science-notes/#lgd-ead) / LGD and EAD modelling
+3. ✅ [LGD ve EAD modelleme](https://ferhatmetin34.github.io/data-science-notes/#lgd-ead) / LGD and EAD modelling
 4. ⏳ [IFRS 9 ve kredi risk modeli doğrulama](https://ferhatmetin34.github.io/data-science-notes/#ifrs9-dogrulama) / IFRS 9 and credit risk model validation
 
 ### 24. Advanced ML
