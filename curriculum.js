@@ -40,7 +40,7 @@ window.CURRICULUM = [
   { id: 'cok-degiskenli', t: ['Multiple random variables: joint, marginal, conditional', 'Multiple random variables: joint, marginal, conditional'], n: [], c: true, sim: 'joint', k: [] },
   { id: 'kesikli-dagilim', t: ['Discrete distributions: Bernoulli, binomial, Poisson', 'Discrete distributions: Bernoulli, binomial, Poisson'], n: ['3.3'], c: true, sim: 'discdist', k: [] },
   { id: 'surekli-dagilim', t: ['Continuous distributions: normal, exponential, t, χ², F', 'Continuous distributions: normal, exponential, t, χ², F'], n: ['3.4'], c: true, sim: 'contdist', k: [] },
-  { id: 'bayes-frekansci', t: ['Bayesian ve frequentist yaklaşım', 'Bayesian vs frequentist'], n: ['3.5'], k: ['Prior, likelihood, posterior', 'Updating beliefs step by step: an interactive prior-to-posterior simulation', 'Beta-binomial model', 'MLE and MAP', 'Worked examples side by side: a new restaurant\'s ratings, a medical test, a conversion rate'] },
+  { id: 'bayes-frekansci', t: ['Bayesian ve frequentist yaklaşım', 'Bayesian vs frequentist'], n: ['3.5'], c: true, sim: 'bayesupdate', k: [] },
   { id: 'markov', t: ['Variable types ve Markov chains', 'Variable types and Markov chains'], n: ['3.6'], k: ['Transition matrix', 'Stationary distribution'] },
   { id: 'bilgi-teorisi', t: ['Information theory: entropy, cross-entropy, KL divergence', 'Information theory: entropy, cross-entropy, KL divergence'], n: [], k: ['Entropy and decision trees', 'Why log-loss is cross-entropy', 'KL divergence'] },
  ]},

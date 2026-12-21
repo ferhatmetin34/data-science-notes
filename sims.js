@@ -2408,6 +2408,75 @@ SIMS.contdist = {
   }
 };
 
+SIMS.bayesupdate = {
+  get title() { return L('Adım adım inanç güncelleme: prior → posterior', 'Updating beliefs step by step: prior → posterior'); },
+  mount(el) {
+    const p = 'b' + (uid++) + '_';
+    const PR = { flat: [1, 1], skep: [2, 18], opt: [8, 4], strong: [50, 450] };
+    const C = [{ id: 'pr', label: 'prior', opts: [['flat', L('Düz: hiçbir fikrim yok, Beta(1, 1)', 'Flat: no idea, Beta(1, 1)')], ['skep', L('Şüpheci: oranlar genelde ~%10, Beta(2, 18)', 'Sceptical: rates are usually ~10%, Beta(2, 18)')], ['opt', L('İyimser: bence ~%67, Beta(8, 4)', 'Optimistic: I think ~67%, Beta(8, 4)')], ['strong', L('Çok emin: kesin ~%10, Beta(50, 450)', 'Very sure: surely ~10%, Beta(50, 450)')]], val: 'skep' },
+      { id: 'tp', label: L('gerçek oran (bizim bilmediğimiz)', 'true rate (unknown to us)'), min: 0.02, max: 0.9, step: 0.01, val: 0.3, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Yeni bir landing page\'in dönüşüm oranını (conversion rate) öğrenmeye çalışıyoruz. Her ziyaretçi ya dönüşüyor (1) ya da dönüşmüyor (0). Bir prior seç, sonra ziyaretçi ekle: posterior (mavi) her yeni veriyle güncellenir. Kesikli gri: prior. Turuncu: sadece verinin söylediği (likelihood).', 'We are trying to learn the conversion rate of a new landing page. Each visitor either converts (1) or not (0). Pick a prior, then add visitors: the posterior (blue) updates with every new data point. Dashed grey: the prior. Orange: what the data alone says (likelihood).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-a="1">+1 ${L('ziyaretçi', 'visitor')}</button><button data-a="10">+10</button><button data-a="100">+100</button><button data-a="0">${L('Sıfırla', 'Reset')}</button></div>
+<div data-k="seq" style="font:600 14px/1.6 ui-monospace,monospace;letter-spacing:1px;min-height:22px;word-break:break-all;color:var(--mute)"></div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp"><div><b data-k="n"></b><span>${L('veri: dönüşüm / ziyaretçi', 'data: conversions / visitors')}</span></div><div><b data-k="mle"></b><span>MLE = k / n</span></div><div class="a"><b data-k="map"></b><span>MAP (posterior mode)</span></div><div class="a"><b data-k="pm"></b><span>posterior mean</span></div><div class="a"><b data-k="ci"></b><span>95% credible interval</span></div><div><b data-k="fci"></b><span>95% confidence interval (Wilson)</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let obs = [], V;
+    const qBeta = (a, b, pr) => { const n = 600; let c = 0; const h = 1 / n, w = []; for (let i = 0; i < n; i++) { const x = (i + 0.5) * h; c += betaPdf(x, a, b) * h; w.push([x, c]); } const tot = c; const f = w.find(t => t[1] / tot >= pr); return f ? f[0] : 1; };
+    const draw = v => {
+      V = v; const [a0, b0] = PR[v.pr], n = obs.length, k = obs.reduce((s, x) => s + x, 0), a = a0 + k, b = b0 + n - k;
+      const lik = x => n ? Math.exp(k * Math.log(Math.max(x, 1e-12)) + (n - k) * Math.log(Math.max(1 - x, 1e-12))) : 1;
+      const xs = curve(x => x, 0.001, 0.999, 300).map(t => t[0]);
+      const po = xs.map(x => betaPdf(x, a, b)), pri = xs.map(x => betaPdf(x, a0, b0)), li = xs.map(lik), lmax = Math.max(...li);
+      const pmax = Math.max(...po), lin = li.map(t => t / lmax * pmax * 0.9);
+      const ymax = Math.max(pmax, Math.min(Math.max(...pri), pmax * 3)) * 1.12;
+      const T = frame(q('g'), { x0: 0, x1: 1, y0: 0, y1: ymax, h: 260, l: 46, yf: x => fmt(x, 0), tf: x => pct(x, 0), xl: L('conversion rate', 'conversion rate') });
+      const lo = qBeta(a, b, 0.025), hi = qBeta(a, b, 0.975);
+      let s = T.ax + `<path d="${area(xs.map((x, i) => [x, po[i]]).filter(t => t[0] >= lo && t[0] <= hi), T.X, T.Y)}" fill="var(--h0)" fill-opacity=".15"/>`;
+      s += `<path d="${path(xs.map((x, i) => [x, Math.min(pri[i], ymax)]), T.X, T.Y)}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 5"/>`;
+      if (n) s += `<path d="${path(xs.map((x, i) => [x, lin[i]]), T.X, T.Y)}" fill="none" stroke="#f59e0b" stroke-width="2.5"/>`;
+      s += `<path d="${path(xs.map((x, i) => [x, Math.min(po[i], ymax)]), T.X, T.Y)}" fill="none" stroke="var(--h0)" stroke-width="3.5"/>`;
+      s += `<line x1="${T.X(v.tp)}" x2="${T.X(v.tp)}" y1="${T.Y(0)}" y2="${T.Y(ymax)}" stroke="#e0115f" stroke-width="2" stroke-dasharray="2 4"/><text x="${T.X(v.tp) + 4}" y="${T.Y(ymax) + 12}" font-size="12" style="fill:#e0115f">${L('gerçek', 'true')}</text>`;
+      q('g').innerHTML = s;
+      q('seq').textContent = n ? (n > 120 ? '… ' : '') + obs.slice(-120).join('') : L('(henüz veri yok: posterior = prior)', '(no data yet: posterior = prior)');
+      q('n').textContent = `${k} / ${n}`; q('mle').textContent = n ? pct(k / n, 1) : '—';
+      const mode = a > 1 && b > 1 ? (a - 1) / (a + b - 2) : a / (a + b);
+      q('map').textContent = pct(mode, 1); q('pm').textContent = pct(a / (a + b), 1); q('ci').textContent = `${pct(lo, 0)}–${pct(hi, 0)}`;
+      if (n) { const z = 1.96, ph = k / n, d = 1 + z * z / n, c = (ph + z * z / (2 * n)) / d, w = z * Math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / d; q('fci').textContent = `${pct(Math.max(0, c - w), 0)}–${pct(Math.min(1, c + w), 0)}`; } else q('fci').textContent = '—';
+      let t = L(`Posterior = Beta(${fmt(a0, 0)} + ${k}, ${fmt(b0, 0)} + ${n - k}) = Beta(${fmt(a, 0)}, ${fmt(b, 0)}). Güncelleme kuralı çok basit: dönüşümleri α'ya, dönüşmeyenleri β'ya ekle.`, `Posterior = Beta(${fmt(a0, 0)} + ${k}, ${fmt(b0, 0)} + ${n - k}) = Beta(${fmt(a, 0)}, ${fmt(b, 0)}). The update rule is simple: add conversions to α and non-conversions to β.`);
+      if (n === 0) t += ' ' + L('Henüz veri yok, bu yüzden posterior tam olarak prior.', 'No data yet, so the posterior is exactly the prior.');
+      else if (n < 20) t += ' ' + L('Az veriyle prior hâlâ çok etkili: farklı prior\'lar farklı sonuçlar verir.', 'With little data the prior still matters a lot: different priors give different answers.');
+      else if (n >= 200 && v.pr !== 'strong') t += ' ' + L('Bu kadar veriyle prior neredeyse önemsiz: posterior, likelihood\'un üstüne oturdu ve MAP ≈ MLE.', 'With this much data the prior hardly matters: the posterior sits on top of the likelihood and MAP ≈ MLE.');
+      if (v.pr === 'strong' && n > 0 && Math.abs(v.tp - 0.1) > 0.1) t += ' ' + L('"Çok emin" prior yanlış bir yerde: veri onu ancak yüzlerce gözlemden sonra ikna edebilir. Güçlü ve yanlış bir prior tehlikelidir.', 'The "very sure" prior is in the wrong place: the data can only convince it after hundreds of observations. A strong, wrong prior is dangerous.');
+      q('t').innerHTML = t;
+    };
+    const W = wire(el, C, p, v => { draw(v); });
+    el.querySelectorAll('[data-a]').forEach(bt => bt.addEventListener('click', () => { const m = +bt.dataset.a; if (!m) obs = []; else for (let i = 0; i < m; i++) obs.push(Math.random() < V.tp ? 1 : 0); draw(V); }));
+    el.querySelector('#' + p + 'pr').addEventListener('change', () => { obs = []; draw(W.read()); });
+  }
+};
+
+FIGS.restoran = el => {
+  const p = 'r' + (uid++) + '_';
+  const C = [{ id: 'na', label: L('A restoranı: yorum sayısı (hepsi 5 yıldız)', 'Restaurant A: number of reviews (all 5 stars)'), min: 1, max: 30, step: 1, val: 3 },
+    { id: 'mb', label: L('B restoranı: ortalama (200 yorum)', 'Restaurant B: average (200 reviews)'), min: 3.5, max: 5, step: 0.05, val: 4.6, f: x => fmt(x, 2) },
+    { id: 'm', label: L('prior gücü m (sanal yorum sayısı)', 'prior strength m (virtual reviews)'), min: 0, max: 50, step: 1, val: 10 }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Hangi restoran daha iyi? Bayesian average', 'Which restaurant is better? The Bayesian average')}</h3>
+<p class="lead">${L('Sitedeki bütün restoranların ortalaması 4,0 yıldız. Bayesian average, her restorana bu ortalamayla m tane "sanal yorum" ekler: az yorumlu restoranlar genel ortalamaya doğru çekilir (shrinkage), çok yorumlular kendi ortalamasında kalır.', 'The average of all restaurants on the site is 4.0 stars. The Bayesian average adds m "virtual reviews" at that average to every restaurant: those with few reviews are pulled toward the overall average (shrinkage), those with many stay near their own.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div><svg class="ch"></svg><p class="note" data-k="t"></p></div>`;
+  const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+  wire(el, C, p, v => {
+    const g = 4.0, ba = (v.m * g + v.na * 5) / (v.m + v.na), bb = (v.m * g + 200 * v.mb) / (v.m + 200);
+    const F = frame(svg, { x0: 3, x1: 5.2, y0: 0, y1: 2, h: 170, l: 14, yt: false, tf: x => fmt(x, 1), xl: L('yıldız', 'stars') });
+    const row = (y, nm, raw, bay, col) => `<text x="${F.X(3) + 2}" y="${F.Y(y) - 16}" font-size="13" font-weight="700" style="fill:var(--ink)">${nm}</text><line x1="${F.X(raw)}" x2="${F.X(bay)}" y1="${F.Y(y)}" y2="${F.Y(y)}" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"/><circle cx="${F.X(raw)}" cy="${F.Y(y)}" r="7" fill="#fff" stroke="${col}" stroke-width="2.5"/><circle cx="${F.X(bay)}" cy="${F.Y(y)}" r="8" fill="${col}"/><text x="${F.X(bay)}" y="${F.Y(y) + 24}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${fmt(bay, 2)}</text>`;
+    svg.innerHTML = F.ax + `<line x1="${F.X(g)}" x2="${F.X(g)}" y1="${F.Y(0)}" y2="${F.Y(2)}" stroke="var(--mute)" stroke-dasharray="3 4"/><text x="${F.X(g) + 4}" y="${F.Y(2) + 12}" font-size="12" style="fill:var(--mute)">${L('genel ort.', 'overall avg')} 4,0</text>` + row(1.45, `A (${v.na} ${L('yorum', 'reviews')})`, 5, ba, '#e0115f') + row(0.6, `B (200 ${L('yorum', 'reviews')})`, v.mb, bb, 'var(--h0)');
+    const w = ba > bb ? 'A' : 'B';
+    q('t').innerHTML = L(`İçi boş daire ham ortalama, dolu daire Bayesian average. Ham ortalamaya göre A (5,00) kazanır; Bayesian average'a göre <b>${w}</b> kazanır (${fmt(ba, 2)} vs ${fmt(bb, 2)}). m = 0 yaparsan Bayesian average ham ortalamaya eşit olur: bu, frequentist MLE'dir.`, `Hollow circle: raw average; filled circle: Bayesian average. By raw average A (5.00) wins; by Bayesian average <b>${w}</b> wins (${fmt(ba, 2)} vs ${fmt(bb, 2)}). Set m = 0 and the Bayesian average equals the raw average: that is the frequentist MLE.`);
+  });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
