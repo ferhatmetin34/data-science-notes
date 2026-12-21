@@ -3727,6 +3727,95 @@ FIGS.tdist = el => {
   });
 };
 
+const rGamma = a => { if (a < 1) return rGamma(a + 1) * Math.pow(Math.random(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { x = randn(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = Math.random(); if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } };
+const rBeta = (a, b) => { const x = rGamma(a); return x / (x + rGamma(b)); };
+
+SIMS.bayesab = {
+  get title() { return L('Bayesian A/B test: P(B > A), expected loss ve karar', 'Bayesian A/B test: P(B > A), expected loss and the decision'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('her versiyonda ziyaretçi', 'visitors per version'), min: 100, max: 10000, step: 100, val: 4000, f: x => fmt(x, 0) },
+      { id: 'ra', label: L('A conversion rate (%)', 'A conversion rate (%)'), min: 1, max: 15, step: 0.1, val: 5, f: x => fmt(x, 1) },
+      { id: 'rb', label: L('B conversion rate (%)', 'B conversion rate (%)'), min: 1, max: 15, step: 0.1, val: 6, f: x => fmt(x, 1) },
+      { id: 'e', label: L('umursama eşiği ε (puan)', 'threshold of caring ε (points)'), min: 0.01, max: 1, step: 0.01, val: 0.1, f: x => fmt(x, 2) },
+      { id: 'pr', label: 'prior', opts: [['flat', L('Flat: Beta(1, 1)', 'Flat: Beta(1, 1)')], ['weak', L('Weakly informative: Beta(5, 95), ~%5 civarı', 'Weakly informative: Beta(5, 95), around 5%')], ['strong', L('Güçlü: Beta(50, 950), geçmiş testler ~%5', 'Strong: Beta(50, 950), past tests ~5%')]], val: 'flat' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki sayfa versiyonu, her biri için conversion verisi. Her versiyonun gerçek oranı hakkındaki inancımız bir Beta posterior. Posterior\'lardan binlerce örnek çekip şu soruları cevaplıyoruz: B\'nin daha iyi olma olasılığı ne? Yanlış versiyonu seçersem ortalamada ne kadar kaybederim?', 'Two versions of a page, with conversion data for each. Our belief about each version\'s true rate is a Beta posterior. We draw thousands of samples from the posteriors and answer: what\'s the probability that B is better? If I pick the wrong version, how much do I lose on average?')}</p>
+<div class="ctl" style="max-width:560px">${controls(C, p)}</div>
+<svg class="ch" data-k="p"></svg><svg class="ch" data-k="d"></svg>
+<div class="kp"><div class="a"><b data-k="pb"></b><span>P(B > A | data)</span></div><div><b data-k="ci"></b><span>${L('B − A için %95 credible interval (puan)', '95% credible interval of B − A (points)')}</span></div><div class="x"><b data-k="lb"></b><span>${L('B seçilirse expected loss (puan)', 'expected loss if we pick B (points)')}</span></div><div><b data-k="la"></b><span>${L('A seçilirse expected loss (puan)', 'expected loss if we pick A (points)')}</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const PR = { flat: [1, 1], weak: [5, 95], strong: [50, 950] };
+    wire(el.querySelector('.ctl'), C, p, v => {
+      const n = v.n, ka = Math.round(v.ra / 100 * n), kb = Math.round(v.rb / 100 * n), [a0, b0] = PR[v.pr];
+      const A = [a0 + ka, b0 + n - ka], B = [a0 + kb, b0 + n - kb];
+      const mA = A[0] / (A[0] + A[1]), mB = B[0] / (B[0] + B[1]), sA = Math.sqrt(mA * (1 - mA) / (A[0] + A[1])), sB = Math.sqrt(mB * (1 - mB) / (B[0] + B[1]));
+      const lo = Math.max(0, Math.min(mA - 4.5 * sA, mB - 4.5 * sB)), hi = Math.min(1, Math.max(mA + 4.5 * sA, mB + 4.5 * sB));
+      const fa = x => betaPdf(x, A[0], A[1]), fb = x => betaPdf(x, B[0], B[1]), ym = Math.max(fa(Math.min(Math.max(mA, lo), hi)), fb(Math.min(Math.max(mB, lo), hi))) * 1.15;
+      const F = frame(q('p'), { x0: lo * 100, x1: hi * 100, y0: 0, y1: ym, h: 190, l: 40, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: L('conversion rate (%)', 'conversion rate (%)'), yl: L('posterior yoğunluk', 'posterior density') });
+      const cv = f => curve(x => f(x / 100), lo * 100, hi * 100, 220);
+      q('p').innerHTML = F.ax + `<path d="${area(cv(fa), F.X, F.Y)}" fill="var(--h0)" fill-opacity=".18"/><path d="${path(cv(fa), F.X, F.Y)}" stroke="var(--h0)" stroke-width="2.5" fill="none"/><path d="${area(cv(fb), F.X, F.Y)}" fill="#e0115f" fill-opacity=".15"/><path d="${path(cv(fb), F.X, F.Y)}" stroke="#e0115f" stroke-width="2.5" fill="none"/><text x="${F.X(mA * 100)}" y="${F.Y(fa(mA)) - 6}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--h0)">A</text><text x="${F.X(mB * 100)}" y="${F.Y(fb(mB)) - 6}" text-anchor="middle" font-size="12" font-weight="700" style="fill:#e0115f">B</text>`;
+      const N = 20000, D = new Float64Array(N); let gt = 0, la = 0, lb = 0;
+      for (let i = 0; i < N; i++) { const d = (rBeta(B[0], B[1]) - rBeta(A[0], A[1])) * 100; D[i] = d; if (d > 0) { gt++; la += d; } else lb -= d; }
+      const S = Array.from(D).sort((x, y) => x - y), c1 = S[Math.floor(0.025 * N)], c2 = S[Math.floor(0.975 * N)];
+      const sd = Math.sqrt(sA * sA + sB * sB) * 100, md = (mB - mA) * 100, x0 = Math.min(md - 4.2 * sd, -v.e * 1.5), x1 = Math.max(md + 4.2 * sd, v.e * 1.5), nb = 50, bw = (x1 - x0) / nb, h = new Array(nb).fill(0);
+      D.forEach(d => { const i = Math.floor((d - x0) / bw); if (i >= 0 && i < nb) h[i]++; });
+      const hm = Math.max(...h) * 1.12;
+      const G = frame(q('d'), { x0, x1, y0: 0, y1: hm, h: 190, l: 40, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: L('B − A (yüzde puan), posterior örnekleri', 'B − A (percentage points), posterior samples'), yl: L('sayı', 'count') });
+      q('d').innerHTML = G.ax + `<rect x="${G.X(-v.e)}" y="${G.Y(hm)}" width="${G.X(v.e) - G.X(-v.e)}" height="${G.Y(0) - G.Y(hm)}" fill="var(--ink)" fill-opacity=".07"/>` + h.map((y, i) => { const xm = x0 + (i + 0.5) * bw; return `<rect x="${G.X(x0 + i * bw)}" y="${G.Y(y)}" width="${Math.max(1, G.X(x0 + bw) - G.X(x0) - 1)}" height="${G.Y(0) - G.Y(y)}" fill="${xm > 0 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".6"/>`; }).join('') + `<line x1="${G.X(0)}" x2="${G.X(0)}" y1="${G.Y(0)}" y2="${G.Y(hm)}" stroke="var(--ink)" stroke-width="1.5"/><text x="${G.X(v.e) + 3}" y="${G.Y(hm) + 12}" font-size="11" style="fill:var(--mute)">ROPE ±ε</text>`;
+      const pb = gt / N, eA = la / N, eB = lb / N;
+      q('pb').textContent = pct(pb, 1); q('ci').textContent = L(`[${fmt(c1, 2)} ; ${fmt(c2, 2)}]`, `[${fmt(c1, 2)}, ${fmt(c2, 2)}]`); q('lb').textContent = fmt(eB, 3); q('la').textContent = fmt(eA, 3);
+      const dec = eB < v.e && eB <= eA ? L(`<b>Karar: B'yi yayınla.</b> B'yi seçip yanılıyorsak ortalama kayıp ${fmt(eB, 3)} puan, umursama eşiğinin (${fmt(v.e, 2)}) altında.`, `<b>Decision: ship B.</b> If we pick B and we're wrong, the average loss is ${fmt(eB, 3)} points, below the threshold of caring (${fmt(v.e, 2)}).`)
+        : eA < v.e ? L(`<b>Karar: A'da kal.</b> A'yı seçmenin expected loss'u ${fmt(eA, 3)} puan, eşiğin altında.`, `<b>Decision: keep A.</b> The expected loss of picking A is ${fmt(eA, 3)} points, below the threshold.`)
+          : L(`<b>Karar: veri toplamaya devam.</b> İki seçimin de expected loss'u eşiğin (${fmt(v.e, 2)} puan) üstünde: hangisini seçersen seç, yanılma bedeli hâlâ umursadığın kadar büyük.`, `<b>Decision: keep collecting data.</b> Both choices have an expected loss above the threshold (${fmt(v.e, 2)} points): whichever you pick, the cost of being wrong is still large enough to matter.`);
+      q('t').innerHTML = L(`A: ${fmt(n, 0)}'de ${ka}, B: ${fmt(n, 0)}'de ${kb} conversion. Posterior'lar: A ~ Beta(${A[0]}, ${A[1]}), B ~ Beta(${B[0]}, ${B[1]}). Pembe bar'lar B'nin önde olduğu örnekler: oranları P(B > A). `, `A: ${ka} conversions out of ${fmt(n, 0)}, B: ${kb} out of ${fmt(n, 0)}. Posteriors: A ~ Beta(${A[0]}, ${A[1]}), B ~ Beta(${B[0]}, ${B[1]}). The pink bars are samples where B is ahead: their share is P(B > A). `) + dec + (v.pr === 'strong' ? L(' Güçlü prior küçük örneklemlerde iki versiyonu da ~%5\'e çekiyor; ziyaretçiyi azaltıp farkı gör.', ' The strong prior pulls both versions toward ~5% at small samples; lower the visitors to see it.') : '');
+    });
+  }
+};
+
+FIGS.priorsens = el => {
+  const p = 'v' + (uid++) + '_';
+  const C = [{ id: 'n', label: L('veri miktarı n (gözlenen oran hep %30)', 'amount of data n (observed rate always 30%)'), opts: [['10', 'n = 10 (3 / 10)'], ['30', 'n = 30 (9 / 30)'], ['100', 'n = 100 (30 / 100)'], ['1000', 'n = 1000 (300 / 1000)']], val: '10' }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Prior sensitivity: veri arttıkça prior\'ın sesi kısılır', 'Prior sensitivity: as data grows, the prior goes quiet')}</h3>
+<div class="ctl" style="max-width:480px">${controls(C, p)}</div><svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const P = [['Flat Beta(1, 1)', 1, 1, 'var(--h0)'], ['Weak Beta(2, 8)', 2, 8, 'var(--ok)'], [L('Güçlü ve yanlış Beta(40, 160)', 'Strong and wrong Beta(40, 160)'), 40, 160, '#e0115f']];
+  wire(el.querySelector('.ctl'), C, p, v => {
+    const n = +v.n, k = 0.3 * n, post = P.map(([nm, a, b, c]) => [nm, a + k, b + n - k, c]);
+    const ym = Math.max(...post.map(([, a, b]) => betaPdf(Math.min(0.99, Math.max(0.01, (a - 1) / (a + b - 2))), a, b))) * 1.12;
+    const F = frame(q('g'), { x0: 0, x1: 0.6, y0: 0, y1: ym, h: 220, l: 40, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: 'θ', yl: L('posterior yoğunluk', 'posterior density') });
+    q('g').innerHTML = F.ax + `<line x1="${F.X(0.3)}" x2="${F.X(0.3)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${F.X(0.3) + 4}" y="${F.Y(ym) + 12}" font-size="11" style="fill:var(--ink)">MLE = 0,3</text>` + post.map(([nm, a, b, c], i) => `<path d="${path(curve(x => betaPdf(x, a, b), 0.001, 0.6, 300), F.X, F.Y)}" stroke="${c}" stroke-width="2.5" fill="none"/><text x="${F.X(0.59)}" y="${F.Y(ym) + 14 + i * 16}" text-anchor="end" font-size="11" style="fill:${c}">${nm}</text>`).join('');
+    q('t').innerHTML = L(`Posterior mean'ler: ${post.map(([nm, a, b]) => `${nm.split(' ')[0]} ${fmt(a / (a + b), 3)}`).join(', ')}. `, `Posterior means: ${post.map(([nm, a, b]) => `${nm.split(' ')[0]} ${fmt(a / (a + b), 3)}`).join(', ')}. `) + (n <= 30 ? L('Az veriyle prior seçimi sonucu belirgin şekilde değiştiriyor: sonucu raporlarken birden çok prior dene ve göster.', 'With little data the choice of prior clearly changes the result: when reporting, try and show several priors.') : L('Veri büyüdükçe flat ve weak prior neredeyse aynı yere düşüyor. Güçlü ve yanlış prior (200 sanal gözlem!) bile sonunda veriye teslim oluyor, ama ne kadar geç kaldığına dikkat et.', 'As data grows, the flat and weak priors land almost in the same place. Even the strong, wrong prior (200 virtual observations!) eventually gives in to the data, but notice how long it holds out.'));
+  });
+};
+
+FIGS.mcmc = el => {
+  const p = 'v' + (uid++) + '_';
+  const C = [{ id: 's', label: L('adım büyüklüğü (proposal SD)', 'step size (proposal SD)'), min: 0.002, max: 0.4, step: 0.002, val: 0.05, f: x => fmt(x, 3) }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('MCMC: posterior\'ı yürüyerek keşfetmek (Metropolis)', 'MCMC: exploring the posterior by walking (Metropolis)')}</h3>
+<p class="lead">${L('Hedef: landing page örneğinin posterior\'ı Beta(14, 46). Yürüyüşçü rastgele bir adım önerir; yeni nokta daha olasıysa gider, daha az olasıysa olasılık oranı kadar şansla gider. Uğradığı noktaların histogramı posterior\'a yaklaşır, formülü hiç çözmeden.', 'Target: the posterior Beta(14, 46) from the landing page example. The walker proposes a random step; if the new point is more probable it moves, if less probable it moves with a chance equal to the probability ratio. The histogram of visited points approaches the posterior, without ever solving the formula.')}</p>
+<div class="ctl" style="max-width:480px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="run">${L('3.000 adım yürü', 'Walk 3,000 steps')}</button></div>
+<svg class="ch" data-k="tr"></svg><svg class="ch" data-k="h"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const lp = x => x <= 0 || x >= 1 ? -Infinity : 13 * Math.log(x) + 45 * Math.log(1 - x);
+  let ctl;
+  const run = v => {
+    const N = 3000, xs = [0.9]; let acc = 0;
+    for (let i = 1; i < N; i++) { const c = xs[i - 1], pr = c + v.s * randn(); if (Math.log(Math.random()) < lp(pr) - lp(c)) { xs.push(pr); acc++; } else xs.push(c); }
+    const T = frame(q('tr'), { x0: 0, x1: N, y0: 0, y1: 1, h: 160, l: 40, tf: t => fmt(t, 0), yf: t => fmt(t, 1), xl: L('adım', 'step'), yl: 'θ' });
+    q('tr').innerHTML = T.ax + `<rect x="${T.X(0)}" y="${T.Y(1)}" width="${T.X(300) - T.X(0)}" height="${T.Y(0) - T.Y(1)}" fill="var(--ink)" fill-opacity=".06"/><text x="${T.X(150)}" y="${T.Y(0.6)}" text-anchor="middle" font-size="10" style="fill:var(--mute)">burn-in</text><path d="${path(xs.map((x, i) => [i, x]), T.X, T.Y)}" stroke="var(--h0)" stroke-width="1" fill="none"/>`;
+    const kept = xs.slice(300), nb = 40, h = new Array(nb).fill(0); kept.forEach(x => { const i = Math.floor(x / 0.6 * nb); if (i >= 0 && i < nb) h[i]++; });
+    const sc = nb / 0.6 / kept.length, hm = Math.max(betaPdf(13 / 58, 14, 46), ...h.map(y => y * sc)) * 1.1;
+    const H = frame(q('h'), { x0: 0, x1: 0.6, y0: 0, y1: hm, h: 180, l: 40, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: 'θ', yl: L('yoğunluk', 'density') });
+    q('h').innerHTML = H.ax + h.map((y, i) => `<rect x="${H.X(i * 0.6 / nb)}" y="${H.Y(y * sc)}" width="${H.X(0.6 / nb) - H.X(0) - 1}" height="${H.Y(0) - H.Y(y * sc)}" fill="var(--h0)" fill-opacity=".45"/>`).join('') + `<path d="${path(curve(x => betaPdf(x, 14, 46), 0.001, 0.6, 200), H.X, H.Y)}" stroke="#e0115f" stroke-width="2.5" fill="none"/><text x="${H.X(0.58)}" y="${H.Y(hm) + 14}" text-anchor="end" font-size="11" style="fill:#e0115f">${L('gerçek posterior', 'true posterior')}</text>`;
+    const ar = acc / (N - 1), m = kept.reduce((a, b) => a + b, 0) / kept.length;
+    q('t').innerHTML = L(`Kabul oranı ${pct(ar, 0)}, örneklerin mean'i ${fmt(m, 3)} (gerçek: ${fmt(14 / 60, 3)}). `, `Acceptance rate ${pct(ar, 0)}, mean of the samples ${fmt(m, 3)} (truth: ${fmt(14 / 60, 3)}). `) + (ar > 0.8 ? L('Adımlar çok küçük: yürüyüşçü neredeyse hep kabul ediyor ama çok yavaş ilerliyor, zincir uzun süre başladığı yere yakın kalıyor ve histogram eğri.', 'Steps too small: the walker almost always accepts but moves very slowly; the chain stays near its start for a long time and the histogram is off.') : ar < 0.15 ? L('Adımlar çok büyük: önerilerin çoğu reddediliyor, zincir aynı noktada takılı kalıyor (trace plot\'taki düz basamaklar).', 'Steps too large: most proposals are rejected and the chain gets stuck (flat steps in the trace plot).') : L('İyi ayar: zincir posterior\'ı hızla geziyor, trace plot "tüylü bir tırtıl" gibi görünüyor. Gerçek araçlar (PyMC\'nin NUTS\'u) adım boyunu otomatik ayarlar.', 'Good setting: the chain explores the posterior quickly; the trace plot looks like a "fuzzy caterpillar". Real tools (PyMC\'s NUTS) tune the step size automatically.'));
+  };
+  ctl = wire(el.querySelector('.ctl'), C, p, run);
+  el.querySelector('[data-a=run]').addEventListener('click', () => run(ctl.read()));
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

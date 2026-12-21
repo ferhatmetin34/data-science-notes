@@ -61,7 +61,7 @@ window.CURRICULUM = [
   { id: 'standart-hata', t: ['Standard deviation ve standard error', 'Standard deviation and standard error'], n: ['4.3'], c: true, sim: 'sevsse', k: [] },
   { id: 'tahmin', t: ['Point estimation: MLE ve estimator properties', 'Point estimation: MLE and estimator properties'], n: [], c: true, sim: 'mlelab', k: [] },
   { id: 'guven-araligi', t: ['Confidence intervals ve t-distribution', 'Confidence intervals and the t-distribution'], n: ['4.4', '4.5'], c: true, sim: 'cicover', k: [] },
-  { id: 'bayes-cikarim', t: ['Bayesian inference: credible interval ve Bayesian A/B testing', 'Bayesian inference: credible intervals and Bayesian A/B testing'], n: [], k: ['Confidence interval vs credible interval, with the same data', 'Choosing priors: informative, weak, conjugate', 'Bayesian A/B test: probability that B beats A, expected loss', 'Bayes factors vs p-values', 'PyMC in practice'] },
+  { id: 'bayes-cikarim', t: ['Bayesian inference: credible interval ve Bayesian A/B testing', 'Bayesian inference: credible intervals and Bayesian A/B testing'], n: [], c: true, sim: 'bayesab', k: [] },
   { id: 'bootstrap', t: ['Bootstrap ve resampling', 'Bootstrap and resampling'], n: ['4.6'], k: ['Permutation test'] },
  ]},
  { p: ['Hypothesis testing ve experiment design', 'Hypothesis testing and experiment design'], d: ['Karar vermek: p-value, error types, power ve A/B testing.', 'Making decisions: p-values, error types, power and A/B tests.'], topics: [
