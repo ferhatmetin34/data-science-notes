@@ -9935,6 +9935,120 @@ SIMS.mcnemarlab = {
   }
 };
 
+SIMS.galab = {
+  get title() { return L('Genetik algoritma adım adım: yardım uçağına hangi malzemeler yüklenmeli?', 'A genetic algorithm step by step: which supplies go on the relief plane?'); },
+  mount(el) {
+    const NM = [['Su bidonu', 'Water drum'], ['Çadır', 'Tent'], ['İlk yardım çantası', 'First aid kit'], ['Battaniye', 'Blankets'], ['Jeneratör', 'Generator'], ['Konserve', 'Canned food'], ['Telsiz', 'Radio'], ['Su arıtma', 'Water purifier'], ['Bebek maması', 'Baby food'], ['Fener', 'Torches'], ['Isıtıcı', 'Heater'], ['İlaç', 'Medicine'], ['Portatif tuvalet', 'Portable toilet'], ['Su pompası', 'Water pump'], ['Güneş paneli', 'Solar panel'], ['Aşı soğutucusu', 'Vaccine cooler']];
+    const W = [5, 8, 2, 3, 12, 4, 1, 3, 2, 1, 6, 1, 9, 9, 8, 2], V = [10, 9, 9, 5, 14, 6, 7, 8, 6, 4, 8, 8, 5, 7, 11, 13], CAP = 28, G = 16, PEN = 3;
+    // en iyi çözüm: 2^16 kombinasyonun hepsine bakarak
+    let OPT = 0, OPTB = 0; for (let m = 0; m < 1 << G; m++) { let w = 0, v = 0; for (let j = 0; j < G; j++) if (m >> j & 1) { w += W[j]; v += V[j]; } if (w <= CAP && v > OPT) { OPT = v; OPTB = m; } }
+    const pre = 'ga' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('popülasyon büyüklüğü (birey sayısı)', 'population size (individuals)'), min: 6, max: 24, step: 2, val: 12 },
+      { id: 'pc', label: L('çaprazlama olasılığı', 'crossover probability'), min: 0, max: 1, step: 0.05, val: 0.8, f: x => pct(x, 0) },
+      { id: 'pm', label: L('gen başına mutasyon olasılığı', 'mutation probability per gene'), min: 0, max: 0.2, step: 0.005, val: 0.05, f: x => pct(x, 1) },
+      { id: 'el', label: L('elitizm: aynen aktarılan en iyi birey sayısı', 'elitism: best individuals copied unchanged'), min: 0, max: 3, step: 1, val: 1 },
+      { id: 'sel', label: L('seçim yöntemi', 'selection method'), opts: [['t2', L('turnuva, 2 birey', 'tournament of 2')], ['t4', L('turnuva, 4 birey (daha sert)', 'tournament of 4 (harsher)')], ['rw', L('rulet tekerleği (uygunlukla orantılı)', 'roulette wheel (fitness-proportional)')], ['rnd', L('rastgele (seçim baskısı yok)', 'random (no selection pressure)')]], val: 't2' },
+      { id: 'cx', label: L('çaprazlama türü', 'crossover type'), opts: [['one', L('tek noktalı', 'one-point')], ['two', L('iki noktalı', 'two-point')], ['uni', L('uniform (her gen yazı tura)', 'uniform (coin flip per gene)')]], val: 'one' },
+      { id: 'cons', label: L('kapasite aşımı nasıl ele alınsın?', 'how to handle going over capacity?'), opts: [['pen', L('ceza: aşan her kg için 3 puan düş', 'penalty: lose 3 points per extra kg')], ['rep', L('onarım: en verimsiz malzemeyi çıkar', 'repair: drop the least efficient item')]], val: 'pen' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L(`Uçak en fazla ${CAP} kg taşıyabiliyor; 16 malzemenin her birinin bir ağırlığı ve bir önem puanı var. Her birey bir yükleme planıdır: 16 kutucuktan oluşan bir kromozom, dolu kutu "bu malzeme yüklenir" demektir. "Sonraki aşama" ile bir neslin dört aşamasını tek tek izle: değerlendirme, seçim, çaprazlama, mutasyon. "1 nesil" bir nesli tamamlar, "Oynat" nesil nesil ilerler. Parametreleri çalışırken de değiştirebilirsin; popülasyon, tohum ve kısıt yöntemi değişince baştan başlar.`, `The plane can carry at most ${CAP} kg; each of the 16 supplies has a weight and a priority score. Each individual is a loading plan: a chromosome of 16 boxes, where a filled box means "load this item". Use "Next phase" to watch the four phases of one generation one at a time: evaluation, selection, crossover, mutation. "1 generation" finishes a generation, "Play" runs generation after generation. You can change parameters while it runs; changing the population size, seed or constraint method starts over.`)}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="ph">${L('Sonraki aşama', 'Next phase')}</button><button data-k="g1">${L('1 nesil', '1 generation')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<div class="kp" data-k="kp"></div>
+<p class="note" data-k="t" style="min-height:3.2em"></p>
+<div data-k="tb" style="overflow-x:auto"></div>
+<div data-k="lg" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:8px 0 4px"></div>
+<svg class="ch" data-k="g"></svg>
+<p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const P = {}; const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    let rng, pop, gen, phase, pool, kids, hist, best, evals, timer = null, elites;
+    const mul = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const wt = b => b.reduce((s, x, j) => s + x * W[j], 0), val = b => b.reduce((s, x, j) => s + x * V[j], 0);
+    const repair = b => { b = b.slice(); const ord = [...Array(G).keys()].sort((a, c) => V[a] / W[a] - V[c] / W[c]); let w = wt(b); for (const j of ord) { if (w <= CAP) break; if (b[j]) { b[j] = 0; w -= W[j]; } } return b; };
+    const fit = b => { const w = wt(b), v = val(b); return w <= CAP ? v : Math.max(0, v - PEN * (w - CAP)); };
+    const ind = (b, o) => { if (P.cons === 'rep') b = repair(b); return Object.assign({ b, w: wt(b), v: val(b), f: fit(b) }, o || {}); };
+    const sortPop = () => pop.sort((a, c) => c.f - a.f || a.w - c.w);
+    const divers = () => { let s = 0; for (let j = 0; j < G; j++) { const p = pop.reduce((a, x) => a + x.b[j], 0) / pop.length; s += 4 * p * (1 - p); } return s / G; };
+    const record = () => { const m = pop.reduce((a, x) => a + x.f, 0) / pop.length; if (!best || pop[0].f > best.f) best = { ...pop[0], g: gen }; hist.push({ g: gen, b: pop[0].f, m, d: divers() }); };
+    const reset = () => { stop(); rd(); rng = mul(P.seed * 7919 + 13); gen = 0; phase = 0; hist = []; best = null; pool = []; kids = [];
+      pop = Array.from({ length: P.n }, () => ind(Array.from({ length: G }, () => rng() < 0.35 ? 1 : 0))); sortPop(); elites = new Set(); evals = P.n; record(); draw(); };
+    const pick = () => { const N = pop.length;
+      if (P.sel === 'rnd') return Math.floor(rng() * N);
+      if (P.sel === 'rw') { const tot = pop.reduce((a, x) => a + x.f, 0); if (!tot) return Math.floor(rng() * N); let r = rng() * tot; for (let i = 0; i < N; i++) { r -= pop[i].f; if (r <= 0) return i; } return N - 1; }
+      const k = P.sel === 't4' ? 4 : 2; let bi = Math.floor(rng() * N); for (let i = 1; i < k; i++) { const c = Math.floor(rng() * N); if (c < bi) bi = c; } return bi; }; // pop sıralı: küçük indeks = daha iyi
+    const doSelect = () => { const nk = pop.length - Math.min(P.el, pop.length); pool = []; for (let i = 0; i < Math.ceil(nk / 2); i++) pool.push([pick(), pick()]); };
+    const doCross = () => { const nk = pop.length - Math.min(P.el, pop.length); kids = [];
+      for (const [a, c] of pool) { const A = pop[a].b, B = pop[c].b; let o1 = Array(G).fill(0), cut = [];
+        if (rng() < P.pc) { if (P.cx === 'one') { const p = 1 + Math.floor(rng() * (G - 1)); cut = [p]; for (let j = p; j < G; j++) o1[j] = 1; }
+          else if (P.cx === 'two') { let p = 1 + Math.floor(rng() * (G - 1)), r = 1 + Math.floor(rng() * (G - 1)); if (p > r) [p, r] = [r, p]; if (p === r) r = Math.min(G - 1, r + 1); cut = [p, r]; for (let j = p; j < r; j++) o1[j] = 1; }
+          else o1 = o1.map(() => rng() < 0.5 ? 1 : 0); }
+        const cx = cut.length || o1.some(x => x);
+        const b1 = A.map((x, j) => o1[j] ? B[j] : x), b2 = B.map((x, j) => o1[j] ? A[j] : x);
+        kids.push({ b: b1, o: o1, cut, pa: a, pb: c, cx }); if (kids.length < nk) kids.push({ b: b2, o: o1.map(x => 1 - x), cut, pa: a, pb: c, cx }); }
+    };
+    const doMut = () => { for (const k of kids) { k.m = k.b.map(() => rng() < P.pm ? 1 : 0); k.b = k.b.map((x, j) => k.m[j] ? 1 - x : x); } };
+    const doReplace = () => { const e = Math.min(P.el, pop.length), el2 = pop.slice(0, e).map(x => ({ ...x, elite: true }));
+      const ch = kids.map(k => { const r = ind(k.b); r.rep = P.cons === 'rep' && r.b.some((x, j) => x !== k.b[j]); return r; }); evals += ch.length;
+      pop = el2.concat(ch); sortPop(); gen++; record(); };
+    const next = () => { if (phase === 0) { doSelect(); phase = 1; } else if (phase === 1) { doCross(); phase = 2; } else if (phase === 2) { doMut(); phase = 3; } else { doReplace(); phase = 0; } };
+    const oneGen = () => { do next(); while (phase !== 0); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const CB = ['#1c7ed6', '#d0ebff'], CO = ['#e8590c', '#ffe8cc'];
+    const cells = (b, org, mut, cut) => b.map((x, j) => { const c = org && org[j] ? CO : CB; const bl = cut && cut.includes(j) ? 'border-left:3px solid var(--ink);' : '';
+      return `<td style="padding:0;${bl}"><div title="${L(NM[j][0], NM[j][1])}" style="height:15px;margin:1px;border-radius:2px;background:${x ? c[0] : c[1]};${mut && mut[j] ? 'outline:2.5px solid #e03131;outline-offset:-2px;' : ''}"></div></td>`; }).join('');
+    const fbar = f => `<td style="padding:0 0 0 6px;white-space:nowrap;font-size:12px"><span style="display:inline-block;width:${Math.round(42 * f / OPT)}px;height:9px;background:#2f9e44;border-radius:2px;vertical-align:middle;margin-right:4px"></span>${f}</td>`;
+    const wcell = w => `<td style="padding:0 4px;font-size:12px;text-align:right;white-space:nowrap;${w > CAP ? 'color:#e03131;font-weight:700' : ''}">${w} kg</td>`;
+    const head = `<tr><th></th>${[...Array(G).keys()].map(j => `<th style="font-size:10px;font-weight:400;padding:0">${j + 1}</th>`).join('')}<th style="font-size:11px">${L('ağırlık', 'weight')}</th><th style="font-size:11px;text-align:left;padding-left:6px">${L('uygunluk', 'fitness')}</th></tr>`;
+    const lab = (s, ex) => `<td style="font-size:11px;padding:0 4px 0 0;white-space:nowrap">${s}${ex ? ' <span style="font-size:10px">' + ex + '</span>' : ''}</td>`;
+    const draw = () => {
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      let rows = '', txt = '';
+      const cnt = Array(pop.length).fill(0); pool.forEach(([a, c]) => { cnt[a]++; cnt[c]++; });
+      if (phase === 0 || phase === 1) {
+        rows = pop.map((x, i) => `<tr style="${phase === 1 && !cnt[i] ? 'opacity:.35' : ''}">${lab('#' + (i + 1), phase === 1 ? (cnt[i] ? '×' + cnt[i] : '') : x.elite ? L('elit', 'elite') : x.rep ? L('onarıldı', 'repaired') : '')}${cells(x.b)}${wcell(x.w)}${fbar(x.f)}</tr>`).join('');
+        if (phase === 0) { const over = pop.filter(x => x.w > CAP).length;
+          txt = gen === 0 ? L(`<b>Nesil 0, değerlendirme.</b> ${pop.length} yükleme planı rastgele üretildi ve uygunluğa göre sıralandı. Uygunluk, yüklenen malzemelerin toplam önem puanıdır. ${P.cons === 'pen' ? `${CAP} kg'ı aşan planlar her fazla kg için ${PEN} puan kaybeder: şu an ${over} plan kapasiteyi aşıyor (kırmızı ağırlık).` : 'Kapasiteyi aşan planlar, puan/kg oranı en düşük malzemeler çıkarılarak onarıldı.'} En iyi plan ${pop[0].f} puan; mümkün olan en iyi ${OPT}.`, `<b>Generation 0, evaluation.</b> ${pop.length} loading plans were generated at random and sorted by fitness. Fitness is the total priority score of the loaded items. ${P.cons === 'pen' ? `Plans over ${CAP} kg lose ${PEN} points per extra kg: right now ${over} plans are over capacity (red weight).` : 'Plans over capacity were repaired by dropping the items with the lowest score per kg.'} The best plan scores ${pop[0].f}; the best possible is ${OPT}.`)
+            : L(`<b>Nesil ${gen}, değerlendirme.</b> Yeni popülasyon puanlandı ve sıralandı. ${P.el ? `"elit" yazanlar bir önceki neslin en iyileri; hiç değişmeden aktarıldılar, bu yüzden en iyi puan asla düşmez.` : 'Elitizm kapalı: en iyi plan bir sonraki nesle aktarılmayabilir, en iyi puan geri düşebilir.'} Bu nesildeki en iyi plan ${pop[0].f}, ortalama ${fmt(hist.at(-1).m, 1)} puan.`, `<b>Generation ${gen}, evaluation.</b> The new population was scored and sorted. ${P.el ? `Those marked "elite" are the best of the previous generation, copied unchanged, so the best score can never drop.` : 'Elitism is off: the best plan may not survive to the next generation, so the best score can fall back.'} The best plan in this generation scores ${pop[0].f}, the average ${fmt(hist.at(-1).m, 1)}.`);
+        } else { const never = cnt.filter(x => !x).length, top = cnt[0];
+          const how = P.sel === 'rnd' ? L('Ebeveynler puana bakılmadan rastgele çekildi.', 'Parents were drawn at random, ignoring scores.') : P.sel === 'rw' ? L('Rulet tekerleğinde her planın dilimi puanıyla orantılı; tekerlek her ebeveyn için bir kez çevrildi.', 'On the roulette wheel each plan\'s slice is proportional to its score; the wheel was spun once per parent.') : L(`Her ebeveyn için rastgele ${P.sel === 't4' ? 4 : 2} plan çekildi ve aralarından en yüksek puanlı olan kazandı.`, `For each parent, ${P.sel === 't4' ? 4 : 2} plans were drawn at random and the highest scoring one won.`);
+          txt = L(`<b>Seçim.</b> ${how} ${pool.length} ebeveyn çifti oluştu. En iyi plan (#1) ${top} kez seçildi, ${never} plan hiç seçilmedi (soluk satırlar). Seçim, iyi planların genlerinin sonraki nesle daha çok geçmesini sağlar. Çiftler: ${pool.map(([a, c]) => '#' + (a + 1) + '+#' + (c + 1)).join(', ')}.`, `<b>Selection.</b> ${how} ${pool.length} parent pairs were formed. The best plan (#1) was picked ${top} times, ${never} plans were never picked (faded rows). Selection lets the genes of good plans pass to the next generation more often. Pairs: ${pool.map(([a, c]) => '#' + (a + 1) + '+#' + (c + 1)).join(', ')}.`);
+        }
+      } else {
+        rows = kids.map((k, i) => `<tr>${lab(L('Ç', 'C') + (i + 1), '#' + (k.pa + 1) + '+#' + (k.pb + 1))}${cells(k.b, k.o, phase === 3 ? k.m : null, k.cut)}${wcell(wt(k.b))}${fbar(fit(k.b))}</tr>`).join('');
+        if (phase === 2) { const nc = kids.filter(k => !k.cx).length;
+          const how = P.cx === 'one' ? L('Tek noktalı çaprazlamada rastgele bir kesim noktası seçilir (siyah çizgi): çocuk, noktanın solunu bir ebeveynden, sağını diğerinden alır.', 'In one-point crossover a random cut point is chosen (black line): the child takes the left part from one parent and the right part from the other.') : P.cx === 'two' ? L('İki noktalı çaprazlamada iki kesim noktası arasındaki parça (siyah çizgiler) iki ebeveyn arasında değiş tokuş edilir.', 'In two-point crossover the segment between two cut points (black lines) is swapped between the parents.') : L('Uniform çaprazlamada her gen için yazı tura atılır: gen ya birinci ya ikinci ebeveynden gelir.', 'In uniform crossover a coin is flipped for each gene: it comes from either the first or the second parent.');
+          txt = L(`<b>Çaprazlama.</b> ${how} Mavi genler ilk ebeveynden, turuncu genler ikinci ebeveynden geldi; koyu kutu "yüklü", açık kutu "yüklü değil" demektir. ${nc ? `${nc} çocukta çaprazlama yapılmadı (olasılık ${pct(P.pc, 0)}): bunlar ebeveynin kopyasıdır.` : ''} Çaprazlama, iki iyi planın iyi parçalarını birleştirmeye çalışır.`, `<b>Crossover.</b> ${how} Blue genes came from the first parent, orange genes from the second; a dark box means "loaded", a light box "not loaded". ${nc ? `${nc} children had no crossover (probability ${pct(P.pc, 0)}): they are copies of a parent.` : ''} Crossover tries to combine the good parts of two good plans.`);
+        } else { const nm = kids.reduce((a, k) => a + k.m.reduce((s, x) => s + x, 0), 0);
+          txt = L(`<b>Mutasyon.</b> Her gen ${pct(P.pm, 1)} olasılıkla tersine çevrildi (kırmızı çerçeve): yüklü malzeme indirilir, yüklü olmayan yüklenir. Bu nesilde ${kids.length * G} genden ${nm} tanesi değişti. Mutasyon, popülasyonda hiç olmayan bir genin ortaya çıkmasının tek yoludur; yoksa çaprazlama sadece var olan genleri karıştırır. Sonraki aşamada ${P.el ? `en iyi ${P.el} plan elit olarak eklenip ` : ''}yeni nesil puanlanacak.`, `<b>Mutation.</b> Each gene was flipped with probability ${pct(P.pm, 1)} (red frame): a loaded item is unloaded, an unloaded one is loaded. In this generation ${nm} of ${kids.length * G} genes changed. Mutation is the only way a gene that no one in the population carries can appear; otherwise crossover only reshuffles existing genes. In the next phase ${P.el ? `the best ${P.el} plans are added as elites and ` : ''}the new generation is scored.`);
+        }
+      }
+      q('tb').innerHTML = `<table style="border-collapse:collapse;width:100%;table-layout:auto;min-width:330px">${head}${rows}</table>`;
+      q('t').innerHTML = txt;
+      const found = best.f >= OPT;
+      q('kp').innerHTML = tile('a', gen, L('nesil', 'generation')) + tile('', [L('değerlendirme', 'evaluation'), L('seçim', 'selection'), L('çaprazlama', 'crossover'), L('mutasyon', 'mutation')][phase], L('aşama', 'phase')) + tile(found ? 'a' : '', best.f + ' / ' + OPT, found ? L(`en iyi bulundu (nesil ${best.g})`, `optimum found (generation ${best.g})`) : L('şimdiye kadarki en iyi / mümkün olan en iyi', 'best so far / best possible')) + tile('', pct(hist.at(-1).d, 0), L('genetik çeşitlilik', 'genetic diversity')) + tile('', fmt(evals, 0) + ' / 65.536'.replace('.', en() ? ',' : '.'), L('denenen plan / tüm kombinasyonlar', 'plans tried / all combinations'));
+      q('lg').innerHTML = NM.map((n, j) => `<span><b>${j + 1}</b> ${L(n[0], n[1])} ${W[j]} kg · ${V[j]}</span>`).join('');
+      // grafik
+      const svg = q('g'), gx = Math.max(10, gen), fa = frame(svg, { x0: 0, x1: gx, y0: 0, y1: OPT + 5, h: 230, xl: L('nesil', 'generation'), yl: L('puan', 'score') });
+      let s = fa.ax + `<line x1="${fa.X(0)}" x2="${fa.X(gx)}" y1="${fa.Y(OPT)}" y2="${fa.Y(OPT)}" stroke="#868e96" stroke-dasharray="5 4"/><text x="${fa.X(gx) - 4}" y="${fa.Y(OPT) - 5}" text-anchor="end" font-size="11">${L('en iyi olası', 'best possible')} ${OPT}</text>`;
+      s += `<path d="${path(hist.map(h => [h.g, h.m]), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.4"/><path d="${path(hist.map(h => [h.g, h.b]), fa.X, fa.Y)}" fill="none" stroke="#2f9e44" stroke-width="3"/>`;
+      s += `<path d="${path(hist.map(h => [h.g, h.d * (OPT + 5)]), fa.X, fa.Y)}" fill="none" stroke="#ae3ec9" stroke-width="2" stroke-dasharray="3 3"/>`;
+      svg.innerHTML = s;
+      q('t2').innerHTML = L('<b>Grafik:</b> yeşil çizgi her neslin en iyi planı, mavi çizgi ortalaması, mor kesikli çizgi genetik çeşitliliktir (üst kenar %100: her gende yarı yarıya bölünmüş bir popülasyon; alt kenar %0: herkes aynı kromozomu taşıyor). Çeşitlilik erken sıfıra inerse popülasyon birbirinin kopyası olur ve arama durur; buna erken yakınsama denir. Seçimi rastgele yap: ortalama çok daha yavaş yükselir. Mutasyonu sıfırla ve turnuvayı 4\'e çıkar: çeşitlilik birkaç nesilde sıfıra iner ve en iyi puan orada takılır. Kısıt yöntemini onarıma çevir: en iyi plan genellikle çok daha erken bulunur.', '<b>Chart:</b> the green line is the best plan of each generation, the blue line the average, and the dashed purple line genetic diversity (top edge 100%: a population split half and half on every gene; bottom edge 0%: everyone carries the same chromosome). If diversity drops to zero early, the population becomes copies of each other and the search stops; this is called premature convergence. Make selection random: the average rises much more slowly. Set mutation to zero and raise the tournament to 4: diversity drops to zero within a few generations and the best score gets stuck there. Switch the constraint method to repair: the best plan is usually found much earlier.');
+    };
+    el.addEventListener('input', ev => { const id = ev.target.id || ''; rd(); if (/_(n|seed)$/.test(id)) reset(); else draw(); });
+    el.addEventListener('change', ev => { const id = ev.target.id || ''; rd(); if (/_(n|seed|cons)$/.test(id)) reset(); else draw(); });
+    q('ph').addEventListener('click', () => { next(); draw(); });
+    q('g1').addEventListener('click', () => { oneGen(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { oneGen(); draw(); if (gen >= 80) stop(); }, 450); });
+    q('rs').addEventListener('click', reset);
+    el._ga = { reset, oneGen, set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, state: () => ({ gen, best: best.f, bg: best.g, div: hist.at(-1).d, mean: hist.at(-1).m, OPT, OPTB, evals }) };
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
