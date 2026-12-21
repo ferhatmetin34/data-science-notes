@@ -99,8 +99,8 @@ svg.ch text{fill:var(--mute);font:12.5px "Red Hat Text",sans-serif}
 svg.ch .ax{stroke:var(--line)}
 svg.ch .lb{fill:var(--ink);font-weight:700;font-size:13.5px}
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
-.kp div{background:var(--soft);border-radius:10px;padding:8px 12px}
-.kp b{display:block;font:800 24px/1.15 "Red Hat Display",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.kp div{background:var(--soft);border-radius:10px;padding:8px 12px;min-width:0}
+.kp b{display:block;font:800 24px/1.15 "Red Hat Display",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .kp span{font-size:13px;color:var(--mute)}
 .kp .a b{color:var(--h0)}.kp .x b{color:var(--ha)}
 .note{font-size:15px;margin:8px 0 0;max-width:75ch}
@@ -197,6 +197,23 @@ footer div{max-width:1240px;margin:auto}
 <script>window.V="202612211558"</script>
 <script src="curriculum.js?v=202612211558"></script>
 <script src="sims.js?v=202612211558"></script>
+<script>
+/* Simülasyon kutucuklarındaki uzun değerleri kutuya sığdır: yazı taşarsa yazı boyutunu küçült */
+(function(){
+  var busy=false;
+  function fit(){ busy=false;
+    document.querySelectorAll('.kp b').forEach(function(b){
+      b.style.fontSize=''; b.style.whiteSpace='nowrap';
+      var box=b.parentElement, w=box.clientWidth-24, size=24;
+      while(b.scrollWidth>w && size>13){ size-=1; b.style.fontSize=size+'px'; }
+      b.style.whiteSpace='';
+    });
+  }
+  function later(){ if(!busy){ busy=true; requestAnimationFrame(fit); } }
+  new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+  window.addEventListener('resize',later);
+})();
+</script>
 <script src="app.js?v=202612211558"></script>
 </body>
 </html>
