@@ -287,7 +287,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 6. ✅ [Ant colony optimization (ACO)](https://ferhatmetin34.github.io/data-science-notes/#ant-colony)
 7. ✅ [Artificial bee colony (ABC) ve diğer swarm algoritmaları](https://ferhatmetin34.github.io/data-science-notes/#bee-colony) / Artificial bee colony (ABC) and other swarm algorithms
 8. ✅ [Fuzzy logic ve fuzzy inference systems](https://ferhatmetin34.github.io/data-science-notes/#bulanik-mantik) / Fuzzy logic and fuzzy inference systems
-9. ⏳ [Metaheuristic'leri karşılaştırmak ve uygulamak](https://ferhatmetin34.github.io/data-science-notes/#metaheuristik-uygulama) / Comparing and applying metaheuristics
+9. ✅ [Metaheuristic'leri karşılaştırmak ve uygulamak](https://ferhatmetin34.github.io/data-science-notes/#metaheuristik-uygulama) / Comparing and applying metaheuristics
 
 ### 27. Data engineering'e giriş / Introduction to data engineering
 

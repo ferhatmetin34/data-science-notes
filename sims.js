@@ -10528,6 +10528,89 @@ SIMS.fzlab = {
   }
 };
 
+SIMS.cmplab = {
+  get title() { return L('Metasezgiselleri adil karşılaştırmak: aynı bütçe, çok tohum, çok fonksiyon', 'Comparing metaheuristics fairly: same budget, many seeds, many functions'); },
+  mount(el) {
+    const pre = 'cm' + (uid++) + '_';
+    const AL = [['rs', L('Rastgele arama', 'Random search'), '#868e96'], ['hc', L('Hill climbing + yeniden başlatma', 'Hill climbing + restarts'), '#f08c00'], ['sa', 'Simulated annealing', '#e03131'], ['ga', L('Genetik algoritma', 'Genetic algorithm'), '#7048e8'], ['pso', 'PSO', '#1c7ed6'], ['de', L('Diferansiyel evrim', 'Differential evolution'), '#2f9e44']];
+    const C = [
+      { id: 'fn', label: L('test fonksiyonu', 'test function'), opts: [['sph', L('Sphere (tek çukur, kolay)', 'Sphere (one bowl, easy)')], ['ras', L('Rastrigin (çok sayıda çukur, ayrılabilir)', 'Rastrigin (many pits, separable)')], ['rot', L('Döndürülmüş Rastrigin', 'Rotated Rastrigin')], ['ros', L('Rosenbrock (dar, kıvrık vadi)', 'Rosenbrock (narrow curved valley)')], ['sh', L('Kaydırılmış Rastrigin (en iyi nokta merkezde değil)', 'Shifted Rastrigin (best point not at the centre)')]], val: 'ras' },
+      { id: 'd', label: L('boyut sayısı', 'dimensions'), min: 2, max: 10, step: 1, val: 5 },
+      { id: 'b', label: L('değerlendirme bütçesi (her çalıştırma)', 'evaluation budget (per run)'), min: 500, max: 6000, step: 500, val: 3000 },
+      { id: 'r', label: L('tohum (çalıştırma) sayısı', 'seeds (runs)'), min: 1, max: 25, step: 1, val: 15 },
+      { id: 'unf', label: L('haksız karşılaştırma', 'unfair comparison'), opts: [['none', L('yok: herkes aynı bütçe', 'none: same budget for all')], ...AL.map(a => [a[0], L(`${a[1]} 3 kat bütçe alsın`, `give ${a[1]} 3× the budget`)])], val: 'none' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Altı yöntem aynı problemi, aynı sayıda fonksiyon değerlendirmesiyle ve birçok farklı tohumla çözüyor (minimizasyon; en iyi değer 0). Grafikte her yöntemin o ana kadarki en iyi değerinin <b>ortancası</b> (çizgi) ve çalıştırmaların ortadaki %50\'si (bant) var; dikey eksen logaritmiktir. Tablo, bütçe sonundaki sonuçları ve yöntemlerin her çalıştırmadaki sıralamalarının ortalamasını verir. Fonksiyonu, bütçeyi ve tohum sayısını değiştirip sıralamanın nasıl değiştiğine bak; "haksız karşılaştırma" ile bir yönteme fazla bütçe verip sonucun ne kadar yanıltıcı olabileceğini gör.', 'Six methods solve the same problem with the same number of function evaluations and many different seeds (minimization; the best value is 0). The chart shows the <b>median</b> of each method\'s best value so far (line) and the middle 50% of runs (band); the vertical axis is logarithmic. The table gives the results at the end of the budget and the average rank of each method across runs. Change the function, budget and number of seeds and watch how the ranking changes; use "unfair comparison" to give one method extra budget and see how misleading the result can become.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="go">${L('Karşılaştırmayı çalıştır', 'Run the comparison')}</button></div>
+<svg class="ch" data-k="g"></svg><div data-k="lg" style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;justify-content:center"></div>
+<div data-k="tb" style="overflow-x:auto;margin-top:6px"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`); let P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const LO = -5.12, HI = 5.12;
+    const mkFn = (fn, d) => { const r = mulb(777 + d); let Q = null, sh = null;
+      if (fn === 'rot') { const M = Array.from({ length: d }, () => Array.from({ length: d }, () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }));
+        Q = []; for (let i = 0; i < d; i++) { let v = M[i].slice(); for (const w of Q) { const p = v.reduce((s, x, k) => s + x * w[k], 0); v = v.map((x, k) => x - p * w[k]); } const n = Math.hypot(...v); Q.push(v.map(x => x / n)); } }
+      if (fn === 'sh') sh = Array.from({ length: d }, () => (r() * 2 - 1) * 3.5);
+      const ras = x => 10 * x.length + x.reduce((s, v) => s + v * v - 10 * Math.cos(2 * Math.PI * v), 0);
+      if (fn === 'sph') return x => x.reduce((s, v) => s + v * v, 0);
+      if (fn === 'ros') return x => { let s = 0; for (let i = 0; i < x.length - 1; i++) s += 100 * (x[i + 1] - x[i] * x[i]) ** 2 + (1 - x[i]) ** 2; return s; };
+      if (fn === 'rot') return x => ras(Q.map(row => Math.max(LO, Math.min(HI, row.reduce((s, q2, k) => s + q2 * x[k], 0)))));
+      if (fn === 'sh') return x => ras(x.map((v, k) => v - sh[k]));
+      return ras; };
+    const gauss = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const clip = v => Math.max(LO, Math.min(HI, v));
+    // her algoritma: (f, d, budget, rng, rec) -> rec(bestSoFar) her değerlendirmede
+    const ALG = {
+      rs: (f, d, B, r, rec) => { for (let e = 0; e < B; e++) rec(f(Array.from({ length: d }, () => LO + r() * (HI - LO)))); },
+      hc: (f, d, B, r, rec) => { let e = 0; while (e < B) { let x = Array.from({ length: d }, () => LO + r() * (HI - LO)), fx = f(x); rec(fx); e++; let s = 1, fails = 0;
+          while (e < B && s > 1e-3) { const y = x.map(v => clip(v + s * gauss(r))), fy = f(y); rec(fy); e++; if (fy < fx) { x = y; fx = fy; fails = 0; } else if (++fails > 20) { s /= 2; fails = 0; } } } },
+      sa: (f, d, B, r, rec) => { let x = Array.from({ length: d }, () => LO + r() * (HI - LO)), fx = f(x); rec(fx); const T0 = 10;
+          for (let e = 1; e < B; e++) { const t = e / B, T = T0 * Math.pow(1e-4, t), s = 1.5 * (1 - t) + 0.02; const y = x.map(v => clip(v + s * gauss(r))), fy = f(y); rec(fy); if (fy < fx || r() < Math.exp(-(fy - fx) / T)) { x = y; fx = fy; } } },
+      ga: (f, d, B, r, rec) => { const N = 30; let pop = Array.from({ length: N }, () => { const x = Array.from({ length: d }, () => LO + r() * (HI - LO)), fx = f(x); rec(fx); return { x, f: fx }; }); let e = N;
+          while (e < B) { pop.sort((a, b) => a.f - b.f); const nw = [pop[0]]; const tour = () => { const a = pop[Math.floor(r() * N)], b = pop[Math.floor(r() * N)]; return a.f < b.f ? a : b; };
+            while (nw.length < N && e < B) { const p1 = tour(), p2 = tour(); const x = p1.x.map((v, k) => { const lo = Math.min(v, p2.x[k]), hi = Math.max(v, p2.x[k]), I = hi - lo; let c = lo - 0.5 * I + r() * 2 * I; if (r() < 1 / d) c += 0.3 * gauss(r); return clip(c); }); const fx = f(x); rec(fx); e++; nw.push({ x, f: fx }); } pop = nw; } },
+      pso: (f, d, B, r, rec) => { const N = 25, w = 0.729, c = 1.49, vm = 0.2 * (HI - LO); const S = Array.from({ length: N }, () => { const x = Array.from({ length: d }, () => LO + r() * (HI - LO)), fx = f(x); rec(fx); return { x, v: x.map(() => (r() * 2 - 1) * vm), p: x.slice(), pf: fx }; }); let e = N, g = S.reduce((a, s) => s.pf < a.pf ? s : a, S[0]); let gp = g.p.slice(), gf = g.pf;
+          while (e < B) for (const s of S) { if (e >= B) break; s.v = s.v.map((v, k) => Math.max(-vm, Math.min(vm, w * v + c * r() * (s.p[k] - s.x[k]) + c * r() * (gp[k] - s.x[k])))); s.x = s.x.map((v, k) => clip(v + s.v[k])); const fx = f(s.x); rec(fx); e++; if (fx < s.pf) { s.pf = fx; s.p = s.x.slice(); if (fx < gf) { gf = fx; gp = s.x.slice(); } } } },
+      de: (f, d, B, r, rec) => { const N = Math.max(10, 6 * d); let X = Array.from({ length: N }, () => Array.from({ length: d }, () => LO + r() * (HI - LO))), F = X.map(x => { const v = f(x); rec(v); return v; }); let e = N;
+          while (e < B) for (let i = 0; i < N && e < B; i++) { let a, b, c2; do a = Math.floor(r() * N); while (a === i); do b = Math.floor(r() * N); while (b === i || b === a); do c2 = Math.floor(r() * N); while (c2 === i || c2 === a || c2 === b); const jr = Math.floor(r() * d);
+            const u = X[i].map((v, k) => (r() < 0.9 || k === jr) ? clip(X[a][k] + 0.5 * (X[b][k] - X[c2][k])) : v); const fu = f(u); rec(fu); e++; if (fu <= F[i]) { X[i] = u; F[i] = fu; } } } };
+    let res = null;
+    const run = () => { rd(); const d = P.d, f = mkFn(P.fn, d), NC = 40; res = {};
+      for (const [k] of AL) { const B = P.unf === k ? 3 * P.b : P.b, curves = [], fin = [];
+        for (let s = 1; s <= P.r; s++) { const r = mulb(s * 9973 + k.charCodeAt(0) * 31 + k.length); let best = Infinity, e = 0; const cv = new Array(NC + 1).fill(NaN);
+          ALG[k](f, d, B, r, v => { if (v < best) best = v; e++; const ix = Math.floor(e / B * NC); if (ix <= NC) cv[ix] = best; });
+          for (let i = 0; i <= NC; i++) if (!Number.isFinite(cv[i])) cv[i] = i ? cv[i - 1] : best; curves.push(cv); fin.push(best); }
+        res[k] = { curves, fin, B }; }
+      // sıralama: her tohumda yöntemlerin sırası
+      const ranks = {}; AL.forEach(a => ranks[a[0]] = 0);
+      for (let s = 0; s < P.r; s++) { const v = AL.map(a => [a[0], res[a[0]].fin[s]]).sort((x, y) => x[1] - y[1]); let i = 0; while (i < v.length) { let j = i; while (j + 1 < v.length && Math.abs(v[j + 1][1] - v[i][1]) < 1e-12) j++; for (let t = i; t <= j; t++) ranks[v[t][0]] += (i + j) / 2 + 1; i = j + 1; } }
+      AL.forEach(a => res[a[0]].rank = ranks[a[0]] / P.r); draw(); };
+    const qt = (a, p) => { const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i); return s[lo] + (s[Math.min(s.length - 1, lo + 1)] - s[lo]) * (i - lo); };
+    const lg = v => Math.log10(Math.max(1e-6, v));
+    const draw = () => { if (!res) return; const svg = q('g'), NC = 40, maxB = Math.max(...AL.map(a => res[a[0]].B));
+      let all = []; AL.forEach(a => res[a[0]].curves.forEach(c => all.push(...c))); const y1 = Math.ceil(lg(Math.max(...all))), y0 = Math.floor(Math.max(-6, lg(Math.min(...all.filter(v => v > 0).concat([1e-6])))));
+      const fr = frame(svg, { x0: 0, x1: maxB, y0, y1, h: 260, xl: L('fonksiyon değerlendirmesi', 'function evaluations'), yl: L('en iyi değer (log)', 'best value (log)'), yf: v => '10^' + fmt(v, 0) }); let s = fr.ax;
+      AL.forEach(([k, , col]) => { const R = res[k], xs = i => i / NC * R.B, lo = [], md = [], hi = [];
+        for (let i = 0; i <= NC; i++) { const col_ = R.curves.map(c => c[i]); lo.push([xs(i), lg(qt(col_, 0.25))]); md.push([xs(i), lg(qt(col_, 0.5))]); hi.push([xs(i), lg(qt(col_, 0.75))]); }
+        s += `<path d="${path(hi.concat(lo.slice().reverse()), fr.X, fr.Y)}Z" fill="${col}" opacity=".13"/><path d="${path(md, fr.X, fr.Y)}" fill="none" stroke="${col}" stroke-width="${P.unf === k ? 3.5 : 2.3}" ${P.unf === k ? 'stroke-dasharray="7 3"' : ''}/>`; });
+      svg.innerHTML = s;
+      q('lg').innerHTML = AL.map(([k, n, c]) => `<span><span style="display:inline-block;width:14px;height:4px;background:${c};vertical-align:middle;margin-right:4px"></span>${n}${P.unf === k ? L(' (3× bütçe)', ' (3× budget)') : ''}</span>`).join('');
+      const order = AL.slice().sort((a, b) => res[a[0]].rank - res[b[0]].rank), fv = v => v < 1e-3 ? v.toExponential(1) : fmt(v, v < 10 ? 3 : 1);
+      q('tb').innerHTML = `<table style="border-collapse:collapse;font-size:13px;margin:auto;min-width:320px"><tr><th style="text-align:left;padding:3px 8px">${L('yöntem', 'method')}</th><th style="padding:3px 8px">${L('ortanca', 'median')}</th><th style="padding:3px 8px">${L('en kötü', 'worst')}</th><th style="padding:3px 8px">${L('ort. sıra', 'avg rank')}</th></tr>${order.map(([k, n, c]) => `<tr><td style="padding:3px 8px"><span style="display:inline-block;width:10px;height:10px;background:${c};border-radius:2px;margin-right:6px"></span>${n}${P.unf === k ? ' ⚠' : ''}</td><td style="padding:3px 8px;text-align:right">${fv(qt(res[k].fin, 0.5))}</td><td style="padding:3px 8px;text-align:right">${fv(Math.max(...res[k].fin))}</td><td style="padding:3px 8px;text-align:right">${fmt(res[k].rank, 2)}</td></tr>`).join('')}</table>`;
+      const first = order[0];
+      q('t').innerHTML = (P.unf !== 'none' ? L(`<b>Uyarı:</b> ${AL.find(a => a[0] === P.unf)[1]} diğerlerinin 3 katı değerlendirme kullandı (kesikli çizgi); tablodaki üstünlüğü yöntemin değil bütçenin eseri olabilir. Grafikte diğerlerinin bittiği noktaya bak: aynı bütçede nerede duruyordu? `, `<b>Warning:</b> ${AL.find(a => a[0] === P.unf)[1]} used 3 times as many evaluations as the others (dashed line); its lead in the table may be the budget\'s doing, not the method\'s. Look at the chart where the others stop: where was it at the same budget? `) : '') +
+        L(`Bu ayarda ortalama sırası en iyi yöntem ${first[1]} (${fmt(res[first[0]].rank, 2)}). ${P.r < 5 ? 'Az tohumla sıralama şansa çok bağlıdır; tohum sayısını artır. ' : ''}Rastrigin'den döndürülmüş ya da kaydırılmış Rastrigin'e geç: bazı yöntemlerin sırası değişir, çünkü ayrılabilirlik ya da merkezdeki en iyi nokta bazı yöntemlerin işine yarar. Bütçeyi 500'e indir: kısa bütçede hızlı yakınsayan, uzun bütçede ise keşfi güçlü yöntemler öne çıkar.`, `With this setting the method with the best average rank is ${first[1]} (${fmt(res[first[0]].rank, 2)}). ${P.r < 5 ? 'With few seeds the ranking depends heavily on luck; increase the number of seeds. ' : ''}Switch from Rastrigin to rotated or shifted Rastrigin: some methods change rank, because separability or a best point at the centre helps certain methods. Lower the budget to 500: fast-converging methods lead with a short budget, while methods with strong exploration lead with a long one.`);
+    };
+    const go = () => { q('go').textContent = L('Hesaplanıyor…', 'Computing…'); q('go').disabled = true; setTimeout(() => { run(); q('go').textContent = L('Karşılaştırmayı çalıştır', 'Run the comparison'); q('go').disabled = false; }, 30); };
+    q('go').addEventListener('click', go);
+    el.addEventListener('change', () => { rd(); }); el.addEventListener('input', () => rd());
+    new ResizeObserver(() => draw()).observe(el);
+    el._cm = { run, set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, res: () => res, AL };
+    rd(); if (typeof window !== 'undefined' && window.__SYNC_SIMS) run(); else go();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

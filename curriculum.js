@@ -252,7 +252,7 @@ window.CURRICULUM = [
   { id: 'ant-colony', t: ['Ant colony optimization (ACO)', 'Ant colony optimization (ACO)'], n: [], c: true, sim: 'acolab', k: [] },
   { id: 'bee-colony', t: ['Artificial bee colony (ABC) ve diğer swarm algoritmaları', 'Artificial bee colony (ABC) and other swarm algorithms'], n: [], c: true, sim: 'abclab', k: [] },
   { id: 'bulanik-mantik', t: ['Fuzzy logic ve fuzzy inference systems', 'Fuzzy logic and fuzzy inference systems'], n: [], c: true, sim: 'fzlab', k: [] },
-  { id: 'metaheuristik-uygulama', t: ['Metaheuristic\'leri karşılaştırmak ve uygulamak', 'Comparing and applying metaheuristics'], n: [], k: ['Benchmark functions and fair comparison', 'Parameter tuning and multiple runs', 'Hybrid methods (memetic algorithms)', 'Libraries: DEAP, pymoo, Optuna, OR-Tools'] },
+  { id: 'metaheuristik-uygulama', t: ['Metaheuristic\'leri karşılaştırmak ve uygulamak', 'Comparing and applying metaheuristics'], n: [], c: true, sim: 'cmplab', k: [] },
  ]},
  { p: ['Data engineering\'e giriş', 'Introduction to data engineering'], d: ['Data engineer\'ın günlük aletleri: terminal, Git, Python, network ve container.', 'A data engineer\'s daily tools: the terminal, Git, Python, networking and containers.'], topics: [
   { id: 'de-nedir', t: ['Data engineering nedir: data lifecycle ve roller', 'What data engineering is: the data lifecycle and roles'], n: [], k: ['Lifecycle: generation, ingestion, storage, transformation, serving', 'Roles: data engineer, analytics engineer, data architect, ML engineer', 'Undercurrents: security, data management, DataOps, orchestration'] },
