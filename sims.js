@@ -12642,6 +12642,73 @@ SIMS.agentlab = {
   }
 };
 
+SIMS.underlab = {
+  get title() { return L('Undersampling: hangi çoğunluk örnekleri gidiyor?', 'Undersampling: which majority examples are removed?'); },
+  mount(el) {
+    const pre = 'un' + (uid++) + '_';
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['bnd', L('sınırda iç içe geçen sınıflar', 'classes overlapping at the border')], ['nz', L('azınlık bölgesinde etiket gürültüsü', 'label noise inside the minority region')], ['ring', L('azınlık, çoğunluğun ortasında bir küme', 'minority as a cluster in the middle of the majority')]], val: 'nz' },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['none', L('yok (orijinal veri)', 'none (original data)')], ['rus', L('RUS (rastgele)', 'RUS (random)')], ['tomek', 'Tomek links'], ['enn', 'ENN (k = 3)'], ['renn', 'RENN'], ['nm1', 'NearMiss-1'], ['nm2', 'NearMiss-2'], ['nm3', 'NearMiss-3'], ['cc', 'Cluster centroids'], ['cnn', 'CNN (Hart)'], ['oss', 'One-sided selection']], val: 'enn' },
+      { id: 'pr', label: L('azınlık oranı', 'minority share'), min: 0.04, max: 0.2, step: 0.01, val: 0.1, f: v => pct(v, 0) },
+      { id: 'seed', label: L('yeni örneklem', 'new sample'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gri noktalar tutulan çoğunluk örnekleri (normal bağlantılar), soluk çarpılar yöntemin sildiği çoğunluk örnekleri, turuncu noktalar azınlık (saldırılar), mor karolar cluster centroids yönteminin ürettiği merkezlerdir. Arka plandaki açık turuncu bölge, kalan veriyle eğitilen kNN sınıflandırıcısının (k = 15) "saldırı" dediği bölgedir. Metrikler 4.000 noktalık ayrı bir test örnekleminde ölçülür.', 'Grey points are the majority examples kept (normal connections), faint crosses are majority examples the method removed, orange points are the minority (attacks) and purple diamonds are the centres produced by cluster centroids. The light orange area in the background is where a kNN classifier (k = 15) trained on the remaining data says "attack". The metrics are measured on a separate test sample of 4,000 points.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gen = (ds, n, pr, r) => { const X = [], y = [];
+      for (let i = 0; i < n; i++) { const pos = r() < pr;
+        if (ds === 'bnd') { if (pos) { X.push([3.2 + 1.1 * nr(r), 3.0 + 1.1 * nr(r)]); y.push(1); } else { X.push([5.6 + 1.6 * nr(r), 5.4 + 1.5 * nr(r)]); y.push(0); } }
+        else if (ds === 'nz') { if (pos) { X.push([2.4 + 0.8 * nr(r), 2.4 + 0.8 * nr(r)]); y.push(1); } else if (r() < 0.04) { X.push([2.4 + 0.9 * nr(r), 2.4 + 0.9 * nr(r)]); y.push(0); } else { X.push([6 + 1.5 * nr(r), 6 + 1.5 * nr(r)]); y.push(0); } }
+        else { if (pos) { X.push([5 + 0.7 * nr(r), 4.5 + 0.7 * nr(r)]); y.push(1); } else { const a = 2 * Math.PI * r(), rad = 2.2 + 1.2 * Math.abs(nr(r)); X.push([5 + rad * Math.cos(a), 4.5 + rad * Math.sin(a)]); y.push(0); } } }
+      return { X, y }; };
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const nnOf = (i, X, idx, k) => idx.filter(j => j !== i).sort((a, b) => d2(X[i], X[a]) - d2(X[i], X[b])).slice(0, k);
+    const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const tomekMaj = (X, y, idx) => { const nn1 = {}; idx.forEach(i => { nn1[i] = nnOf(i, X, idx, 1)[0]; }); return new Set(idx.filter(i => !y[i] && y[nn1[i]] && nn1[nn1[i]] === i)); };
+    const ennOnce = (X, y, idx) => idx.filter(i => y[i] || nnOf(i, X, idx, 3).filter(j => !y[j]).length >= 2);
+    const cnn = (X, y, all, r, onePass) => { const min = all.filter(i => y[i]), maj = shuffle(all.filter(i => !y[i]), r); const S = min.concat([maj[0]]); let changed = true, pass = 0;
+      while (changed && pass < (onePass ? 1 : 6)) { changed = false; pass++; for (const i of maj) { if (S.includes(i)) continue; const j = nnOf(i, X, S, 1)[0]; if (y[j] !== y[i]) { S.push(i); changed = true; } } }
+      return S; };
+    const select = (X, y, m, r) => { const all = X.map((_, i) => i), min = all.filter(i => y[i]), maj = all.filter(i => !y[i]), nMin = min.length; let keep = all, cent = [];
+      const avgD = (i, k, far) => { const ds = min.map(j => Math.sqrt(d2(X[i], X[j]))).sort((a, b) => a - b), s = far ? ds.slice(-k) : ds.slice(0, k); return s.reduce((a, b) => a + b, 0) / s.length; };
+      if (m === 'rus') keep = min.concat(shuffle(maj.slice(), r).slice(0, nMin));
+      if (m === 'tomek') { const t = tomekMaj(X, y, all); keep = all.filter(i => !t.has(i)); }
+      if (m === 'enn') keep = ennOnce(X, y, all);
+      if (m === 'renn') { keep = all; for (let it = 0; it < 20; it++) { const k2 = ennOnce(X, y, keep); if (k2.length === keep.length) break; keep = k2; } }
+      if (m === 'nm1' || m === 'nm2') keep = min.concat(maj.map(i => [avgD(i, 3, m === 'nm2'), i]).sort((a, b) => a[0] - b[0]).slice(0, nMin).map(v => v[1]));
+      if (m === 'nm3') { const cand = new Set(); min.forEach(i => maj.slice().sort((a, b) => d2(X[i], X[a]) - d2(X[i], X[b])).slice(0, 3).forEach(j => cand.add(j))); keep = min.concat([...cand].map(i => [avgD(i, 3, false), i]).sort((a, b) => b[0] - a[0]).slice(0, nMin).map(v => v[1])); }
+      if (m === 'cc') { let c = shuffle(maj.slice(), r).slice(0, nMin).map(i => X[i].slice());
+        for (let it = 0; it < 30; it++) { const s = c.map(() => [0, 0, 0]); maj.forEach(i => { let b = 0, bd = Infinity; c.forEach((cc, k) => { const d = d2(X[i], cc); if (d < bd) { bd = d; b = k; } }); s[b][0] += X[i][0]; s[b][1] += X[i][1]; s[b][2]++; }); c = c.map((cc, k) => s[k][2] ? [s[k][0] / s[k][2], s[k][1] / s[k][2]] : cc); }
+        cent = c; keep = min; }
+      if (m === 'cnn') keep = cnn(X, y, all, r, false);
+      if (m === 'oss') { const S = cnn(X, y, all, r, true), t = tomekMaj(X, y, S); keep = S.filter(i => !t.has(i)); }
+      return { keep, cent }; };
+    const prob = (P, TX, Ty) => { const bd = new Float64Array(15).fill(Infinity), by = new Uint8Array(15); for (let i = 0; i < TX.length; i++) { const d = (P[0] - TX[i][0]) ** 2 + (P[1] - TX[i][1]) ** 2; if (d < bd[14]) { let j = 14; while (j > 0 && bd[j - 1] > d) { bd[j] = bd[j - 1]; by[j] = by[j - 1]; j--; } bd[j] = d; by[j] = Ty[i]; } } let s = 0, n = 0; for (let i = 0; i < 15; i++) if (bd[i] < Infinity) { s += by[i]; n++; } return n ? s / n : 0; };
+    const ap = (p, y) => { const o = p.map((v, i) => [v, y[i]]).sort((a, b) => b[0] - a[0]), P = y.reduce((a, b) => a + b, 0); let tp = 0, fp = 0, res = 0, prevR = 0, i = 0;
+      while (i < o.length) { let j = i; while (j < o.length && o[j][0] === o[i][0]) { if (o[j][1]) tp++; else fp++; j++; } const R = tp / P; res += (R - prevR) * (tp / (tp + fp)); prevR = R; i = j; } return res; };
+    const draw = P => {
+      const tr = gen(P.ds, 500, P.pr, mulb(P.seed * 6151 + { bnd: 1, nz: 2, ring: 3 }[P.ds])), te = gen(P.ds, 4000, P.pr, mulb(P.seed * 37 + 999));
+      const { keep, cent } = select(tr.X, tr.y, P.m, mulb(P.seed * 89 + 5)), ks = new Set(keep);
+      const TX = keep.map(i => tr.X[i]).concat(cent), Ty = keep.map(i => tr.y[i]).concat(cent.map(() => 0));
+      const svg = q('g'), F = frame(svg, { x0: -1, x1: 11, y0: -1, y1: 10.5, h: Math.max(280, Math.min(440, (svg.clientWidth || 520) * 0.85)), xl: L('bağlantı süresi (ölçeklenmiş)', 'connection duration (scaled)'), yl: L('paket sayısı (ölçeklenmiş)', 'packet count (scaled)'), tf: v => fmt(v, 0) });
+      let s = F.ax; const G = 30, cw = 12 / G, ch = 11.5 / G;
+      for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) { const cx = -1 + (a + 0.5) * cw, cy = -1 + (b + 0.5) * ch; if (prob([cx, cy], TX, Ty) >= 0.5) s += `<rect x="${F.X(cx - cw / 2)}" y="${F.Y(cy + ch / 2)}" width="${F.X(cw) - F.X(0) + 0.5}" height="${F.Y(0) - F.Y(ch) + 0.5}" fill="#e8590c" opacity=".16"/>`; }
+      tr.X.forEach((x, i) => { if (tr.y[i]) return; if (ks.has(i)) s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="2.8" fill="#495057" opacity=".7"/>`; else { const X0 = F.X(x[0]), Y0 = F.Y(x[1]); s += `<path d="M${X0 - 2.5},${Y0 - 2.5}L${X0 + 2.5},${Y0 + 2.5}M${X0 - 2.5},${Y0 + 2.5}L${X0 + 2.5},${Y0 - 2.5}" stroke="#adb5bd" stroke-width="1" opacity=".6"/>`; } });
+      cent.forEach(c => { const X0 = F.X(c[0]), Y0 = F.Y(c[1]); s += `<path d="M${X0},${Y0 - 4.5}L${X0 + 4.5},${Y0}L${X0},${Y0 + 4.5}L${X0 - 4.5},${Y0}Z" fill="#7048e8" opacity=".8"/>`; });
+      tr.X.forEach((x, i) => { if (tr.y[i]) s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="4" fill="#e8590c" stroke="#fff" stroke-width="1"/>`; });
+      svg.innerHTML = s;
+      const pt = te.X.map(x => prob(x, TX, Ty)), pos = te.y.reduce((a, b) => a + b, 0); let tp = 0, fp = 0; pt.forEach((p, i) => { if (p >= 0.5) { if (te.y[i]) tp++; else fp++; } });
+      const nMaj0 = tr.y.filter(v => !v).length, nMaj = Ty.filter(v => !v).length, mp = pt.reduce((a, b) => a + b, 0) / pt.length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(nMaj, 0) + ' / ' + fmt(nMaj0, 0), L('kalan / önceki çoğunluk', 'majority kept / before')) + tile('', pct(tp / Math.max(1, pos), 0), L('recall (eşik 0,5)', 'recall (threshold 0.5)')) + tile('', tp + fp ? pct(tp / (tp + fp), 0) : '–', L('precision (eşik 0,5)', 'precision (threshold 0.5)')) + tile('a', fmt(ap(pt, te.y), 3), 'PR-AUC') + tile('', pct(mp, 1) + ' / ' + pct(pos / te.y.length, 1), L('ort. tahmin / gerçek oran', 'mean prediction / true rate'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Temizleme yöntemleri (Tomek, ENN, RENN, OSS) sadece sınırda ya da azınlığın içinde kalan çoğunluk örneklerini siler; çoğunluğun büyük kısmı yerinde kalır ve ortalama tahmin gerçek orana yakın kalır. Dengeleme yöntemleri (RUS, NearMiss, cluster centroids) çoğunluğu azınlık kadar küçültür; turuncu bölge genişler, recall artar, precision düşer ve ortalama tahmin şişer. NearMiss-1 ve 2\'de kalan gri noktaların hepsinin azınlığın hemen yanında toplandığına dikkat et: çoğunluğun geri kalanı hiç temsil edilmez. CNN sadece 1-NN için gerekli sınır noktalarını tutar.', 'Cleaning methods (Tomek, ENN, RENN, OSS) remove only majority examples on the border or inside the minority; most of the majority stays and the mean prediction stays close to the true rate. Balancing methods (RUS, NearMiss, cluster centroids) shrink the majority to the size of the minority; the orange area grows, recall rises, precision falls and the mean prediction inflates. Notice that with NearMiss-1 and 2 the remaining grey points all gather right next to the minority: the rest of the majority is not represented at all. CNN keeps only the border points needed by 1-NN.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
