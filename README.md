@@ -88,6 +88,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 8. ✅ [Multiple testing: Bonferroni, FDR ve p-hacking](https://ferhatmetin34.github.io/data-science-notes/#coklu-test) / Multiple testing: Bonferroni, FDR and p-hacking
 9. ✅ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
 10. ✅ [Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling](https://ferhatmetin34.github.io/data-science-notes/#bandit)
+11. ✅ [Hangi test ne zaman? Özet tablo ve karar akışı](https://ferhatmetin34.github.io/data-science-notes/#test-rehberi) / Which test when? Summary table and decision flow
 
 ### 8. Causal inference
 

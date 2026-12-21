@@ -75,6 +75,7 @@ window.CURRICULUM = [
   { id: 'coklu-test', t: ['Multiple testing: Bonferroni, FDR ve p-hacking', 'Multiple testing: Bonferroni, FDR and p-hacking'], n: [], c: true, sim: 'multitest', k: [] },
   { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], c: true, sim: 'abplan', k: [] },
   { id: 'bandit', t: ['Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling', 'Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling'], n: [], c: true, sim: 'banditlab', k: [] },
+  { id: 'test-rehberi', t: ['Hangi test ne zaman? Özet tablo ve karar akışı', 'Which test when? Summary table and decision flow'], n: [], c: true, sim: 'testsec', k: [] },
  ]},
  { p: ['Causal inference', 'Causal inference'], d: ['Correlation\'dan causation\'a: bir aksiyonun gerçek etkisini ölçmek.', 'From correlation to causation: measuring the real effect of an action.'], topics: [
   { id: 'nedensellik', t: ['Causal inference temelleri: potential outcomes ve DAG', 'Foundations: potential outcomes and DAGs'], n: [], c: true, sim: 'dagadjust', k: [] },

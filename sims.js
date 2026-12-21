@@ -14591,6 +14591,71 @@ SIMS.bmllab = {
   }
 };
 
+SIMS.testsec = {
+  get title() { return L('Hangi test? Karar akışı', 'Which test? A decision flow'); },
+  mount(el) {
+    const pre = 'ts' + (uid++) + '_';
+    const C = [
+      { id: 'goal', label: L('ne yapmak istiyorsun?', 'what do you want to do?'), opts: [['cmp', L('grupları karşılaştırmak', 'compare groups')], ['rel', L('iki değişkenin ilişkisini ölçmek', 'measure the relationship of two variables')], ['chk', L('varsayım ya da dağılım kontrolü', 'check an assumption or a distribution')]], val: 'cmp' },
+      { id: 'dt', label: L('ölçülen değişkenin tipi', 'type of the measured variable'), opts: [['num', L('sayısal (continuous)', 'numeric (continuous)')], ['ord', L('sıralı (ordinal)', 'ordinal')], ['cat', L('kategorik ya da ikili', 'categorical or binary')]], val: 'num' },
+      { id: 'g', label: L('kaç grup?', 'how many groups?'), opts: [['1', L('1 (bir sabit değerle karşılaştır)', '1 (compare with a fixed value)')], ['2', '2'], ['3', '3+']], val: '2' },
+      { id: 'pr', label: L('gruplar nasıl?', 'how are the groups related?'), opts: [['ind', L('bağımsız (farklı kişiler)', 'independent (different people)')], ['pair', L('eşleştirilmiş ya da tekrarlı ölçüm', 'paired or repeated measures')]], val: 'ind' },
+      { id: 'nm', label: L('dağılım ve örneklem', 'distribution and sample'), opts: [['ok', L('yaklaşık normal ya da n büyük', 'roughly normal or large n')], ['no', L('çarpık / ağır kuyruklu ve n küçük', 'skewed / heavy-tailed and small n')]], val: 'ok' },
+      { id: 'ex', label: L('kategorik veride beklenen frekanslar', 'expected counts (categorical data)'), opts: [['big', L('hepsi 5 ve üstü', 'all 5 or more')], ['small', L('bazıları 5\'in altında', 'some below 5')]], val: 'big' },
+      { id: 'ck', label: L('kontrol edilecek şey', 'what to check'), opts: [['norm', L('normal dağılım mı?', 'is it normal?')], ['var', L('varyanslar eşit mi?', 'are variances equal?')], ['gof', L('kategoriler beklenen oranlarda mı?', 'are categories in expected proportions?')]], val: 'norm' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Soruları cevapla; akış her adımda hangi cevabı verdiğini gösterir ve sonunda önerilen testi, varsayımları tutmazsa kullanılacak alternatifi, testin cevapladığı soruyu ve raporlanacak etki büyüklüğünü verir. Seçtiğin amaca göre bazı sorular kullanılmaz; akışta görünmezler.', 'Answer the questions; the flow shows each answer you gave and ends with the recommended test, the alternative if its assumptions fail, the question the test answers and the effect size to report. Depending on the goal some questions are not used and do not appear in the flow.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const lab = (id, v) => C.find(c => c.id === id).opts.find(o => o[0] === v)[1];
+    const R = (test, alt, ans, eff, page, pn) => ({ test, alt, ans, eff, page, pn });
+    const rec = P => {
+      if (P.goal === 'chk') {
+        if (P.ck === 'norm') return { steps: ['goal', 'ck'], r: R('Shapiro-Wilk', L('Anderson-Darling; Kolmogorov-Smirnov (parametreler tahmin edildiyse Lilliefors); her zaman Q-Q plot', 'Anderson-Darling; Kolmogorov-Smirnov (Lilliefors if parameters are estimated); always a Q-Q plot'), L('Veri normal dağılımdan gelmiş olabilir mi?', 'Could the data come from a normal distribution?'), L('yok; Q-Q plot ile sapmanın büyüklüğüne bak', 'none; judge the size of the deviation on a Q-Q plot'), 'varsayim-testleri', L('Varsayım kontrolleri', 'Checking assumptions')) };
+        if (P.ck === 'var') return { steps: ['goal', 'ck'], r: R('Levene (Brown-Forsythe, medyanla)', L('Bartlett (sadece veri normalse; normallikten sapmaya çok duyarlı)', 'Bartlett (only if the data are normal; very sensitive to non-normality)'), L('Grupların varyansları eşit mi?', 'Are the group variances equal?'), L('varyans oranı', 'variance ratio'), 'varsayim-testleri', L('Varsayım kontrolleri', 'Checking assumptions')) };
+        return { steps: ['goal', 'ck', 'ex'], r: P.ex === 'big' ? R('Chi-square goodness of fit', L('beklenen frekanslar küçükse exact multinomial test', 'exact multinomial test if expected counts are small'), L('Gözlenen kategori dağılımı beklenen oranlara uyuyor mu?', 'Does the observed category distribution match the expected proportions?'), "Cohen's w", 'ki-kare', 'Chi-square') : R('Exact multinomial test', L('kategorileri birleştirip chi-square goodness of fit', 'merge categories and use chi-square goodness of fit'), L('Gözlenen kategori dağılımı beklenen oranlara uyuyor mu?', 'Does the observed category distribution match the expected proportions?'), "Cohen's w", 'ki-kare', 'Chi-square') };
+      }
+      if (P.goal === 'rel') {
+        if (P.dt === 'cat') return { steps: ['goal', 'dt', 'ex'], r: P.ex === 'big' ? R('Chi-square test of independence', 'Fisher exact test', L('İki kategorik değişken birbirinden bağımsız mı?', 'Are two categorical variables independent?'), "Cramér's V, odds ratio", 'ki-kare', 'Chi-square') : R('Fisher exact test', L('Monte Carlo chi-square; kategorileri birleştirmek', 'Monte Carlo chi-square; merging categories'), L('İki kategorik değişken birbirinden bağımsız mı?', 'Are two categorical variables independent?'), "Cramér's V, odds ratio", 'ki-kare', 'Chi-square') };
+        if (P.dt === 'ord' || P.nm === 'no') return { steps: ['goal', 'dt', 'nm'], r: R('Spearman rank correlation', L('Kendall tau (küçük n ve çok sayıda eşit değer varken)', 'Kendall tau (small n with many ties)'), L('İki değişken birlikte monoton biçimde artıyor ya da azalıyor mu?', 'Do the two variables rise or fall together monotonically?'), 'ρ_s, τ', 'korelasyon', 'Correlation') };
+        return { steps: ['goal', 'dt', 'nm'], r: R('Pearson correlation', 'Spearman, Kendall tau', L('İki sayısal değişken arasında doğrusal bir ilişki var mı?', 'Is there a linear relationship between two numeric variables?'), 'r, r²', 'korelasyon', 'Correlation') };
+      }
+      const st = ['goal', 'dt', 'g'];
+      if (P.dt === 'cat') {
+        if (P.g === '1') return { steps: st.concat(['ex']), r: P.ex === 'big' ? R('One-sample proportion z-test', 'Exact binomial test', L('Bir oran belirli bir değere eşit mi?', 'Is a proportion equal to a given value?'), L('oran farkı', 'difference in proportions'), 'test-secimi', 'Parametric tests') : R('Exact binomial test', '—', L('Bir oran belirli bir değere eşit mi?', 'Is a proportion equal to a given value?'), L('oran farkı', 'difference in proportions'), 'test-secimi', 'Parametric tests') };
+        st.push('pr');
+        if (P.pr === 'pair') return { steps: st, r: P.g === '2' ? R('McNemar test', L('exact McNemar (uyumsuz çiftler azsa binom testi)', 'exact McNemar (binomial test if there are few discordant pairs)'), L('Aynı birimlerde iki koşulun "evet" oranı farklı mı?', 'Do two conditions on the same units have different "yes" rates?'), L('uyumsuz çiftlerin odds oranı', 'odds ratio of discordant pairs'), 'model-karsilastirma', 'McNemar test') : R("Cochran's Q test", L('ikili McNemar testleri + çoklu test düzeltmesi', 'pairwise McNemar tests + multiple testing correction'), L('Aynı birimlerde üç ya da daha çok koşulun "evet" oranları farklı mı?', 'Do three or more conditions on the same units have different "yes" rates?'), '—', 'ki-kare', 'Chi-square') };
+        st.push('ex');
+        if (P.g === '2') return { steps: st, r: P.ex === 'big' ? R('Two-proportion z-test (= 2×2 chi-square)', 'Fisher exact test', L('İki grubun oranları farklı mı?', 'Do two groups have different proportions?'), L('oran farkı, risk oranı, odds ratio', 'difference in proportions, risk ratio, odds ratio'), 'ab-testi', 'A/B testing') : R('Fisher exact test', '—', L('İki grubun oranları farklı mı?', 'Do two groups have different proportions?'), 'odds ratio', 'ki-kare', 'Chi-square') };
+        return { steps: st, r: P.ex === 'big' ? R('Chi-square test (r × c)', 'Fisher exact (Freeman-Halton)', L('Grupların kategori dağılımları farklı mı?', 'Do the groups have different category distributions?'), "Cramér's V", 'ki-kare', 'Chi-square') : R('Fisher exact (Freeman-Halton)', L('Monte Carlo chi-square', 'Monte Carlo chi-square'), L('Grupların kategori dağılımları farklı mı?', 'Do the groups have different category distributions?'), "Cramér's V", 'ki-kare', 'Chi-square') };
+      }
+      const par = P.dt === 'num' && P.nm === 'ok';
+      if (P.g === '1') { st.push('nm'); return { steps: st, r: par ? R('One-sample t-test', L('Wilcoxon signed-rank (tek örneklem); sign test', 'Wilcoxon signed-rank (one sample); sign test'), L('Ortalama belirli bir değere eşit mi?', 'Is the mean equal to a given value?'), "Cohen's d", 'test-secimi', 'Parametric tests') : R('Wilcoxon signed-rank (one sample)', L('sign test (simetri de yoksa)', 'sign test (if not even symmetric)'), L('Dağılım belirli bir değer çevresinde simetrik mi (medyan bu değer mi)?', 'Is the distribution symmetric around a given value (is the median that value)?'), 'r = Z/√N', 'nonparametrik', 'Non-parametric tests') }; }
+      st.push('pr', 'nm');
+      if (P.g === '2') {
+        if (P.pr === 'pair') return { steps: st, r: par ? R('Paired t-test', 'Wilcoxon signed-rank', L('Aynı birimlerde önce ve sonra ortalama fark sıfır mı?', 'Is the mean before–after difference on the same units zero?'), "Cohen's d (farklar için)", 'test-secimi', 'Parametric tests') : R('Wilcoxon signed-rank', 'sign test', L('Eşleştirilmiş farkların dağılımı sıfır çevresinde simetrik mi (tipik fark sıfır mı)?', 'Are the paired differences symmetric around zero (is the typical difference zero)?'), 'r = Z/√N', 'nonparametrik', 'Non-parametric tests') };
+        return { steps: st, r: par ? R('Welch t-test', L('Mann-Whitney U; permutation test', 'Mann-Whitney U; permutation test'), L('İki bağımsız grubun ortalamaları farklı mı?', 'Do two independent groups have different means?'), "Cohen's d, Hedges' g", 'test-secimi', 'Parametric tests') : R('Mann-Whitney U', L('permutation test; Brunner-Munzel (varyanslar farklıysa)', 'permutation test; Brunner-Munzel (if variances differ)'), L('Bir gruptan rastgele seçilen değerin diğerinden büyük olma olasılığı 0,5 mi?', 'Is the probability that a random value from one group exceeds one from the other 0.5?'), L('r = Z/√N, P(X > Y)', 'r = Z/√N, P(X > Y)'), 'nonparametrik', 'Non-parametric tests') };
+      }
+      if (P.pr === 'pair') return { steps: st, r: par ? R('Repeated measures ANOVA', 'Friedman test', L('Aynı birimlerde üç ya da daha çok koşulun ortalamaları farklı mı?', 'Do three or more conditions on the same units have different means?'), L('kısmi η²', 'partial η²'), 'anova', 'ANOVA') : R('Friedman test', L('ikili Wilcoxon testleri + Holm düzeltmesi', 'pairwise Wilcoxon tests + Holm correction'), L('Aynı birimlerde koşulların sıra dağılımları farklı mı?', 'Do the conditions on the same units have different rank distributions?'), "Kendall's W", 'nonparametrik', 'Non-parametric tests') };
+      return { steps: st, r: par ? R('One-way ANOVA (Welch ANOVA)', L('Kruskal-Wallis; ardından Tukey ya da Games-Howell', 'Kruskal-Wallis; then Tukey or Games-Howell'), L('Üç ya da daha çok bağımsız grubun ortalamalarından en az biri farklı mı?', 'Does at least one of three or more independent group means differ?'), 'η², ω²', 'anova', 'ANOVA') : R('Kruskal-Wallis', L('ardından Dunn testi + Holm düzeltmesi', 'then Dunn test + Holm correction'), L('Grupların en az birinin değerleri diğerlerinden sistematik olarak büyük mü?', 'Are the values of at least one group systematically larger than the others?'), 'ε²', 'nonparametrik', 'Non-parametric tests') };
+    };
+    const draw = P => {
+      const { steps, r } = rec(P), svg = q('g'), W = Math.max(300, svg.clientWidth || 600), bw = Math.min(520, W - 20), x0 = (W - bw) / 2, bh = 40, gap = 16;
+      const box = (y, h, fill, stroke, lines) => `<rect x="${x0}" y="${y}" width="${bw}" height="${h}" rx="8" fill="${fill}" stroke="${stroke}"/>` + lines.map((t, i) => `<text x="${x0 + 12}" y="${y + 17 + i * 17}" style="font-size:${i ? 12 : 13}px${i ? '' : ';font-weight:600'}" fill="${i ? 'var(--muted,#555)' : 'var(--ink,#222)'}">${t}</text>`).join('');
+      const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      let s = '', y = 6;
+      steps.forEach(id => { s += box(y, bh, 'var(--card,#f4f6f8)', '#adb5bd', [esc(C.find(c => c.id === id).label), '→ ' + esc(lab(id, P[id]))]); y += bh;
+        s += `<line x1="${W / 2}" x2="${W / 2}" y1="${y}" y2="${y + gap - 3}" stroke="#868e96" stroke-width="2"/><path d="M${W / 2 - 5},${y + gap - 8}L${W / 2},${y + gap - 2}L${W / 2 + 5},${y + gap - 8}" fill="none" stroke="#868e96" stroke-width="2"/>`; y += gap; });
+      const lines = [L('Önerilen: ', 'Recommended: ') + r.test, L('Varsayım tutmazsa: ', 'If assumptions fail: ') + r.alt, L('Cevapladığı soru: ', 'Question answered: ') + r.ans, L('Etki büyüklüğü: ', 'Effect size: ') + r.eff];
+      s += box(y, 20 + lines.length * 17, 'rgba(25,113,194,.10)', '#1971c2', lines.map(esc)); y += 24 + lines.length * 17;
+      svg.setAttribute('viewBox', `0 0 ${W} ${y}`); svg.style.height = y + 'px'; svg.innerHTML = s;
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri kutular verdiğin cevaplardır; mavi kutu bu cevaplara uyan testtir. Ayrıntılı anlatım için: ', 'The grey boxes are your answers; the blue box is the test that fits them. For the full explanation see: ') + `<a href="#${r.page}">${esc(r.pn)}</a>. ` + L('Uzun metinler dar ekranda kutunun dışına taşabilir; aynı bilgi sayfadaki tabloda da var.', 'Long text may overflow the box on narrow screens; the same information is in the table on the page.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
