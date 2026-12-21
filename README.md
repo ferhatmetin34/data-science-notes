@@ -6,7 +6,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 ## İçindekiler / Contents
 
-35 bölüm, 222 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+35 bölüm, 223 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -192,10 +192,11 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 2. ⏳ [Stationarity ve unit root tests](https://ferhatmetin34.github.io/data-science-notes/#duraganlik) / Stationarity and unit root tests
 3. ⏳ [Autocorrelation: ACF ve PACF](https://ferhatmetin34.github.io/data-science-notes/#acf-pacf) / Autocorrelation: ACF and PACF
 4. ⏳ [Moving average ve exponential smoothing](https://ferhatmetin34.github.io/data-science-notes/#smoothing) / Moving averages and exponential smoothing
-5. ⏳ [AR, MA, ARIMA, SARIMA](https://ferhatmetin34.github.io/data-science-notes/#arima)
-6. ⏳ [Kalman filter](https://ferhatmetin34.github.io/data-science-notes/#kalman)
-7. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
-8. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
+5. ⏳ [AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX](https://ferhatmetin34.github.io/data-science-notes/#arima)
+6. ⏳ [Prophet: trend, mevsimsellik ve tatil etkileri](https://ferhatmetin34.github.io/data-science-notes/#prophet) / Prophet: trend, seasonality and holiday effects
+7. ⏳ [Kalman filter](https://ferhatmetin34.github.io/data-science-notes/#kalman)
+8. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
+9. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
 
 ### 20. Deep learning
 
