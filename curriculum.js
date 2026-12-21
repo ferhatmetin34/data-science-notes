@@ -42,7 +42,7 @@ window.CURRICULUM = [
   { id: 'surekli-dagilim', t: ['Continuous distributions: normal, exponential, t, χ², F', 'Continuous distributions: normal, exponential, t, χ², F'], n: ['3.4'], c: true, sim: 'contdist', k: [] },
   { id: 'bayes-frekansci', t: ['Bayesian ve frequentist yaklaşım', 'Bayesian vs frequentist'], n: ['3.5'], c: true, sim: 'bayesupdate', k: [] },
   { id: 'markov', t: ['Variable types ve Markov chains', 'Variable types and Markov chains'], n: ['3.6'], c: true, sim: 'markovchain', k: [] },
-  { id: 'bilgi-teorisi', t: ['Information theory: entropy, cross-entropy, KL divergence', 'Information theory: entropy, cross-entropy, KL divergence'], n: [], k: ['Entropy and decision trees', 'Why log-loss is cross-entropy', 'KL divergence'] },
+  { id: 'bilgi-teorisi', t: ['Information theory: entropy, cross-entropy, KL divergence', 'Information theory: entropy, cross-entropy, KL divergence'], n: [], c: true, sim: 'entropy', k: [] },
  ]},
  { p: ['Descriptive statistics ve EDA', 'Descriptive statistics and EDA'], d: ['Data\'yı özetlemek, görselleştirmek ve tuzaklarını fark etmek.', 'Summarising and visualising data, and spotting its traps.'], topics: [
   { id: 'merkez-yayilim', t: ['Measures of central tendency ve dispersion', 'Measures of central tendency and dispersion'], n: ['2.1', '2.3'], k: ['Mean, median, mode and when each one lies', 'Interactive charts throughout: every statistic shown on a live plot', 'Weighted, trimmed, geometric and harmonic means (average speed, average growth)', 'Range, variance, standard deviation, IQR, MAD, coefficient of variation', 'Robust vs sensitive statistics: one billionaire walks into a cafe', 'A simulation: drag points and watch mean vs median'] },

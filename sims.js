@@ -2532,6 +2532,69 @@ SIMS.markovchain = {
   }
 };
 
+SIMS.entropy = {
+  get title() { return L('Entropy, cross-entropy ve KL divergence: çubukları sürükle', 'Entropy, cross-entropy and KL divergence: drag the bars'); },
+  mount(el) {
+    const p = 'e' + (uid++) + '_';
+    const cats = [L('Güneşli', 'Sunny'), L('Bulutlu', 'Cloudy'), L('Yağmurlu', 'Rainy'), L('Karlı', 'Snowy')];
+    let wp = [0.5, 0.25, 0.125, 0.125], wq = [0.25, 0.25, 0.25, 0.25];
+    const C = [{ id: 'pr', label: L('hazır örnek', 'preset'), opts: [['a', L('Kendim sürükleyeceğim', 'I\'ll drag myself')], ['u', L('Model = gerçek (mükemmel model)', 'Model = truth (perfect model)')], ['f', L('Model her şeye eşit olasılık veriyor', 'Model gives everything equal probability')], ['o', L('Model aşırı emin ve yanlış', 'Model overconfident and wrong')], ['c', L('Gerçek kesin: her gün güneşli', 'Truth is certain: always sunny')]], val: 'f' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir şehrin gerçek hava dağılımı p (solda) ve bir modelin tahmini q (sağda). Çubukların tepesini fareyle ya da parmakla sürükle; olasılıklar otomatik olarak 1\'e normalize edilir. Her çubuğun altındaki sayı, o sonuç gerçekleşince modelin yaşadığı "sürpriz"dir: −log₂ q (bit).', 'The true weather distribution p of a city (left) and a model\'s forecast q (right). Drag the tops of the bars with the mouse or a finger; probabilities are normalized to 1 automatically. The number under each bar is the model\'s "surprise" when that outcome happens: −log₂ q (bits).')}</p>
+<div class="ctl" style="max-width:420px">${controls(C, p)}</div>
+<svg data-k="g" viewBox="0 0 720 300" style="width:100%;max-width:760px;display:block;margin:auto;touch-action:none;cursor:ns-resize;user-select:none"></svg>
+<div class="kp"><div><b data-k="hp"></b><span>H(p): ${L('entropy (gerçek belirsizlik)', 'entropy (true uncertainty)')}</span></div><div class="x"><b data-k="hpq"></b><span>H(p, q): cross-entropy = log loss</span></div><div class="a"><b data-k="kl"></b><span>KL(p ‖ q) = H(p,q) − H(p)</span></div><div><b data-k="klr"></b><span>KL(q ‖ p)</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const nz = w => { const s = w.reduce((a, b) => a + b, 0); return w.map(x => x / s); };
+    const lg = x => Math.log2(x);
+    let lay; const layout = () => { const nar = (svg.clientWidth || 720) < 520; lay = nar ? { W: 360, H: 590, ox: [20, 20], oy: [0, 290], bw: 64, gap: 18 } : { W: 720, H: 300, ox: [40, 400], oy: [0, 0], bw: 62, gap: 18 }; svg.setAttribute('viewBox', `0 0 ${lay.W} ${lay.H}`); };
+    const top = 40, base0 = 230, hh = base0 - top;
+    const draw = () => {
+      layout(); const { ox: px, oy, bw, gap } = lay;
+      const P = nz(wp), Q = nz(wq);
+      let s = '';
+      [[P, 0, L('Gerçek dağılım p', 'True distribution p'), 'var(--h0)'], [Q, 1, L('Modelin tahmini q', 'Model forecast q'), '#e0115f']].forEach(([D, k, t, col]) => {
+        const base = base0 + oy[k];
+        s += `<text x="${px[k]}" y="${22 + oy[k]}" font-size="15" font-weight="700" style="fill:var(--ink)">${t}</text><line x1="${px[k] - 4}" x2="${px[k] + 4 * (bw + gap)}" y1="${base}" y2="${base}" stroke="var(--line)"/>`;
+        D.forEach((v, i) => { const x = px[k] + i * (bw + gap), h = v * hh;
+          s += `<rect x="${x}" y="${base - h}" width="${bw}" height="${Math.max(h, 1)}" rx="4" fill="${col}" fill-opacity=".8"/><rect x="${x}" y="${base - h - 5}" width="${bw}" height="8" rx="3" fill="${col}"/><text x="${x + bw / 2}" y="${base - h - 10}" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${fmt(v, 2)}</text><text x="${x + bw / 2}" y="${base + 18}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${cats[i]}</text>`;
+          if (k === 1) s += `<text x="${x + bw / 2}" y="${base + 36}" text-anchor="middle" font-size="12" style="fill:#e0115f">${v > 1e-9 ? fmt(-lg(v), 2) + ' bit' : '∞'}</text>`; });
+      });
+      s += `<text x="${px[1]}" y="${base0 + oy[1] + 52}" font-size="12" style="fill:var(--mute)">${L('sürpriz = −log₂ q', 'surprise = −log₂ q')}</text>`;
+      svg.innerHTML = s;
+      const H = -P.reduce((a, v) => a + (v > 0 ? v * lg(v) : 0), 0), CE = -P.reduce((a, v, i) => a + (v > 0 ? v * lg(Q[i]) : 0), 0), KL = CE - H, KR = Q.reduce((a, v, i) => a + (v > 0 ? v * lg(v / Math.max(P[i], 1e-12)) : 0), 0);
+      q('hp').textContent = fmt(H, 3) + ' bit'; q('hpq').textContent = isFinite(CE) ? fmt(CE, 3) + ' bit' : '∞'; q('kl').textContent = isFinite(KL) ? fmt(KL, 3) + ' bit' : '∞'; q('klr').textContent = KR > 50 ? '≫' : fmt(KR, 3) + ' bit';
+      let t = L(`Cross-entropy = p ağırlıklı ortalama sürpriz. Gerçek her gün p'ye göre gelir ve model her seferinde −log₂ q kadar şaşırır. Mükemmel bir model bile H(p) = ${fmt(H, 2)} bitin altına inemez; aradaki fark KL divergence, yani modelin hatasının bedelidir.`, `Cross-entropy = the p-weighted average surprise. Each day the truth comes from p and the model is surprised by −log₂ q. Even a perfect model cannot go below H(p) = ${fmt(H, 2)} bits; the gap is the KL divergence, the price of the model's error.`);
+      if (KL < 1e-6) t += ' ' + L('Şu an q = p: KL = 0.', 'Right now q = p: KL = 0.');
+      if (Math.min(...Q) < 0.03) t += ' ' + L('Dikkat: modelin neredeyse 0 verdiği bir sonuç gerçekleşirse sürpriz patlar. Log loss bu yüzden aşırı emin ve yanlış modelleri çok ağır cezalandırır.', 'Watch out: if an outcome the model gave almost 0 actually happens, the surprise explodes. That is why log loss punishes overconfident, wrong models so heavily.');
+      if (H < 0.01) t += ' ' + L('Gerçek kesin: entropy 0. Hiç belirsizlik yok, hiçbir bilgi kazanılmaz.', 'The truth is certain: entropy 0. No uncertainty, nothing to learn.');
+      q('t').innerHTML = t;
+    };
+    const pick = ev => { const r = svg.getBoundingClientRect(), sx = lay.W / r.width, x = (ev.clientX - r.left) * sx, y = (ev.clientY - r.top) * sx;
+      for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) { const x0 = lay.ox[k] + i * (lay.bw + lay.gap); if (x >= x0 - 6 && x <= x0 + lay.bw + 6 && y >= lay.oy[k] && y <= lay.oy[k] + 280) return [k, i, y - lay.oy[k]]; } return null; };
+    let drag = null;
+    const setv = (k, i, y) => { const v = Math.max(0.005, Math.min(1, (base0 - y) / hh)); const W = k ? wq : wp, S = nz(W), others = S.reduce((a, b, j) => a + (j === i ? 0 : b), 0);
+      const nv = Math.min(v, 0.995), scale = others > 0 ? (1 - nv) / others : 0; const out = S.map((b, j) => j === i ? nv : Math.max(0.0005, b * scale)); if (k) wq = out; else wp = out; el.querySelector('#' + p + 'pr').value = 'a'; draw(); };
+    svg.addEventListener('pointerdown', ev => { const h = pick(ev); if (!h) return; drag = h; svg.setPointerCapture(ev.pointerId); setv(h[0], h[1], h[2]); });
+    svg.addEventListener('pointermove', ev => { if (!drag) return; const r = svg.getBoundingClientRect(), y = (ev.clientY - r.top) * lay.W / r.width - lay.oy[drag[0]]; setv(drag[0], drag[1], y); });
+    svg.addEventListener('pointerup', () => drag = null);
+    const PRE = { u: [[0.5, 0.25, 0.125, 0.125], [0.5, 0.25, 0.125, 0.125]], f: [[0.5, 0.25, 0.125, 0.125], [0.25, 0.25, 0.25, 0.25]], o: [[0.5, 0.25, 0.125, 0.125], [0.01, 0.02, 0.02, 0.95]], c: [[1, 0, 0, 0], [0.7, 0.1, 0.1, 0.1]] };
+    el.querySelector('#' + p + 'pr').addEventListener('change', e => { const v = e.target.value; if (PRE[v]) { wp = PRE[v][0].slice(); wq = PRE[v][1].slice(); } draw(); });
+    new ResizeObserver(() => draw()).observe(svg); draw();
+  }
+};
+
+FIGS.bitcurve = el => {
+  const p = 'r' + (uid++) + '_', C = [{ id: 'p', label: L('tura olasılığı p', 'probability of heads p'), min: 0, max: 1, step: 0.01, val: 0.9, f: x => fmt(x, 2) }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bir yazı-turanın entropy\'si', 'The entropy of a coin flip')}</h3>
+<div class="ctl" style="max-width:420px">${controls(C, p)}</div><svg class="ch"></svg><p class="note" data-k="t"></p></div>`;
+  const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+  const Hb = x => x <= 0 || x >= 1 ? 0 : -(x * Math.log2(x) + (1 - x) * Math.log2(1 - x));
+  wire(el, C, p, v => { const F = frame(svg, { x0: 0, x1: 1, y0: 0, y1: 1.1, h: 220, l: 44, yf: x => fmt(x, 1), xl: 'p', yl: 'H(p) bit' });
+    svg.innerHTML = F.ax + `<path d="${path(curve(Hb, 0, 1, 200), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/><circle cx="${F.X(v.p)}" cy="${F.Y(Hb(v.p))}" r="7" fill="#e0115f" stroke="#fff" stroke-width="2"/>`;
+    q('t').innerHTML = L(`p = ${fmt(v.p, 2)} için entropy ${fmt(Hb(v.p), 3)} bit. Adil para (p = 0,5) en belirsiz durumdur: tam 1 bit. Para hileliyse sonucu tahmin etmek kolaylaşır ve entropy düşer; p = 0 ya da 1'de hiç belirsizlik kalmaz.`, `For p = ${fmt(v.p, 2)} the entropy is ${fmt(Hb(v.p), 3)} bits. A fair coin (p = 0.5) is the most uncertain case: exactly 1 bit. If the coin is biased the result is easier to predict and the entropy drops; at p = 0 or 1 no uncertainty is left.`); });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
