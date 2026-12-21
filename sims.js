@@ -2325,6 +2325,89 @@ SIMS.discdist = {
   }
 };
 
+SIMS.contdist = {
+  get title() { return L('Continuous dağılımlar galerisi: şekil, moment ve alan', 'Gallery of continuous distributions: shape, moments and area'); },
+  mount(el) {
+    const p = 'c' + (uid++) + '_';
+    const lb = (a, b) => lgamma(a) + lgamma(b) - lgamma(a + b);
+    const NA = NaN, f2 = x => fmt(x, 2), f1 = x => fmt(x, 1), f0 = x => fmt(x, 0);
+    const xs = { id: 'x', label: L('x (gölgeli alan: P(X ≤ x))', 'x (shaded area: P(X ≤ x))'), min: 0, max: 1, step: 0.005, val: 0.6, f: () => '' };
+    const D = {
+      unif: { n: 'Uniform(0, b)', c: [{ id: 'b', label: L('b (metro kaç dakikada bir geliyor)', 'b (a train every b minutes)'), min: 1, max: 30, step: 1, val: 10, f: f0 }],
+        s: L('Metro her b dakikada bir geliyor ve sen istasyona rastgele bir anda varıyorsun. Bekleme süresi 0 ile b arasında eşit olasılıklı.', 'A train comes every b minutes and you arrive at a random moment. Your wait is equally likely anywhere between 0 and b.'),
+        f: (x, v) => x >= 0 && x <= v.b ? 1 / v.b : 0, r: v => [-0.1 * v.b, 1.1 * v.b], mo: v => [v.b / 2, v.b * v.b / 12, 0, -1.2] },
+      exp: { n: 'Exponential', c: [{ id: 'm', label: L('ortalama bekleme (dk)', 'mean wait (min)'), min: 1, max: 30, step: 0.5, val: 10, f: f1 }],
+        s: L('Bir sonraki müşteri ne zaman gelir? Olayların sabit hızla ve bağımsız geldiği durumda iki olay arasındaki süre. Memoryless: 5 dakika beklemiş olman, kalan beklemeyi kısaltmaz.', 'When does the next customer arrive? The time between events that arrive independently at a constant rate. Memoryless: having waited 5 minutes does not shorten the remaining wait.'),
+        f: (x, v) => x < 0 ? 0 : Math.exp(-x / v.m) / v.m, r: v => [0, 5 * v.m], mo: v => [v.m, v.m * v.m, 2, 6] },
+      norm: { n: 'Normal(μ, σ)', c: [{ id: 'mu', label: 'μ (cm)', min: 150, max: 190, step: 1, val: 170, f: f0 }, { id: 's', label: 'σ (cm)', min: 2, max: 20, step: 0.5, val: 8, f: f1 }],
+        s: L('Yetişkin boyu: birçok küçük ve bağımsız etkinin (genler, beslenme…) toplamı. Central limit theorem yüzünden doğada ve ölçüm hatalarında her yerde.', 'Adult height: the sum of many small independent effects (genes, nutrition…). Because of the central limit theorem it is everywhere in nature and in measurement errors.'),
+        f: (x, v) => pdf(x, v.mu, v.s), F: (x, v) => Phi((x - v.mu) / v.s), r: v => [v.mu - 4 * v.s, v.mu + 4 * v.s], mo: v => [v.mu, v.s * v.s, 0, 0] },
+      logn: { n: 'Lognormal', c: [{ id: 'md', label: L('median gelir (bin TL)', 'median income (thousand TL)'), min: 10, max: 80, step: 1, val: 30, f: f0 }, { id: 'sg', label: L('σ (log ölçeğinde yayılım)', 'σ (spread on the log scale)'), min: 0.1, max: 1.2, step: 0.05, val: 0.6, f: f2 }],
+        s: L('Gelir, ev fiyatı, şehir nüfusu: birçok etkinin çarpımı. Logaritması normal dağılır. Sağa çarpık: mean, median\'dan büyük.', 'Income, house prices, city sizes: the product of many effects. Its logarithm is normal. Right-skewed: the mean is larger than the median.'),
+        f: (x, v) => x <= 0 ? 0 : Math.exp(-((Math.log(x / v.md) / v.sg) ** 2) / 2) / (x * v.sg * Math.sqrt(2 * Math.PI)), F: (x, v) => x <= 0 ? 0 : Phi(Math.log(x / v.md) / v.sg), r: v => [0, v.md * Math.exp(2.6 * v.sg)],
+        mo: v => { const e = Math.exp(v.sg * v.sg); return [v.md * Math.sqrt(e), (e - 1) * e * v.md * v.md, (e + 2) * Math.sqrt(e - 1), e ** 4 + 2 * e ** 3 + 3 * e * e - 6]; } },
+      t: { n: L('Student t (ν) ve normal', 'Student t (ν) vs normal'), c: [{ id: 'nu', label: 'ν (degrees of freedom)', min: 1, max: 40, step: 1, val: 3, f: f0 }],
+        s: L('Küçük sample\'larda ortalamanın standardize edilmiş hali (σ bilinmiyorken). Kuyrukları normalden kalın: uç değerler daha olası. ν büyüdükçe normale (turuncu kesikli) yaklaşır.', 'The standardized sample mean in small samples (when σ is unknown). Heavier tails than the normal: extremes are more likely. As ν grows it approaches the normal (orange dashed).'),
+        f: (x, v) => Math.exp(lgamma((v.nu + 1) / 2) - lgamma(v.nu / 2) - 0.5 * Math.log(v.nu * Math.PI) - (v.nu + 1) / 2 * Math.log(1 + x * x / v.nu)), r: v => [-5, 5], ov: x => pdf(x),
+        mo: v => [v.nu > 1 ? 0 : NA, v.nu > 2 ? v.nu / (v.nu - 2) : NA, v.nu > 3 ? 0 : NA, v.nu > 4 ? 6 / (v.nu - 4) : NA] },
+      chi: { n: 'Chi-square χ²(k)', c: [{ id: 'k', label: 'k (degrees of freedom)', min: 1, max: 30, step: 1, val: 4, f: f0 }],
+        s: L('k tane bağımsız standard normal\'in karelerinin toplamı. Variance tahminlerinde ve chi-square testlerinde (bağımsızlık, uyum) karşımıza çıkar.', 'The sum of the squares of k independent standard normals. Shows up in variance estimates and chi-square tests (independence, goodness of fit).'),
+        f: (x, v) => x <= 0 ? 0 : Math.exp((v.k / 2 - 1) * Math.log(x) - x / 2 - v.k / 2 * Math.LN2 - lgamma(v.k / 2)), r: v => [0, v.k + 5 * Math.sqrt(2 * v.k) + 2], mo: v => [v.k, 2 * v.k, Math.sqrt(8 / v.k), 12 / v.k] },
+      F: { n: 'F(d₁, d₂)', c: [{ id: 'd1', label: 'd₁', min: 1, max: 30, step: 1, val: 5, f: f0 }, { id: 'd2', label: 'd₂', min: 1, max: 60, step: 1, val: 20, f: f0 }],
+        s: L('İki bağımsız chi-square\'in (kendi df\'lerine bölünmüş) oranı: "iki variance birbirinden farklı mı?" ANOVA ve regression\'daki F testi bunu kullanır.', 'The ratio of two independent chi-squares (each divided by its df): "are two variances different?". The F test in ANOVA and regression uses it.'),
+        f: (x, v) => x <= 0 ? 0 : Math.exp(0.5 * (v.d1 * Math.log(v.d1 * x) + v.d2 * Math.log(v.d2) - (v.d1 + v.d2) * Math.log(v.d1 * x + v.d2)) - Math.log(x) - lb(v.d1 / 2, v.d2 / 2)), r: v => [0, 5],
+        mo: v => [v.d2 > 2 ? v.d2 / (v.d2 - 2) : NA, v.d2 > 4 ? 2 * v.d2 * v.d2 * (v.d1 + v.d2 - 2) / (v.d1 * (v.d2 - 2) ** 2 * (v.d2 - 4)) : NA, v.d2 > 6 ? (2 * v.d1 + v.d2 - 2) * Math.sqrt(8 * (v.d2 - 4)) / ((v.d2 - 6) * Math.sqrt(v.d1 * (v.d1 + v.d2 - 2))) : NA, NA] },
+      beta: { n: 'Beta(α, β)', c: [{ id: 'a', label: L('α (görülen tıklama + 1)', 'α (clicks seen + 1)'), min: 0.5, max: 30, step: 0.5, val: 3, f: f1 }, { id: 'bb', label: L('β (görülen tıklamama + 1)', 'β (non-clicks seen + 1)'), min: 0.5, max: 30, step: 0.5, val: 9, f: f1 }],
+        s: L('0 ile 1 arasındaki bir oran hakkındaki belirsizlik: "bu reklamın gerçek tıklanma oranı ne?" Bayesian A/B testinin temel dağılımı.', 'Uncertainty about a proportion between 0 and 1: "what is this ad\'s true click-through rate?". The core distribution of Bayesian A/B testing.'),
+        f: (x, v) => betaPdf(x, v.a, v.bb), r: v => [0, 1],
+        mo: v => { const a = v.a, b = v.bb, s = a + b; return [a / s, a * b / (s * s * (s + 1)), 2 * (b - a) * Math.sqrt(s + 1) / ((s + 2) * Math.sqrt(a * b)), 6 * ((a - b) ** 2 * (s + 1) - a * b * (s + 2)) / (a * b * (s + 2) * (s + 3))]; } },
+      gam: { n: 'Gamma(k, θ)', c: [{ id: 'k', label: L('k (kaç müşteri bekleniyor)', 'k (how many customers to wait for)'), min: 0.5, max: 20, step: 0.5, val: 3, f: f1 }, { id: 'th', label: L('θ (müşteri başına ortalama dk)', 'θ (mean minutes per customer)'), min: 0.5, max: 10, step: 0.5, val: 2, f: f1 }],
+        s: L('k tane exponential bekleyişin toplamı: "3. müşteri ne zaman gelir?" Pozitif ve sağa çarpık süreler, hasar tutarları ve yağış miktarı için esnek bir aile.', 'The sum of k exponential waits: "when does the 3rd customer arrive?". A flexible family for positive, right-skewed durations, claim amounts and rainfall.'),
+        f: (x, v) => x <= 0 ? 0 : Math.exp((v.k - 1) * Math.log(x) - x / v.th - lgamma(v.k) - v.k * Math.log(v.th)), r: v => [0, v.k * v.th + 5 * Math.sqrt(v.k) * v.th + 1], mo: v => [v.k * v.th, v.k * v.th * v.th, 2 / Math.sqrt(v.k), 6 / v.k] }
+    };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir dağılım seç ve parametrelerini değiştir. x kaydırıcısı P(X ≤ x) alanını gölgeler. Altta dört moment: ortalama, SD, skewness (çarpıklık) ve excess kurtosis (kuyruk kalınlığı, normal = 0).', 'Pick a distribution and change its parameters. The x slider shades the area P(X ≤ x). Below are four moments: mean, SD, skewness and excess kurtosis (tail heaviness, normal = 0).')}</p>
+<div class="ctl" style="max-width:420px"><label for="${p}d"><span>${L('dağılım', 'distribution')}</span><select id="${p}d">${Object.entries(D).map(([k, v]) => `<option value="${k}"${k === 'norm' ? ' selected' : ''}>${v.n}</option>`).join('')}</select></label></div>
+<div class="ctl" data-k="pa" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"></div>
+<p class="note" data-k="s" style="font-weight:600"></p><svg class="ch" data-k="g"></svg>
+<div class="kp"><div><b data-k="m"></b><span>mean</span></div><div><b data-k="sd"></b><span>SD</span></div><div><b data-k="sk"></b><span>skewness</span></div><div><b data-k="ku"></b><span>excess kurtosis</span></div><div class="x"><b data-k="pr"></b><span data-k="prl"></span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), sel = el.querySelector('#' + p + 'd');
+    const draw = (key, v) => {
+      if (key !== sel.value) return;
+      const d = D[key], [r0, r1] = d.r(v), x = r0 + (r1 - r0) * v.x;
+      const n = 400, h = (r1 - r0) / n, pts = []; for (let i = 0; i <= n; i++) { const t = r0 + i * h; pts.push([t, d.f(t, v)]); }
+      let cdf; if (d.F) cdf = d.F(x, v); else { cdf = 0; const m = 2000, hh = (x - r0) / m; for (let i = 0; i < m; i++) cdf += d.f(r0 + (i + 0.5) * hh, v) * hh; if (key === 'beta' || key === 'chi' || key === 'F' || key === 'gam' || key === 'exp') cdf = Math.min(1, cdf); }
+      if (key === 't') { // add the tails beyond −5 by symmetry: P(T ≤ −5)
+        let tail = 0; const m = 4000, a = -200, hh = (-5 - a) / m; for (let i = 0; i < m; i++) tail += d.f(a + (i + 0.5) * hh, v) * hh; cdf += tail; }
+      const ys = pts.map(t => t[1]).filter(isFinite).sort((a, b) => a - b), ymax = Math.min(ys[ys.length - 1], ys[Math.floor(ys.length * 0.985)] * 1.6) * 1.12 || 1;
+      const T = frame(q('g'), { x0: r0, x1: r1, y0: 0, y1: ymax, h: 260, l: 54, yf: t => fmt(t, ymax < 0.05 ? 3 : 2), xl: 'x' });
+      const cl = pts.map(([a, b]) => [a, Math.min(b, ymax)]);
+      let s = T.ax + `<path d="${area(cl.filter(t => t[0] <= x), T.X, T.Y)}" fill="#e0115f" fill-opacity=".25"/>`;
+      if (d.ov) s += `<path d="${path(curve(d.ov, r0, r1, 200), T.X, T.Y)}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+      s += `<path d="${path(cl, T.X, T.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/><line x1="${T.X(x)}" x2="${T.X(x)}" y1="${T.Y(0)}" y2="${T.Y(ymax)}" stroke="#e0115f" stroke-width="2"/>`;
+      const mo = d.mo(v);
+      if (isFinite(mo[0]) && mo[0] >= r0 && mo[0] <= r1) s += `<line x1="${T.X(mo[0])}" x2="${T.X(mo[0])}" y1="${T.Y(0)}" y2="${T.Y(ymax * 0.92)}" stroke="var(--ink)" stroke-dasharray="3 4"/><text x="${T.X(mo[0]) + 4}" y="${T.Y(ymax * 0.92) + 2}" font-size="12" style="fill:var(--ink)">mean</text>`;
+      q('g').innerHTML = s;
+      const sh = t => isFinite(t) ? fmt(t, 2) : '—';
+      q('s').innerHTML = d.s; q('m').textContent = sh(mo[0]); q('sd').textContent = sh(Math.sqrt(mo[1])); q('sk').textContent = sh(mo[2]); q('ku').textContent = sh(mo[3]);
+      q('pr').textContent = fmt(Math.max(0, Math.min(1, cdf)), 3); q('prl').textContent = `P(X ≤ ${fmt(x, 2)})`;
+      let t = '';
+      if (key === 'norm') { const z = (x - v.mu) / v.s; t = L(`z-score: z = (x − μ) / σ = (${fmt(x, 1)} − ${v.mu}) / ${fmt(v.s, 1)} = <b>${fmt(z, 2)}</b>. Normal tablosu Φ(${fmt(z, 2)}) = ${fmt(Phi(z), 3)} verir: bu boydan kısa olanların oranı. μ ± σ aralığı %68, μ ± 2σ %95, μ ± 3σ %99,7 içerir.`, `z-score: z = (x − μ) / σ = (${fmt(x, 1)} − ${v.mu}) / ${fmt(v.s, 1)} = <b>${fmt(z, 2)}</b>. The normal table gives Φ(${fmt(z, 2)}) = ${fmt(Phi(z), 3)}: the share of people shorter than this. μ ± σ holds 68%, μ ± 2σ 95%, μ ± 3σ 99.7%.`); }
+      if (key === 'logn') t = L(`Median ${fmt(v.md, 0)} ama mean ${fmt(mo[0], 1)}: uzun sağ kuyruk ortalamayı yukarı çekiyor. σ'yı artırınca fark büyür.`, `Median ${fmt(v.md, 0)} but mean ${fmt(mo[0], 1)}: the long right tail pulls the mean up. Raise σ and the gap grows.`);
+      if (key === 't') { t = L(`ν = ${v.nu}: ν ≤ 4 iken kurtosis tanımsız ya da sonsuz; ν ≤ 2 iken variance bile sonsuz. Normal için |X| > 3 olasılığı 0,0027'dir; burada x'i 3'e getirip kontrol et.`, `ν = ${v.nu}: for ν ≤ 4 the kurtosis is undefined or infinite; for ν ≤ 2 even the variance is infinite. For a normal, P(|X| > 3) is 0.0027; move x to 3 here and compare.`); }
+      if (key === 'exp') t = L(`Median = ${fmt(v.m * Math.LN2, 2)}, mean = ${fmt(v.m, 1)}. Mean'in altında kalma olasılığı her zaman 1 − e⁻¹ ≈ 0,632.`, `Median = ${fmt(v.m * Math.LN2, 2)}, mean = ${fmt(v.m, 1)}. The probability of being below the mean is always 1 − e⁻¹ ≈ 0.632.`);
+      if (key === 'beta') t = L(`${fmt(v.a - 1, 1)} tıklama ve ${fmt(v.bb - 1, 1)} tıklamama gördükten sonra tıklanma oranı hakkındaki inanç. İkisini de 3 katına çıkar: ortalama aynı kalır ama eğri daralır (daha çok veri, daha az belirsizlik).`, `Belief about the click rate after seeing ${fmt(v.a - 1, 1)} clicks and ${fmt(v.bb - 1, 1)} non-clicks. Triple both: the mean stays the same but the curve narrows (more data, less uncertainty).`);
+      if (key === 'chi') t = L('k büyüdükçe sağa kayar ve simetrikleşir (k > 30 için yaklaşık normal: ortalama k, variance 2k).', 'As k grows it shifts right and becomes symmetric (for k > 30 roughly normal: mean k, variance 2k).');
+      if (key === 'F') t = L('İki variance eşitse F ≈ 1 civarında olur. ANOVA\'da büyük F, gruplar arası farkın grup içi gürültüden büyük olduğunu söyler.', 'If the two variances are equal, F is around 1. In ANOVA a large F says the between-group difference is bigger than the within-group noise.');
+      if (key === 'gam') t = L('k = 1 iken exponential\'dır. k büyüdükçe (birçok bekleyişin toplamı) normale benzer: central limit theorem iş başında.', 'With k = 1 it is the exponential. As k grows (a sum of many waits) it looks normal: the central limit theorem at work.');
+      if (key === 'unif') t = L(`Ortalama bekleme ${fmt(v.b / 2, 1)} dk. P(X ≤ x) = x / b: doğrusal artan bir CDF.`, `Mean wait ${fmt(v.b / 2, 1)} min. P(X ≤ x) = x / b: a linearly rising CDF.`);
+      q('t').innerHTML = t;
+    };
+    const build = () => { const key = sel.value, C = D[key].c.concat([xs]), pre = p + key + '_', old = q('pa'), box = old.cloneNode(false); box.innerHTML = controls(C, pre); old.replaceWith(box); wire(box, C, pre, v => draw(key, v)); };
+    sel.addEventListener('change', build); build();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
