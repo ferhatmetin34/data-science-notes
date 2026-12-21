@@ -5984,6 +5984,64 @@ SIMS.leaklab = {
   }
 };
 
+SIMS.mlplab = {
+  get title() { return L('Bir gizli katmanlı MLP\'yi canlı eğit', 'Train a one-hidden-layer MLP live'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('veri', 'data'), opts: [['xor', 'XOR'], ['circ', L('iç içe halkalar', 'nested rings')], ['moon', L('iki hilal', 'two moons')], ['spir', L('spiral', 'spiral')]], val: 'xor' },
+      { id: 'h', label: L('gizli nöron sayısı (0 = gizli katman yok: lojistik regression)', 'hidden neurons (0 = no hidden layer: logistic regression)'), min: 0, max: 24, step: 1, val: 4, f: x => fmt(x, 0) },
+      { id: 'a', label: L('aktivasyon', 'activation'), opts: [['relu', 'ReLU'], ['tanh', 'tanh']], val: 'tanh' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Model: 2 girdi → h gizli nöron → 1 sigmoid çıktı. Arka plan rengi modelin her noktada verdiği olasılık (mavi: sınıf 1, turuncu: sınıf 0). İnce kesikli çizgiler <b>her gizli nöronun</b> kendi doğrusu (w·x + b = 0): her nöron düzlemi ikiye ayırıyor, çıktı katmanı bu ayrımları birleştiriyor. "Eğit" butonu 300 epoch Adam ile eğitiyor.', 'Model: 2 inputs → h hidden neurons → 1 sigmoid output. The background colour is the probability the model gives at each point (blue: class 1, orange: class 0). The thin dashed lines are <b>each hidden neuron\'s</b> own line (w·x + b = 0): each neuron splits the plane in two, and the output layer combines those splits. The "Train" button trains for 300 epochs with Adam.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="tr">${L('Eğit (+300 epoch)', 'Train (+300 epochs)')}</button><button data-k="rs">${L('Ağırlıkları sıfırla', 'Reset weights')}</button><label style="display:inline-flex;gap:6px;align-items:center;margin-left:8px"><input type="checkbox" data-k="hl" checked> ${L('gizli nöron doğrularını göster', 'show hidden-neuron lines')}</label></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="l"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = d => { const P = []; const N = 240; for (let i = 0; i < N; i++) { let x, y, c;
+        if (d === 'xor') { x = 2 * Math.random() - 1; y = 2 * Math.random() - 1; c = x * y > 0 ? 1 : 0; x += 0.05 * randn(); y += 0.05 * randn(); }
+        else if (d === 'circ') { c = i % 2; const r = c ? 0.35 * Math.random() : 0.6 + 0.35 * Math.random(), t = 2 * Math.PI * Math.random(); x = r * Math.cos(t); y = r * Math.sin(t); }
+        else if (d === 'moon') { c = i % 2; const t = Math.PI * Math.random(); x = c ? 0.6 * Math.cos(t) - 0.3 : 0.6 * Math.cos(t) + 0.3; y = c ? 0.6 * Math.sin(t) - 0.15 : -0.6 * Math.sin(t) + 0.15; x += 0.08 * randn(); y += 0.08 * randn(); }
+        else { c = i % 2; const t = 0.3 + 3.2 * Math.random(), r = t / 3.6 * 0.95, s = c ? 0 : Math.PI; x = r * Math.cos(t * 2.6 + s) + 0.02 * randn(); y = r * Math.sin(t * 2.6 + s) + 0.02 * randn(); }
+        P.push([x, y, c]); } return P; };
+    let D = null, net = null, losses = [], ep = 0, key = '';
+    const init = H => { const r = () => randn(); return { H, W1: Array.from({ length: H }, () => [r() * 1.2, r() * 1.2]), b1: Array.from({ length: H }, () => 0.3 * r()), W2: Array.from({ length: H }, () => r() * Math.sqrt(1 / Math.max(1, H))), b2: 0, w0: [r() * 0.3, r() * 0.3], m: null, v: null, t: 0 }; };
+    const act = (z, a) => a === 'relu' ? (z > 0 ? z : 0) : Math.tanh(z), dact = (z, a) => a === 'relu' ? (z > 0 ? 1 : 0) : 1 - Math.tanh(z) ** 2;
+    const fwd = (x, y, a) => { if (!net.H) { const z = net.w0[0] * x + net.w0[1] * y + net.b2; return { p: 1 / (1 + Math.exp(-z)) }; } const zs = new Array(net.H), hs = new Array(net.H); let z = net.b2; for (let j = 0; j < net.H; j++) { zs[j] = net.W1[j][0] * x + net.W1[j][1] * y + net.b1[j]; hs[j] = act(zs[j], a); z += net.W2[j] * hs[j]; } return { p: 1 / (1 + Math.exp(-z)), zs, hs }; };
+    const params = () => net.H ? [...net.W1.flat(), ...net.b1, ...net.W2, net.b2] : [...net.w0, net.b2];
+    const setp = P => { if (!net.H) { net.w0 = [P[0], P[1]]; net.b2 = P[2]; return; } let k = 0; for (let j = 0; j < net.H; j++) { net.W1[j][0] = P[k++]; net.W1[j][1] = P[k++]; } for (let j = 0; j < net.H; j++) net.b1[j] = P[k++]; for (let j = 0; j < net.H; j++) net.W2[j] = P[k++]; net.b2 = P[k]; };
+    const train = (n, a) => { const lr = 0.03, b1 = 0.9, b2 = 0.999; let P = params(); if (!net.m) { net.m = P.map(() => 0); net.v = P.map(() => 0); }
+      for (let e = 0; e < n; e++) { const G = P.map(() => 0); let L_ = 0; const H = net.H;
+        D.forEach(([x, y, c]) => { const f = fwd(x, y, a), d = f.p - c; L_ += -(c * Math.log(f.p + 1e-12) + (1 - c) * Math.log(1 - f.p + 1e-12));
+          if (!H) { G[0] += d * x; G[1] += d * y; G[2] += d; return; }
+          for (let j = 0; j < H; j++) { const dh = d * net.W2[j] * dact(f.zs[j], a); G[2 * j] += dh * x; G[2 * j + 1] += dh * y; G[2 * H + j] += dh; G[3 * H + j] += d * f.hs[j]; } G[4 * H] += d; });
+        net.t++; P = P.map((w, i) => { const g = G[i] / D.length; net.m[i] = b1 * net.m[i] + (1 - b1) * g; net.v[i] = b2 * net.v[i] + (1 - b2) * g * g; const mh = net.m[i] / (1 - b1 ** net.t), vh = net.v[i] / (1 - b2 ** net.t); return w - lr * mh / (Math.sqrt(vh) + 1e-8); }); setp(P); losses.push(L_ / D.length); ep++; } };
+    const draw = v => {
+      const k2 = v.d + '_' + v.h + '_' + v.a; if (k2 !== key) { if (!D || key.split('_')[0] !== v.d) D = mk(v.d); net = init(v.h); losses = []; ep = 0; key = k2; train(300, v.a); }
+      const g = q('g'), f = frame(g, { x0: -1.1, x1: 1.1, y0: -1.1, y1: 1.1, h: 320, l: 30, tf: x => fmt(x, 1), yt: false });
+      let s = '', G = 44, cw = (f.X(1.1) - f.X(-1.1)) / G, chh = (f.Y(-1.1) - f.Y(1.1)) / G;
+      for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const x = -1.1 + (i + 0.5) * 2.2 / G, y = -1.1 + (j + 0.5) * 2.2 / G, pr = fwd(x, y, v.a).p; const c = pr > 0.5 ? `rgba(28,126,214,${((pr - 0.5) * 2 * 0.55).toFixed(2)})` : `rgba(240,140,0,${((0.5 - pr) * 2 * 0.55).toFixed(2)})`; s += `<rect x="${(f.X(x) - cw / 2).toFixed(1)}" y="${(f.Y(y) - chh / 2).toFixed(1)}" width="${(cw + 0.5).toFixed(1)}" height="${(chh + 0.5).toFixed(1)}" fill="${c}"/>`; }
+      if (q('hl').checked && net.H) net.W1.forEach((w, j) => { const pts = []; if (Math.abs(w[1]) > Math.abs(w[0])) { [-1.1, 1.1].forEach(x => pts.push([x, -(w[0] * x + net.b1[j]) / w[1]])); } else { [-1.1, 1.1].forEach(y => pts.push([-(w[1] * y + net.b1[j]) / w[0], y])); } s += `<path d="${path(pts, f.X, f.Y)}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity=".45" fill="none"/>`; });
+      D.forEach(([x, y, c]) => s += `<circle cx="${f.X(x).toFixed(1)}" cy="${f.Y(y).toFixed(1)}" r="3.3" fill="${c ? '#1c7ed6' : '#f08c00'}" stroke="#fff" stroke-width=".8"/>`);
+      g.innerHTML = `<defs><clipPath id="${p}c"><rect x="${f.X(-1.1)}" y="${f.Y(1.1)}" width="${f.X(1.1) - f.X(-1.1)}" height="${f.Y(-1.1) - f.Y(1.1)}"/></clipPath></defs><g clip-path="url(#${p}c)">${s}</g>`;
+      const lg = q('l'), lmax = Math.max(0.75, ...losses), F = frame(lg, { x0: 0, x1: Math.max(300, ep), y0: 0, y1: lmax * 1.05, h: 320, tf: x => fmt(x, 0), yf: y => fmt(y, 2), xl: 'epoch', yl: 'log loss' });
+      lg.innerHTML = F.ax + `<path d="${path(losses.map((l, i) => [i + 1, l]), F.X, F.Y)}" fill="none" stroke="#7048e8" stroke-width="2"/>`;
+      const acc = D.reduce((a, [x, y, c]) => a + ((fwd(x, y, v.a).p > 0.5 ? 1 : 0) === c ? 1 : 0), 0) / D.length, np_ = v.h ? 4 * v.h + 1 : 3;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(acc > 0.95 ? 'a' : acc < 0.7 ? 'x' : '', pct(acc, 0), L('train doğruluğu', 'training accuracy')) + tile('', fmt(losses.at(-1) || 0, 3), 'log loss') + tile('', fmt(ep, 0), 'epoch') + tile('', fmt(np_, 0), L('parametre sayısı', 'parameters'));
+      q('t').innerHTML = v.h === 0 ? L('Gizli katman yok: model tek bir doğru çizebiliyor. XOR, halkalar ve spiral doğrusal olarak ayrılamaz; doğruluk %50-%60 civarında takılıyor. Gizli nöron ekle.', 'No hidden layer: the model can draw only one straight line. XOR, the rings and the spiral are not linearly separable; accuracy gets stuck around 50-60%. Add hidden neurons.')
+        : v.h < 3 && v.d !== 'moon' ? L(`${v.h} gizli nöron ${v.h} doğru demek. ${v.d === 'xor' ? 'XOR için en az 2 doğru gerekir ama tanh ile 2 nöron bazen yerel bir minimumda takılır; Eğit\'e birkaç kez bas ya da sıfırla.' : 'Bu şekli birkaç doğruyla çevrelemek mümkün değil; nöron sayısını artır.'}`, `${v.h} hidden neurons means ${v.h} lines. ${v.d === 'xor' ? 'XOR needs at least 2 lines, but with tanh 2 neurons sometimes get stuck in a local minimum; press Train a few times or reset.' : 'This shape can\'t be enclosed with that few lines; add more neurons.'}`)
+        : v.d === 'spir' && acc < 0.95 ? L('Spiral zor: çok sayıda nöron ve uzun eğitim gerekiyor. Eğit\'e birkaç kez daha bas ve loss eğrisinin düşmesini izle.', 'The spiral is hard: it needs many neurons and long training. Press Train a few more times and watch the loss curve fall.')
+        : L('Her kesikli çizgi bir gizli nöronun "evet/hayır" sınırı. Çıktı nöronu bu sınırların ağırlıklı toplamını alıp sigmoid\'den geçiriyor; doğrusal parçalardan eğri bir karar sınırı oluşuyor. ReLU ile sınır köşeli, tanh ile yumuşak.', 'Each dashed line is one hidden neuron\'s "yes/no" boundary. The output neuron takes a weighted sum of these boundaries and passes it through a sigmoid; a curved decision boundary is built from straight pieces. With ReLU the boundary is angular, with tanh it is smooth.');
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('tr').addEventListener('click', () => { const v = w.read(); train(300, v.a); draw(v); });
+    q('rs').addEventListener('click', () => { const v = w.read(); net = init(v.h); losses = []; ep = 0; draw(v); });
+    q('hl').addEventListener('change', () => draw(w.read()));
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

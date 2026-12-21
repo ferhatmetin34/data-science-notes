@@ -193,7 +193,7 @@ window.CURRICULUM = [
   { id: 'ts-backtest', t: ['Time series cross-validation ve backtesting', 'Time series cross-validation and backtesting'], n: [], k: ['Walk-forward validation'] },
  ]},
  { p: ['Deep learning', 'Deep learning'], d: ['Neural network\'lerden Transformer\'a.', 'From neural networks to Transformers.'], topics: [
-  { id: 'mlp', t: ['Perceptron ve multilayer perceptron (MLP)', 'Perceptron and multilayer perceptron (MLP)'], n: [], k: ['Perceptron learning rule', 'Why one layer cannot learn XOR', 'Forward pass of an MLP by hand', 'Universal approximation'] },
+  { id: 'mlp', t: ['Perceptron ve multilayer perceptron (MLP)', 'Perceptron and multilayer perceptron (MLP)'], n: [], c: true, sim: 'mlplab', k: [] },
   { id: 'backprop', t: ['Backpropagation: computational graph üzerinde elle', 'Backpropagation: by hand on a computational graph'], n: [], k: ['Chain rule on a computational graph', 'Forward and backward pass with numbers', 'Gradient checking', 'Autograd in PyTorch'] },
   { id: 'aktivasyon-loss', t: ['Activation ve loss fonksiyonları', 'Activation and loss functions'], n: [], k: ['Sigmoid, tanh, ReLU, GELU, softmax', 'MSE, MAE, Huber, cross-entropy', 'Which output layer and loss for which task'] },
   { id: 'normalizasyon', t: ['Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient', 'Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients'], n: [], k: ['Xavier and He initialization', 'Vanishing and exploding gradients', 'Batch normalization and layer normalization', 'Residual connections'] },
