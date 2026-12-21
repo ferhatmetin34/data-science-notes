@@ -14033,6 +14033,51 @@ SIMS.evallab = {
   }
 };
 
+SIMS.queuelab = {
+  get title() { return L('Kuyruk laboratuvarı: M/M/c ve servis değişkenliği', 'Queue lab: M/M/c and service variability'); },
+  mount(el) {
+    const p = 'd' + (uid++) + '_';
+    const C = [{ id: 'lam', label: L('geliş hızı λ (müşteri/saat)', 'arrival rate λ (customers/hour)'), min: 10, max: 120, step: 1, val: 50 },
+      { id: 'mu', label: L('gişe başına servis hızı μ (müşteri/saat)', 'service rate per server μ (customers/hour)'), min: 5, max: 40, step: 1, val: 20 },
+      { id: 'c', label: L('gişe sayısı c', 'number of servers c'), min: 1, max: 6, step: 1, val: 3 },
+      { id: 'cv', label: L('servis süresi değişkenliği', 'service-time variability'), opts: [['0', L('sabit (CV 0)', 'constant (CV 0)')], ['0.5', 'CV 0,5'], ['1', L('üstel (CV 1)', 'exponential (CV 1)')], ['1.5', 'CV 1,5']], val: '1' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir bankada müşteriler rastgele geliyor, c gişe hizmet veriyor. 8 saatlik bir gün simüle ediliyor. Gişe sayısını ve servis süresinin değişkenliğini değiştir: kullanım oranı ρ 1\'e yaklaştıkça bekleme nasıl patlıyor, değişkenliği azaltmak ne kazandırıyor?', 'Customers arrive at random at a bank and c tellers serve them. An 8-hour day is simulated. Change the number of tellers and the service-time variability: how does waiting explode as utilization ρ approaches 1, and what does lower variability buy?')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr 1fr"><div><b data-k="r"></b><span>ρ</span></div><div><b data-k="f"></b><span>${L('formül Wq (dk)', 'formula Wq (min)')}</span></div><div><b data-k="s"></b><span>${L('simülasyon Wq (dk)', 'simulated Wq (min)')}</span></div></div>
+ <p class="note" data-k="t"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="queue length over the day"></svg><svg class="ch" data-c="b" role="img" aria-label="waiting time against utilization"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), sb = el.querySelector('[data-c=b]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const fact = n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+    const wq = (lam, mu, c, cv) => { const a = lam / mu, rho = a / c; if (rho >= 1) return Infinity; let s = 0; for (let k = 0; k < c; k++) s += a ** k / fact(k);
+      const last = a ** c / fact(c) / (1 - rho); return last / (s + last) / (c * mu - lam) * (1 + cv * cv) / 2 * 60; };
+    const draw = v => {
+      const cv = +v.cv, c = v.c, r = mulb(7 + v.lam * 31 + v.mu * 17 + c * 5 + Math.round(cv * 10));
+      const s2 = Math.log(1 + cv * cv), m = 1 / v.mu;
+      const serv = () => { if (cv === 0) return m; const u1 = r() || 1e-9, u2 = r(); return Math.exp(Math.log(m) - s2 / 2 + Math.sqrt(s2) * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)); };
+      const free = Array(c).fill(0), arr = [], st = []; let t = 0;
+      while (true) { t += -Math.log(1 - r()) / v.lam; if (t > 8) break; let j = 0; for (let k = 1; k < c; k++) if (free[k] < free[j]) j = k;
+        const b = Math.max(t, free[j]); free[j] = b + serv(); arr.push(t); st.push(b); }
+      const sst = [...st].sort((x, y) => x - y), pts = []; let ia = 0, is = 0, mx = 1;
+      for (let i = 0; i <= 400; i++) { const tt = 8 * i / 400; while (ia < arr.length && arr[ia] <= tt) ia++; while (is < sst.length && sst[is] <= tt) is++; const ql = ia - is; pts.push([tt, ql]); mx = Math.max(mx, ql); }
+      const G = frame(sa, { x0: 0, x1: 8, y0: 0, y1: Math.ceil(mx * 1.1), h: 200, l: 36, xl: L('saat', 'hour'), yl: L('kuyrukta bekleyen', 'waiting in queue') });
+      sa.innerHTML = G.ax + `<path d="${path(pts, G.X, G.Y)}" fill="none" stroke="var(--h0)" stroke-width="2"/>`;
+      const rho = v.lam / (c * v.mu), fw = wq(v.lam, v.mu, c, cv);
+      const sw = arr.length ? arr.reduce((acc, a, i) => acc + st[i] - a, 0) / arr.length * 60 : 0;
+      const cur = [], top = Math.min(60, Math.max(5, Number.isFinite(fw) ? fw * 2 : 60));
+      for (let i = 1; i <= 98; i++) { const rr = i / 100, w = wq(rr * c * v.mu, v.mu, c, cv); cur.push([rr, Math.min(w, top)]); }
+      const H = frame(sb, { x0: 0, x1: 1, y0: 0, y1: top, h: 170, l: 36, xl: 'ρ', yl: 'Wq (dk)' });
+      let g = H.ax + `<path d="${path(cur, H.X, H.Y)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+      if (rho < 0.99) g += `<circle cx="${H.X(rho)}" cy="${H.Y(Math.min(fw, top))}" r="6" fill="var(--ha)"/>`;
+      sb.innerHTML = g;
+      q('r').textContent = fmt(rho, 2); q('f').textContent = Number.isFinite(fw) ? fmt(fw, 2) : '∞'; q('s').textContent = fmt(sw, 2);
+      q('t').innerHTML = rho >= 1 ? L('<b>ρ ≥ 1: sistem kararsız.</b> Gişeler gelenlere yetişemiyor, kuyruk gün boyunca büyüyor; formül sonsuz bekleme verir.', '<b>ρ ≥ 1: the system is unstable.</b> The tellers cannot keep up, the queue grows all day; the formula gives infinite waiting.')
+        : rho > 0.85 ? L('ρ 1\'e yakın: eğrinin dik kısmındasın. Küçük bir talep artışı beklemeyi katlar. Bir gişe eklemek ya da servis değişkenliğini azaltmak çok kazandırır.', 'ρ is close to 1: you are on the steep part of the curve. A small rise in demand multiplies the wait. Adding a teller or reducing service variability pays off a lot.')
+        : L('Sistem rahat. Tek günlük simülasyon formülden sapabilir; bu rastgeleliğin kendisidir, uzun koşularda ikisi yaklaşır.', 'The system is comfortable. A single simulated day can differ from the formula; that is randomness itself, and over long runs the two agree.');
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

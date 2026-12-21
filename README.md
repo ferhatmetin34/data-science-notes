@@ -297,7 +297,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 5. ✅ [Convex optimization ve duality](https://ferhatmetin34.github.io/data-science-notes/#convex-opt) / Convex optimization and duality
 6. ✅ [Dynamic programming](https://ferhatmetin34.github.io/data-science-notes/#dynamic-programming)
-7. ⏳ [Stochastic optimization, queueing theory ve simulation](https://ferhatmetin34.github.io/data-science-notes/#stochastic-or) / Stochastic optimization, queueing theory and simulation
+7. ✅ [Stochastic optimization, queueing theory ve simulation](https://ferhatmetin34.github.io/data-science-notes/#stochastic-or) / Stochastic optimization, queueing theory and simulation
 8. ⏳ [Bayesian optimization ve black-box optimization](https://ferhatmetin34.github.io/data-science-notes/#bayesian-opt) / Bayesian optimization and black-box optimization
 
 Heuristic ve metaheuristic yöntemler bir sonraki bölümdedir / Heuristic and metaheuristic methods are in the next section.
