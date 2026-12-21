@@ -6,7 +6,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 ## İçindekiler / Contents
 
-35 bölüm, 217 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+35 bölüm, 222 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -200,9 +200,14 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 ### 20. Deep learning
 
 1. ⏳ [Perceptron ve multilayer perceptron (MLP)](https://ferhatmetin34.github.io/data-science-notes/#mlp) / Perceptron and multilayer perceptron (MLP)
-2. ⏳ [Training techniques](https://ferhatmetin34.github.io/data-science-notes/#egitim)
-3. ⏳ [Convolutional Neural Networks (CNN)](https://ferhatmetin34.github.io/data-science-notes/#cnn)
-4. ⏳ [RNN, LSTM ve attention](https://ferhatmetin34.github.io/data-science-notes/#rnn) / RNN, LSTM and attention
+2. ⏳ [Backpropagation: computational graph üzerinde elle](https://ferhatmetin34.github.io/data-science-notes/#backprop) / Backpropagation: by hand on a computational graph
+3. ⏳ [Activation ve loss fonksiyonları](https://ferhatmetin34.github.io/data-science-notes/#aktivasyon-loss) / Activation and loss functions
+4. ⏳ [Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient](https://ferhatmetin34.github.io/data-science-notes/#normalizasyon) / Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients
+5. ⏳ [Deep learning'de regularization: dropout, weight decay, early stopping, data augmentation](https://ferhatmetin34.github.io/data-science-notes/#egitim) / Regularization in deep learning: dropout, weight decay, early stopping, data augmentation
+6. ⏳ [Convolutional Neural Networks (CNN)](https://ferhatmetin34.github.io/data-science-notes/#cnn)
+7. ⏳ [RNN ve LSTM](https://ferhatmetin34.github.io/data-science-notes/#rnn) / RNN and LSTM
+8. ⏳ [Attention ve Transformer: encoder, decoder, BERT, GPT, T5](https://ferhatmetin34.github.io/data-science-notes/#transformer) / Attention and the Transformer: encoder, decoder, BERT, GPT, T5
+9. ⏳ [Autoencoder ve embedding'ler](https://ferhatmetin34.github.io/data-science-notes/#autoencoder) / Autoencoders and embeddings
 
 ### 21. NLP ve LLM / NLP and LLMs
 
