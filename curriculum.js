@@ -131,7 +131,7 @@ window.CURRICULUM = [
   { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], c: true, sim: 'cmlab', k: [] },
   { id: 'roc-pr', t: ['ROC ve precision-recall curves', 'ROC and precision-recall curves'], n: ['10.4'], c: true, sim: 'roclab', k: [] },
   { id: 'ranking-metrics', t: ['Ranking ve recommendation metrics: MRR, NDCG, MAP', 'Ranking and recommendation metrics: MRR, NDCG, MAP'], n: [], c: true, sim: 'rankmetlab', k: [] },
-  { id: 'kalibrasyon', t: ['Calibration ve Brier score', 'Calibration and the Brier score'], n: ['10.5'], k: [] },
+  { id: 'kalibrasyon', t: ['Calibration ve Brier score', 'Calibration and the Brier score'], n: ['10.5'], c: true, sim: 'callab', k: [] },
   { id: 'cost-sensitive', t: ['Cost-sensitive learning', 'Cost-sensitive learning'], n: ['10.6'], k: [] },
   { id: 'hiperparametre', t: ['Hiperparametre optimizasyonu ve Optuna', 'Hyperparameter optimization and Optuna'], n: ['10.7'], c: true, sim: 'optlab', k: [] },
   { id: 'automl', t: ['AutoML: H2O, FLAML, AutoGluon', 'AutoML: H2O, FLAML, AutoGluon'], n: [], c: true, sim: 'lblab', k: [] },

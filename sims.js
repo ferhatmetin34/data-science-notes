@@ -9781,6 +9781,62 @@ SIMS.rankmetlab = {
   }
 };
 
+SIMS.callab = {
+  get title() { return L('Kalibrasyon: model "%80" dediğinde gerçekten %80 mi?', 'Calibration: when the model says "80%", is it really 80%?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'a', label: L('aşırı güven (1 = kalibre, >1 aşırı emin, <1 çekingen)', 'overconfidence (1 = calibrated, >1 overconfident, <1 timid)'), min: 0.3, max: 3, step: 0.05, val: 2, f: x => fmt(x, 2) },
+      { id: 'b', label: L('sistematik kayma (pozitif = olasılıkları yukarı iter)', 'systematic shift (positive = pushes probabilities up)'), min: -1.5, max: 1.5, step: 0.05, val: 0, f: x => fmt(x, 2) },
+      { id: 'n', label: L('ölçümdeki gözlem sayısı', 'observations measured'), min: 200, max: 20000, step: 100, val: 3000, f: x => fmt(x, 0) },
+      { id: 'fix', label: L('düzeltme', 'correction'), opts: [['none', L('yok (ham olasılıklar)', 'none (raw probabilities)')], ['platt', L('Platt scaling (ayrı kalibrasyon verisiyle)', 'Platt scaling (on separate calibration data)')]], val: 'none' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek olasılıklar bilinen bir dünyada, bir modelin bu olasılıkları bozarak raporladığını düşünelim. "Aşırı güven" 1\'den büyükse model olasılıkları 0\'a ve 1\'e doğru iter; küçükse ortaya (0,5\'e) doğru çeker. "Kayma" bütün olasılıkları yukarı ya da aşağı taşır. Sıralama hiç değişmediği için AUC her ayarda aynıdır; değişen kalibrasyondur.', 'Imagine a world where the true probabilities are known and a model reports them distorted. With "overconfidence" above 1, the model pushes probabilities towards 0 and 1; below 1 it pulls them towards the middle (0.5). The "shift" moves every probability up or down. The ranking never changes, so AUC is the same at every setting; what changes is calibration.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash, w = 3) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const dot = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${c}" stroke="#1c1c1c"/></svg>${txt}</span>`;
+    const sig = z => 1 / (1 + Math.exp(-z)), logit = x => Math.log(x / (1 - x));
+    const mk = s => { let a = s >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const sample = (n, seed, v) => { const R = mk(seed), N = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+      const out = []; for (let i = 0; i < n; i++) { const z = -1.1 + 1.6 * N(), pt = sig(z), y = R() < pt ? 1 : 0; out.push({ pt, y, pr: sig(v.a * z + v.b) }); } return out; };
+    const platt = d => { let A = 1, B = 0; const xs = d.map(o => logit(Math.min(1 - 1e-6, Math.max(1e-6, o.pr))));
+      for (let it = 0; it < 30; it++) { let g1 = 0, g2 = 0, h11 = 0, h12 = 0, h22 = 0; d.forEach((o, i) => { const s = sig(A * xs[i] + B), r = s - o.y, w = s * (1 - s); g1 += r * xs[i]; g2 += r; h11 += w * xs[i] * xs[i]; h12 += w * xs[i]; h22 += w; });
+        const det = h11 * h22 - h12 * h12 + 1e-9; A -= (h22 * g1 - h12 * g2) / det; B -= (-h12 * g1 + h11 * g2) / det; } return [A, B]; };
+    const draw = v => {
+      let d = sample(v.n, 7, v);
+      if (v.fix === 'platt') { const [A, B] = platt(sample(3000, 99, v)); d = d.map(o => ({ ...o, pr: sig(A * logit(Math.min(1 - 1e-6, Math.max(1e-6, o.pr))) + B) })); }
+      const K = 10, bins = Array.from({ length: K }, () => ({ n: 0, sp: 0, sy: 0 }));
+      d.forEach(o => { const k = Math.min(K - 1, Math.floor(o.pr * K)); bins[k].n++; bins[k].sp += o.pr; bins[k].sy += o.y; });
+      const fa = frame(q('a'), { x0: 0, x1: 1, y0: 0, y1: 1, h: 300, l: 44, tf: t => fmt(t, 1), yf: t => fmt(t, 1), xl: L('modelin söylediği olasılık', 'probability the model states'), yl: L('gerçekleşen oran', 'observed frequency') });
+      let s = fa.ax + `<line x1="${fa.X(0)}" y1="${fa.Y(0)}" x2="${fa.X(1)}" y2="${fa.Y(1)}" stroke="#868e96" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+      const pts = bins.filter(b => b.n > 0).map(b => [b.sp / b.n, b.sy / b.n, b.n]);
+      pts.forEach(([x, y]) => { s += `<line x1="${fa.X(x)}" x2="${fa.X(x)}" y1="${fa.Y(x)}" y2="${fa.Y(y)}" stroke="#ff8787" stroke-width="2"/>`; });
+      s += `<path d="${path(pts.map(([x, y]) => [x, y]), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.6"/>`;
+      pts.forEach(([x, y, n]) => { s += `<circle cx="${fa.X(x)}" cy="${fa.Y(y)}" r="${3 + 6 * Math.sqrt(n / v.n)}" fill="#1c7ed6" stroke="#1c1c1c" stroke-width=".7"/>`; });
+      q('a').innerHTML = s;
+      const mx = Math.max(...bins.map(b => b.n));
+      const fb = frame(q('b'), { x0: 0, x1: 1, y0: 0, y1: mx * 1.1, h: 300, l: 50, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: L('modelin söylediği olasılık', 'probability the model states'), yl: L('gözlem sayısı', 'number of observations') });
+      let s2 = fb.ax; const bw = fb.X(0.1) - fb.X(0) - 3;
+      bins.forEach((b, k) => { s2 += `<rect x="${fb.X(k / K) + 1.5}" y="${fb.Y(b.n)}" width="${bw}" height="${fb.Y(0) - fb.Y(b.n)}" fill="#74c0fc" stroke="#1c7ed6" stroke-width=".6"/>`; });
+      q('b').innerHTML = s2;
+      q('lg').innerHTML = sw('#1c7ed6', L('güvenilirlik eğrisi (nokta büyüklüğü = gözlem sayısı)', 'reliability curve (dot size = observations)')) + sw('#868e96', L('kusursuz kalibrasyon', 'perfect calibration'), true, 1.4) + sw('#ff8787', L('söylenen ile gerçekleşen arasındaki fark', 'gap between stated and observed'), false, 2) + dot('#74c0fc', L('sağ: olasılıkların dağılımı', 'right: distribution of probabilities'));
+      const n = d.length, brier = d.reduce((t, o) => t + (o.pr - o.y) ** 2, 0) / n, ll = -d.reduce((t, o) => t + (o.y ? Math.log(Math.max(1e-12, o.pr)) : Math.log(Math.max(1e-12, 1 - o.pr))), 0) / n;
+      const ece = bins.reduce((t, b) => t + (b.n ? b.n / n * Math.abs(b.sp / b.n - b.sy / b.n) : 0), 0), mce = Math.max(...bins.filter(b => b.n >= 20).map(b => Math.abs(b.sp / b.n - b.sy / b.n)), 0);
+      const best = d.reduce((t, o) => t + (o.pt - o.y) ** 2, 0) / n;
+      let conc = 0, tot = 0; const pos = d.filter(o => o.y), neg = d.filter(o => !o.y); for (let i = 0; i < Math.min(pos.length, 400); i++) for (let j = 0; j < Math.min(neg.length, 400); j++) { tot++; conc += pos[i].pr > neg[j].pr ? 1 : pos[i].pr === neg[j].pr ? 0.5 : 0; }
+      q('kp').innerHTML = tile('a', fmt(ece, 3) + ' · ' + fmt(mce, 3), 'ECE · MCE') + tile('', fmt(brier, 4) + ' (' + L('en iyi ', 'best ') + fmt(best, 4) + ')', L('Brier skoru (gerçek olasılıklarla)', 'Brier score (with true probabilities)')) + tile('', fmt(ll, 3), 'log loss') + tile('', fmt(conc / tot, 3), L('AUC (değişmez)', 'AUC (unchanged)'));
+      q('t').innerHTML = L(`Varsayılan ayarlarda (aşırı güven 2) model "%90" dediğinde gerçekleşen oran yaklaşık %75'tir; eğri köşegenin altında kalır ve uçlarda kırmızı farklar büyür. Aşırı güveni 0,5'e indir: bu kez eğri ortada köşegeni keser, düşük olasılıklarda köşegenin üstüne, yüksek olasılıklarda altına düşer; model çekingendir. Kaymayı 1'e çıkar: bütün noktalar köşegenin sağına kayar, yani model olasılıkları olduğundan yüksek söyler. "Platt scaling"i seç: ayrı bir veriyle öğrenilen iki parametreli düzeltme eğriyi köşegene geri getirir; AUC kutucuğu hiç değişmez. Gözlem sayısını 200'e indir: kalibre bir modelde bile noktalar köşegenin etrafında dalgalanır; küçük örneklemde ECE sıfırın üstünde çıkar.`, `With the defaults (overconfidence 2), when the model says "90%" the observed frequency is about 75%; the curve sits below the diagonal and the red gaps grow at the ends. Lower overconfidence to 0.5: now the curve crosses the diagonal in the middle, lying above it at low probabilities and below it at high ones; the model is timid. Raise the shift to 1: all the dots move to the right of the diagonal (the model is too optimistic). Choose "Platt scaling": a two-parameter correction learned on separate data brings the curve back to the diagonal; the AUC tile doesn't change at all. Lower the number of observations to 200: even for a calibrated model, the dots wobble around the diagonal; with a small sample ECE comes out above zero.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
