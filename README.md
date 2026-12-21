@@ -127,7 +127,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 3. ✅ [R², adjusted R², AIC, BIC ve VIF](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC, BIC and VIF
 4. ✅ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
 5. ✅ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
-6. ⏳ [Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik-regresyon) / Nonparametric regression: smoothing splines, LOESS, kernel smoothing
+6. ✅ [Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik-regresyon) / Nonparametric regression: smoothing splines, LOESS, kernel smoothing
 7. ✅ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
 8. ✅ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
 9. ✅ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction

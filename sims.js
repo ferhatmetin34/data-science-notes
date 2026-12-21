@@ -951,6 +951,58 @@ SIMS.tsmllab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:kernellab ----
+SIMS.kernellab = {
+  get title() { return L('Kernel smoothing: bandwidth ve sınır etkisi', 'Kernel smoothing: bandwidth and the boundary effect'); },
+  mount(el) {
+    const pre = 'kr' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('yöntem', 'method'), opts: [['nw', 'Nadaraya-Watson'], ['ll', 'local linear']], val: 'nw' },
+      { id: 'h', label: L('bandwidth h', 'bandwidth h'), min: 0.01, max: 0.3, step: 0.005, val: 0.1, f: x => fmt(x, 3) },
+      { id: 'sg', label: L('gürültü σ', 'noise σ'), min: 0.1, max: 1, step: 0.05, val: 0.4, f: x => fmt(x, 2) },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek eğri (gri) bir dalga ile x = 0,75 civarında dar bir tepeden oluşuyor; 80 gözlem gürültüyle üretiliyor. Gaussian kernel ile Nadaraya-Watson ya da local linear tahmin (kırmızı) çiziliyor. Açık mavi bölgeler, x < 0,1 ve x > 0,9 sınır bölgeleridir.', 'The true curve (grey) is a wave plus a narrow peak around x = 0.75; 80 observations are generated with noise. The Nadaraya-Watson or local linear estimate with a Gaussian kernel is drawn in red. The light blue areas, x < 0.1 and x > 0.9, are the boundary regions.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const f = x => Math.sin(2 * Math.PI * x) + 1.5 * Math.exp(-(((x - 0.75) / 0.04) ** 2));
+    // weights of the linear smoother at point x0: fitted value = sum w_i y_i
+    const wts = (x0, X, h, m) => { const k = X.map(x => Math.exp(-0.5 * ((x - x0) / h) ** 2)), s0 = k.reduce((a, v) => a + v, 0);
+      if (m === 'nw') return k.map(v => v / s0);
+      const s1 = k.reduce((a, v, i) => a + v * (X[i] - x0), 0), s2 = k.reduce((a, v, i) => a + v * (X[i] - x0) ** 2, 0), D = s0 * s2 - s1 * s1;
+      return k.map((v, i) => v * (s2 - s1 * (X[i] - x0)) / D); };
+    const draw = () => { rd();
+      const n = 80, r = mulb(P.sd * 733 + 5), X = [], Y = [];
+      for (let i = 0; i < n; i++) X.push(r()); X.sort((a, b) => a - b); for (const x of X) Y.push(f(x) + P.sg * nr(r));
+      const fitAt = (h, m) => { let tr = 0, cv = 0, mse = 0, eb = 0, ne = 0; const yh = X.map((x0, i) => { const w = wts(x0, X, h, m), v = w.reduce((a, wi, j) => a + wi * Y[j], 0); tr += w[i]; cv += ((Y[i] - v) / (1 - w[i])) ** 2; mse += (v - f(x0)) ** 2; if (x0 < 0.1 || x0 > 0.9) { eb += (v - f(x0)) ** 2; ne++; } return v; });
+        return { yh, tr, cv: cv / n, mse: mse / n, edge: ne ? eb / ne : 0 }; };
+      const cur = fitAt(P.h, P.m);
+      let best = null; for (let k = 0; k <= 30; k++) { const h = 0.01 * Math.pow(30, k / 30), s = fitAt(h, P.m); if (!best || s.cv < best.cv) best = { h, cv: s.cv }; }
+      const G = Array.from({ length: 161 }, (_, i) => i / 160), curve = G.map(x0 => { const w = wts(x0, X, P.h, P.m); return [x0, w.reduce((a, wi, j) => a + wi * Y[j], 0)]; });
+      const all = Y.concat(curve.map(p => p[1])), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.05;
+      const F = frame(q('f'), { x0: 0, x1: 1, y0: lo - pd, y1: hi + pd, h: 270, xl: 'x', yl: L('y: gözlemler (mavi), gerçek eğri (gri), tahmin (kırmızı)', 'y: observations (blue), true curve (grey), estimate (red)'), tf: v => fmt(v, 1), yf: v => fmt(v, 1) });
+      q('f').innerHTML = F.ax + `<rect x="${F.X(0)}" y="${F.Y(hi + pd)}" width="${F.X(0.1) - F.X(0)}" height="${F.Y(lo - pd) - F.Y(hi + pd)}" fill="#1c7ed6" fill-opacity=".08"/><rect x="${F.X(0.9)}" y="${F.Y(hi + pd)}" width="${F.X(1) - F.X(0.9)}" height="${F.Y(lo - pd) - F.Y(hi + pd)}" fill="#1c7ed6" fill-opacity=".08"/>`
+        + `<path d="${path(G.map(x => [x, f(x)]), F.X, F.Y)}" fill="none" stroke="#868e96" stroke-width="2"/>`
+        + X.map((x, i) => `<circle cx="${F.X(x)}" cy="${F.Y(Y[i])}" r="2.6" fill="#1c7ed6" fill-opacity=".7"/>`).join('')
+        + `<path d="${path(curve, F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="2.2"/>`;
+      const tile = (c, v, t) => `<div class="${c}"><b>${v}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(cur.mse, 4), L('gerçek eğriye göre MSE', 'MSE against the true curve'))
+        + tile('', fmt(cur.edge, 4), L('sınır bölgesindeki MSE', 'MSE in the boundary region'))
+        + tile('', fmt(cur.tr, 1), L('effective degrees of freedom, tr(S)', 'effective degrees of freedom, tr(S)'))
+        + tile(Math.abs(Math.log(P.h / best.h)) < 0.25 ? 'a' : '', fmt(best.h, 3), L('LOOCV ile seçilen h', 'h chosen by LOOCV'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her noktadaki tahmin, komşu gözlemlerin kernel ağırlıklı bir birleşimidir; h bu komşuluğun genişliğidir. ', 'The estimate at each point is a kernel-weighted combination of nearby observations; h is the width of that neighbourhood. ');
+      if (P.h < 0.02) m += L('h çok küçük: eğri gözlemlerin gürültüsünü izliyor, tr(S) büyük, variance yüksek. ', 'h is very small: the curve follows the noise in the observations, tr(S) is large and variance is high. ');
+      else if (P.h > 0.08) m += L('h büyük: dar tepe düzleşiyor ve bias baskın hale geliyor. ', 'h is large: the narrow peak flattens and bias dominates. ');
+      if (P.m === 'nw' && P.h > 0.06) m += L('Nadaraya-Watson sınırda ağırlıkların hepsini içeriye doğru alır; x = 0 ve x = 1 yakınında eğri gerçek değerden içeriye çekilir. Yöntemi local linear yapıp sınır bölgesindeki MSE değerine bak.', 'At the boundary Nadaraya-Watson takes all its weight from the inside; near x = 0 and x = 1 the curve is pulled inward from the true value. Switch to local linear and watch the boundary MSE.');
+      else if (P.m === 'll') m += L('Local linear her noktada ağırlıklı bir doğru uydurur; ağırlıkların sınırda tek taraflı olması eğimi bozmadığı için sınır bias\'ı büyük ölçüde kaybolur. Bedeli, sınırda biraz daha yüksek variance\'tır. h çok büyürse local linear da tek bir doğruya yaklaşır ve dalgayı izleyemez; h = 0,25\'te sınır MSE\'si yeniden büyür.', 'Local linear fits a weighted line at each point; since one-sided weights at the boundary do not distort a slope, the boundary bias largely disappears. The price is slightly higher variance at the boundary. If h grows too large, local linear also approaches a single line and cannot follow the wave; at h = 0.25 the boundary MSE grows again.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
