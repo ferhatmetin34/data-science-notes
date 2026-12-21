@@ -12073,6 +12073,71 @@ SIMS.outlab = {
   }
 };
 
+SIMS.samplab = {
+  get title() { return L('Sonraki token nasıl seçilir: temperature, top-k ve top-p', 'How the next token is chosen: temperature, top-k and top-p'); },
+  mount(el) {
+    const pre = 'sp' + (uid++) + '_';
+    const CTX = {
+      sahil: { q: ['Hafta sonu sahilde uzun bir …', 'At the weekend we went for a long … on the beach'],
+        w: [['yürüyüş', 'walk', 3.0], ['gezinti', 'stroll', 2.2], ['koşu', 'run', 1.5], ['sohbet', 'chat', 0.8], ['piknik', 'picnic', 0.4], ['yolculuk', 'trip', 0.1], ['bisiklet', 'bike ride', -0.2], ['fotoğraf', 'photo shoot', -0.8], ['uyku', 'sleep', -1.0], ['hikâye', 'story', -1.5], ['buzdolabı', 'fridge', -4.0], ['vergi', 'tax', -4.5]] },
+      fakt: { q: ['Türkiye\'nin başkenti …', 'The capital of Türkiye is …'], wrong: [1, 4, 5, 6, 8, 9],
+        w: [['Ankara', 'Ankara', 6.0], ['İstanbul', 'Istanbul', 3.0], ['olan', 'the city', 2.0], ['neresidir', 'where', 1.5], ['İzmir', 'Izmir', 0.5], ['Bursa', 'Bursa', -0.5], ['Konya', 'Konya', -0.7], ['eskiden', 'formerly', 0.8], ['Antalya', 'Antalya', -1.2], ['Paris', 'Paris', -2.5], ['hangi', 'which', 0.2], ['muz', 'banana', -5.0]] },
+      masal: { q: ['Bir varmış bir yokmuş, ormanın derinliklerinde yaşayan bir …', 'Once upon a time, deep in the forest, there lived a …'],
+        w: [['tilki', 'fox', 2.0], ['kurt', 'wolf', 1.9], ['tavşan', 'rabbit', 1.8], ['ayı', 'bear', 1.7], ['baykuş', 'owl', 1.5], ['oduncu', 'woodcutter', 1.4], ['prenses', 'princess', 1.2], ['cüce', 'dwarf', 1.0], ['dev', 'giant', 0.9], ['robot', 'robot', -0.5], ['muhasebeci', 'accountant', -1.5], ['buzdolabı', 'fridge', -3.0]] } };
+    const C = [
+      { id: 'ctx', label: L('metin (bağlam)', 'text (context)'), opts: [['sahil', L('sahil: birkaç makul devam', 'beach: a few sensible continuations')], ['fakt', L('başkent: tek doğru cevap', 'capital: one right answer')], ['masal', L('masal: pek çok makul devam', 'fairy tale: many sensible continuations')]], val: 'sahil' },
+      { id: 'T', label: 'temperature T', min: 0.05, max: 2, step: 0.05, val: 1, f: v => fmt(v, 2) },
+      { id: 'k', label: L('top-k (0 = kapalı)', 'top-k (0 = off)'), min: 0, max: 12, step: 1, val: 0 },
+      { id: 'p', label: L('top-p (1 = kapalı)', 'top-p (1 = off)'), min: 0.05, max: 1, step: 0.05, val: 1, f: v => fmt(v, 2) },
+      { id: 'seed', label: L('yeni örnekler', 'new samples'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Model, verilen metnin ardından gelebilecek her token için bir puan (logit) üretmiştir. Puanlar softmax ile olasılığa çevrilir; temperature bu dağılımı sivriltir ya da düzleştirir, top-k ve top-p ise kuyruktaki düşük olasılıklı tokenları keser. Gri çerçeve ham olasılığı (T = 1, kesme yok), mavi çubuk ayarlardan sonra tokenın gerçekten seçilme olasılığını gösterir.', 'The model has produced a score (logit) for every token that could follow the text. Softmax turns the scores into probabilities; temperature sharpens or flattens the distribution, and top-k and top-p cut off low-probability tokens in the tail. The grey outline is the raw probability (T = 1, no cut-off); the blue bar is the probability that the token is actually picked after your settings.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<p data-k="ctxt" style="font-style:italic;margin:6px 0"></p>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p data-k="smp" style="line-height:1.7"></p><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const sm = (z, T) => { const m = Math.max(...z), e = z.map(v => Math.exp((v - m) / T)), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+    const H = p => Math.max(0, -p.reduce((a, v) => a + (v > 0 ? v * Math.log2(v) : 0), 0));
+    const draw = P => {
+      const D = CTX[P.ctx], z = D.w.map(w => w[2]), nm = D.w.map(w => L(w[0], w[1])), n = z.length;
+      q('ctxt').textContent = '“' + L(D.q[0], D.q[1]) + '”';
+      const raw = sm(z, 1), t = sm(z, P.T), ord = t.map((_, i) => i).sort((a, b) => t[b] - t[a]), keep = new Array(n).fill(true);
+      if (P.k > 0) ord.slice(P.k).forEach(i => { keep[i] = false; });
+      if (P.p < 1) { let c = 0, cut = false; ord.forEach(i => { if (cut) keep[i] = false; c += t[i]; if (c >= P.p - 1e-12) cut = true; }); }
+      let s = 0; t.forEach((v, i) => { if (keep[i]) s += v; }); const f = t.map((v, i) => keep[i] ? v / s : 0);
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 520), lw = W < 420 ? 82 : 100, bh = 20, H0 = n * bh + 34;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H0}`); svg.style.height = H0 + 'px';
+      const mx = Math.max(...raw, ...f), X = v => lw + v / mx * (W - lw - 54);
+      let g = '';
+      D.w.forEach((w, i) => { const y = 6 + i * bh, bad = D.wrong && D.wrong.includes(i);
+        g += `<text x="${lw - 6}" y="${y + 13}" text-anchor="end" font-size="12.5"${bad ? ' fill="#c92a2a"' : ''}>${nm[i]}</text>`;
+        g += `<rect x="${lw}" y="${y + 2}" width="${Math.max(0, X(f[i]) - lw)}" height="${bh - 6}" fill="${keep[i] ? '#1c7ed6' : '#ced4da'}" rx="2"/>`;
+        g += `<rect x="${lw}" y="${y + 2}" width="${Math.max(0.5, X(raw[i]) - lw)}" height="${bh - 6}" fill="none" stroke="#868e96" stroke-width="1.2" rx="2"/>`;
+        g += `<text x="${Math.max(X(f[i]), X(raw[i])) + 4}" y="${y + 13}" font-size="11.5">${f[i] > 0 ? pct(f[i], f[i] < 0.01 ? 2 : 1) : L('kesildi', 'cut')}</text>`; });
+      g += `<text x="${lw}" y="${H0 - 6}" font-size="11.5" fill="var(--mute)">${L('olasılık (mavi: ayarlardan sonra, gri çerçeve: ham)', 'probability (blue: after settings, grey outline: raw)')}</text>`;
+      svg.innerHTML = g;
+      const Hf = H(f), kept = keep.filter(Boolean).length, top = Math.max(...f), tail = f.reduce((a, v, i) => a + (raw[i] < 0.02 ? v : 0), 0);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      let kp = tile('a', fmt(Hf, 2), L('entropi (bit)', 'entropy (bits)')) + tile('', fmt(2 ** Hf, 1), L('etkin seçenek sayısı 2^H', 'effective number of choices 2^H')) + tile('', kept + ' / ' + n, L('kesilmeden kalan token', 'tokens left after cut-off')) + tile('', pct(top, 1), L('en olası tokenın payı', 'share of the most likely token'));
+      if (D.wrong) kp += tile('x', pct(D.wrong.reduce((a, i) => a + f[i], 0), 2), L('yanlış şehir seçilme olasılığı', 'chance of picking a wrong city'));
+      else kp += tile('x', pct(tail, 2), L('ham olasılığı %2\'nin altındaki tokenların payı', 'share of tokens whose raw probability is below 2%'));
+      q('kp').innerHTML = kp;
+      const r = mulb(P.seed * 7919 + { sahil: 1, fakt: 2, masal: 3 }[P.ctx]), cnt = new Array(n).fill(0), out = [];
+      for (let j = 0; j < 20; j++) { let u = r(), i = 0; while (i < n - 1 && (u -= f[i]) > 0) i++; while (f[i] === 0 && i > 0) i--; cnt[i]++; out.push(nm[i]); }
+      q('smp').innerHTML = `<b>${L('20 bağımsız örnek:', '20 independent samples:')}</b> ` + out.map((w, j) => `<span style="display:inline-block;padding:0 6px;margin:2px;border-radius:6px;background:var(--soft)">${w}</span>`).join('') + ` <br><span style="color:var(--mute)">${L('farklı token sayısı', 'distinct tokens')}: ${cnt.filter(c => c).length}</span>`;
+      let msg;
+      if (P.T <= 0.15 && P.k !== 1) msg = L('Sıcaklık sıfıra yaklaştıkça dağılım en yüksek logitli tokena yığılır ve örnekleme açgözlü (greedy) seçime yaklaşır: örneklerin neredeyse hepsi aynı kelime olur. Logitleri çok yakın adaylar (masalda tilki ile kurt) arasında küçük bir seçim payı kalır, çünkü iki aday arasındaki olasılık oranı e^{(z₁−z₂)/T} kadardır. Bu ayar olgusal sorularda tutarlı ve tekrarlanabilir cevap verir, ama uzun metinlerde aynı kalıpların tekrarına yol açabilir.', 'As temperature approaches zero the distribution piles up on the highest-logit token and sampling approaches greedy decoding: nearly all samples are the same word. Candidates with very close logits (fox and wolf in the fairy tale) still share some probability, because the ratio of two candidates\' probabilities is e^{(z₁−z₂)/T}. This gives consistent, repeatable answers to factual questions, but in long texts it can lead to repeated phrases.');
+      else if (P.ctx === 'fakt' && P.T >= 1.5 && P.k === 0 && P.p >= 1) msg = L('Tek doğru cevabı olan bir soruda yüksek sıcaklık modelin zaten bildiği doğru cevabı sulandırır: yanlış şehirlerin toplam olasılığı artar. Olgusal görevlerde sıcaklığı düşük tut ya da top-p ile kuyruğu kes.', 'For a question with a single right answer, high temperature dilutes the answer the model already knows: the total probability of the wrong cities rises. Keep temperature low for factual tasks, or cut the tail with top-p.');
+      else if (P.T >= 1.3 && P.p >= 1 && P.k === 0) msg = L('Yüksek sıcaklık dağılımı düzleştirir; yalnızca makul alternatifler değil, "buzdolabı" gibi anlamsız tokenlar da pay alır. Uzun bir metinde her adımda küçük bir saçmalama olasılığı birikir. Yüksek sıcaklığı top-p ile birlikte kullanmak çeşitliliği korurken bu kuyruğu keser.', 'High temperature flattens the distribution; not only sensible alternatives but nonsense tokens such as "fridge" get a share. In a long text a small chance of nonsense at every step adds up. Using high temperature together with top-p keeps the variety but cuts this tail.');
+      else if (P.k > 0 && P.ctx === 'masal' && P.k <= 3) msg = L('Masal bağlamında ilk dokuz aday birbirine yakın olasılıklıdır. Top-k sabit sayıda aday bıraktığı için burada makul seçenekleri de keser. Top-p ise aynı ayarla dağılım düz olduğunda çok, sivri olduğunda az aday bırakır; bu yüzden çoğu kütüphane top-p\'yi tercih eder.', 'In the fairy-tale context the first nine candidates have similar probabilities. Because top-k always keeps a fixed number of candidates, here it also cuts sensible options. Top-p, with one setting, keeps many candidates when the distribution is flat and few when it is sharp; that is why most libraries prefer top-p.');
+      else msg = L('Bağlamlar arasında geçiş yap: başkent sorusunda dağılım sivridir ve top-p = 0,9 tek bir aday bırakır; masal bağlamında aynı top-p sekiz aday bırakır. Etkin seçenek sayısı 2^H, modelin o adımda "kaç eşit seçenek arasında kaldığını" söyler ve perplexity ile aynı fikirdir.', 'Switch between contexts: in the capital question the distribution is sharp and top-p = 0.9 keeps a single candidate; in the fairy-tale context the same top-p keeps eight. The effective number of choices 2^H tells you "how many equally likely options" the model is choosing between at this step, the same idea as perplexity.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her satır bir aday token. Gri çerçeve modelin ham olasılığını, mavi çubuk sıcaklık, top-k ve top-p uygulandıktan sonraki seçilme olasılığını gösterir; gri dolu çubuk ya da "kesildi" yazısı tokenın aday listesinden çıkarıldığını anlatır. Başkent sorusunda kırmızı yazılan şehirler yanlış cevaplardır. İşlem sırası Hugging Face\'tekiyle aynıdır: önce sıcaklık, sonra top-k, en son top-p. ', 'Each row is a candidate token. The grey outline is the model\'s raw probability; the blue bar is the probability of being picked after temperature, top-k and top-p. A grey filled bar or the word "cut" means the token was removed from the candidate list. In the capital question, cities written in red are wrong answers. The order of operations matches Hugging Face: temperature first, then top-k, then top-p. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
