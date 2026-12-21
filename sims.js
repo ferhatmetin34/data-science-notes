@@ -5360,6 +5360,52 @@ SIMS.didlab = {
   }
 };
 
+// ================= 8.4 Regression discontinuity =================
+SIMS.rddlab = {
+  get title() { return L('Regression discontinuity: skor eşiğinde zıplama', 'Regression discontinuity: the jump at a score threshold'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'tau', label: L('limit artışının gerçek etkisi (TL)', 'true effect of the limit increase (TL)'), min: 0, max: 600, step: 50, val: 300, f: x => fmt(x, 0) },
+      { id: 'h', label: L('bandwidth: eşiğin her iki yanında kaç puan', 'bandwidth: points on each side of the threshold'), min: 10, max: 150, step: 5, val: 40, f: x => fmt(x, 0) },
+      { id: 'cmp', label: L('uyum: eşiği geçenlerin limiti artırılma oranı', 'compliance: share above the threshold who get the increase'), min: 0.2, max: 1, step: 0.05, val: 1, f: x => pct(x, 0) },
+      { id: 'cv', label: L('skor ile harcama ilişkisinin eğriliği', 'curvature of the score–spend relationship'), min: 0, max: 3, step: 0.25, val: 1.5, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir banka, kredi skoru 700 ve üstü olan müşterilerin kart limitini artırıyor. Skor zaten harcamayla ilişkili, bu yüzden "limiti artanlar" ile "artmayanlar"ı karşılaştırmak yanıltıcı. RDD sadece eşiğin hemen iki yanındaki müşterileri karşılaştırır: 699 ile 701 puanlı iki müşteri her açıdan benzer, tek farkları limit. Her iki yanda eşiğe kadar bir doğru oturtulur; eşikteki zıplama etkidir. Uyumu 1\'in altına çekersen bazı müşterilere limit artmaz (fuzzy RDD): o zaman harcamadaki zıplama, limit oranındaki zıplamaya bölünür.', 'A bank raises the card limit of customers with a credit score of 700 or more. The score is already linked to spending, so comparing "raised" with "not raised" misleads. RDD compares only customers right around the threshold: two customers scoring 699 and 701 are alike in every way except the limit. A line is fitted up to the threshold on each side; the jump at the threshold is the effect. Pull compliance below 1 and some customers above the threshold don\'t get the increase (a fuzzy RDD): then the jump in spending is divided by the jump in the share who got it.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni müşteriler', 'New customers')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 900, c0 = 700;
+    let X = [], E = [], U = [];
+    const gen = () => { X = []; E = []; U = []; for (let i = 0; i < N; i++) { X.push(550 + 300 * Math.random()); E.push(randn()); U.push(Math.random()); } };
+    const ll = (xs, ys) => { const n = xs.length; if (n < 3) return [NaN, NaN]; const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n; let sxx = 0, sxy = 0; for (let i = 0; i < n; i++) { sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); } const b = sxy / sxx; return [my - b * mx, b]; };
+    const draw = v => {
+      if (!X.length) gen();
+      const D = X.map((x, i) => x >= c0 && U[i] < v.cmp ? 1 : 0), Y = X.map((x, i) => 1500 + 4 * (x - c0) + v.cv * 0.02 * (x - c0) ** 2 + v.tau * D[i] + 180 * E[i]);
+      const L0 = [], R0 = []; X.forEach((x, i) => { if (x < c0 && x >= c0 - v.h) L0.push(i); if (x >= c0 && x < c0 + v.h) R0.push(i); });
+      const fit = (idx, arr) => ll(idx.map(i => X[i] - c0), idx.map(i => arr[i]));
+      const [aL, bL] = fit(L0, Y), [aR, bR] = fit(R0, Y), [dL] = fit(L0, D), [dR] = fit(R0, D);
+      const jumpY = aR - aL, jumpD = dR - dL, wald = jumpY / jumpD;
+      const m1 = Y.filter((_, i) => D[i]).reduce((a, b) => a + b, 0) / Math.max(1, D.filter(Boolean).length), m0 = Y.filter((_, i) => !D[i]).reduce((a, b) => a + b, 0) / Math.max(1, D.filter(d => !d).length);
+      const g = q('g'), lo = Math.min(...Y) - 100, hi = Math.max(...Y) + 100, F = frame(g, { x0: 550, x1: 850, y0: lo, y1: hi, h: 290, l: 56, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: L('kredi skoru', 'credit score'), yl: L('aylık harcama (TL)', 'monthly spend (TL)') });
+      let s = F.ax + `<rect x="${F.X(c0 - v.h)}" y="${F.Y(hi)}" width="${F.X(c0 + v.h) - F.X(c0 - v.h)}" height="${F.Y(lo) - F.Y(hi)}" fill="#f08c00" opacity=".08"/><line x1="${F.X(c0)}" x2="${F.X(c0)}" y1="${F.Y(hi)}" y2="${F.Y(lo)}" stroke="var(--ink)" stroke-dasharray="5 4"/>`;
+      X.forEach((x, i) => { s += `<circle cx="${F.X(x).toFixed(1)}" cy="${F.Y(Y[i]).toFixed(1)}" r="2.2" fill="${D[i] ? '#e0115f' : '#2457c5'}" opacity="${Math.abs(x - c0) < v.h ? .55 : .18}"/>`; });
+      s += `<line x1="${F.X(c0 - v.h)}" y1="${F.Y(aL - bL * v.h)}" x2="${F.X(c0)}" y2="${F.Y(aL)}" stroke="#2457c5" stroke-width="3.5"/><line x1="${F.X(c0)}" y1="${F.Y(aR)}" x2="${F.X(c0 + v.h)}" y2="${F.Y(aR + bR * v.h)}" stroke="#e0115f" stroke-width="3.5"/>`;
+      s += `<line x1="${F.X(c0) + 6}" x2="${F.X(c0) + 6}" y1="${F.Y(aL)}" y2="${F.Y(aR)}" stroke="#0a9f6e" stroke-width="3"/><text x="${F.X(c0) + 12}" y="${F.Y((aL + aR) / 2) + 4}" font-size="12" font-weight="700" style="fill:#0a9f6e">${fmt(jumpY, 0)}</text>`;
+      g.innerHTML = s;
+      const tile = (cl, a, b) => `<div class="${cl}"><b>${a}</b><span>${b}</span></div>`, fuzzy = v.cmp < 0.999;
+      q('kp').innerHTML = tile('x', fmt(v.tau, 0), L('gerçek etki', 'true effect')) + tile('', fmt(m1 - m0, 0), L('naive: limiti artanlar − artmayanlar', 'naive: raised − not raised')) + tile(fuzzy ? '' : 'a', fmt(jumpY, 0), L('harcamadaki zıplama', 'jump in spending')) + (fuzzy ? tile('', pct(jumpD, 0), L('limit artırılma oranındaki zıplama', 'jump in the share raised')) + tile('a', fmt(wald, 0), L('fuzzy RDD: zıplama / oran', 'fuzzy RDD: jump / share')) : '') + tile('', `${L0.length} + ${R0.length}`, L('bandwidth içindeki müşteri', 'customers in the bandwidth'));
+      q('t').innerHTML = (Math.abs(m1 - m0 - v.tau) > 100 ? L(`Naive karşılaştırma ${fmt(m1 - m0, 0)} TL: skoru yüksek müşteriler zaten çok harcıyor, bu fark etkiyi değil skoru ölçüyor. `, `The naive comparison gives ${fmt(m1 - m0, 0)} TL: high-score customers spend more anyway, so this gap measures the score, not the effect. `) : '')
+        + (v.h > 100 && v.cv > 0.5 ? L('<b>Bandwidth çok geniş:</b> eğri bir ilişkiye uzun düz çizgiler oturtunca eşikteki tahmin bozuluyor (bias). Bandwidth\'i daralt.', '<b>The bandwidth is too wide:</b> fitting long straight lines to a curved relationship distorts the estimate at the threshold (bias). Narrow the bandwidth.')
+          : v.h < 20 ? L('<b>Bandwidth çok dar:</b> her yanda az müşteri kalıyor; "Yeni müşteriler"e birkaç kez bas, tahminin ne kadar oynadığını gör (variance).', '<b>The bandwidth is too narrow:</b> few customers remain on each side; press "New customers" a few times and watch the estimate jump around (variance).')
+          : fuzzy ? L(`<b>Fuzzy RDD:</b> eşiği geçenlerin sadece ${pct(v.cmp, 0)}'ine limit artırıldı, bu yüzden harcamadaki zıplama (${fmt(jumpY, 0)}) gerçek etkinin sadece bir kısmı. Zıplamayı, limit alma oranındaki zıplamaya (${pct(jumpD, 0)}) bölünce ${fmt(wald, 0)} TL çıkıyor: eşik bir <b>instrument</b> gibi kullanılıyor.`, `<b>Fuzzy RDD:</b> only ${pct(v.cmp, 0)} of those above the threshold got the increase, so the jump in spending (${fmt(jumpY, 0)}) is only part of the true effect. Dividing it by the jump in the share who got it (${pct(jumpD, 0)}) gives ${fmt(wald, 0)} TL: the threshold works as an <b>instrument</b>.`)
+          : L('Eşiğin iki yanına oturtulan doğrular arasındaki yeşil zıplama, limit artışının etkisini veriyor. Bandwidth bir denge: dar olursa az data (gürültü), geniş olursa eğriliği yanlış yakalama (bias).', 'The green jump between the lines fitted on each side of the threshold gives the effect of the limit increase. The bandwidth is a trade-off: too narrow means little data (noise), too wide means missing the curvature (bias).'));
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { gen(); draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
