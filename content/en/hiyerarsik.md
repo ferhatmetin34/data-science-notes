@@ -135,6 +135,90 @@ None of these rules is exact. When the clusters have very different densities, t
 
 **In short:** start minPts at $2 \times d$ and choose eps at the elbow of the k-distance plot; if the clusters' densities are very different, one eps is not enough and HDBSCAN is a more suitable choice.
 
+## Spectral clustering and affinity propagation
+
+Besides DBSCAN, there are two other common ways to find clusters that follow a shape. Both view the data as a **similarity graph**: each point is a node, and the similarity between two points is the weight of the edge between them.
+
+### Spectral clustering: cutting the graph at its weakest point
+
+**Spectral clustering** is a clustering method that aims to split the data's similarity graph into parts so that the total weight of the edges cut is as small as possible, and does this using the eigenvectors of the graph's Laplacian matrix. First, each point is connected only to its nearest neighbours; points along a crescent are then linked to each other like a chain, while almost no edges remain between the two crescents. Then the graph is split in two where the fewest edges are cut.
+
+The structure of the graph is summarised by the **Laplacian matrix**:
+
+$$L = D - W, \qquad x^{\top} L\, x = \frac{1}{2}\sum_{i,j} w_{ij}\,(x_i - x_j)^2$$
+
+**Terms:**
+- $W$: the similarity (weight) matrix; $w_{ij}$ is the weight of the edge between points $i$ and $j$, and 0 if there is no edge.
+- $D$: the diagonal degree matrix; $D_{ii} = \sum_j w_{ij}$, the total weight of the edges attached to node $i$.
+- $x$: a vector that gives each node a number; in clustering it can be thought of as a label showing which side the node is on.
+- $x^{\top} L\, x$: the "penalty" for giving neighbouring nodes different values. If two strongly connected nodes ($w_{ij}$ large) get different values, the penalty grows.
+
+The second equality explains why the method works. When the nodes get labels $+1$ and $-1$, $x^{\top} L\, x$ is proportional to the weight of the edges cut between the two sides; finding the best cut means making this expression as small as possible. With the condition that the labels are $\pm 1$, the problem is combinatorial and hard to solve. Spectral clustering relaxes the condition: it lets $x$ take any real values and only asks that $\|x\| = 1$ and that $x$ be orthogonal to the constant vector (the constant vector gives everyone the same label, a meaningless solution with zero penalty). The solution of this relaxed problem is the **eigenvector belonging to the second-smallest eigenvalue** of $L$ (the Fiedler vector). The signs of this eigenvector give the two clusters. For $k$ clusters the first $k$ eigenvectors are placed side by side and K-Means is applied to each point's $k$-dimensional representation (von Luxburg, 2007).
+
+**A small example.** Consider four points: A and B are very similar (weight 1), so are C and D (weight 1), and there is a weak link between B and C (weight 0.1). The diagonal of the Laplacian holds the degrees (1, 1.1, 1.1, 1). Its eigenvalues are 0, 0.095, 2 and 2.105. The eigenvector of the second eigenvalue is about $(0.52,\ 0.47,\ -0.47,\ -0.52)$: A and B get positive values, C and D negative ones, and the graph is cut at its single weak edge, between B and C. The small second eigenvalue (0.095) shows that the graph can be split in two with a cheap cut.
+
+The most important parameters of spectral clustering concern how the similarity graph is built: the number of nearest neighbours (`n_neighbors`) or the width of a Gaussian similarity (`gamma`). If the number of neighbours is too small the graph falls apart into pieces; if it is too large, edges form between the crescents. Computing the eigenvectors is also expensive on large data; beyond a few tens of thousands of points, sparse matrices and approximate eigenvector methods are needed.
+
+### Affinity propagation: letting the examples choose their representatives
+
+**Affinity propagation** is a clustering algorithm that represents each cluster by a real example from the data (an exemplar), and decides which examples become exemplars through messages passed back and forth between the points (Frey and Dueck, 2007). It does not ask for the number of clusters; the **preference** value, which shows how willing each point is to be an exemplar, determines the number of clusters indirectly.
+
+The algorithm repeatedly updates two kinds of message:
+
+$$r(i,k) = s(i,k) - \max_{k' \neq k}\big[a(i,k') + s(i,k')\big], \qquad a(i,k) = \min\Big(0,\ r(k,k) + \sum_{i' \notin \{i,k\}} \max\big(0, r(i',k)\big)\Big)$$
+
+**Terms:**
+- $s(i,k)$: the similarity of point $i$ to point $k$; usually the negative squared distance. $s(k,k)$ is $k$'s preference value.
+- $r(i,k)$ (responsibility): the message $i$ sends to $k$; "how much better suited is $k$ than the other candidates to be my exemplar?"
+- $a(i,k)$ (availability): the message $k$ sends to $i$; "other points support me as an exemplar too, so you can choose me." For itself it is computed as $a(k,k) = \sum_{i' \neq k} \max(0, r(i',k))$.
+
+When the messages settle, the $k$ that maximises $a(i,k) + r(i,k)$ is the exemplar of point $i$. The larger the preference (the closer to zero), the more points are willing to be exemplars and the more clusters there are. The default is the median of the similarities. To keep the messages from oscillating, each update is mixed with the old value (`damping`, between 0.5 and 1).
+
+Affinity propagation is useful when the centre should be a real example: a real news article representing a cluster of news, or a real customer representing a customer segment. The price is $n \times n$ similarity and message matrices; it slows down beyond a few thousand points.
+
+**In short:** spectral clustering cuts the similarity graph at its weakest point and does so with the eigenvectors of the Laplacian; affinity propagation chooses a real example as the exemplar of each cluster through message passing, and derives the number of clusters from the preference value.
+
+The code below tries the two methods briefly: it compares spectral clustering with K-Means on crescent and nested-ring data, and shows how the number of clusters found by affinity propagation depends on the preference value.
+
+```python
+import numpy as np, warnings
+from sklearn.datasets import make_moons, make_circles, make_blobs
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans, SpectralClustering, AffinityPropagation
+from sklearn.metrics import adjusted_rand_score as ari
+warnings.filterwarnings("ignore")
+
+# Spectral clustering: comparison with K-Means on clusters that follow a shape
+for name, (X, y) in {"crescents": make_moons(400, noise=0.06, random_state=0),
+                   "nested rings": make_circles(400, factor=0.45, noise=0.05, random_state=0)}.items():
+    X = StandardScaler().fit_transform(X)
+    km = round(ari(y, KMeans(2, n_init=10, random_state=0).fit_predict(X)), 2) + 0.0
+    sc = ari(y, SpectralClustering(2, affinity="nearest_neighbors", n_neighbors=10, random_state=0).fit_predict(X))
+    print(f"{name:16s} K-Means ARI {km:.2f} | spectral clustering ARI {sc:.2f}")
+
+# Affinity propagation: the 'preference' sets the number of clusters
+X, y = make_blobs(300, centers=4, cluster_std=0.7, random_state=3)
+S = -((X[:, None] - X[None]) ** 2).sum(-1)                     # similarity: negative squared distance
+for name, pref in [("median of similarities (default)", np.median(S)), ("minimum similarity", S.min()), ("10 times the median", 10 * np.median(S)), ("one tenth of the median", 0.1 * np.median(S))]:
+    ap = AffinityPropagation(preference=pref, damping=0.9, random_state=0, max_iter=2000).fit(X)
+    print(f"preference = {name:33s}: {len(ap.cluster_centers_indices_):2d} clusters, ARI {ari(y, ap.labels_):.2f}")
+```
+
+Output:
+
+```
+crescents        K-Means ARI 0.47 | spectral clustering ARI 1.00
+nested rings     K-Means ARI 0.00 | spectral clustering ARI 1.00
+preference = median of similarities (default) :  4 clusters, ARI 1.00
+preference = minimum similarity               :  4 clusters, ARI 1.00
+preference = 10 times the median              :  4 clusters, ARI 1.00
+preference = one tenth of the median          : 16 clusters, ARI 0.34
+```
+
+Spectral clustering found the groups exactly on both datasets (ARI 1.00); K-Means stayed at 0.47 on the crescents and failed completely on the nested rings (0.00), because the two rings share the same centre and no straight border can separate them. On data made of four separate clusters, affinity propagation found 4 clusters every time while the preference varied over a wide range (from the smallest similarity to the median). When the preference was moved close to zero (one tenth of the median), every point became more willing to be an exemplar and the number of clusters rose to 16.
+
+**In short:** for clusters that follow a shape, spectral clustering is a strong option besides DBSCAN; affinity propagation is used when you want the centres to be real examples and do not know the number of clusters.
+
 ## Where do the sources differ?
 
 Hierarchical clustering and DBSCAN are implemented under different names or with different definitions in different libraries, which can make the same data give different results.

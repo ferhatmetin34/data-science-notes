@@ -135,6 +135,90 @@ Bu kuralların hiçbiri kesin değildir. Yoğunluğu çok farklı kümeler bulun
 
 **Kısaca:** minPts için $2 \times d$ ile başla, eps'i k-uzaklık grafiğindeki dirsekten seç; kümelerin yoğunluğu çok farklıysa tek bir eps yetmez ve HDBSCAN daha uygun bir seçimdir.
 
+## Spektral kümeleme ve affinity propagation
+
+Şekli takip eden kümeleri bulmanın DBSCAN'den başka iki yaygın yolu daha vardır. İkisi de veriyi bir **benzerlik grafı** olarak görür: her nokta bir düğüm, iki nokta arasındaki benzerlik ise aralarındaki kenarın ağırlığıdır.
+
+### Spektral kümeleme: grafı en zayıf yerinden kesmek
+
+**Spektral kümeleme (spectral clustering)**, verinin benzerlik grafını, kesilen kenarların toplam ağırlığı en küçük olacak biçimde parçalara ayırmayı amaçlayan ve bunu grafın Laplacian matrisinin özvektörleriyle yapan bir kümeleme yöntemidir. Önce her nokta yalnızca en yakın komşularına bağlanır; böylece bir hilal boyunca uzanan noktalar birbirine zincirle bağlı olur, iki hilal arasında ise neredeyse hiç kenar kalmaz. Sonra graf, en az kenarın kesildiği yerden ikiye ayrılır.
+
+Grafın yapısı **Laplacian matrisiyle** özetlenir:
+
+$$L = D - W, \qquad x^{\top} L\, x = \frac{1}{2}\sum_{i,j} w_{ij}\,(x_i - x_j)^2$$
+
+**Terimler:**
+- $W$: benzerlik (ağırlık) matrisi; $w_{ij}$, $i$ ve $j$ noktaları arasındaki kenarın ağırlığıdır, kenar yoksa 0'dır.
+- $D$: köşegen derece matrisi; $D_{ii} = \sum_j w_{ij}$, yani $i$. düğüme bağlı kenarların toplam ağırlığı.
+- $x$: her düğüme bir sayı veren bir vektör; kümelemede düğümün hangi tarafta olduğunu gösteren etiket gibi düşünülebilir.
+- $x^{\top} L\, x$: komşu düğümlere farklı değerler vermenin "cezası". Güçlü bağlı iki düğüm ($w_{ij}$ büyük) farklı değerler alırsa ceza büyür.
+
+Bu ikinci eşitlik yöntemin neden çalıştığını açıklar. Düğümlere $+1$ ve $-1$ etiketleri verdiğimizde $x^{\top} L\, x$, iki taraf arasında kesilen kenarların ağırlığıyla orantılıdır; en iyi kesimi bulmak bu ifadeyi en küçük yapmak demektir. Etiketlerin $\pm 1$ olması şartıyla bu problem kombinatoryal ve çözmesi zordur. Spektral kümeleme şartı gevşetir: $x$'in herhangi bir gerçel değer almasına izin verir, sadece $\|x\| = 1$ ve $x$'in sabit vektöre dik olmasını ister (sabit vektör, herkese aynı etiketi veren anlamsız çözümdür ve cezası sıfırdır). Bu gevşetilmiş problemin çözümü, $L$'nin **ikinci en küçük özdeğerine ait özvektörüdür** (Fiedler vektörü). Bu özvektörün işaretleri iki kümeyi verir. $k$ küme için ilk $k$ özvektör yan yana konup her noktanın bu $k$ boyutlu temsiline K-Means uygulanır (von Luxburg, 2007).
+
+**Küçük bir örnek.** Dört nokta düşünelim: A ile B birbirine çok benzer (ağırlık 1), C ile D de öyle (ağırlık 1), B ile C arasında ise zayıf bir bağ var (ağırlık 0,1). Laplacian matrisinin köşegeninde dereceler (1; 1,1; 1,1; 1) bulunur. Özdeğerleri 0; 0,095; 2 ve 2,105'tir. İkinci özdeğere ait özvektör yaklaşık $(0{,}52;\ 0{,}47;\ -0{,}47;\ -0{,}52)$'dir: A ve B pozitif, C ve D negatif değer alır ve grafı tek zayıf kenarından, B–C arasından keser. İkinci özdeğerin küçük olması (0,095), grafın ucuz bir kesimle ikiye ayrılabildiğini gösterir.
+
+Spektral kümelemenin en önemli parametreleri benzerlik grafının nasıl kurulduğudur: en yakın komşu sayısı (`n_neighbors`) ya da Gaussian benzerlikteki genişlik (`gamma`). Komşu sayısı çok küçükse graf parçalara ayrılır, çok büyükse hilaller arasında kenarlar oluşur. Ayrıca özvektör hesabı büyük veride pahalıdır; birkaç on bin noktanın üzerinde seyrek matrisler ve yaklaşık özvektör yöntemleri gerekir.
+
+### Affinity propagation: örnekleri kendi temsilcilerini seçmeye bırakmak
+
+**Affinity propagation**, her kümeyi verideki gerçek bir örnekle (temsilci, exemplar) temsil eden ve hangi örneklerin temsilci olacağını, noktalar arasında gidip gelen mesajlarla belirleyen bir kümeleme algoritmasıdır (Frey ve Dueck, 2007). Küme sayısını istemez; her noktanın temsilci olmaya ne kadar istekli olduğunu gösteren **preference** değeri dolaylı olarak küme sayısını belirler.
+
+Algoritma iki tür mesajı tekrar tekrar günceller:
+
+$$r(i,k) = s(i,k) - \max_{k' \neq k}\big[a(i,k') + s(i,k')\big], \qquad a(i,k) = \min\Big(0,\ r(k,k) + \sum_{i' \notin \{i,k\}} \max\big(0, r(i',k)\big)\Big)$$
+
+**Terimler:**
+- $s(i,k)$: $i$ noktasının $k$ noktasına benzerliği; genellikle eksi kare uzaklık. $s(k,k)$, $k$'nın preference değeridir.
+- $r(i,k)$ (responsibility): $i$'nin $k$'ya gönderdiği mesaj; "$k$, benim temsilcim olmaya diğer adaylardan ne kadar daha uygun?"
+- $a(i,k)$ (availability): $k$'nın $i$'ye gönderdiği mesaj; "Diğer noktalar da beni temsilci olarak destekliyor, sen de beni seçebilirsin." Kendi için $a(k,k) = \sum_{i' \neq k} \max(0, r(i',k))$ olarak hesaplanır.
+
+Mesajlar dengeye geldiğinde, $a(i,k) + r(i,k)$ toplamını en büyük yapan $k$, $i$ noktasının temsilcisidir. Preference ne kadar büyükse (sıfıra ne kadar yakınsa) o kadar çok nokta temsilci olmaya istekli olur ve küme sayısı artar. Varsayılan değer benzerliklerin medyanıdır. Mesajların salınım yapmasını önlemek için her güncelleme eski değerle karıştırılır (`damping`, 0,5 ile 1 arası).
+
+Affinity propagation, merkezin gerçek bir örnek olmasının istendiği durumlarda kullanışlıdır: bir haber kümesini temsil eden gerçek bir haber ya da bir müşteri segmentini temsil eden gerçek bir müşteri gibi. Bunun bedeli $n \times n$ benzerlik ve mesaj matrisleridir; birkaç bin noktanın üzerinde yavaşlar.
+
+**Kısaca:** spektral kümeleme benzerlik grafını en zayıf yerinden keser ve bunu Laplacian'ın özvektörleriyle yapar; affinity propagation ise mesajlaşma yoluyla her kümeye gerçek bir örneği temsilci seçer ve küme sayısını preference değerinden çıkarır.
+
+Aşağıdaki kod iki yöntemi kısaca dener: spektral kümelemeyi hilal ve iç içe halka verilerinde K-Means ile karşılaştırır, affinity propagation'ın bulduğu küme sayısının preference değerine nasıl bağlı olduğunu gösterir.
+
+```python
+import numpy as np, warnings
+from sklearn.datasets import make_moons, make_circles, make_blobs
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans, SpectralClustering, AffinityPropagation
+from sklearn.metrics import adjusted_rand_score as ari
+warnings.filterwarnings("ignore")
+
+# Spektral kümeleme: şekli takip eden kümelerde K-Means ile karşılaştırma
+for ad, (X, y) in {"hilaller": make_moons(400, noise=0.06, random_state=0),
+                   "iç içe halkalar": make_circles(400, factor=0.45, noise=0.05, random_state=0)}.items():
+    X = StandardScaler().fit_transform(X)
+    km = round(ari(y, KMeans(2, n_init=10, random_state=0).fit_predict(X)), 2) + 0.0
+    sc = ari(y, SpectralClustering(2, affinity="nearest_neighbors", n_neighbors=10, random_state=0).fit_predict(X))
+    print(f"{ad:16s} K-Means ARI {km:.2f} | spektral kümeleme ARI {sc:.2f}")
+
+# Affinity propagation: küme sayısını 'preference' belirler
+X, y = make_blobs(300, centers=4, cluster_std=0.7, random_state=3)
+S = -((X[:, None] - X[None]) ** 2).sum(-1)                     # benzerlik: eksi kare uzaklık
+for ad, pref in [("benzerliklerin medyanı (varsayılan)", np.median(S)), ("minimum benzerlik", S.min()), ("medyanın 10 katı", 10 * np.median(S)), ("medyanın onda biri", 0.1 * np.median(S))]:
+    ap = AffinityPropagation(preference=pref, damping=0.9, random_state=0, max_iter=2000).fit(X)
+    print(f"preference = {ad:36s}: {len(ap.cluster_centers_indices_):2d} küme, ARI {ari(y, ap.labels_):.2f}")
+```
+
+Çıktı:
+
+```
+hilaller         K-Means ARI 0.47 | spektral kümeleme ARI 1.00
+iç içe halkalar  K-Means ARI 0.00 | spektral kümeleme ARI 1.00
+preference = benzerliklerin medyanı (varsayılan) :  4 küme, ARI 1.00
+preference = minimum benzerlik                   :  4 küme, ARI 1.00
+preference = medyanın 10 katı                    :  4 küme, ARI 1.00
+preference = medyanın onda biri                  : 16 küme, ARI 0.34
+```
+
+Spektral kümeleme iki veride de grupları tam buldu (ARI 1,00); K-Means hilallerde 0,47'de kaldı, iç içe halkalarda ise hiç başarılı olamadı (0,00), çünkü iki halkanın merkezi aynı noktadadır ve hiçbir düz sınır onları ayıramaz. Affinity propagation, dört ayrık kümeden oluşan veride preference geniş bir aralıkta (en küçük benzerlikten medyana kadar) değişirken hep 4 küme buldu. Preference sıfıra yaklaştırılınca (medyanın onda biri) her nokta temsilci olmaya daha istekli hale geldi ve küme sayısı 16'ya çıktı.
+
+**Kısaca:** şekli takip eden kümeler için DBSCAN'e ek olarak spektral kümeleme güçlü bir seçenektir; affinity propagation ise merkezlerin gerçek örnekler olmasını istediğin ve küme sayısını bilmediğin durumlarda kullanılır.
+
 ## Kaynaklar nerede ayrışıyor?
 
 Hiyerarşik kümeleme ve DBSCAN'in farklı kütüphanelerde farklı adlarla ya da farklı tanımlarla uygulanması, aynı verinin farklı sonuçlar vermesine yol açabilir.
