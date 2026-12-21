@@ -274,7 +274,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 6. ✅ [Reinforcement learning (pekiştirmeli öğrenme)](https://ferhatmetin34.github.io/data-science-notes/#rl)
 7. ✅ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)
 8. ✅ [Generative models: VAE, GAN, diffusion](https://ferhatmetin34.github.io/data-science-notes/#generative)
-9. ⏳ [Bayesian networks ve CRF: genel bakış](https://ferhatmetin34.github.io/data-science-notes/#bayesian-networks) / Bayesian networks and CRFs: an overview
+9. ✅ [Bayesian networks ve CRF: genel bakış](https://ferhatmetin34.github.io/data-science-notes/#bayesian-networks) / Bayesian networks and CRFs: an overview
 
 ### 25. Privacy ve trustworthy ML / Privacy and trustworthy ML
 

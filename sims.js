@@ -14914,6 +14914,52 @@ SIMS.tfidflab = {
   }
 };
 
+SIMS.bnlab = {
+  get title() { return L('Bayesian network: kanıt ekledikçe olasılıkların değişmesi', 'Bayesian network: how probabilities change as evidence is added'); },
+  mount(el) {
+    const pre = 'bn' + (uid++) + '_';
+    const ev = [['u', L('bilinmiyor', 'unknown')], ['1', L('evet', 'yes')], ['0', L('hayır', 'no')]];
+    const C = [
+      { id: 'eS', label: L('kanıt: müşteri yurt dışında (S)', 'evidence: customer abroad (S)'), opts: ev, val: 'u' },
+      { id: 'eY', label: L('kanıt: yurt dışı işlem (Y)', 'evidence: foreign transaction (Y)'), opts: ev, val: '1' },
+      { id: 'eA', label: L('kanıt: müşteri itirazı (A)', 'evidence: customer dispute (A)'), opts: ev, val: 'u' },
+      { id: 'pF', label: L('önsel P(dolandırıcılık) (%)', 'prior P(fraud) (%)'), min: 0.1, max: 10, step: 0.1, val: 1 },
+      { id: 'pS', label: L('önsel P(yurt dışında) (%)', 'prior P(abroad) (%)'), min: 1, max: 30, step: 1, val: 5 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Dört değişkenli küçük bir ağ: müşterinin yurt dışında olması (S) ve kart dolandırıcılığı (F) yurt dışı işlemi (Y) etkiler; dolandırıcılık ayrıca müşteri itirazını (A) etkiler. Bir değişkeni gözlenmiş olarak işaretle; ağ diğer bütün değişkenlerin olasılıklarını Bayes kuralıyla günceller. Kutulardaki çubuk o değişkenin "evet" olma olasılığıdır.', 'A small network of four variables: the customer being abroad (S) and card fraud (F) affect a foreign transaction (Y); fraud also affects a customer dispute (A). Mark a variable as observed; the network updates the probabilities of all other variables with Bayes\' rule. The bar in each box is the probability that the variable is "yes".')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg data-k="g" viewBox="0 0 520 300" style="max-width:520px;width:100%;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 1); } };
+    const draw = () => { rd();
+      const pS = P.pS / 100, pF = P.pF / 100, pY = { '11': 0.95, '10': 0.9, '01': 0.7, '00': 0.01 }, pA = { 1: 0.8, 0: 0.02 };
+      const E = { S: P.eS, Y: P.eY, A: P.eA }, post = { S: 0, F: 0, Y: 0, A: 0 }; let Z = 0;
+      for (const s of [0, 1]) for (const f of [0, 1]) for (const y of [0, 1]) for (const a of [0, 1]) {
+        const v = { S: s, F: f, Y: y, A: a }; if (Object.entries(E).some(([k, x]) => x !== 'u' && +x !== v[k])) continue;
+        const p = (s ? pS : 1 - pS) * (f ? pF : 1 - pF) * (y ? pY['' + s + f] : 1 - pY['' + s + f]) * (a ? pA[f] : 1 - pA[f]);
+        Z += p; for (const k in v) if (v[k]) post[k] += p; }
+      for (const k in post) post[k] /= Z;
+      const N = { S: [90, 60, L('S: müşteri yurt dışında', 'S: customer abroad')], F: [370, 60, L('F: kart dolandırıcılığı', 'F: card fraud')], Y: [200, 210, L('Y: yurt dışı işlem', 'Y: foreign transaction')], A: [430, 210, L('A: müşteri itirazı', 'A: customer dispute')] };
+      const arrow = (a, b) => { const [x1, y1] = N[a], [x2, y2] = N[b]; const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l; return `<line x1="${x1 + ux * 55}" y1="${y1 + uy * 40}" x2="${x2 - ux * 60}" y2="${y2 - uy * 42}" stroke="#868e96" stroke-width="2" marker-end="url(#${pre}ar)"/>`; };
+      let s = `<defs><marker id="${pre}ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#868e96"/></marker></defs>` + arrow('S', 'Y') + arrow('F', 'Y') + arrow('F', 'A');
+      for (const k of ['S', 'F', 'Y', 'A']) { const [x, y, lab] = N[k], obs = k !== 'F' && E[k] !== 'u', p = post[k];
+        s += `<rect x="${x - 80}" y="${y - 38}" width="160" height="76" rx="10" fill="${obs ? '#fff3bf' : '#f8f9fa'}" stroke="${k === 'F' ? '#e03131' : '#495057'}" stroke-width="${k === 'F' ? 2 : 1}"/><text x="${x}" y="${y - 16}" text-anchor="middle" font-size="12" fill="#212529">${lab}</text><rect x="${x - 65}" y="${y - 4}" width="130" height="14" fill="#e9ecef"/><rect x="${x - 65}" y="${y - 4}" width="${(130 * p).toFixed(1)}" height="14" fill="${k === 'F' ? '#e03131' : '#1c7ed6'}"/><text x="${x}" y="${y + 28}" text-anchor="middle" font-size="12" font-weight="bold" fill="#212529">${obs ? L('gözlendi: ', 'observed: ') + (E[k] === '1' ? L('evet', 'yes') : L('hayır', 'no')) : pct(p, 1)}</text>`; }
+      q('g').innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(post.F, 2), L('P(dolandırıcılık | kanıt)', 'P(fraud | evidence)')) + tile('', pct(pF, 1), L('önsel P(dolandırıcılık)', 'prior P(fraud)')) + tile('', fmt(post.F / pF, 1) + '×', L('kanıtın olasılığı değiştirme katı', 'factor by which evidence changes it'));
+      let msg;
+      if (E.Y === '1' && E.S === '1') msg = L('Explaining away: yurt dışı işlemin başka güçlü bir açıklaması (müşteri gerçekten yurt dışında) gözlenince dolandırıcılık olasılığı neredeyse önsel düzeyine iner. S ile F başlangıçta bağımsızdır, ama ortak sonuçları Y gözlenince birbirine bağımlı hâle gelirler. Bu, collider (çarpışma) yapısının sonucudur.', 'Explaining away: once another strong explanation of the foreign transaction is observed (the customer really is abroad), the fraud probability drops almost to its prior. S and F are independent at first, but once their common effect Y is observed they become dependent. This is the result of the collider structure.');
+      else if (E.Y === '1' && E.S === '0') msg = L('Müşterinin yurt içinde olduğu bilinince yurt dışı işlemin en olası açıklaması ortadan kalkar ve dolandırıcılık olasılığı sıçrar. Aynı kanıt (Y), başka bir değişkenin değerine göre çok farklı sonuç doğurur.', 'Once the customer is known to be at home, the most likely explanation of the foreign transaction disappears and the fraud probability jumps. The same evidence (Y) leads to very different conclusions depending on another variable\'s value.');
+      else if (E.A === '1' && E.Y === 'u') msg = L('Yalnızca itiraz gözlenince olasılık F üzerinden Y\'ye de yayılır: dolandırıcılık olasılığı arttığı için yurt dışı işlem olasılığı da artar. Bilgi okların yönünün tersine de akar.', 'When only a dispute is observed, the probability also spreads to Y through F: since fraud has become more likely, a foreign transaction has too. Information flows against the direction of the arrows as well.');
+      else msg = L('Yurt dışı işlem tek başına dolandırıcılık olasılığını %1\'den yaklaşık %12\'ye çıkarır, çünkü yurt dışı işlemlerin çoğu yurt dışındaki müşterilerden gelir. Şimdi müşterinin nerede olduğunu (S) ya da itirazı (A) gözlenmiş olarak işaretle.', 'A foreign transaction alone raises the fraud probability from 1% to about 12%, because most foreign transactions come from customers who are abroad. Now mark the customer\'s location (S) or the dispute (A) as observed.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Oklar doğrudan etkiyi gösterir (neden → sonuç). Sarı kutular gözlenen değişkenlerdir, beyaz kutulardaki çubuk ve yüzde, o değişkenin kanıt verildiğinde "evet" olma olasılığıdır. Kırmızı kutu sorgulanan değişkendir (dolandırıcılık). ', 'Arrows show direct influence (cause → effect). Yellow boxes are observed variables; the bar and percentage in white boxes are the probability that the variable is "yes" given the evidence. The red box is the queried variable (fraud). ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
