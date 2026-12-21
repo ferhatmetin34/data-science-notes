@@ -5043,6 +5043,67 @@ SIMS.centlab = {
   }
 };
 
+// ================= 16.6 Network yapısı: random, small world, scale-free =================
+SIMS.netmodels = {
+  get title() { return L('Üç network modeli: random, small world, scale-free', 'Three network models: random, small world, scale-free'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir model seç ve parametreleri değiştir. Node\'lar bir çemberin üzerine dizildi, böylece "kısa yol" edge\'leri çemberi kesen uzun çizgiler olarak görünüyor. Altta degree dağılımı var. Bir node\'a tıkla: komşuları ve komşuları arasındaki edge\'ler (üçgenler) vurgulanır ve o node\'un clustering coefficient hesabı yazılır.', 'Pick a model and change the parameters. Nodes sit on a circle, so "shortcut" edges appear as long lines cutting across it. Below is the degree distribution. Click a node: its neighbours and the edges among them (triangles) light up, and that node\'s clustering coefficient is worked out.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">
+<label><span>${L('model', 'model')}</span><select data-k="m"><option value="ws">${L('Small world (Watts-Strogatz)', 'Small world (Watts-Strogatz)')}</option><option value="er">${L('Random (Erdős-Rényi)', 'Random (Erdős-Rényi)')}</option><option value="ba">${L('Scale-free (Barabási-Albert)', 'Scale-free (Barabási-Albert)')}</option></select></label>
+<label><span>${L('node sayısı', 'number of nodes')}: <b data-k="nv"></b></span><input type="range" min="20" max="80" step="5" value="40" data-k="n"></label>
+<label><span data-k="pl"></span><input type="range" min="0" max="1" step="0.01" value="0.05" data-k="p"></label></div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeniden üret', 'Regenerate')}</button></div>
+<svg class="ch" data-k="g" style="cursor:pointer"></svg><svg class="ch" data-k="h"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let G = null, sel = -1;
+    const gen = () => {
+      const m = q('m').value, n = +q('n').value, p = +q('p').value, S = new Set(), key = (a, b) => a < b ? a + ',' + b : b + ',' + a, add = (a, b) => { if (a !== b) S.add(key(a, b)); };
+      if (m === 'er') { const pp = 0.01 + p * 0.29; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.random() < pp) add(i, j); }
+      else if (m === 'ws') { const k = 2; for (let i = 0; i < n; i++) for (let s = 1; s <= k; s++) { let j = (i + s) % n; if (Math.random() < p) { let t, g = 0; do { t = Math.floor(Math.random() * n); g++; } while ((t === i || S.has(key(i, t))) && g < 50); j = t; } add(i, j); } }
+      else { const mm = 1 + Math.round(p * 3), deg = new Array(n).fill(0); for (let i = 0; i <= mm; i++) for (let j = i + 1; j <= mm; j++) { add(i, j); deg[i]++; deg[j]++; }
+        for (let v = mm + 1; v < n; v++) { const tg = new Set(); let tot = deg.slice(0, v).reduce((a, b) => a + b, 0); while (tg.size < mm) { let r = Math.random() * tot, u = 0; while (u < v - 1 && r >= deg[u]) { r -= deg[u]; u++; } tg.add(u); } tg.forEach(u => { add(v, u); deg[u]++; deg[v]++; }); } }
+      const E = [...S].map(s => s.split(',').map(Number)), adj = Array.from({ length: n }, () => new Set()); E.forEach(([a, b]) => { adj[a].add(b); adj[b].add(a); });
+      G = { n, E, adj, m }; sel = -1;
+    };
+    const stats = () => {
+      const { n, E, adj } = G, cl = adj.map((nb, v) => { const a = [...nb]; if (a.length < 2) return [0, 0, a.length]; let t = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (adj[a[i]].has(a[j])) t++; return [t / (a.length * (a.length - 1) / 2), t, a.length]; });
+      let tot = 0, cnt = 0, comp = 0, big = 0; const seen = new Array(n).fill(false);
+      for (let s = 0; s < n; s++) { if (!seen[s]) { comp++; let sz = 0; const st = [s]; seen[s] = true; while (st.length) { const v = st.pop(); sz++; adj[v].forEach(w => { if (!seen[w]) { seen[w] = true; st.push(w); } }); } big = Math.max(big, sz); }
+        const d = new Array(n).fill(-1); d[s] = 0; const Q = [s]; while (Q.length) { const v = Q.shift(); adj[v].forEach(w => { if (d[w] < 0) { d[w] = d[v] + 1; Q.push(w); } }); } d.forEach((x, j) => { if (j > s && x > 0) { tot += x; cnt++; } }); }
+      return { cl, C: cl.reduce((a, c) => a + c[0], 0) / n, L: cnt ? tot / cnt : NaN, dens: 2 * E.length / (n * (n - 1)), comp, big, deg: adj.map(s => s.size) };
+    };
+    const draw = () => {
+      const m = q('m').value, p = +q('p').value; q('nv').textContent = q('n').value;
+      q('pl').innerHTML = m === 'er' ? L('edge olasılığı p', 'edge probability p') + ': <b>' + fmt(0.01 + p * 0.29, 3) + '</b>' : m === 'ws' ? L('rewiring olasılığı β', 'rewiring probability β') + ': <b>' + fmt(p, 2) + '</b>' : L('yeni node başına edge (m)', 'edges per new node (m)') + ': <b>' + (1 + Math.round(p * 3)) + '</b>';
+      const { n, E, adj } = G, S = stats(), svg = q('g'), W = Math.max(300, svg.clientWidth || 600), H = 330, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 22;
+      const P = i => [cx + R * Math.cos(2 * Math.PI * i / n - Math.PI / 2), cy + R * Math.sin(2 * Math.PI * i / n - Math.PI / 2)];
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const nb = sel >= 0 ? adj[sel] : new Set(), mx = Math.max(...S.deg);
+      let s = E.map(([a, b]) => { const [x1, y1] = P(a), [x2, y2] = P(b), hiT = sel >= 0 && nb.has(a) && nb.has(b), hiS = sel >= 0 && (a === sel || b === sel); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hiT ? '#e0115f' : hiS ? '#2457c5' : 'var(--mute)'}" stroke-width="${hiT || hiS ? 2.6 : 1}" opacity="${sel >= 0 && !hiT && !hiS ? 0.18 : 0.75}"/>`; }).join('');
+      for (let i = 0; i < n; i++) { const [x, y] = P(i), r = 3.5 + 7 * S.deg[i] / (mx || 1); s += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${i === sel ? r + 3 : r}" fill="${i === sel ? '#e0115f' : nb.has(i) ? '#2457c5' : '#495057'}" stroke="#fff" stroke-width="1"/>`; }
+      svg.innerHTML = s;
+      // degree histogram
+      const h = q('h'), cnt = new Array(mx + 1).fill(0); S.deg.forEach(d => cnt[d]++);
+      const F = frame(h, { x0: -0.5, x1: mx + 0.5, y0: 0, y1: Math.max(...cnt) * 1.1, h: 170, l: 40, tf: x => Number.isInteger(x) ? fmt(x, 0) : '', yf: y => fmt(y, 0), xl: 'degree', yl: L('node sayısı', 'nodes') });
+      const bw = Math.max(2, F.X(1) - F.X(0) - 2);
+      h.innerHTML = F.ax + cnt.map((c, d) => `<rect x="${F.X(d) - bw / 2}" y="${F.Y(c)}" width="${bw}" height="${F.Y(0) - F.Y(c)}" fill="#2457c5" opacity=".8"/>`).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(E.length, 0), 'edge') + tile('', fmt(S.dens, 3), 'density') + tile('a', fmt(S.C, 2), L('ort. clustering coefficient', 'avg. clustering coefficient')) + tile('a', fmt(S.L, 2), L('ort. path uzunluğu', 'avg. path length')) + tile('x', `${mx} / ${fmt(2 * E.length / n, 1)}`, L('en büyük / ort. degree', 'max / avg. degree')) + (S.comp > 1 ? tile('x', S.comp, 'component') : '');
+      let t = m === 'ws' ? (p < 0.02 ? L('β = 0: her node sadece çemberdeki 4 yakın komşusuna bağlı (ring lattice). Clustering yüksek, ama karşı taraftaki bir node\'a ulaşmak için çember boyunca uzun bir yol gerekiyor. β\'yı biraz artır (0,05-0,1).', 'β = 0: each node is linked only to its 4 nearest neighbours on the circle (a ring lattice). Clustering is high, but reaching a node on the far side takes a long walk around the circle. Raise β a little (0.05-0.1).') : p < 0.3 ? L('<b>Small world:</b> birkaç edge rastgele başka yere bağlandı (çemberi kesen uzun çizgiler). Bu birkaç kısa yol, ortalama path uzunluğunu hızla düşürüyor, ama clustering hâlâ yüksek: arkadaşlarının çoğu hâlâ birbirini tanıyor. Gerçek sosyal ağlar böyle.', '<b>Small world:</b> a few edges were rewired elsewhere (the long lines across the circle). These few shortcuts cut the average path length fast, yet clustering stays high: most of your friends still know each other. Real social networks look like this.') : L('β büyüdükçe graph rastgele bir graph\'a dönüşüyor: path\'ler kısa, ama clustering de çöktü. Komşuların birbirini tanıması artık tesadüf.', 'As β grows the graph turns into a random graph: paths are short, but clustering has collapsed too. Neighbours knowing each other is now a coincidence.'))
+        : m === 'er' ? L('Her node çifti, birbirinden bağımsız olarak p olasılığıyla bağlanıyor. Degree dağılımı ortalamanın etrafında toplanıyor (binomial / Poisson): kimse çok popüler değil. Clustering yaklaşık p kadar, yani düşük. p küçükken graph parçalara ayrılıyor; ortalama degree 1\'i geçince dev bir component ortaya çıkıyor.', 'Every pair of nodes is linked independently with probability p. Degrees cluster around the average (binomial / Poisson): nobody is very popular. Clustering is roughly p, so low. With small p the graph breaks into pieces; once the average degree passes 1 a giant component appears.')
+        : L('Her yeni node, zaten çok bağlantısı olan node\'lara bağlanmayı tercih ediyor (preferential attachment, "zengin daha zengin olur"). Sonuç: çoğu node\'un az bağlantısı var, birkaç <b>hub</b>\'ın çok. Degree histogramı uzun bir sağ kuyruk gösteriyor (power law). Büyük daireler hub\'lar; yeniden üret, hub\'ların genelde ilk gelen node\'lar olduğunu gör.', 'Each new node prefers to link to nodes that already have many links (preferential attachment, "the rich get richer"). Result: most nodes have few links, a few <b>hubs</b> have many. The degree histogram has a long right tail (a power law). The big circles are hubs; regenerate and see that hubs are usually the earliest nodes.');
+      if (sel >= 0) { const [c, tr, k] = S.cl[sel]; t = L(`<b>Seçili node:</b> ${k} komşusu var, yani aralarında en fazla ${k}·${k - 1}/2 = ${k * (k - 1) / 2} edge olabilir. Kırmızı çizgiler, gerçekte var olan ${tr} edge (her biri bir üçgen). Local clustering coefficient = ${tr} / ${k * (k - 1) / 2 || 1} = <b>${fmt(c, 2)}</b>. Seçimi kaldırmak için tekrar tıkla.`, `<b>Selected node:</b> it has ${k} neighbours, so at most ${k}·${k - 1}/2 = ${k * (k - 1) / 2} edges could exist among them. The red lines are the ${tr} that actually do (each closes a triangle). Local clustering coefficient = ${tr} / ${k * (k - 1) / 2 || 1} = <b>${fmt(c, 2)}</b>. Click it again to deselect.`) + '<br>' + t; }
+      q('t').innerHTML = t;
+    };
+    q('g').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; const i = +c.dataset.i; sel = sel === i ? -1 : i; draw(); });
+    q('m').addEventListener('change', () => { q('p').value = q('m').value === 'ws' ? 0.05 : q('m').value === 'er' ? 0.2 : 0.34; gen(); draw(); });
+    q('n').addEventListener('input', () => { gen(); draw(); }); q('p').addEventListener('input', () => { gen(); draw(); });
+    q('nw').addEventListener('click', () => { gen(); draw(); });
+    new ResizeObserver(() => G && draw()).observe(el); gen(); draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
