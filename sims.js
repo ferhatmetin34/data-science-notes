@@ -7587,6 +7587,53 @@ SIMS.conflab = {
   }
 };
 
+SIMS.kmlab = {
+  get title() { return L('Censoring ve Kaplan-Meier', 'Censoring and Kaplan-Meier'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'hr', label: L('B grubunun hazard ratio\'su (A\'ya göre)', 'hazard ratio of group B (vs A)'), opts: [['1', '1'], ['1.5', '1,5'], ['2', '2'], ['3', '3']].map(o => [o[0], en() ? o[0] : o[1]]), val: '2' },
+      { id: 'len', label: L('gözlem süresi (ay)', 'follow-up length (months)'), opts: [['12', '12'], ['24', '24'], ['60', '60']], val: '24' },
+      { id: 'sh', label: L('hazard şekli', 'hazard shape'), opts: [['1', L('sabit (exponential)', 'constant (exponential)')], ['0.7', L('azalan: ilk aylar riskli', 'decreasing: early months risky')], ['1.6', L('artan: zamanla aşınma', 'increasing: wear-out over time')]], val: '1' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki grupta 200\'er müşteri, farklı tarihlerde abone oluyorlar ve çalışma belli bir tarihte bitiyor: o güne kadar ayrılmayanlar <b>censored</b> (ne zaman ayrılacaklarını bilmiyoruz). Basamaklı çizgiler Kaplan-Meier tahmini, kesikli çizgiler gerçek eğri, noktalı turuncu çizgi censored müşterileri atıp kalanlardan hesaplanan yanlış eğri (A grubu).', 'Two groups of 200 customers subscribe on different dates, and the study ends on a fixed date: those who haven\'t left by then are <b>censored</b> (we don\'t know when they will leave). Step lines are Kaplan-Meier estimates, dashed lines the true curves, and the dotted orange line the wrong curve computed after dropping censored customers (group A).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r }; };
+    const km = (T, E) => { const idx = T.map((t, i) => i).sort((a, b) => T[a] - T[b]); let n = T.length, S = 1; const out = [[0, 1]]; let i = 0; while (i < idx.length) { const t = T[idx[i]]; let d = 0, c = 0; while (i < idx.length && T[idx[i]] === t) { E[idx[i]] ? d++ : c++; i++; } if (d) { S *= 1 - d / n; out.push([t, S]); } n -= d + c; } return out; };
+    const med = curve => { const h = curve.find(c => c[1] <= 0.5); return h ? h[0] : null; };
+    const draw = v => {
+      const hr = +v.hr, len = +v.len, k = +v.sh, R = mk(v.seed * 61 + len), lamA = 0.06;
+      const scale = l => Math.pow(1 / l, 1) , S = (t, l) => Math.exp(-Math.pow(l * t, k));
+      const groups = [lamA, lamA * Math.pow(hr, 1 / k)].map(l => { const T = [], E = [], Traw = []; for (let i = 0; i < 200; i++) { const tt = Math.pow(-Math.log(1 - R.u()), 1 / k) / l, entry = R.u() * len * 0.6, follow = len - entry; T.push(+Math.min(tt, follow).toFixed(2)); E.push(tt <= follow ? 1 : 0); Traw.push(tt); } return { l, T, E }; });
+      const ka = km(groups[0].T, groups[0].E), kb = km(groups[1].T, groups[1].E);
+      const nT = [], nE = []; groups[0].T.forEach((t, i) => { if (groups[0].E[i]) { nT.push(t); nE.push(1); } }); const kn = km(nT, nE);
+      // log-rank
+      const all = []; groups.forEach((g, gi) => g.T.forEach((t, i) => all.push([t, g.E[i], gi]))); all.sort((a, b) => a[0] - b[0]);
+      let nA = 200, nB = 200, O = 0, Ex = 0, V = 0, i = 0; while (i < all.length) { const t = all[i][0]; let dA = 0, dB = 0, cA = 0, cB = 0; while (i < all.length && all[i][0] === t) { const [, e, g] = all[i]; if (e) g ? dB++ : dA++; else g ? cB++ : cA++; i++; } const d = dA + dB, nn = nA + nB; if (d) { O += dB; Ex += d * nB / nn; V += d * (nA / nn) * (nB / nn) * (nn - d) / Math.max(1, nn - 1); } nA -= dA + cA; nB -= dB + cB; }
+      const chi = (O - Ex) ** 2 / V, pv = 2 * (1 - Phi(Math.sqrt(chi)));
+      const ex = g => g.T.reduce((a, b) => a + b, 0), ev = g => g.E.reduce((a, b) => a + b, 0), hrHat = (ev(groups[1]) / ex(groups[1])) / (ev(groups[0]) / ex(groups[0]));
+      const cens = 1 - (ev(groups[0]) + ev(groups[1])) / 400;
+      const fr = frame(q('a'), { x0: 0, x1: len, y0: 0, y1: 1, h: 320, tf: x => fmt(x, 0), yf: y => pct(y), xl: L('ay', 'months'), yl: L('hâlâ abone olanların oranı S(t)', 'share still subscribed S(t)') });
+      const step = (cv, col, dash, w) => { let s = `M${fr.X(0)} ${fr.Y(1)}`; for (let j = 1; j < cv.length; j++) s += `L${fr.X(cv[j][0])} ${fr.Y(cv[j - 1][1])}L${fr.X(cv[j][0])} ${fr.Y(cv[j][1])}`; const lastS = cv[cv.length - 1][1]; s += `L${fr.X(len)} ${fr.Y(lastS)}`; return `<path d="${s}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`; };
+      const truth = (l, col) => { let s = ''; for (let j = 0; j <= 100; j++) { const t = len * j / 100; s += (j ? 'L' : 'M') + fr.X(t) + ' ' + fr.Y(S(t, l)); } return `<path d="${s}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4" opacity=".8"/>`; };
+      const nCurve = kn.filter(c => c[0] <= len);
+      q('a').innerHTML = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(len)}" y1="${fr.Y(0.5)}" y2="${fr.Y(0.5)}" stroke="var(--ink)" opacity=".25"/>` + truth(groups[0].l, '#1c7ed6') + truth(groups[1].l, '#e0115f') + step(nCurve, '#f08c00', '2 3', 2) + step(ka, '#1c7ed6', '', 2.6) + step(kb, '#e0115f', '', 2.6) +
+        `<text x="${fr.R - 6}" y="${fr.T + 14}" text-anchor="end" font-size="12" font-weight="600" fill="#1c7ed6">A</text><text x="${fr.R - 6}" y="${fr.T + 30}" text-anchor="end" font-size="12" font-weight="600" fill="#e0115f">B</text>`;
+      const trueMed = Math.pow(Math.log(2), 1 / k) / groups[0].l, mA = med(ka), mN = med(kn), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, mf = m => m === null ? L(`> ${len} ay`, `> ${len} mo`) : fmt(m, 1);
+      q('kp').innerHTML = tile('', pct(cens), L('censored müşteri oranı', 'share of censored customers')) + tile('', fmt(trueMed, 1), L('A\'nın gerçek medyan ömrü (ay)', 'A\'s true median lifetime (months)')) + tile(mA === null ? '' : Math.abs(mA - trueMed) < trueMed * 0.2 ? 'a' : '', mf(mA), L('Kaplan-Meier medyanı (A)', 'Kaplan-Meier median (A)')) + tile('x', mf(mN), L('censored\'ları atınca medyan (A)', 'median after dropping censored (A)')) + tile(k === 1 ? '' : '', fmt(hrHat, 2), L(`B/A olay/süre oranı (gerçek HR ${v.hr.replace('.', ',')})`, `B/A events/time ratio (true HR ${v.hr})`)) + tile(pv < 0.05 ? 'a' : '', pv < 0.001 ? '< 0,001'.replace(',', en() ? '.' : ',') : fmt(pv, 3), L('log-rank test p', 'log-rank test p'));
+      let T = L(`Kaplan-Meier, censored müşterileri ayrıldıkları ana kadar "risk altında" sayıp sonra hesaptan çıkarıyor ve gerçek eğriyi izliyor. Censored'ları atmak ise yalnızca erken ayrılanları bırakıyor: turuncu eğri hızla düşüyor ve medyan ömrü ${mf(mN)} ay gösteriyor; gerçeği ${fmt(trueMed, 1)} ay.`, `Kaplan-Meier counts censored customers as "at risk" until they drop out and then removes them, so it tracks the true curve. Dropping the censored customers leaves only those who left early: the orange curve falls fast and shows a median lifetime of ${mf(mN)} months; the truth is ${fmt(trueMed, 1)} months.`);
+      if (len === 12) T += ' ' + L('12 aylık takipte müşterilerin çoğu hâlâ abone; eğri %50\'ye inmiyorsa medyan tahmin edilemez ("> 12 ay"). Bu bir hata değil, verinin söyleyebildiğinin sınırı.', 'With 12 months of follow-up most customers are still subscribed; if the curve doesn\'t reach 50%, the median can\'t be estimated ("> 12 months"). That isn\'t an error; it\'s the limit of what the data can say.');
+      if (k !== 1) T += ' ' + L(`Hazard zamanla değişiyor ama iki grubun hazard oranı her an aynı (${v.hr.replace('.', ',')}): proportional hazards geçerli. "Olay / toplam süre" oranı sabit hazard varsaydığı için bu oranı kaçırıyor (${fmt(hrHat, 2)}); Cox modeli hazard'ın şeklini h₀(t) ile serbest bırakıp yalnızca oranı tahmin eder.`, `The hazard changes over time, but the two groups' hazard ratio is the same at every moment (${v.hr}): proportional hazards holds. The "events / total time" ratio assumes a constant hazard and so misses this ratio (${fmt(hrHat, 2)}); the Cox model leaves the hazard's shape free through h₀(t) and estimates only the ratio.`);
+      if (v.hr === '1') T += ' ' + L('Gruplar aynı: log-rank p büyük olmalı; arada bir p < 0,05 çıkması %5 ihtimal.', 'The groups are identical: the log-rank p should be large; p < 0.05 now and then happens 5% of the time.');
+      q('t').innerHTML = T;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

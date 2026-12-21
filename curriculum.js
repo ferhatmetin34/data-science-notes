@@ -109,7 +109,7 @@ window.CURRICULUM = [
   { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], c: true, sim: 'splinelab', k: [] },
   { id: 'mixed-models', t: ['Mixed models ve hiyerarşik modeller', 'Mixed models and hierarchical models'], n: [], c: true, sim: 'poollab', k: [] },
   { id: 'quantile-conformal', t: ['Quantile regression ve conformal prediction', 'Quantile regression and conformal prediction'], n: [], c: true, sim: 'conflab', k: [] },
-  { id: 'survival', t: ['Survival analysis: Kaplan-Meier, Cox modeli ve censoring', 'Survival analysis: Kaplan-Meier, the Cox model and censoring'], n: [], k: [] },
+  { id: 'survival', t: ['Survival analysis: Kaplan-Meier, Cox modeli ve censoring', 'Survival analysis: Kaplan-Meier, the Cox model and censoring'], n: [], c: true, sim: 'kmlab', k: [] },
  ]},
  { p: ['Classification', 'Classification'], d: ['Categorical bir target\'ı tahmin etmek.', 'Predicting a categorical target.'], topics: [
   { id: 'lojistik', t: ['Logistic regression', 'Logistic regression'], n: ['8.1'], k: ['Sigmoid and log-odds', 'Decision boundary'] },
