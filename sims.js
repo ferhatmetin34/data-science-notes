@@ -1941,6 +1941,39 @@ SIMS.twolens = {
   }
 };
 
+
+// Sampling bias: bias does not shrink with n, noise does
+SIMS.sampling = {
+  get title() { return L('Daha çok veri her şeyi düzeltmez: sampling bias', 'More data does not fix everything: sampling bias'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const M = { r: [1, 1, L('Random sampling: herkesin seçilme şansı eşit', 'Random sampling: everyone has an equal chance')], v: [1, 2.5, L('Gönüllü yanıt: şikâyeti olan anketi daha çok dolduruyor', 'Voluntary response: unhappy customers fill in the survey more')], o: [1.8, 1, L('Sadece uygulama içi anket: memnun ve aktif kullanıcılar daha çok görüyor', 'In-app survey only: happy, active users see it more')] };
+    const C = [{ id: 'm', label: L('sampling yöntemi', 'sampling method'), opts: Object.entries(M).map(([k, v]) => [k, v[2]]), val: 'v' }, { id: 'n', label: L('sample büyüklüğü n', 'sample size n'), min: 20, max: 2000, step: 20, val: 100, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir şirketin müşterilerinin gerçekte <b>%60</b>\'ı memnun. Bir anketle bunu tahmin etmeye çalışıyoruz ve aynı anketi 300 kez tekrarlıyoruz. Her nokta bir anketin sonucu. Random sampling\'de n büyüdükçe noktalar %60\'a toplanır. Taraflı bir yöntemde ise noktalar <b>yanlış bir yere</b> toplanır: daha çok veri sadece hatadan daha emin olmanı sağlar.', 'In reality <b>60%</b> of a company\'s customers are satisfied. We try to estimate this with a survey and repeat the same survey 300 times. Each dot is one survey\'s result. With random sampling the dots gather around 60% as n grows. With a biased method they gather <b>in the wrong place</b>: more data only makes you more confident in the error.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" role="img" aria-label="sampling distribution"></svg>
+<div class="kp" style="grid-template-columns:repeat(3,1fr)"><div><b data-k="m"></b><span>${L('tahminlerin ortalaması', 'average estimate')}</span></div><div><b data-k="b"></b><span>bias</span></div><div><b data-k="s"></b><span>${L('tahminlerin yayılımı (SD)', 'spread of estimates (SD)')}</span></div></div>
+<p class="note" data-k="t"></p>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const draw = v => {
+      const [w1, w0] = M[v.m], pt = 0.6, pb = pt * w1 / (pt * w1 + (1 - pt) * w0), R = 300, est = [];
+      seed = 11; for (let r = 0; r < R; r++) { let c = 0; for (let i = 0; i < v.n; i++) if (rnd() < pb) c++; est.push(c / v.n); }
+      const m = est.reduce((a, b) => a + b, 0) / R, sd = Math.sqrt(est.reduce((a, b) => a + (b - m) ** 2, 0) / R);
+      const F = frame(svg, { x0: 0.15, x1: 0.95, y0: 0, y1: 1, h: 230, l: 14, yt: false, tf: x => pct(x, 0), xl: L('anketin tahmini (memnun oranı)', 'the survey\'s estimate (share satisfied)') });
+      let g = F.ax + `<rect x="${F.X(0.6) - 2}" y="${F.Y(1)}" width="4" height="${F.Y(0) - F.Y(1)}" fill="#2a9d8f"/><text x="${F.X(0.6) + 6}" y="${F.Y(1) + 14}" font-size="12" font-weight="700" style="fill:#2a9d8f">${L('gerçek %60', 'truth 60%')}</text>`;
+      // dot plot (stack by bins)
+      const bins = {}, bw = 0.005, cnt = {}; est.forEach(e => { const b = Math.round(e / bw); cnt[b] = (cnt[b] || 0) + 1; }); const dy = Math.min(6, (F.Y(0) - F.Y(1) - 24) / Math.max(...Object.values(cnt))), rr = Math.min(2.6, dy / 2 + 0.3); est.forEach(e => { const b = Math.round(e / bw); bins[b] = (bins[b] || 0) + 1; const y = bins[b]; if (e > 0.15 && e < 0.95) g += `<circle cx="${F.X(b * bw).toFixed(1)}" cy="${(F.Y(0) - 4 - (y - 1) * dy).toFixed(1)}" r="${rr.toFixed(2)}" fill="${v.m === 'r' ? 'var(--h0)' : '#e0115f'}" fill-opacity=".7"/>`; });
+      g += `<line x1="${F.X(m)}" x2="${F.X(m)}" y1="${F.Y(0)}" y2="${F.Y(1)}" stroke="var(--ink)" stroke-dasharray="5 4"/>`;
+      svg.innerHTML = g;
+      q('m').textContent = pct(m, 1); q('b').textContent = (m - pt >= 0 ? '+' : '') + fmt((m - pt) * 100, 1) + L(' puan', ' pts'); q('s').textContent = fmt(sd * 100, 1) + L(' puan', ' pts');
+      q('t').innerHTML = M[v.m][2] + '. ' + (v.m === 'r' ? L('Bias sıfıra yakın. n\'i 4 katına çıkarınca yayılım yarıya iner (√n kuralı).', 'Bias is near zero. Quadrupling n halves the spread (the √n rule).') : L(`Tahminler gerçeğin ${fmt(Math.abs(m - pt) * 100, 0)} puan ${m < pt ? 'altında' : 'üstünde'} toplanıyor. n\'i 2.000\'e çıkar: yayılım küçülür ama bias olduğu gibi kalır.`, `The estimates gather ${fmt(Math.abs(m - pt) * 100, 0)} points ${m < pt ? 'below' : 'above'} the truth. Push n to 2,000: the spread shrinks but the bias stays exactly where it is.`));
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

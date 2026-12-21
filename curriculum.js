@@ -11,7 +11,7 @@ window.CURRICULUM = [
   { id: 'ml-haritasi', t: ['ML\'in büyük haritası: supervised, unsupervised, reinforcement, generative', 'The big map of ML: supervised, unsupervised, reinforcement, generative'], n: [], c: true, sim: 'mlmap', k: [] },
   { id: 'istatistik-turleri', t: ['İstatistiğin türleri: descriptive vs inferential, frequentist vs Bayesian', 'Kinds of statistics: descriptive vs inferential, frequentist vs Bayesian'], n: [], c: true, sim: 'twolens', k: [] },
   { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], c: true, sim: 'scales', k: [] },
-  { id: 'veri-toplama', t: ['Data nereden gelir: kaynaklar, sampling ve bias', 'Where data comes from: sources, sampling and bias'], n: [], k: ['Databases, logs, APIs, surveys, sensors, web data', 'Sampling methods', 'Selection, survivorship and measurement bias', 'Data quality dimensions'] },
+  { id: 'veri-toplama', t: ['Data nereden gelir: kaynaklar, sampling ve bias', 'Where data comes from: sources, sampling and bias'], n: [], c: true, sim: 'sampling', k: [] },
   { id: 'python-ortami', t: ['Araç kutusu: Python, Jupyter, NumPy, pandas, scikit-learn', 'The toolbox: Python, Jupyter, NumPy, pandas, scikit-learn'], n: [], k: ['Setting up an environment (venv, conda, uv)', 'Notebook hygiene and reproducibility', 'A first end-to-end mini project'] },
   { id: 'etik', t: ['Data ethics, privacy ve sorumlu kullanım', 'Data ethics, privacy and responsible use'], n: [], k: ['Consent, KVKK and GDPR basics', 'Bias and fairness at a glance', 'Misleading charts and p-hacking'] },
  ]},
