@@ -8377,6 +8377,66 @@ SIMS.svmlab = {
   }
 };
 
+SIMS.treelab = {
+  get title() { return L('Karar ağacı: soru soru bölmek', 'Decision tree: splitting question by question'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('veri', 'data'), opts: [['quad', L('dört bölge (XOR)', 'four regions (XOR)')], ['diag', L('çapraz sınır', 'diagonal boundary')], ['circ', L('daire', 'circle')]], val: 'diag' },
+      { id: 'md', label: L('en fazla derinlik (max_depth)', 'maximum depth (max_depth)'), min: 1, max: 10, step: 1, val: 3, f: x => fmt(x, 0) },
+      { id: 'ml', label: L('yaprakta en az örnek (min_samples_leaf)', 'minimum samples per leaf (min_samples_leaf)'), opts: [['1', '1'], ['5', '5'], ['20', '20']], val: '1' },
+      { id: 'cr', label: L('saflık ölçüsü', 'impurity measure'), opts: [['gini', 'Gini'], ['ent', 'entropy']], val: 'gini' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Ağaç her adımda "x₁ < 4,2 mi?" gibi tek bir özellik üzerine tek bir soru soruyor ve veriyi ikiye bölüyor; her bölme haritada dikey ya da yatay bir çizgi. Renkli dikdörtgenler yapraklar: koyu renk saf (neredeyse tek sınıf), açık renk karışık. Sağda ağacın ilk soruları.', 'At each step the tree asks a single question about a single feature, like "is x₁ < 4.2?", and splits the data in two; each split is a vertical or horizontal line on the map. The coloured rectangles are the leaves: dark means pure (almost one class), light means mixed. On the right, the tree\'s first questions.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><pre data-k="tx" style="font-size:12.5px;line-height:1.45;overflow:auto;margin:0;padding:10px;background:var(--soft);border-radius:8px"></pre></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r }; };
+    const lab = (kind, x, y) => kind === 'quad' ? ((x < 5) !== (y < 5) ? 1 : 0) : kind === 'diag' ? (x + y > 10 ? 1 : 0) : (Math.hypot(x - 5, y - 5) < 3 ? 1 : 0);
+    const gen = (R, kind, n) => { const o = []; for (let i = 0; i < n; i++) { const x = 10 * R.u(), y = 10 * R.u(); let c = lab(kind, x, y); if (R.u() < 0.1) c = 1 - c; o.push([x, y, c]); } return o; };
+    const draw = v => {
+      const R = mk(v.seed * 37 + 5), tr = gen(R, v.d, 200), te = gen(R, v.d, 2000), ml = +v.ml;
+      const imp = (n1, n) => { if (!n) return 0; const p1 = n1 / n; return v.cr === 'gini' ? 1 - p1 * p1 - (1 - p1) ** 2 : (p1 > 0 && p1 < 1 ? -(p1 * Math.log2(p1) + (1 - p1) * Math.log2(1 - p1)) : 0); };
+      const build = (idx, depth, box) => { const n = idx.length, n1 = idx.reduce((s, i) => s + tr[i][2], 0), node = { n, n1, box, depth };
+        if (depth >= v.md || n < 2 * ml || n1 === 0 || n1 === n) return node;
+        let best = null; const base = imp(n1, n);
+        for (const f of [0, 1]) { const s = idx.slice().sort((a, b) => tr[a][f] - tr[b][f]); let l1 = 0;
+          for (let k = 0; k < n - 1; k++) { l1 += tr[s[k]][2]; const nl = k + 1; if (nl < ml || n - nl < ml) continue; if (tr[s[k]][f] === tr[s[k + 1]][f]) continue;
+            const g = base - (nl / n) * imp(l1, nl) - ((n - nl) / n) * imp(n1 - l1, n - nl); if (!best || g > best.g + 1e-12) best = { g, f, t: (tr[s[k]][f] + tr[s[k + 1]][f]) / 2, L: s.slice(0, nl), R: s.slice(nl) }; } }
+        if (!best || best.g <= 1e-9) return node;
+        node.f = best.f; node.t = best.t; node.g = best.g;
+        const bl = box.slice(), br = box.slice(); if (best.f === 0) { bl[1] = best.t; br[0] = best.t; } else { bl[3] = best.t; br[2] = best.t; }
+        node.l = build(best.L, depth + 1, bl); node.r = build(best.R, depth + 1, br); return node; };
+      const root = build(tr.map((_, i) => i), 0, [0, 10, 0, 10]);
+      const leaves = []; const walk = nd => { if (nd.l) { walk(nd.l); walk(nd.r); } else leaves.push(nd); }; walk(root);
+      const pred = (x, y) => { let nd = root; while (nd.l) nd = (nd.f === 0 ? x : y) < nd.t ? nd.l : nd.r; return nd.n1 / nd.n > 0.5 ? 1 : 0; };
+      const acc = pts => pts.reduce((s, t) => s + (pred(t[0], t[1]) === t[2] ? 1 : 0), 0) / pts.length;
+      const atr = acc(tr), ate = acc(te);
+      const fa = frame(q('a'), { x0: 0, x1: 10, y0: 0, y1: 10, h: 330, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: 'x₁', yl: 'x₂' });
+      q('a').innerHTML = leaves.map(lf => { const pr = lf.n1 / lf.n, a = Math.abs(pr - 0.5) * 2; return `<rect x="${fa.X(lf.box[0])}" y="${fa.Y(lf.box[3])}" width="${fa.X(lf.box[1]) - fa.X(lf.box[0])}" height="${fa.Y(lf.box[2]) - fa.Y(lf.box[3])}" fill="${pr > 0.5 ? '#e0115f' : '#1c7ed6'}" opacity="${(0.08 + 0.3 * a).toFixed(2)}" stroke="var(--ink)" stroke-width=".6" stroke-opacity=".5"/>`; }).join('') + fa.ax +
+        tr.map(t => `<circle cx="${fa.X(t[0]).toFixed(1)}" cy="${fa.Y(t[1]).toFixed(1)}" r="2.8" fill="${t[2] ? '#e0115f' : '#1c7ed6'}" stroke="#fff" stroke-width=".7"/>`).join('');
+      const lines = []; const txt = (nd, ind) => { const cls = nd.n1 / nd.n > 0.5 ? L('kırmızı', 'red') : L('mavi', 'blue');
+        if (!nd.l) { lines.push(`${ind}→ ${cls} (${nd.n1}/${nd.n} ${L('kırmızı', 'red')})`); return; }
+        if (nd.depth >= 3) { lines.push(`${ind}… (${L('daha derin', 'deeper')})`); return; }
+        const nm = nd.f === 0 ? 'x₁' : 'x₂'; lines.push(`${ind}${nm} < ${fmt(nd.t, 2)} ? [n=${nd.n}, ${L('kazanç', 'gain')} ${fmt(nd.g, 3)}]`); lines.push(`${ind}├ ${L('evet', 'yes')}:`); txt(nd.l, ind + '│  '); lines.push(`${ind}└ ${L('hayır', 'no')}:`); txt(nd.r, ind + '   '); };
+      txt(root, ''); q('tx').textContent = lines.slice(0, 40).join('\n') + (lines.length > 40 ? '\n…' : '');
+      let maxd = 0; leaves.forEach(l => maxd = Math.max(maxd, l.depth));
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', String(leaves.length), L('yaprak sayısı', 'number of leaves')) + tile('', String(maxd), L('gerçek derinlik', 'actual depth')) + tile('', `${pct(atr, 1)} / ${pct(ate, 1)}`, L('doğruluk: eğitim / test', 'accuracy: training / test'));
+      let T;
+      if (v.md >= 8 && ml === 1) T = L(`Derinlik ${v.md} ve yaprakta en az 1 örnek: ağaç neredeyse her noktaya kendi küçük dikdörtgenini veriyor. Eğitim doğruluğu ${pct(atr, 0)}, test ${pct(ate, 0)}. Verideki noktaların %10'unun etiketi bilerek ters çevrildi; bu ağaç o gürültüyü de ezberliyor. Yaprakta en az 20 örnek şartı koy ya da derinliği azalt.`, `Depth ${v.md} and at least 1 sample per leaf: the tree gives almost every point its own little rectangle. Training accuracy is ${pct(atr, 0)}, test ${pct(ate, 0)}. 10% of the points' labels were flipped on purpose; this tree memorises that noise too. Require at least 20 samples per leaf or reduce the depth.`);
+      else if (v.d === 'diag') T = L(`Gerçek sınır çapraz bir çizgi, ama ağaç yalnızca dikey ve yatay çizgilerle bölebiliyor. Bu yüzden çaprazı bir merdiven gibi taklit ediyor; derinlik arttıkça basamaklar küçülüyor. Doğrusal bir model bu sınırı tek bir çizgiyle çizerdi; ağaçlar eksenlere paralel olmayan ilişkilerde çok sayıda bölmeye ihtiyaç duyar.`, `The true boundary is a diagonal line, but the tree can only split with vertical and horizontal lines. So it imitates the diagonal like a staircase; as the depth grows, the steps get smaller. A linear model would draw this boundary with a single line; trees need many splits for relationships that aren't parallel to the axes.`);
+      else if (v.d === 'quad' && v.md <= 3) T = L('XOR deseninde tek bir bölme hiçbir şey kazandırmıyor: x₁ < 5 sorusu sorulsa da her iki tarafta kırmızı ve mavi yarı yarıya kalıyor. Açgözlü ağaç bu yüzden ilk adımda neredeyse rastgele bir eşik seçer. Kâğıt üzerinde iki doğru soru (önce x₁ < 5, sonra x₂ < 5) deseni çözerdi, ama ağaç ileriyi göremediği için derinlik 2 ve 3 bile yetmiyor; derinliği 4 ya da 5 yaptığında test doğruluğunun birden sıçradığını gör.', 'In the XOR pattern a single split gains nothing: whether you ask x₁ < 5 or not, red and blue stay half and half on both sides. That\'s why the greedy tree picks an almost random threshold at the first step. On paper two right questions (first x₁ < 5, then x₂ < 5) would solve the pattern, but because the tree can\'t look ahead, even depth 2 and 3 are not enough; set the depth to 4 or 5 and watch test accuracy suddenly jump.');
+      else T = L(`Her bölmede ağaç, iki özellikteki bütün olası eşikleri deniyor ve saflığı en çok artıranı (kazancı en büyük olanı) seçiyor. Sağdaki metinde her sorunun kazancını görebilirsin; kökteki soru genellikle en büyük kazancı sağlar. Derinliği artırıp azaltarak eğitim ve test doğruluğunun nasıl ayrıştığını izle.`, `At each split the tree tries every possible threshold on both features and picks the one that increases purity the most (the largest gain). In the text on the right you can see each question's gain; the question at the root usually brings the biggest gain. Raise and lower the depth to watch training and test accuracy pull apart.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
