@@ -8608,6 +8608,112 @@ SIMS.pdplab = {
   }
 };
 
+SIMS.shaplab = {
+  get title() { return L('SHAP: kira tahminini özelliklere paylaştırmak', 'SHAP: sharing a rent prediction among the features'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('görünüm', 'view'), opts: [['game', L('Shapley oyunu: 6 sıralama (elle örnek)', 'Shapley game: 6 orderings (hand example)')], ['wf', L('waterfall: tek bir daire', 'waterfall: a single flat')], ['bee', L('beeswarm: bütün daireler', 'beeswarm: all flats')], ['dep', L('dependence: alan ve SHAP değeri', 'dependence: floor area vs SHAP value')]], val: 'wf' },
+      { id: 'row', label: L('incelenen daire (waterfall)', 'flat examined (waterfall)'), min: 1, max: 300, step: 1, val: 18, f: x => '#' + fmt(x, 0) },
+      { id: 'ix', label: L('etkileşim gücü (alan × merkez)', 'interaction strength (area × central)'), min: 0, max: 8, step: 0.5, val: 4, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('300 dairelik bir veride model aylık kirayı (bin TL) dört özellikten tahmin ediyor: alan (m²), merkezde olup olmaması, bina yaşı ve deniz manzarası. Model kuralı bilinen bir formül; SHAP değerlerini bütün özellik kombinasyonlarını tek tek deneyerek, yaklaşık değil tam olarak hesaplıyoruz. "Etkileşim" kaydırıcısı, büyük ve merkezdeki dairelerin ekstra primini ayarlar.', 'In a dataset of 300 flats, the model predicts monthly rent (thousand TL) from four features: floor area (m²), whether it is central, building age and sea view. The model is a known formula; we compute SHAP values exactly, not approximately, by trying every combination of features. The "interaction" slider sets the extra premium for large, central flats.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 16px"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const RED = '#e0115f', BLU = '#1c7ed6', GRY = '#868e96';
+    const FN = () => [L('alan', 'area'), L('merkez', 'central'), L('bina yaşı', 'building age'), L('deniz manzarası', 'sea view')];
+    const fv = (j, x) => j === 0 ? fmt(x, 0) + ' m²' : j === 2 ? fmt(x, 0) + L(' yıl', ' yrs') : (x ? L('evet', 'yes') : L('hayır', 'no'));
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const R0 = mk(21), D = [];
+    for (let i = 0; i < 300; i++) D.push([Math.round(50 + 150 * R0() ** 1.4), R0() < 0.4 ? 1 : 0, Math.round(40 * R0()), R0() < 0.25 ? 1 : 0]);
+    let cache = {};
+    const shapAll = ix => {
+      if (cache.ix === ix) return cache;
+      const b = ix / 100, f = x => 6 + 0.1 * x[0] + 5 * x[1] + b * x[0] * x[1] - 0.12 * x[2] + 2 * x[3];
+      const M = 4, fact = [1, 1, 2, 6, 24], phis = [], preds = [];
+      let base = 0; D.forEach(r => base += f(r)); base /= D.length;
+      for (const x of D) {
+        const v = new Float64Array(16);
+        for (let S = 0; S < 16; S++) { let s = 0; for (const r of D) { const z = [0, 1, 2, 3].map(j => (S >> j) & 1 ? x[j] : r[j]); s += f(z); } v[S] = s / D.length; }
+        const ph = [0, 0, 0, 0];
+        for (let j = 0; j < M; j++) for (let S = 0; S < 16; S++) { if ((S >> j) & 1) continue; let k = 0; for (let t = 0; t < 4; t++) k += (S >> t) & 1;
+          ph[j] += fact[k] * fact[M - k - 1] / fact[M] * (v[S | (1 << j)] - v[S]); }
+        phis.push(ph); preds.push(f(x));
+      }
+      cache = { ix, phis, preds, base }; return cache;
+    };
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const draw = v => {
+      const svg = q('a'), names = FN(); let body = '', T = '';
+      if (v.view === 'game') {
+        const e = v.ix * 0.75, vv = { '': 15, A: 18, K: 19, M: 16, AK: 22 + e, AM: 19, KM: 20, AKM: 23 + e };
+        const key = s => ['A', 'K', 'M'].filter(c => s.includes(c)).join('');
+        const ords = ['AKM', 'AMK', 'KAM', 'KMA', 'MAK', 'MKA'], col = { A: '#e0115f', K: '#1c7ed6', M: '#f08c00' }, nm = { A: L('alan', 'area'), K: L('konum', 'location'), M: L('manzara', 'view') };
+        const rows = ords.map(o => { let s = '', out = []; for (const c of o) { const bf = vv[key(s)]; s += c; out.push([c, vv[key(s)] - bf]); } return out; });
+        const sh = { A: 0, K: 0, M: 0 }; rows.forEach(r => r.forEach(([c, d]) => sh[c] += d / 6));
+        const total = vv.AKM - 15, W = Math.max(280, svg.clientWidth || 600), H = 330, Lm = 118, Rm = 16, rh = 34;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        const X = t => Lm + t / (total + 0.5) * (W - Lm - Rm);
+        const all = rows.concat([[['A', sh.A], ['K', sh.K], ['M', sh.M]]]);
+        all.forEach((r, i) => { let acc = 0; const y = 14 + i * (rh + 6) + (i === 6 ? 14 : 0);
+          body += `<text x="${Lm - 8}" y="${y + rh / 2 + 4}" text-anchor="end" font-size="12.5" ${i === 6 ? 'font-weight="700"' : ''}>${i === 6 ? L('ortalama = Shapley', 'average = Shapley') : r.map(t => nm[t[0]]).join(' → ')}</text>`;
+          r.forEach(([c, d]) => { body += `<rect x="${X(acc)}" y="${y}" width="${Math.max(0, X(acc + d) - X(acc))}" height="${rh}" fill="${col[c]}" opacity="${i === 6 ? 0.95 : 0.7}" stroke="#fff"/>` + (d >= 0.8 ? `<text x="${(X(acc) + X(acc + d)) / 2}" y="${y + rh / 2 + 4}" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">${fmt(d, d % 1 ? 2 : 0)}</text>` : ''); acc += d; }); });
+        svg.innerHTML = `<line x1="${X(0)}" x2="${X(0)}" y1="8" y2="${H - 6}" stroke="var(--ink)" opacity=".4"/>` + body;
+        q('lg').innerHTML = ['A', 'K', 'M'].map(c => `<span style="display:inline-flex;align-items:center;gap:6px"><svg width="14" height="12"><rect width="14" height="12" fill="${col[c]}"/></svg>${nm[c]}</span>`).join('') + `<span>${L('çubuk uzunluğu = o özelliğin, sırası geldiğinde tahmine eklediği (bin TL)', 'bar length = what the feature adds to the prediction when its turn comes (thousand TL)')}</span>`;
+        q('kp').innerHTML = tile('a', fmt(sh.A, 2), L('alan: Shapley değeri', 'area: Shapley value')) + tile('', fmt(sh.K, 2), L('konum: Shapley değeri', 'location: Shapley value')) + tile('', fmt(sh.M, 2), L('manzara: Shapley değeri', 'view: Shapley value')) + tile('', fmt(total, 1), L('toplam: tam tahmin − ortalama tahmin', 'total: full prediction − average prediction'));
+        T = L(`Her satır, özelliklerin "takıma" katılış sırasından biridir. Bir özelliğin çubuğu, katıldığı anda tahmini ne kadar artırdığını gösterir. Alan ile konum arasındaki etkileşim (birlikte olduklarında gelen ${fmt(e, 2)} bin TL ekstra), hangisi sonra katılırsa ona yazılıyor: alan önce gelirse konum büyük görünüyor, konum önce gelirse alan. Shapley değeri altı sıralamanın ortalamasıdır, bu yüzden etkileşim iki özellik arasında eşit (yarı yarıya) paylaşılır. Manzaranın katkısı her sıralamada aynı, çünkü kimseyle etkileşmiyor.`, `Each row is one order in which the features "join the team". A feature's bar shows how much it raises the prediction at the moment it joins. The interaction between area and location (the extra ${fmt(e, 2)} thousand TL when they come together) is credited to whichever joins second: if area comes first, location looks big; if location comes first, area does. The Shapley value is the average of the six orderings, so the interaction is shared equally (half each) between the two features. The view's contribution is the same in every ordering, because it interacts with nobody.`);
+      } else {
+        const S = shapAll(v.ix), { phis, preds, base } = S, i = v.row - 1;
+        if (v.view === 'wf') {
+          const ph = phis[i], ord = [0, 1, 2, 3].sort((a, b) => Math.abs(ph[a]) - Math.abs(ph[b]));
+          let acc = base; const pts = [base]; ord.forEach(j => { acc += ph[j]; pts.push(acc); });
+          const lo = Math.min(...pts) - 1, hi = Math.max(...pts) + 1;
+          const fa = frame(svg, { x0: lo, x1: hi, y0: 0, y1: 6, h: 330, l: 150, b: 40, yt: false, tf: t => fmt(t, 0), xl: L('tahmin edilen kira (bin TL)', 'predicted rent (thousand TL)') });
+          acc = base; ord.forEach((j, k) => { const y0 = fa.Y(k + 1.35), y1 = fa.Y(k + 0.65), a = acc, b = acc + ph[j], c = ph[j] >= 0 ? RED : BLU;
+            body += `<rect x="${fa.X(Math.min(a, b))}" y="${y0}" width="${Math.max(1, Math.abs(fa.X(b) - fa.X(a)))}" height="${y1 - y0}" fill="${c}" opacity=".85"/><text x="${fa.L - 8}" y="${(y0 + y1) / 2 + 4}" text-anchor="end" font-size="12.5">${names[j]} = ${fv(j, D[i][j])}</text><text x="${fa.X(Math.max(a, b)) + 5}" y="${(y0 + y1) / 2 + 4}" font-size="12" font-weight="700" fill="${c}">${ph[j] >= 0 ? '+' : '−'}${fmt(Math.abs(ph[j]), 2)}</text>`;
+            if (k < 3) body += `<line x1="${fa.X(b)}" x2="${fa.X(b)}" y1="${y0}" y2="${fa.Y(k + 1.65)}" stroke="var(--ink)" stroke-dasharray="2 2" opacity=".6"/>`; acc = b; });
+          body += `<line x1="${fa.X(base)}" x2="${fa.X(base)}" y1="${fa.Y(0.4)}" y2="${fa.Y(5.6)}" stroke="${GRY}" stroke-dasharray="4 3"/><text x="${fa.X(base)}" y="${fa.Y(0.2)}" text-anchor="middle" font-size="12">E[f(X)] = ${fmt(base, 2)}</text><line x1="${fa.X(preds[i])}" x2="${fa.X(preds[i])}" y1="${fa.Y(4.4)}" y2="${fa.Y(5.6)}" stroke="var(--ink)" stroke-width="2"/><text x="${fa.X(preds[i])}" y="${fa.Y(5.75)}" text-anchor="middle" font-size="12.5" font-weight="700">f(x) = ${fmt(preds[i], 2)}</text>`;
+          svg.innerHTML = fa.ax + body;
+          q('lg').innerHTML = `<span style="color:${RED};font-weight:700">■ ${L('tahmini artıran katkı', 'contribution raising the prediction')}</span><span style="color:${BLU};font-weight:700">■ ${L('tahmini azaltan katkı', 'contribution lowering the prediction')}</span><span>${L('alttan başla: ortalama tahminden bu dairenin tahminine', 'start at the bottom: from the average prediction to this flat\'s prediction')}</span>`;
+          const big = ord[3];
+          q('kp').innerHTML = tile('', fmt(base, 2), L('ortalama tahmin E[f(X)]', 'average prediction E[f(X)]')) + tile('a', fmt(preds[i], 2), L('bu dairenin tahmini f(x)', 'this flat\'s prediction f(x)')) + tile('', fmt(ph.reduce((s, t) => s + t, 0), 2), L('SHAP değerlerinin toplamı', 'sum of the SHAP values')) + tile('', names[big], L('en büyük katkı', 'largest contribution'));
+          T = L(`Grafik alttan yukarı okunur. Gri kesikli çizgi, bütün dairelerin ortalama tahminidir (${fmt(base, 2)} bin TL); hiçbir özellik bilinmeseydi tahmin bu olurdu. Her çubuk bir özelliğin bu daire için tahmini ne kadar yukarı (kırmızı) ya da aşağı (mavi) ittiğini gösterir; en küçük katkı en altta, en büyük katkı en üstte. Son çubuğun bittiği yer dairenin tahminidir (${fmt(preds[i], 2)}). SHAP değerlerinin toplamı her zaman tahmin ile ortalama arasındaki farka eşittir; bu özelliğe "yerel doğruluk" (local accuracy) denir.`, `The chart reads from the bottom up. The grey dashed line is the average prediction over all flats (${fmt(base, 2)} thousand TL); this would be the prediction if no feature were known. Each bar shows how far a feature pushes this flat's prediction up (red) or down (blue); the smallest contribution is at the bottom, the largest at the top. Where the last bar ends is the flat's prediction (${fmt(preds[i], 2)}). The SHAP values always add up to the gap between the prediction and the average; this property is called local accuracy.`);
+        } else if (v.view === 'bee') {
+          const mabs = [0, 1, 2, 3].map(j => phis.reduce((s, t) => s + Math.abs(t[j]), 0) / phis.length), ord = [0, 1, 2, 3].sort((a, b) => mabs[a] - mabs[b]);
+          const all = phis.flat(), lo = Math.min(...all) - 0.5, hi = Math.max(...all) + 0.5;
+          const fa = frame(svg, { x0: lo, x1: hi, y0: 0, y1: 4, h: 340, l: 128, b: 40, yt: false, tf: t => fmt(t, 0), xl: L('SHAP değeri (tahmine etkisi, bin TL)', 'SHAP value (effect on the prediction, thousand TL)') });
+          const rng = [0, 1, 2, 3].map(j => [Math.min(...D.map(r => r[j])), Math.max(...D.map(r => r[j]))]);
+          const col = (j, x) => { const t = (x - rng[j][0]) / (rng[j][1] - rng[j][0] || 1); const r = Math.round(28 + t * (224 - 28)), g = Math.round(126 + t * (17 - 126)), bb = Math.round(214 + t * (95 - 214)); return `rgb(${r},${g},${bb})`; };
+          ord.forEach((j, k) => { const yc = k + 0.5; body += `<text x="${fa.L - 8}" y="${fa.Y(yc) + 4}" text-anchor="end" font-size="12.5">${names[j]}</text>`;
+            const bins = {}; const R = mk(3 + j);
+            phis.forEach((t, r) => { const bk = Math.round((t[j] - lo) / (hi - lo) * 70); bins[bk] = (bins[bk] || 0) + 1; const n = bins[bk], off = (n % 2 ? 1 : -1) * Math.ceil((n - 1) / 2) * 0.035 + (R() - 0.5) * 0.02;
+              body += `<circle cx="${fa.X(t[j]).toFixed(1)}" cy="${fa.Y(yc + Math.max(-0.42, Math.min(0.42, off))).toFixed(1)}" r="${r === i ? 5 : 2.7}" fill="${col(j, D[r][j])}" ${r === i ? 'stroke="var(--ink)" stroke-width="2"' : 'opacity=".85"'}/>`; }); });
+          body += `<line x1="${fa.X(0)}" x2="${fa.X(0)}" y1="${fa.Y(0)}" y2="${fa.Y(4)}" stroke="var(--ink)" opacity=".5"/>`;
+          svg.innerHTML = fa.ax + body;
+          q('lg').innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${L('özellik değeri: düşük', 'feature value: low')}<svg width="80" height="12"><defs><linearGradient id="${p}gr"><stop offset="0" stop-color="rgb(28,126,214)"/><stop offset="1" stop-color="rgb(224,17,95)"/></linearGradient></defs><rect width="80" height="12" fill="url(#${p}gr)"/></svg>${L('yüksek', 'high')}</span><span>${L('her nokta bir daire; siyah çerçeveli nokta seçili daire', 'each dot is a flat; the dot with a black outline is the selected flat')}</span>`;
+          q('kp').innerHTML = ord.slice().reverse().map((j, k) => tile(k ? '' : 'a', fmt(mabs[j], 2), L(`${names[j]}: ortalama |SHAP|`, `${names[j]}: mean |SHAP|`))).join('');
+          T = L('Her satır bir özellik, her nokta bir dairedir. Noktanın yatay konumu, o özelliğin o dairenin tahminini ne kadar değiştirdiği; rengi ise o dairedeki özellik değeridir (mavi düşük, kırmızı yüksek). Özellikler, ortalama mutlak SHAP değerine göre yukarıdan aşağı sıralanır; bu, global bir önem sıralamasıdır. Alan satırında kırmızı noktaların sağda, mavilerin solda toplanması "büyük daire kirayı artırıyor" demektir; bina yaşında tersi olur. Merkez ve manzara iki değerli olduğu için iki ayrı küme oluşturur. Etkileşimi artırdığında alan satırının yayıldığını gör: aynı büyüklükteki daireler, merkezde olup olmamalarına göre farklı katkı alır.', 'Each row is a feature, each dot a flat. A dot\'s horizontal position is how much that feature changes that flat\'s prediction; its colour is the feature\'s value for that flat (blue low, red high). Features are sorted from top to bottom by mean absolute SHAP value; that\'s a global importance ranking. In the area row, red dots gathering on the right and blue on the left means "a large flat raises the rent"; building age shows the opposite. Central and sea view take two values, so they form two separate clusters. Raise the interaction and watch the area row spread: flats of the same size get different contributions depending on whether they are central.');
+        } else {
+          const xs = D.map(r => r[0]), ys = phis.map(t => t[0]), lo = Math.min(...ys) - 0.5, hi = Math.max(...ys) + 0.5;
+          const fa = frame(svg, { x0: 50, x1: 200, y0: lo, y1: hi, h: 330, l: 52, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('alan (m²)', 'area (m²)'), yl: L('alanın SHAP değeri (bin TL)', 'SHAP value of area (thousand TL)') });
+          body = `<line x1="${fa.X(50)}" x2="${fa.X(200)}" y1="${fa.Y(0)}" y2="${fa.Y(0)}" stroke="var(--ink)" opacity=".5"/>` + D.map((r, k) => `<circle cx="${fa.X(r[0]).toFixed(1)}" cy="${fa.Y(ys[k]).toFixed(1)}" r="${k === i ? 5.5 : 3}" fill="${r[1] ? RED : BLU}" ${k === i ? 'stroke="var(--ink)" stroke-width="2"' : 'opacity=".75"'}/>`).join('');
+          svg.innerHTML = fa.ax + body;
+          q('lg').innerHTML = `<span style="color:${RED};font-weight:700">● ${L('merkezdeki daireler', 'central flats')}</span><span style="color:${BLU};font-weight:700">● ${L('merkez dışındaki daireler', 'non-central flats')}</span><span>${L('her nokta bir daire', 'each dot is a flat')}</span>`;
+          const slope = c => { const pts = D.map((r, k) => [r[0], ys[k], r[1]]).filter(t => t[2] === c); const mx = pts.reduce((s, t) => s + t[0], 0) / pts.length, my = pts.reduce((s, t) => s + t[1], 0) / pts.length; let a = 0, b = 0; pts.forEach(t => { a += (t[0] - mx) * (t[1] - my); b += (t[0] - mx) ** 2; }); return a / b; };
+          q('kp').innerHTML = tile('a', fmt(100 * slope(1), 2), L('merkezde: +100 m² başına alan katkısı (bin TL)', 'central: area contribution per +100 m² (thousand TL)')) + tile('', fmt(100 * slope(0), 2), L('merkez dışında: +100 m² başına', 'non-central: per +100 m²')) + tile('', fmt(ys[i], 2), L(`seçili daire (${fmt(D[i][0], 0)} m²) için alanın katkısı`, `area's contribution for the selected flat (${fmt(D[i][0], 0)} m²)`));
+          T = L('Yatay eksen alanın kendisi, dikey eksen alanın SHAP değeridir: "bu dairenin alanı, tahmini ortalamadan ne kadar uzaklaştırdı?". Noktalar merkezde olup olmamaya göre renklendirildi. İki renk iki ayrı eğimde ilerliyorsa, alanın etkisi konuma bağlıdır; bu bir etkileşimdir. Etkileşimi sıfıra çek: iki renk tek bir çizgide birleşir, çünkü o zaman her metrekare her yerde aynı kirayı ekler. Etkileşimin yarısı alanın, yarısı merkez özelliğinin SHAP değerine yazılır; bu yüzden iki çizginin eğim farkı, 100 m² başına etkileşim gücünün tam yarısı kadardır.', 'The horizontal axis is the area itself, the vertical axis is area\'s SHAP value: "how far did this flat\'s area move the prediction from the average?". The dots are coloured by whether the flat is central. If the two colours follow two different slopes, the effect of area depends on location; that\'s an interaction. Drag the interaction to zero: the two colours merge into a single line, because then every square metre adds the same rent everywhere. Half of the interaction is credited to area\'s SHAP value and half to the central feature\'s; that\'s why the gap between the two slopes is exactly half the interaction strength per 100 m².');
+        }
+      }
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
