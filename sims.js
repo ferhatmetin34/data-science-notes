@@ -6160,14 +6160,91 @@ SIMS.losslab = {
         const fr = frame(g, { x0: 0.001, x1: 1, y0: 0, y1: 5, h: 280, tf: x => fmt(x, 1), xl: L('doğru sınıfa verilen olasılık p', 'probability p given to the true class'), yl: 'loss' });
         const fs = [[pp => -Math.log(pp), 'cross-entropy −log p'], [pp => Math.pow(1 - pp, v.g) * -Math.log(pp), `focal γ=${fmt(v.g, 1)}`], [pp => (1 - pp) ** 2, L('kare hata (1 − p)²', 'squared error (1 − p)²')]];
         g.innerHTML = fr.ax + fs.map(([f, n], i) => `<path d="${path(curve(pp => Math.min(5, f(pp)), 0.004, 1, 300), fr.X, fr.Y)}" fill="none" stroke="${cols[i]}" stroke-width="2.4"/><text x="${fr.W - fr.R}" y="${fr.T + 12 + 16 * i}" text-anchor="end" font-size="12" style="fill:${cols[i]}">${n}</text>`).join('');
-        const fh = frame(h, { x0: 0.001, x1: 1, y0: 0, y1: 12, h: 280, tf: x => fmt(x, 1), xl: 'p', yl: L('gradient büyüklüğü |∂L/∂z|', 'gradient size |∂L/∂z|') });
+        const fh = frame(h, { x0: 0.001, x1: 1, y0: 0, y1: 1.1, h: 280, tf: x => fmt(x, 1), xl: 'p', yl: L('gradient büyüklüğü |∂L/∂z|', 'gradient size |∂L/∂z|') });
         const gr = [pp => 1 - pp, pp => { const e = 1e-4, f = q2 => Math.pow(1 - q2, v.g) * -Math.log(q2); return Math.abs((f(pp + e) - f(pp - e)) / (2 * e)) * pp * (1 - pp); }, pp => 2 * (1 - pp) * pp * (1 - pp)];
-        h.innerHTML = fh.ax + gr.map((f, i) => `<path d="${path(curve(pp => Math.min(12, f(pp)), 0.004, 0.996, 300), fh.X, fh.Y)}" fill="none" stroke="${cols[i]}" stroke-width="2.4"/>`).join('');
+        h.innerHTML = fh.ax + gr.map((f, i) => `<path d="${path(curve(pp => Math.min(1.1, f(pp)), 0.004, 0.996, 300), fh.X, fh.Y)}" fill="none" stroke="${cols[i]}" stroke-width="2.4"/>`).join('');
         q('kp').innerHTML = tile('', fmt(-Math.log(0.01), 2), L('cross-entropy, p = 0,01', 'cross-entropy, p = 0.01')) + tile('', fmt(0.99 ** 2, 2), L('kare hata, p = 0,01', 'squared error, p = 0.01')) + tile('', fmt(Math.pow(0.1, v.g) * -Math.log(0.9), 4), L(`focal, p = 0,9 (CE: 0,105)`, `focal, p = 0.9 (CE: 0.105)`));
         q('t').innerHTML = L('Sol: cross-entropy, model emin ve yanlışken (p → 0) sonsuza gidiyor; kare hata en fazla 1. Sağ: logit z\'ye göre gradient (sigmoid sonrası). Cross-entropy\'nin gradient\'i 1 − p: model ne kadar yanlışsa o kadar güçlü düzeltme. Kare hatanın gradient\'i p → 0\'da yine sıfıra gidiyor: çok yanlış model yavaş öğreniyor. Focal loss, kolay örneklerin (p yüksek) katkısını (1 − p)^γ ile bastırıp modeli zor örneklere odaklıyor; γ = 0 cross-entropy\'dir.', 'Left: cross-entropy goes to infinity when the model is confident and wrong (p → 0); squared error is at most 1. Right: the gradient with respect to the logit z (after the sigmoid). Cross-entropy\'s gradient is 1 − p: the more wrong the model, the stronger the correction. Squared error\'s gradient goes to zero again as p → 0: a very wrong model learns slowly. Focal loss suppresses the contribution of easy examples (high p) by (1 − p)^γ and focuses the model on hard ones; γ = 0 is cross-entropy.');
       }
     };
     wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
+SIMS.initlab = {
+  get title() { return L('Derin bir ağda sinyal ve gradient: başlatma, normalization, residual', 'Signal and gradient in a deep network: initialization, normalization, residual'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'a', label: L('aktivasyon', 'activation'), opts: [['tanh', 'tanh'], ['relu', 'ReLU'], ['sig', 'sigmoid']], val: 'tanh' },
+      { id: 'i', label: L('ağırlık başlatma', 'weight initialization'), opts: [['small', 'N(0, 0,01²)'], ['big', 'N(0, 1)'], ['xavier', 'Xavier: N(0, 1/n)'], ['he', 'He: N(0, 2/n)']], val: 'small' },
+      { id: 'nm', label: 'normalization', opts: [['none', L('yok', 'none')], ['bn', 'BatchNorm'], ['ln', 'LayerNorm']], val: 'none' },
+      { id: 'r', label: L('residual bağlantı', 'residual connection'), opts: [['off', L('yok', 'off')], ['on', 'x + f(x)']], val: 'off' },
+      { id: 'd', label: L('katman sayısı', 'number of layers'), min: 2, max: 50, step: 1, val: 20, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('64 nöronlu katmanlardan oluşan bir ağa 64 örneklik bir batch veriliyor. Mavi: her katmanın çıktısının standart sapması (ileri geçiş). Kırmızı: geri geçişte o katmana ulaşan gradient\'in büyüklüğü (son katmanda 1 ile başlıyor). Dikey eksen log ölçekte; yeşil bant (10⁻¹ ile 10 arası) sağlıklı bölge. Sağdaki histogram: son katmanın çıktıları.', 'A batch of 64 examples goes through a network of 64-neuron layers. Blue: the standard deviation of each layer\'s output (forward pass). Red: the size of the gradient that reaches that layer in the backward pass (it starts at 1 at the last layer). The vertical axis is log scale; the green band (10⁻¹ to 10) is the healthy zone. Right-hand histogram: the last layer\'s outputs.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), B = 64, N = 64;
+    let seed = 7; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+    const X0 = Float64Array.from({ length: B * N }, gauss), Z = Float64Array.from({ length: 50 * N * N }, gauss), G0 = Float64Array.from({ length: B * N }, gauss);
+    const sg = z => 1 / (1 + Math.exp(-z));
+    const ACT = { tanh: [Math.tanh, (z, a) => 1 - a * a], relu: [z => z > 0 ? z : 0, z => z > 0 ? 1 : 0], sig: [sg, (z, a) => a * (1 - a)] };
+    const rms = v => { let s = 0; for (let k = 0; k < v.length; k++) s += v[k] * v[k]; return Math.sqrt(s / v.length); };
+    const sd = v => { let m = 0; for (let k = 0; k < v.length; k++) m += v[k]; m /= v.length; let s = 0; for (let k = 0; k < v.length; k++) s += (v[k] - m) ** 2; return Math.sqrt(s / v.length); };
+    // normalize along rows (ln: each example over its features) or columns (bn: each feature over the batch)
+    const norm = (h, ax) => { const xh = new Float64Array(B * N), inv = new Float64Array(ax === 'ln' ? B : N), M = ax === 'ln' ? B : N, K = ax === 'ln' ? N : B;
+      const idx = (m, k) => ax === 'ln' ? m * N + k : k * N + m;
+      for (let m = 0; m < M; m++) { let mu = 0; for (let k = 0; k < K; k++) mu += h[idx(m, k)]; mu /= K; let v = 0; for (let k = 0; k < K; k++) v += (h[idx(m, k)] - mu) ** 2; v /= K; const iv = 1 / Math.sqrt(v + 1e-5); inv[m] = iv; for (let k = 0; k < K; k++) xh[idx(m, k)] = (h[idx(m, k)] - mu) * iv; }
+      return { xh, inv, M, K, idx }; };
+    const normBack = (g, st) => { const out = new Float64Array(B * N), { xh, inv, M, K, idx } = st;
+      for (let m = 0; m < M; m++) { let mg = 0, mgx = 0; for (let k = 0; k < K; k++) { mg += g[idx(m, k)]; mgx += g[idx(m, k)] * xh[idx(m, k)]; } mg /= K; mgx /= K; for (let k = 0; k < K; k++) out[idx(m, k)] = inv[m] * (g[idx(m, k)] - mg - xh[idx(m, k)] * mgx); }
+      return out; };
+    const draw = v => {
+      const s0 = { small: () => 0.01, big: () => 1, xavier: n => Math.sqrt(1 / n), he: n => Math.sqrt(2 / n) }[v.i](N), [f, df] = ACT[v.a];
+      let x = X0.slice(); const keep = [], aStd = [];
+      for (let l = 0; l < v.d; l++) {
+        const h = new Float64Array(B * N), W = l * N * N;
+        for (let b = 0; b < B; b++) for (let k = 0; k < N; k++) { const xv = x[b * N + k]; if (!xv) continue; const ro = W + k * N; for (let j = 0; j < N; j++) h[b * N + j] += xv * Z[ro + j] * s0; }
+        let st = null, z = h; if (v.nm !== 'none') { st = norm(h, v.nm); z = st.xh; }
+        const a = new Float64Array(B * N); for (let k = 0; k < B * N; k++) a[k] = f(z[k]);
+        const xn = v.r === 'on' ? a.map((t, k) => t + x[k]) : a;
+        keep.push({ z, a, st }); x = xn; aStd.push(sd(x));
+      }
+      let g = G0.slice(); const gN = new Array(v.d);
+      for (let l = v.d - 1; l >= 0; l--) {
+        const { z, a, st } = keep[l]; let gz = new Float64Array(B * N); for (let k = 0; k < B * N; k++) gz[k] = g[k] * df(z[k], a[k]);
+        if (st) gz = normBack(gz, st);
+        const gx = new Float64Array(B * N), W = l * N * N;
+        for (let b = 0; b < B; b++) for (let k = 0; k < N; k++) { let s = 0; const ro = W + k * N; for (let j = 0; j < N; j++) s += gz[b * N + j] * Z[ro + j]; gx[b * N + k] = s * s0; }
+        if (v.r === 'on') for (let k = 0; k < B * N; k++) gx[k] += g[k];
+        g = gx; gN[l] = rms(g);
+      }
+      const lg = t => Math.max(-12, Math.min(8, Math.log10(Math.max(t, 1e-300)))), fr = frame(q('g'), { x0: 1, x1: v.d, y0: -12, y1: 8, h: 300, tf: t => fmt(t, 0), yf: t => '10^' + fmt(t, 0), xl: L('katman', 'layer') });
+      const P = (arr, c, dash) => `<path d="${path(arr.map((t, k) => [k + 1, lg(t)]), fr.X, fr.Y)}" fill="none" stroke="${c}" stroke-width="2.5"${dash ? ' stroke-dasharray="6 3"' : ''}/>`;
+      q('g').innerHTML = `<rect x="${fr.L}" y="${fr.Y(1)}" width="${fr.W - fr.L - fr.R}" height="${fr.Y(-1) - fr.Y(1)}" fill="#0a9f6e" opacity=".12"/>` + fr.ax + P(aStd, '#1c7ed6') + P(gN, '#e0115f', 1) +
+        `<text x="${fr.W - fr.R}" y="${fr.T + 12}" text-anchor="end" font-size="12" style="fill:#1c7ed6">${L('çıktının std\'si (ileri)', 'output std (forward)')}</text><text x="${fr.W - fr.R}" y="${fr.T + 28}" text-anchor="end" font-size="12" style="fill:#e0115f">${L('gradient (geri)', 'gradient (backward)')}</text>`;
+      const last = keep[v.d - 1].a; let lo = Infinity, hi = -Infinity; for (const t of last) { lo = Math.min(lo, t); hi = Math.max(hi, t); }
+      if (hi - lo < 1e-12) { lo -= 0.5; hi += 0.5; } const NB = 30, cnt = new Array(NB).fill(0); for (const t of last) cnt[Math.min(NB - 1, Math.floor((t - lo) / (hi - lo) * NB))]++;
+      const fh = frame(q('h'), { x0: lo, x1: hi, y0: 0, y1: Math.max(...cnt) * 1.1, h: 300, l: 12, tf: t => Math.abs(hi - lo) < 0.01 ? t.toExponential(0) : fmt(t, Math.abs(hi - lo) < 3 ? 1 : 0), yt: false, xl: L('son katmanın aktivasyonları', 'last layer activations') });
+      let s = fh.ax; cnt.forEach((c, k) => { const x0 = lo + k * (hi - lo) / NB; s += `<rect x="${fh.X(x0)}" y="${fh.Y(c)}" width="${Math.max(1, fh.X(x0 + (hi - lo) / NB) - fh.X(x0) - 1)}" height="${fh.Y(0) - fh.Y(c)}" fill="#7048e8" opacity=".75"/>`; }); q('h').innerHTML = s;
+      let sat = 0; if (v.a === 'relu') { for (const t of last) if (t === 0) sat++; sat /= last.length; } else { for (const t of last) { if (v.a === 'tanh' ? Math.abs(t) > 0.99 : (t < 0.01 || t > 0.99)) sat++; } sat /= last.length; }
+      const ratio = gN[0] / gN[v.d - 1], aL = aStd[v.d - 1], bad = t => t < 0.02 || t > 50;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`, e = t => t > 1e-3 && t < 1e4 ? fmt(t, t < 1 ? 3 : 1) : '10^' + fmt(Math.log10(t), 1);
+      q('kp').innerHTML = tile(bad(aL) ? 'x' : 'a', e(aL), L('son katmanda çıktının std\'si', 'output std at the last layer')) + tile(bad(ratio) ? 'x' : 'a', e(ratio), L('1. katmana ulaşan gradient / son katmandaki', 'gradient reaching layer 1 / at the last layer')) + tile(sat > (v.a === 'relu' ? 0.8 : 0.3) ? 'x' : '', pct(sat, 0), v.a === 'relu' ? L('son katmanda sıfır çıktılar (ReLU\'da yarı ya da biraz fazlası olağan)', 'zero outputs at the last layer (about half or a bit more is normal for ReLU)') : L('son katmanda doymuş çıktılar', 'saturated outputs at the last layer'));
+      let t;
+      if (v.r === 'on' && v.nm === 'none' && v.a === 'relu' && (v.i === 'he' || v.i === 'big')) t = L('Residual tek başına: her katman x\'in üstüne pozitif bir f(x) ekliyor, varyans katman başına yaklaşık ikiye katlanıyor ve sinyal patlıyor. ResNet ve Transformer bu yüzden residual\'ı normalization ile birlikte kullanır: BatchNorm ya da LayerNorm seç.', 'Residual alone: each layer adds a positive f(x) on top of x, the variance roughly doubles per layer and the signal explodes. That is why ResNet and the Transformer pair residuals with normalization: choose BatchNorm or LayerNorm.');
+      else if (v.nm !== 'none') t = L(`${v.nm === 'bn' ? 'BatchNorm her nöronu batch boyunca' : 'LayerNorm her örneği kendi nöronları boyunca'} ortalama 0, std 1'e çekiyor: başlatma kötü olsa bile her katmanın girdisi sağlıklı ölçekte kalıyor. ${v.r === 'on' ? 'Residual ile birlikte gradient\'in ilk katmana "kısa yoldan" ulaştığına dikkat et: kırmızı çizgi neredeyse düz.' : 'Residual\'ı da aç: gradient\'in ilk katmanlara ulaşması daha da kolaylaşıyor.'}`, `${v.nm === 'bn' ? 'BatchNorm pulls each neuron, across the batch,' : 'LayerNorm pulls each example, across its own neurons,'} to mean 0 and std 1: even with a bad initialization each layer's input stays at a healthy scale. ${v.r === 'on' ? 'Note how, with the residual, the gradient reaches the first layer by a "shortcut": the red line is almost flat.' : 'Turn on the residual too: it makes it even easier for the gradient to reach the early layers.'}`);
+      else if (v.i === 'small') t = L('Ağırlıklar çok küçük: her katman sinyali yaklaşık 0,01·√64 = 0,08 ile çarpıyor. Birkaç katmanda çıktılar sıfırda toplanıyor (mavi düşüyor) ve gradient de aynı hızla sönüyor (kırmızı): ilk katmanlar hiç öğrenmez. Xavier ya da He dene.', 'Weights too small: each layer multiplies the signal by about 0.01·√64 = 0.08. Within a few layers the outputs collapse to zero (blue drops) and the gradient vanishes just as fast (red): the early layers never learn. Try Xavier or He.');
+      else if (v.i === 'big') t = v.a === 'relu' ? L('Ağırlıklar çok büyük: her katman sinyali yaklaşık √(64/2) ≈ 5,7 ile çarpıyor, çıktılar ve gradient katlanarak patlıyor (exploding gradient). Eğitimde loss NaN olur.', 'Weights too large: each layer multiplies the signal by about √(64/2) ≈ 5.7, so outputs and gradients grow exponentially (exploding gradients). In training the loss becomes NaN.') : (ratio > 1 ? L('Ağırlıklar çok büyük: ön-aktivasyonlar ±8 civarında, nöronların çoğu doymuş (histogramda çıktılar uçlarda yığılıyor). Doymamış az sayıda nöronda ise büyük ağırlıklar gradient\'i her katmanda katlıyor: gradient patlıyor ve ağın davranışı kaotikleşiyor. İki sorun birden: doyma ve exploding gradient.', 'Weights too large: pre-activations are around ±8 and most neurons saturate (the histogram piles up at the ends). In the few unsaturated neurons, the large weights multiply the gradient at every layer: it explodes and the network behaves chaotically. Two problems at once: saturation and exploding gradients.') : L('Ağırlıklar çok büyük: ön-aktivasyonlar ±8 civarında, nöronlar doyuyor (histogramda çıktılar uçlarda yığılıyor). Doymuş nöronun türevi ≈ 0, gradient söner.', 'Weights too large: pre-activations are around ±8, the neurons saturate (the histogram piles up at the ends). A saturated neuron\'s derivative is ≈ 0, so the gradient vanishes.'));
+      else if (v.i === 'xavier' && v.a === 'relu') t = L('Xavier, ReLU için yetersiz: ReLU negatif yarıyı sıfırladığı için her katmanda varyans yarıya iniyor. Mavi yavaş yavaş düşüyor. He başlatma (2/n) bu yarıyı telafi eder.', 'Xavier is not enough for ReLU: since ReLU zeroes the negative half, the variance halves at every layer. Blue drifts down. He initialization (2/n) makes up for that half.');
+      else if (v.a === 'sig') t = L('Sigmoid\'in türevi en fazla 0,25: başlatma iyi olsa da gradient her katmanda en az 4 kat küçülüyor. Normalization ya da residual açmadan derin bir sigmoid ağı eğitilemez.', 'The sigmoid\'s derivative is at most 0.25: even with a good initialization the gradient shrinks at least fourfold per layer. A deep sigmoid network can\'t be trained without normalization or residuals.');
+      else t = L(`${v.i === 'he' ? 'He' : 'Xavier'} başlatma varyansı katmandan katmana korumaya çalışıyor: Var(w) = ${v.i === 'he' ? '2' : '1'}/n. ${v.a === 'tanh' && v.i === 'he' ? 'tanh için He biraz büyük: bazı nöronlar doyuyor.' : 'Sinyal ve gradient çok katman boyunca sağlıklı bantta kalıyor. Katman sayısını 50\'ye çıkar: yine de yavaş bir kayma var; bunu normalization düzeltir.'}`, `${v.i === 'he' ? 'He' : 'Xavier'} initialization tries to keep the variance from layer to layer: Var(w) = ${v.i === 'he' ? '2' : '1'}/n. ${v.a === 'tanh' && v.i === 'he' ? 'For tanh, He is a bit large: some neurons saturate.' : 'Signal and gradient stay in the healthy band across many layers. Raise the depth to 50: there is still a slow drift, which normalization fixes.'}`);
+      q('t').innerHTML = t;
+    };
+    let tm, first = true; wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw(v); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
   }
 };
 

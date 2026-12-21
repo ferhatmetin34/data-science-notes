@@ -196,7 +196,7 @@ window.CURRICULUM = [
   { id: 'mlp', t: ['Perceptron ve multilayer perceptron (MLP)', 'Perceptron and multilayer perceptron (MLP)'], n: [], c: true, sim: 'mlplab', k: [] },
   { id: 'backprop', t: ['Backpropagation: computational graph üzerinde elle', 'Backpropagation: by hand on a computational graph'], n: [], c: true, sim: 'bpgraph', k: [] },
   { id: 'aktivasyon-loss', t: ['Activation ve loss fonksiyonları', 'Activation and loss functions'], n: [], c: true, sim: 'actlab', k: [] },
-  { id: 'normalizasyon', t: ['Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient', 'Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients'], n: [], k: ['Xavier and He initialization', 'Vanishing and exploding gradients', 'Batch normalization and layer normalization', 'Residual connections'] },
+  { id: 'normalizasyon', t: ['Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient', 'Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients'], n: [], c: true, sim: 'initlab', k: [] },
   { id: 'egitim', t: ['Deep learning\'de regularization: dropout, weight decay, early stopping, data augmentation', 'Regularization in deep learning: dropout, weight decay, early stopping, data augmentation'], n: ['14.2'], k: ['Dropout', 'Weight decay', 'Early stopping', 'Data augmentation'] },
   { id: 'cnn', t: ['Convolutional Neural Networks (CNN)', 'Convolutional Neural Networks (CNN)'], n: ['14.3'], k: ['Convolution by hand', 'Pooling, stride, padding', 'Classic architectures', 'Transfer learning'] },
   { id: 'rnn', t: ['RNN ve LSTM', 'RNN and LSTM'], n: [], k: ['Unrolling an RNN', 'Backpropagation through time', 'LSTM and GRU gates', 'Sequence tasks'] },
