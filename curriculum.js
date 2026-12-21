@@ -106,7 +106,7 @@ window.CURRICULUM = [
   { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], c: true, sim: 'viflab', k: [] },
   { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], c: true, sim: 'l1l2lab', k: [] },
   { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], c: true, sim: 'metriclab', k: [] },
-  { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], k: ['Poisson regression', 'Non-linear relationships'] },
+  { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], c: true, sim: 'splinelab', k: [] },
   { id: 'mixed-models', t: ['Mixed models ve hiyerarşik modeller', 'Mixed models and hierarchical models'], n: [], k: ['Random effects', 'Partial pooling'] },
   { id: 'quantile-conformal', t: ['Quantile regression ve conformal prediction', 'Quantile regression and conformal prediction'], n: [], k: ['Prediction intervals'] },
   { id: 'survival', t: ['Survival analysis: Kaplan-Meier, Cox modeli ve censoring', 'Survival analysis: Kaplan-Meier, the Cox model and censoring'], n: [], k: [] },

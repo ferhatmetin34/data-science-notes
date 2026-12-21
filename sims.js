@@ -7398,6 +7398,107 @@ SIMS.metriclab = {
   }
 };
 
+SIMS.splinelab = {
+  get title() { return L('Eğri ilişkiler: polinom mu, spline mı?', 'Curved relationships: polynomial or spline?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sh', label: L('gerçek ilişki', 'true relationship'), opts: [['age', L('yaş ve gelir: yükselip düzleşiyor', 'age and income: rises then flattens')], ['wave', L('mevsimsel dalga', 'seasonal wave')], ['step', L('ani sıçrama (eşik)', 'sudden jump (threshold)')]], val: 'age' },
+      { id: 'm', label: L('model', 'model'), opts: [['poly', L('polinom', 'polynomial')], ['lin', L('doğrusal spline (kırık doğru)', 'linear spline (broken line)')], ['cub', L('kübik spline', 'cubic spline')], ['pen', L('cezalı spline (GAM gibi)', 'penalized spline (GAM-like)')]], val: 'poly' },
+      { id: 'k', label: L('polinom derecesi / düğüm sayısı', 'polynomial degree / number of knots'), min: 1, max: 15, step: 1, val: 3, f: x => fmt(x, 0) },
+      { id: 'lam', label: L('cezalı spline için log₁₀ λ', 'log₁₀ λ for the penalized spline'), min: -6, max: 2, step: 0.5, val: -2, f: x => fmt(x, 1) },
+      { id: 'n', label: L('eğitim verisi n', 'training size n'), opts: [['30', '30'], ['80', '80'], ['300', '300']], val: '30' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Mavi noktalar eğitim verisi, gri kesikli çizgi gerçek ilişki, turuncu çizgi modelin uydurduğu eğri. Dikey ince çizgiler spline düğümleri (knot). Kutucuklarda eğitim hatası ve modelin görmediği yeni verideki test hatası var.', 'Blue points are training data, the grey dashed line is the true relationship, the orange line is the fitted curve. Thin vertical lines are the spline knots. The tiles show training error and test error on new data the model never saw.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const F = { age: x => 20 + 60 / (1 + Math.exp(-(x - 0.35) * 10)), wave: x => 50 + 20 * Math.sin(2 * Math.PI * 1.5 * x), step: x => x < 0.6 ? 40 + 10 * x : 65 + 10 * x };
+    const solve = (A, b) => { const m = A.length, M = A.map((r, i) => [...r, b[i]]); for (let c = 0; c < m; c++) { let pv = c; for (let r = c + 1; r < m; r++) if (Math.abs(M[r][c]) > Math.abs(M[pv][c])) pv = r; [M[c], M[pv]] = [M[pv], M[c]]; const d = M[c][c] || 1e-12; for (let r = 0; r < m; r++) if (r !== c) { const f = M[r][c] / d; for (let j = c; j <= m; j++) M[r][j] -= f * M[c][j]; } } return M.map((r, i) => r[m] / (M[i][i] || 1e-12)); };
+    const draw = v => {
+      const f = F[v.sh], n = +v.n, R = mk(n * 13 + v.sh.length), X = [], Y = [], Xt = [], Yt = [];
+      for (let i = 0; i < n; i++) { const x = R.u(); X.push(x); Y.push(f(x) + 6 * R.g()); }
+      const RT = mk(777); for (let i = 0; i < 400; i++) { const x = RT.u(); Xt.push(x); Yt.push(f(x) + 6 * RT.g()); }
+      const K = +v.k, m = v.m, knots = [];
+      const nk = m === 'pen' ? 20 : K; for (let j = 1; j <= nk; j++) knots.push(j / (nk + 1));
+      const basis = x => { if (m === 'poly') { const z = 2 * x - 1, b = [1]; for (let d = 1; d <= K; d++) b.push(z ** d); return b; }
+        if (m === 'lin') return [1, x, ...knots.map(k => Math.max(0, x - k))];
+        return [1, x, x * x, x ** 3, ...knots.map(k => Math.max(0, x - k) ** 3 * 20)]; };
+      const B = X.map(basis), P = B[0].length, A = [], c = new Array(P).fill(0);
+      for (let a = 0; a < P; a++) A.push(new Array(P).fill(0));
+      B.forEach((r, i) => { for (let a = 0; a < P; a++) { c[a] += r[a] * Y[i]; for (let b = 0; b < P; b++) A[a][b] += r[a] * r[b]; } });
+      const pen = m === 'pen' ? 10 ** +v.lam * n : 1e-9 * n; for (let a = (m === 'pen' ? 4 : 1); a < P; a++) A[a][a] += pen;
+      const beta = solve(A, c), pred = x => basis(x).reduce((s, b, j) => s + b * beta[j], 0);
+      const mse = (xs, ys) => xs.reduce((s, x, i) => s + (ys[i] - pred(x)) ** 2, 0) / xs.length;
+      const tr = Math.sqrt(mse(X, Y)), te = Math.sqrt(mse(Xt, Yt));
+      const ylo = Math.min(...Y) - 8, yhi = Math.max(...Y) + 8, fr = frame(q('a'), { x0: 0, x1: 1, y0: ylo, y1: yhi, h: 330, tf: x => fmt(x, 1), yf: y => fmt(y, 0), xl: 'x', yl: 'y' });
+      const xs = []; for (let i = 0; i <= 300; i++) xs.push(i / 300);
+      const cl = y => Math.max(ylo - 30, Math.min(yhi + 30, y));
+      q('a').innerHTML = fr.ax + `<defs><clipPath id="${p}c"><rect x="${fr.L}" y="${fr.T}" width="${fr.R - fr.L}" height="${fr.B - fr.T}"/></clipPath></defs><g clip-path="url(#${p}c)">` +
+        (m === 'poly' ? '' : knots.map(k => `<line x1="${fr.X(k)}" x2="${fr.X(k)}" y1="${fr.Y(ylo)}" y2="${fr.Y(yhi)}" stroke="var(--ink)" opacity=".15"/>`).join('')) +
+        X.map((x, i) => `<circle cx="${fr.X(x)}" cy="${fr.Y(Y[i])}" r="3" fill="#1c7ed6" opacity=".6"/>`).join('') +
+        `<path d="${xs.map((x, i) => (i ? 'L' : 'M') + fr.X(x) + ' ' + fr.Y(f(x))).join(' ')}" fill="none" stroke="#868e96" stroke-width="2" stroke-dasharray="6 4"/>` +
+        `<path d="${xs.map((x, i) => (i ? 'L' : 'M') + fr.X(x) + ' ' + fr.Y(cl(pred(x)))).join(' ')}" fill="none" stroke="#f08c00" stroke-width="2.6"/></g>`;
+      const tile = (cc, a, b) => `<div class="${cc}"><b>${a}</b><span>${b}</span></div>`, df = m === 'pen' ? '≈' : String(P);
+      q('kp').innerHTML = tile('', fmt(tr, 2), L('eğitim RMSE', 'training RMSE')) + tile(te < 6.6 ? 'a' : te > 8 ? 'x' : '', fmt(te, 2), L('test RMSE (en iyisi ≈ 6, gürültü)', 'test RMSE (best ≈ 6, the noise)')) + tile('', m === 'pen' ? '24' : String(P), L('parametre sayısı', 'number of parameters'));
+      let T;
+      if (m === 'poly') T = K >= 8 ? L(`Derece ${K} polinom, veri az olan uçlarda vahşice salınıyor: eğitim hatası düştü (${fmt(tr, 2)}) ama test hatası ${fmt(te, 2)}. Polinomun her terimi bütün x aralığını etkiliyor; bir uçtaki noktayı düzeltmek öbür ucu bozuyor.`, `A degree-${K} polynomial swings wildly at the ends, where data are sparse: training error fell (${fmt(tr, 2)}) but test error is ${fmt(te, 2)}. Every polynomial term affects the whole x range; fixing a point at one end breaks the other.`) : L(`Derece ${K}: ${K === 1 ? 'düz bir doğru eğriyi yakalayamıyor (underfit).' : 'düşük dereceli polinom kabaca uyuyor.'} Dereceyi 10'un üstüne çıkar ve uçlara bak.`, `Degree ${K}: ${K === 1 ? 'a straight line can\'t capture the curve (underfit).' : 'a low-degree polynomial fits roughly.'} Raise the degree above 10 and watch the ends.`);
+      else if (m === 'lin') T = L(`Doğrusal spline: her düğümde eğimi değişebilen kırık bir doğru. Her parça yalnız kendi bölgesini etkiliyor, bu yüzden uçlarda polinom gibi patlamıyor. ${K} düğüm, ${P} parametre.`, `Linear spline: a broken line whose slope may change at each knot. Each piece only affects its own region, so it doesn't blow up at the ends like a polynomial. ${K} knots, ${P} parameters.`);
+      else if (m === 'cub') T = L(`Kübik spline: düğümlerde birinci ve ikinci türevi de sürekli, göze pürüzsüz görünür. Az düğümle eğriyi yakalar; çok düğüm (n = 30 iken 12+) yine gürültüyü ezberler. Düğüm sayısı burada karmaşıklık ayarı.`, `Cubic spline: the first and second derivatives are also continuous at the knots, so it looks smooth. With a few knots it captures the curve; with many knots (12+ when n = 30) it memorizes noise again. The number of knots is the complexity knob here.`);
+      else T = L(`Cezalı spline: 20 düğüm koy, karmaşıklığı düğüm sayısıyla değil kıvrımları cezalandıran λ ile ayarla. Küçük λ (−6): kıvrım kıvrım, ezber. Büyük λ (2): neredeyse kübik bir eğri. GAM'lar bu fikri her değişken için ayrı bir eğriyle uygular ve λ'yı cross-validation ile seçer.`, `Penalized spline: place 20 knots and control complexity not with the number of knots but with λ, which penalizes wiggles. Small λ (−6): wiggly, memorized. Large λ (2): almost a cubic curve. GAMs apply this idea with a separate curve for each variable and choose λ with cross-validation.`);
+      if (v.sh === 'step' && m !== 'lin') T += ' ' + L('Gerçek ilişkide x = 0,6\'da ani bir sıçrama var; pürüzsüz eğriler sıçramayı yayarak yumuşatıyor. Böyle bir eşik biliniyorsa onu doğrudan bir dummy değişkenle modele koymak daha iyi.', 'The true relationship jumps suddenly at x = 0.6; smooth curves spread the jump out. If such a threshold is known, putting it in the model directly as a dummy variable is better.');
+      q('t').innerHTML = T;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
+SIMS.poislab = {
+  get title() { return L('Sayım verisi: OLS mu, Poisson mu?', 'Count data: OLS or Poisson?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'b', label: L('x\'in gerçek etkisi (her birimde çarpan)', 'true effect of x (multiplier per unit)'), opts: [['0.15', '× 1,16'], ['0.3', '× 1,35'], ['0.5', '× 1,65']].map(o => [o[0], en() ? o[1].replace(',', '.') : o[1]]), val: '0.3' },
+      { id: 'od', label: L('veri', 'data'), opts: [['p', L('Poisson (varyans = ortalama)', 'Poisson (variance = mean)')], ['nb', L('aşırı yayılım (varyans > ortalama)', 'overdispersed (variance > mean)')]], val: 'p' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('60 gün: x reklam bütçesi (0-8 birim), y günlük sipariş sayısı. Mor doğru OLS, yeşil eğri Poisson regresyonu (log link). Gerçek ilişki çarpımsal: her ek birim siparişleri aynı oranda artırıyor.', '60 days: x is the ad budget (0-8 units), y the daily number of orders. The purple line is OLS, the green curve Poisson regression (log link). The true relationship is multiplicative: each extra unit raises orders by the same ratio.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const pois = (R, lam) => { if (lam > 50) return Math.max(0, Math.round(lam + Math.sqrt(lam) * R.g())); const L0 = Math.exp(-lam); let k = 0, pr = 1; do { k++; pr *= R.u(); } while (pr > L0); return k - 1; };
+    const gam = (R, a) => { if (a < 1) return gam(R, a + 1) * Math.pow(R.u(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { x = R.g(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = R.u(); if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } };
+    const draw = v => {
+      const R = mk(v.seed * 41 + 9), b1 = +v.b, b0 = 0.4, n = 60, X = [], Y = [];
+      for (let i = 0; i < n; i++) { const x = 8 * R.u(), mu = Math.exp(b0 + b1 * x), lam = v.od === 'nb' ? mu * gam(R, 1.5) / 1.5 : mu; X.push(x); Y.push(pois(R, lam)); }
+      let a = Math.log(Y.reduce((s, y) => s + y, 0) / n + 0.1), b = 0;
+      for (let it = 0; it < 50; it++) { let g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0; X.forEach((x, i) => { const mu = Math.exp(a + b * x), r = Y[i] - mu; g0 += r; g1 += r * x; h00 += mu; h01 += mu * x; h11 += mu * x * x; }); const det = h00 * h11 - h01 * h01, da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det; a += da; b += db; if (Math.abs(da) + Math.abs(db) < 1e-9) break; }
+      let h00 = 0, h01 = 0, h11 = 0, chi = 0; X.forEach((x, i) => { const mu = Math.exp(a + b * x); h00 += mu; h01 += mu * x; h11 += mu * x * x; chi += (Y[i] - mu) ** 2 / mu; });
+      const seB = Math.sqrt(h00 / (h00 * h11 - h01 * h01)), disp = chi / (n - 2);
+      const xm = X.reduce((s, x) => s + x, 0) / n, ym = Y.reduce((s, y) => s + y, 0) / n; let sxx = 0, sxy = 0; X.forEach((x, i) => { sxx += (x - xm) ** 2; sxy += (x - xm) * (Y[i] - ym); }); const ob = sxy / sxx, oa = ym - ob * xm;
+      const yhi = Math.max(...Y, Math.exp(a + b * 8)) * 1.08, ylo = Math.min(0, oa) - 2;
+      const fr = frame(q('a'), { x0: 0, x1: 8, y0: ylo, y1: yhi, h: 320, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: L('reklam bütçesi', 'ad budget'), yl: L('sipariş sayısı', 'number of orders') });
+      const xs = []; for (let i = 0; i <= 160; i++) xs.push(8 * i / 160);
+      q('a').innerHTML = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(8)}" y1="${fr.Y(0)}" y2="${fr.Y(0)}" stroke="var(--ink)" opacity=".4"/>` + X.map((x, i) => `<circle cx="${fr.X(x)}" cy="${fr.Y(Y[i])}" r="3.2" fill="#1c7ed6" opacity=".55"/>`).join('') +
+        `<path d="${xs.map((x, i) => (i ? 'L' : 'M') + fr.X(x) + ' ' + fr.Y(Math.exp(b0 + b1 * x))).join(' ')}" fill="none" stroke="#868e96" stroke-width="2" stroke-dasharray="6 4"/>` +
+        `<line x1="${fr.X(0)}" y1="${fr.Y(oa)}" x2="${fr.X(8)}" y2="${fr.Y(oa + 8 * ob)}" stroke="#7048e8" stroke-width="2.4"/>` +
+        `<path d="${xs.map((x, i) => (i ? 'L' : 'M') + fr.X(x) + ' ' + fr.Y(Math.exp(a + b * x))).join(' ')}" fill="none" stroke="#0a9f6e" stroke-width="2.6"/>`;
+      const tile = (c, x, y) => `<div class="${c}"><b>${x}</b><span>${y}</span></div>`;
+      q('kp').innerHTML = tile('a', `× ${fmt(Math.exp(b), 3)}`, L(`Poisson: her ek birimde sipariş çarpanı (gerçek × ${fmt(Math.exp(b1), 2)})`, `Poisson: order multiplier per extra unit (truth × ${fmt(Math.exp(b1), 2)})`)) +
+        tile('', `${fmt(Math.exp(b - 1.96 * seB), 2)} – ${fmt(Math.exp(b + 1.96 * seB), 2)}`, L('çarpanın %95 güven aralığı (Poisson SE)', '95% CI of the multiplier (Poisson SE)')) +
+        tile('', `+${fmt(ob, 2)}`, L('OLS: her ek birimde sabit artış', 'OLS: constant increase per extra unit')) +
+        tile(oa < 0 ? 'x' : '', fmt(oa, 2), L('OLS tahmini, bütçe 0', 'OLS prediction at budget 0')) +
+        tile(disp > 1.5 ? 'x' : 'a', fmt(disp, 2), L('dispersion (Pearson χ² / df, ≈ 1 olmalı)', 'dispersion (Pearson χ² / df, should be ≈ 1)'));
+      let T = L(`Poisson eğrisi gerçek eğriyi takip ediyor: etki çarpımsal, düşük bütçede küçük, yüksek bütçede büyük artış. OLS'nin düz doğrusu ise bütçe yükseldikçe gerçeğin altında kalıyor ve${oa < 0 ? ' bütçe 0\'da negatif sipariş öngörüyor' : ' düşük bütçede siparişleri olduğundan fazla tahmin ediyor'}. Ayrıca sayım verisinde varyans ortalamayla büyür; OLS'nin sabit varyans varsayımı baştan bozuk.`, `The Poisson curve follows the true curve: the effect is multiplicative, a small increase at low budgets and a large one at high budgets. OLS's straight line falls below the truth as the budget grows and${oa < 0 ? ' predicts negative orders at budget 0' : ' overestimates orders at low budgets'}. On top of that, with count data the variance grows with the mean; OLS's constant-variance assumption is broken from the start.`);
+      if (v.od === 'nb') T += ' ' + L(`Bu veri aşırı yayılımlı: dispersion ${fmt(disp, 2)}, 1'in çok üstünde. Katsayı yine makul ama Poisson'un standart hataları fazla küçük, güven aralığı yaklaşık √${fmt(disp, 1)} = ${fmt(Math.sqrt(disp), 1)} kat dar. Çözüm: negative binomial ya da quasi-Poisson.`, `These data are overdispersed: dispersion ${fmt(disp, 2)}, well above 1. The coefficient is still reasonable, but Poisson's standard errors are too small; the confidence interval is about √${fmt(disp, 1)} = ${fmt(Math.sqrt(disp), 1)} times too narrow. Fix: negative binomial or quasi-Poisson.`);
+      q('t').innerHTML = T;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
