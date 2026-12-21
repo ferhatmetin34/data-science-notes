@@ -83,7 +83,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 5. ✅ [Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik) / Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman
 6. ✅ [Chi-square tests](https://ferhatmetin34.github.io/data-science-notes/#ki-kare)
 7. ✅ [ANOVA ve multiple comparisons](https://ferhatmetin34.github.io/data-science-notes/#anova) / ANOVA and multiple comparisons
-8. ⏳ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
+8. ✅ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
 
 ### 8. Causal inference
 

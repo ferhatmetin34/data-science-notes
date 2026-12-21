@@ -4507,6 +4507,57 @@ FIGS.cohend = el => {
   q('d').addEventListener('input', () => { q('ex').value = ''; draw(); }); q('ex').addEventListener('change', () => { if (q('ex').value !== '') q('d').value = EX[+q('ex').value][0]; draw(); }); draw();
 };
 
+SIMS.abplan = {
+  get title() { return L('A/B test planlayıcı: kaç kullanıcı, kaç gün?', 'A/B test planner: how many users, how many days?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_', TR = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000];
+    const C = [
+      { id: 'b', label: L('baseline conversion', 'baseline conversion'), min: 0.5, max: 50, step: 0.5, val: 10, f: x => pct(x / 100, 1) },
+      { id: 'm', label: L('yakalamak istediğin en küçük göreli artış (MDE)', 'smallest relative lift you want to detect (MDE)'), min: 1, max: 50, step: 1, val: 10, f: x => pct(x / 100, 0) },
+      { id: 'pw', label: 'power', min: 50, max: 95, step: 5, val: 80, f: x => pct(x / 100, 0) },
+      { id: 'a', label: 'α', opts: [['0.01', '0,01'.replace(',', L(',', '.'))], ['0.05', L('0,05', '0.05')], ['0.1', L('0,10', '0.10')]], val: '0.05' },
+      { id: 't', label: L('günlük ziyaretçi (iki grup toplam)', 'daily visitors (both groups together)'), min: 0, max: 8, step: 1, val: 3, f: i => fmt(TR[i], 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Testi başlatmadan önce dört şeye karar ver: bugünkü conversion (baseline), kaçırmak istemediğin en küçük artış (MDE), power ve α. Gerekli örneklem büyüklüğü bunlardan çıkar; trafiğinle bölünce testin kaç gün sürmesi gerektiğini verir. MDE\'yi yarıya indir: gereken kullanıcı sayısı yaklaşık 4 katına çıkar.', 'Before starting the test, decide four things: today\'s conversion (baseline), the smallest lift you don\'t want to miss (MDE), the power and α. The required sample size follows from these; divided by your traffic, it gives how many days the test must run. Halve the MDE: the required number of users roughly quadruples.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nNeed = (p0, rel, a, pw) => { const p1 = p0 * (1 + rel), z = invPhi(1 - a / 2) + invPhi(pw); return z * z * (p0 * (1 - p0) + p1 * (1 - p1)) / (p1 - p0) ** 2; };
+    const draw = v => {
+      const p0 = v.b / 100, rel = v.m / 100, a = +v.a, pw = v.pw / 100, n = Math.ceil(nNeed(p0, rel, a, pw)), tr = TR[v.t], days = 2 * n / tr;
+      const svg = q('g'), lo = 1, hi = 50, ny = m => Math.log10(nNeed(p0, m / 100, a, pw)), y0 = Math.floor(ny(50)), y1 = Math.ceil(ny(1));
+      const F = frame(svg, { x0: lo, x1: hi, y0, y1, h: 240, t: 26, l: 62, tf: x => pct(x / 100, 0), yf: y => fmt(10 ** y, 0), xl: L('MDE (göreli artış)', 'MDE (relative lift)'), yl: L('grup başına n (log ölçek)', 'n per group (log scale)') });
+      svg.innerHTML = F.ax + `<path d="${path(curve(ny, lo, hi, 150), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/><circle cx="${F.X(v.m)}" cy="${F.Y(ny(v.m))}" r="7" fill="#e0115f"/><text x="${F.X(v.m) + 10}" y="${F.Y(ny(v.m)) - 8}" font-size="12" style="fill:#e0115f">${fmt(n, 0)}</text>`;
+      const tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(n, 0), L('grup başına kullanıcı', 'users per group')) + tile('', fmt(2 * n, 0), L('toplam', 'total')) + tile('x', days < 1 ? L('< 1 gün', '< 1 day') : fmt(Math.ceil(days), 0) + L(' gün', ' days'), L('gereken süre', 'duration needed')) + tile('', `${pct(p0, 1)} → ${pct(p0 * (1 + rel), 2)}`, L('yakalanacak fark', 'difference to detect'));
+      q('t').innerHTML = L(`Yorum: B gerçekten ${pct(p0, 1)}'dan ${pct(p0 * (1 + rel), 2)}'a çıkarıyorsa, grup başına ${fmt(n, 0)} kullanıcıyla bunu %${v.pw} ihtimalle yakalarsın. ${days < 7 ? 'Süre 1 haftadan kısa çıksa bile testi en az 1 tam hafta çalıştır: hafta içi ve hafta sonu kullanıcıları farklı davranır.' : days > 56 ? 'Bu kadar uzun bir test pratik değil: daha büyük bir MDE kabul et, daha hassas bir metrik seç ya da variance reduction (CUPED) kullan.' : 'Süreyi tam haftalara yuvarla ve test bitmeden sonuca bakıp karar verme.'}`, `Reading: if B really moves conversion from ${pct(p0, 1)} to ${pct(p0 * (1 + rel), 2)}, ${fmt(n, 0)} users per group catch it ${v.pw}% of the time. ${days < 7 ? 'Even if this is under a week, run the test for at least 1 full week: weekday and weekend users behave differently.' : days > 56 ? 'A test this long isn\'t practical: accept a bigger MDE, pick a more sensitive metric, or use variance reduction (CUPED).' : 'Round the duration up to whole weeks, and don\'t decide by looking at the result before the test ends.'}`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
+FIGS.peeking = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Peeking: her gün bakıp ilk p < 0,05\'te durmak', 'Peeking: looking every day and stopping at the first p < 0.05')}</h3>
+<p class="lead">${L('30 günlük testler. Her çizgi bir testin z istatistiğinin günden güne yolu. Kesikli çizgiler ±1,96 (p = 0,05). Mor eğri bir sequential sınır: başta çok sıkı, sonda 1,96\'ya yakın. "A/A" seçiliyken iki grup aynı: sınırı geçen her çizgi bir false positive.', '30-day tests. Each line is one test\'s z statistic day by day. The dashed lines are ±1.96 (p = 0.05). The purple curve is a sequential boundary: very strict early, close to 1.96 at the end. With "A/A" selected the two groups are identical: every line that crosses a boundary is a false positive.')}</p>
+<div class="ctl"><label><span>${L('gerçek durum', 'truth')}</span><select data-k="s"><option value="0">${L('A/A: hiç fark yok', 'A/A: no difference at all')}</option><option value="1">${L('Gerçek bir etki var (sonda %80 power)', 'A real effect (80% power at the end)')}</option></select></label></div>
+<div class="btns"><button class="p" data-k="b">${L('1000 yeni test', '1000 new tests')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), K = 30, c = 2.15, bnd = k => c * Math.sqrt(K / k);
+  const run = () => {
+    const mu = q('s').value === '1' ? 2.8 / Math.sqrt(K) : 0, R = 1000, paths = [], hit = [0, 0, 0];
+    for (let r = 0; r < R; r++) { let S = 0, a = false, b = false; const pth = []; for (let k = 1; k <= K; k++) { S += mu + randn(); const z = S / Math.sqrt(k); pth.push(z); if (Math.abs(z) > 1.96) a = true; if (Math.abs(z) > bnd(k)) b = true; } if (Math.abs(pth[K - 1]) > 1.96) hit[0]++; if (a) hit[1]++; if (b) hit[2]++; if (r < 25) paths.push(pth); }
+    const s = q('g'), F = frame(s, { x0: 1, x1: K, y0: -4.5, y1: 6.5, h: 250, l: 34, tf: v => fmt(v, 0), yf: v => fmt(v, 0), xl: L('gün', 'day'), yl: 'z' });
+    let g = F.ax + [1.96, -1.96].map(z => `<line x1="${F.X(1)}" x2="${F.X(K)}" y1="${F.Y(z)}" y2="${F.Y(z)}" stroke="#e0115f" stroke-dasharray="6 4" stroke-width="1.5"/>`).join('');
+    g += `<path d="${path(curve(k => Math.min(6.5, bnd(k)), 1, K, 60), F.X, F.Y)}" fill="none" stroke="#7048e8" stroke-width="2.5"/><path d="${path(curve(k => Math.max(-4.5, -bnd(k)), 1, K, 60), F.X, F.Y)}" fill="none" stroke="#7048e8" stroke-width="2.5"/>`;
+    paths.forEach(pth => { const cross = pth.some(z => Math.abs(z) > 1.96); g += `<path d="${path(pth.map((z, i) => [i + 1, Math.max(-4.5, Math.min(6.5, z))]), F.X, F.Y)}" fill="none" stroke="${cross ? '#e0115f' : 'var(--h0)'}" stroke-opacity="${cross ? 0.7 : 0.35}" stroke-width="1.4"/>`; });
+    s.innerHTML = g;
+    const tile = (cl, x, l) => `<div class="${cl}"><b>${x}</b><span>${l}</span></div>`, aa = q('s').value === '0', lab = aa ? L('false positive oranı', 'false positive rate') : 'power';
+    q('kp').innerHTML = tile('a', pct(hit[0] / R, 1), L(`sadece 30. günde bak: ${lab}`, `look only on day 30: ${lab}`)) + tile('x', pct(hit[1] / R, 1), L(`her gün bak, ilk p < 0,05'te dur: ${lab}`, `look daily, stop at first p < 0.05: ${lab}`)) + tile('', pct(hit[2] / R, 1), L(`her gün bak, sequential sınır: ${lab}`, `look daily, sequential boundary: ${lab}`));
+    q('t').innerHTML = aa ? L('Hiçbir fark yokken bile, her gün bakıp ilk "anlamlı" anda durmak false positive oranını %5\'ten yaklaşık %25-30\'a çıkarır: z rastgele dolaşır ve 30 denemede bir kez ±1,96\'yı geçmesi kolaydır. Sequential sınır her gün bakmana izin verir ve oranı yine %5 civarında tutar.', 'Even with no difference at all, looking daily and stopping at the first "significant" moment raises the false positive rate from 5% to about 25-30%: z wanders randomly, and crossing ±1.96 once in 30 tries is easy. The sequential boundary lets you look every day and still keeps the rate around 5%.') : L('Gerçek bir etki varken sequential sınır, sona kadar beklemeye göre çok az power kaybettirir; büyük etkilerde ise testi erken bitirmeni sağlar. Naive peeking\'in yüksek "power"ı bedava değil: A/A\'da gördüğün false positive\'lerle ödenir.', 'With a real effect, the sequential boundary loses very little power compared with waiting until the end, and with big effects it lets you stop early. Naive peeking\'s higher "power" isn\'t free: you pay for it with the false positives you saw in the A/A case.');
+  };
+  q('b').addEventListener('click', run); q('s').addEventListener('change', run); run();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

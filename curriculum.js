@@ -72,7 +72,7 @@ window.CURRICULUM = [
   { id: 'nonparametrik', t: ['Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman', 'Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman'], n: [], c: true, sim: 'ranklab', k: [] },
   { id: 'ki-kare', t: ['Chi-square tests', 'Chi-square tests'], n: ['5.5'], c: true, sim: 'chilab', k: [] },
   { id: 'anova', t: ['ANOVA ve multiple comparisons', 'ANOVA and multiple comparisons'], n: ['5.6'], c: true, sim: 'anovalab', k: [] },
-  { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], k: ['Sample size', 'Peeking and early stopping', 'Practical vs statistical significance'] },
+  { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], c: true, sim: 'abplan', k: [] },
  ]},
  { p: ['Causal inference', 'Causal inference'], d: ['Correlation\'dan causation\'a: bir aksiyonun gerçek etkisini ölçmek.', 'From correlation to causation: measuring the real effect of an action.'], topics: [
   { id: 'nedensellik', t: ['Causal inference temelleri: potential outcomes ve DAG', 'Foundations: potential outcomes and DAGs'], n: [], k: ['Confounders, colliders, mediators', 'ATE, ATT, CATE', 'Backdoor criterion'] },
