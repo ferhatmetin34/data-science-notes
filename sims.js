@@ -8080,6 +8080,54 @@ SIMS.spcvlab = {
   }
 };
 
+SIMS.luckylab = {
+  get title() { return L('Şanslı model: çok model denersen en iyisi neden abartılı görünür?', 'The lucky model: why does the best of many models look too good?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'M', label: L('aynı validation setinde denenen model sayısı', 'models tried on the same validation set'), opts: [['1', '1'], ['10', '10'], ['100', '100'], ['1000', '1.000'], ['10000', '10.000']], val: '100' },
+      { id: 'n', label: L('validation örnek sayısı n', 'validation examples n'), opts: [['100', '100'], ['1000', '1.000'], ['10000', '10.000']], val: '1000' },
+      { id: 'g', label: L('modeller gerçekte ne kadar iyi?', 'how good are the models really?'), opts: [['0', L('hepsi yazı-tura (%50)', 'all coin flips (50%)')], ['0.52', L('biri gerçekten %52, kalanı %50', 'one is truly 52%, the rest 50%')], ['0.55', L('biri gerçekten %55, kalanı %50', 'one is truly 55%, the rest 50%')]], val: '0' },
+      { id: 'seed', label: L('yeni deneme', 'new run'), min: 1, max: 30, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir sınıflandırma problemi için çok sayıda model (ya da hiperparametre kombinasyonu) deniyoruz ve hepsini aynı validation setinde ölçüyoruz. Modellerin çoğu aslında yazı-tura atmaktan farksız: gerçek doğrulukları %50. Grafik, modellerin validation doğruluklarının dağılımı; kırmızı çizgi en iyi görünen model. Yeşil bant tek bir model için Hoeffding\'in garanti ettiği hassasiyet, turuncu bant ise bütün modeller için union bound\'un garanti ettiği hassasiyet.', 'We try many models (or hyperparameter combinations) for a classification problem and measure them all on the same validation set. Most of the models are really no better than flipping a coin: their true accuracy is 50%. The chart shows the distribution of the models\' validation accuracies; the red line is the best-looking model. The green band is the precision Hoeffding guarantees for a single model, and the orange band is the precision the union bound guarantees for all the models together.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const draw = v => {
+      const R = mk(v.seed * 97 + 5), M = +v.M, n = +v.n, gp = +v.g;
+      const acc = pr => Math.round(n * Math.max(0, Math.min(1, pr + Math.sqrt(pr * (1 - pr) / n) * R.g()))) / n; // binom ≈ normal
+      const one = () => { let best = -1, bi = -1; const a = []; for (let i = 0; i < M; i++) { const pr = gp && i === 0 ? gp : 0.5, x = acc(pr); a.push(x); if (x > best) { best = x; bi = i; } } return { a, best, bi }; };
+      const run = one();
+      let sumOpt = 0, picked = 0; const REP = 200; for (let r = 0; r < REP; r++) { const o = one(); const tp = gp && o.bi === 0 ? gp : 0.5; sumOpt += o.best - tp; if (gp && o.bi === 0) picked++; }
+      const delta = 0.05, eH = Math.sqrt(Math.log(2 / delta) / (2 * n)), eU = Math.sqrt((Math.log(M) + Math.log(2 / delta)) / (2 * n));
+      const half = Math.max(0.08, eU * 1.25, Math.abs(run.best - 0.5) * 1.15), x0 = 0.5 - half, x1 = 0.5 + half;
+      const NB = 40, bw = (x1 - x0) / NB, cnt = new Array(NB).fill(0); run.a.forEach(x => { const k = Math.floor((x - x0) / bw); if (k >= 0 && k < NB) cnt[k]++; });
+      const ym = Math.max(...cnt) * 1.15 || 1;
+      const fb = frame(q('a'), { x0, x1, y0: 0, y1: ym, h: 280, tf: t => pct(t, 0), yf: t => fmt(t, 0), xl: L('validation doğruluğu', 'validation accuracy'), yl: L('model sayısı', 'number of models') });
+      const band = (e, c, lab, yy) => `<rect x="${fb.X(Math.max(x0, 0.5 - e))}" y="${fb.T}" width="${fb.X(Math.min(x1, 0.5 + e)) - fb.X(Math.max(x0, 0.5 - e))}" height="${fb.Y(0) - fb.T}" fill="${c}" opacity=".13"/><text x="${fb.X(Math.min(x1, 0.5 + e)) - 4}" y="${yy}" text-anchor="end" font-size="11.5" fill="${c}">${lab}</text>`;
+      q('a').innerHTML = band(eU, '#f08c00', L('union bound ±', 'union bound ±') + fmt(100 * eU, 1), fb.T + 14) + band(eH, '#0a9f6e', 'Hoeffding ±' + fmt(100 * eH, 1), fb.T + 30) + fb.ax +
+        cnt.map((c, k) => c ? `<rect x="${fb.X(x0 + k * bw) + 0.5}" y="${fb.Y(c)}" width="${Math.max(1, fb.X(x0 + bw) - fb.X(x0) - 1)}" height="${fb.Y(0) - fb.Y(c)}" fill="#1c7ed6" opacity=".75"/>` : '').join('') +
+        `<line x1="${fb.X(0.5)}" x2="${fb.X(0.5)}" y1="${fb.T}" y2="${fb.Y(0)}" stroke="var(--ink)" stroke-dasharray="4 3"/>` +
+        `<line x1="${fb.X(run.best)}" x2="${fb.X(run.best)}" y1="${fb.T}" y2="${fb.Y(0)}" stroke="#e0115f" stroke-width="2.4"/><text x="${fb.X(run.best) + 4}" y="${fb.T + 48}" font-size="12" font-weight="700" fill="#e0115f">${L('en iyi görünen', 'best-looking')} ${pct(run.best, 1)}</text>` +
+        (gp ? `<circle cx="${fb.X(run.a[0])}" cy="${fb.Y(0) - 8}" r="5" fill="#0a9f6e" stroke="#fff"/>` : '');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const trueP = gp && run.bi === 0 ? gp : 0.5;
+      q('kp').innerHTML = tile('x', pct(run.best, 1), L('en iyi modelin validation doğruluğu', 'best model\'s validation accuracy')) + tile('', pct(trueP, 0), L('o modelin gerçek doğruluğu', 'that model\'s true accuracy')) +
+        tile('a', '+' + fmt(100 * sumOpt / REP, 1) + L(' puan', ' pts'), L('ortalama iyimserlik (200 tekrar)', 'average optimism (200 repeats)')) + tile('', '±' + fmt(100 * eU, 1) + L(' puan', ' pts'), L('union bound hassasiyeti (δ = 0,05)', 'union bound precision (δ = 0.05)')) +
+        (gp ? tile(picked / REP > 0.5 ? 'a' : 'x', pct(picked / REP, 0), L('gerçekten iyi model kaç tekrarda seçildi', 'how often the truly good model was picked')) : '');
+      let T = M === 1 ? L(`Tek model denediğinde seçim yapmıyorsun, bu yüzden iyimserlik yok: validation doğruluğu gerçek doğruluğun dürüst bir tahmini. Hoeffding'in yeşil bandı bu tek ölçümün ne kadar oynayabileceğini söylüyor.`, `When you try a single model you aren't choosing, so there is no optimism: the validation accuracy is an honest estimate of the true accuracy. Hoeffding's green band says how much this single measurement can wobble.`)
+        : L(`${fmt(M, 0)} modelin hepsi gerçekte en fazla %${gp ? fmt(100 * gp, 0) : '50'} doğru, ama en iyi görüneni validation'da ${pct(run.best, 1)} gösteriyor. Bu fark şanstan geliyor: çok sayıda bilet alan biri, hiçbir özel yeteneği olmasa da ikramiyeyi tutturabilir. 200 tekrarın ortalamasında en iyi modelin skoru gerçeğini ${fmt(100 * sumOpt / REP, 1)} puan abartıyor. Model sayısını artır: abartı büyür, ama yavaş büyür (logaritmik olarak). n'yi artır: abartı hızla küçülür.`, `All ${fmt(M, 0)} models are really at most ${gp ? fmt(100 * gp, 0) : '50'}% accurate, but the best-looking one shows ${pct(run.best, 1)} on validation. The difference comes from luck: someone who buys lots of tickets can hit the jackpot without any special talent. Averaged over 200 repeats, the best model's score overstates its truth by ${fmt(100 * sumOpt / REP, 1)} points. Increase the number of models: the overstatement grows, but slowly (logarithmically). Increase n: it shrinks fast.`);
+      if (gp && M > 1) T += ' ' + L(`Gerçekten iyi model (yeşil nokta) 200 tekrarın ${pct(picked / REP, 0)}'ünde en iyi seçildi. Çok sayıda şanslı rakip varken küçük bir gerçek üstünlük kolayca kayboluyor; daha büyük bir validation seti onu görünür kılar.`, `The truly good model (green dot) was picked as best in ${pct(picked / REP, 0)} of the 200 repeats. With many lucky rivals around, a small real advantage gets lost easily; a bigger validation set makes it visible.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
