@@ -283,7 +283,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Database ve data modeling', 'Databases and data modeling'], d: ['Data\'yı nerede ve hangi şekilde tutacağımıza karar vermek.', 'Deciding where and in what shape to keep data.'], topics: [
   { id: 'sql', t: ['SQL ve veritabanı araçları', 'SQL and database tools'], n: ['18.1'], c: true, sim: 'indexlab', k: [] },
-  { id: 'oltp-olap', t: ['OLTP vs OLAP, row vs columnar storage', 'OLTP vs OLAP, row vs columnar storage'], n: [], k: ['Transactional vs analytical workloads', 'Columnar layout and compression'] },
+  { id: 'oltp-olap', t: ['OLTP vs OLAP, row vs columnar storage', 'OLTP vs OLAP, row vs columnar storage'], n: [], c: true, sim: 'storelab', k: [] },
   { id: 'iliskisel-model', t: ['Relational modeling: ER diagram, normalization, ACID', 'Relational modeling: ER diagrams, normalization, ACID'], n: [], k: ['Keys and relationships', '1NF, 2NF, 3NF and denormalization', 'Transactions, ACID, isolation levels'] },
   { id: 'nosql', t: ['NoSQL databases', 'NoSQL databases'], n: [], k: ['Key-value, document, wide-column, graph', 'Schema-on-write vs schema-on-read'] },
   { id: 'arama-motorlari', t: ['Elasticsearch ve arama motorları', 'Elasticsearch and search engines'], n: [], c: true, sim: 'esclab', k: [] },

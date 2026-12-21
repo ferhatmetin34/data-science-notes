@@ -15073,6 +15073,63 @@ SIMS.gcamlab = {
   }
 };
 
+SIMS.storelab = {
+  get title() { return L('Satır tabanlı mı, sütun tabanlı mı? Bir sorgu ne kadar veri okur?', 'Row store or column store? How much data does a query read?'); },
+  mount(el) {
+    const pre = 'st' + (uid++) + '_';
+    const C = [
+      { id: 'q', label: L('sorgu türü', 'query type'), opts: [['pt', L('tek kaydı getir (OLTP)', 'fetch one record (OLTP)')], ['sc', L('bütün satırlarda toplama (OLAP)', 'aggregate over all rows (OLAP)')]], val: 'sc' },
+      { id: 'c', label: L('tablodaki sütun sayısı', 'columns in the table'), min: 4, max: 200, step: 1, val: 20 },
+      { id: 'k', label: L('sorgunun kullandığı sütun sayısı', 'columns the query uses'), min: 1, max: 200, step: 1, val: 2 },
+      { id: 'n', label: L('satır sayısı (milyon)', 'rows (millions)'), min: 1, max: 1000, step: 1, val: 10 },
+      { id: 'z', label: L('sütun tabanlı sıkıştırma oranı', 'columnar compression ratio'), min: 1, max: 10, step: 0.5, val: 3, f: x => fmt(x, 1) + '×' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her sütun 8 bayt, satır tabanlı depoda sayfa 8 KB\'tır ve kayıtlar B-tree index ile bulunur. Sütun tabanlı depoda en küçük okuma birimi bir sütunun yaklaşık 1 MB\'lık bir bloğudur (Parquet\'teki row group parçası gibi) ve sütunlar sıkıştırılır. Bu varsayımlar gerçek sistemleri sadeleştirir; amaç iki düzenin hangi sorguda neden kazandığını göstermektir.', 'Each column is 8 bytes, a row store page is 8 KB and records are found through a B-tree index. In a column store the smallest unit read is a block of about 1 MB of one column (like a row-group chunk in Parquet), and columns are compressed. These assumptions simplify real systems; the aim is to show which layout wins for which query and why.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="b" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const human = b => b >= 1e9 ? fmt(b / 1e9, 2) + ' GB' : b >= 1e6 ? fmt(b / 1e6, 1) + ' MB' : fmt(b / 1e3, 0) + ' KB';
+    const draw = P => {
+      const c = P.c, k = Math.min(P.k, c), N = P.n * 1e6, z = P.z, pt = P.q === 'pt';
+      const rowB = c * 8, perPage = Math.max(1, Math.floor(8192 / rowB)), levels = Math.max(1, Math.ceil(Math.log(N) / Math.log(500)));
+      const rowRead = pt ? (levels + Math.ceil(rowB / 8192)) * 8192 : Math.ceil(N / perPage) * 8192;
+      const colRead = pt ? k * 1048576 / z : k * N * 8 / z;
+      // 1) ızgara: 10 satır x en çok 16 sütun, okunan hücreler
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), cols = Math.min(c, 16), rows = 10, gw = (W - 30) / 2, cw = gw / cols, ch = 12, H = 40 + rows * ch + 14;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const kc = Math.max(1, Math.round(k / c * cols)), hitRow = 3;
+      let g = '';
+      [[0, L('satır tabanlı: diskte satırlar art arda', 'row store: rows stored one after another'), true], [gw + 30, L('sütun tabanlı: diskte sütunlar art arda', 'column store: columns stored one after another'), false]].forEach(([x0, lab, row]) => {
+        g += `<text x="${x0}" y="14" font-size="11.5" fill="currentColor">${lab}</text>`;
+        for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
+          const read = pt ? (row ? r === hitRow : j < kc) : (row ? true : j < kc), need = pt ? (r === hitRow && j < kc) : j < kc;
+          const fill = read ? (need ? '#2f9e44' : '#f08c00') : 'var(--soft)';
+          g += `<rect x="${x0 + j * cw + 0.5}" y="${24 + r * ch}" width="${cw - 1}" height="${ch - 1}" fill="${fill}" opacity="${read ? 0.85 : 1}"/>`; }
+      });
+      g += `<text x="0" y="${H - 2}" font-size="10.5" fill="currentColor"><tspan fill="#2f9e44">■</tspan> ${L('sorgunun ihtiyacı olan', 'needed by the query')} <tspan fill="#f08c00">■</tspan> ${L('okunan ama gereksiz', 'read but not needed')} <tspan fill="#adb5bd">■</tspan> ${L('okunmayan', 'not read')}</text>`;
+      svg.innerHTML = g;
+      // 2) okunan bayt (log ölçek)
+      const sb = q('b'), Hb = 110, l = 110, rr = 90; sb.setAttribute('viewBox', `0 0 ${W} ${Hb}`); sb.style.height = Hb + 'px';
+      const lo = 3, hi = 13, X = b => l + (W - l - rr) * (Math.log10(Math.max(b, 1e3)) - lo) / (hi - lo);
+      let h = `<text x="0" y="14" font-size="12" fill="currentColor">${L('okunan veri (log ölçek)', 'data read (log scale)')}</text>`;
+      [[L('satır tabanlı', 'row store'), rowRead, '#4c6ef5'], [L('sütun tabanlı', 'column store'), colRead, '#f08c00']].forEach(([lab, b, col], i) => {
+        const y = 26 + i * 34; h += `<text x="${l - 6}" y="${y + 17}" font-size="11.5" text-anchor="end" fill="currentColor">${lab}</text><rect x="${l}" y="${y}" width="${X(b) - l}" height="24" fill="${col}"/><text x="${X(b) + 5}" y="${y + 17}" font-size="11.5" fill="currentColor">${human(b)}</text>`; });
+      [1e3, 1e6, 1e9, 1e12].forEach(v => h += `<text x="${X(v)}" y="${Hb - 4}" font-size="10" text-anchor="middle" fill="currentColor">${human(v).replace(',00', '').replace(',0', '')}</text>`);
+      sb.innerHTML = h;
+      const win = rowRead < colRead ? L('satır tabanlı', 'row store') : L('sütun tabanlı', 'column store'), ratio = Math.max(rowRead, colRead) / Math.min(rowRead, colRead);
+      const tile = (cl, a, s) => `<div class="${cl}"><b>${a}</b><span>${s}</span></div>`;
+      q('kp').innerHTML = tile('', human(rowRead), L('satır tabanlı okur', 'row store reads')) + tile('', human(colRead), L('sütun tabanlı okur', 'column store reads'))
+        + tile('a', win, L('daha az okuyan', 'reads less')) + tile('', fmt(ratio, 1) + '×', L('fark', 'difference')) + tile('', pt ? levels + 1 : '–', L('B-tree ile okunan sayfa', 'pages read via the B-tree'));
+      const msg = pt ? L(`Tek bir kaydı getirmek için satır tabanlı depo B-tree'nin ${levels} seviyesinden geçip kaydın durduğu tek sayfayı okur; bütün sütunlar o sayfada yan yanadır. Sütun tabanlı depo ise istenen ${k} sütunun her biri için ayrı bir bloğu açmak ve çözmek zorundadır. OLTP'nin satır tabanlı depolarda çalışmasının nedeni budur; sorgu ne kadar çok sütun isterse fark o kadar büyür.`, `To fetch one record, the row store walks ${levels} levels of the B-tree and reads the single page where the record sits; all columns are side by side on that page. The column store must open and decode a separate block for each of the ${k} requested columns. This is why OLTP runs on row stores; the more columns the query asks for, the larger the gap.`)
+        : L(`Bütün satırlarda ${k} sütunu toplayan bir sorguda satır tabanlı depo, ihtiyacı olmayan ${c - k} sütunu da diskten okumak zorundadır, çünkü her satır bir bütün olarak saklanır. Sütun tabanlı depo yalnızca ${k} sütunu okur ve aynı türden değerler yan yana olduğu için onları ${fmt(z, 1)} kat sıkıştırır. OLAP'ın sütun tabanlı depolarda çalışmasının nedeni budur; sorgunun kullandığı sütun oranı azaldıkça fark büyür.`, `For a query aggregating ${k} columns over all rows, the row store must also read the ${c - k} columns it does not need, because each row is stored as a whole. The column store reads only the ${k} columns and, since values of the same type sit together, compresses them ${fmt(z, 1)}-fold. This is why OLAP runs on column stores; the gap grows as the share of columns the query uses shrinks.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstteki iki ızgara aynı tablonun ilk 10 satırını gösterir; her kare bir hücredir. Yeşil kareler sorgunun gerçekten ihtiyacı olan hücreler, turuncu kareler o düzende onlarla birlikte okunmak zorunda kalan hücrelerdir. Alttaki çubuklar bütün tabloda okunan veri miktarını logaritmik ölçekte karşılaştırır; her çizgi aralığı 1000 kat farktır. ', 'The two grids at the top show the first 10 rows of the same table; each square is a cell. Green squares are cells the query actually needs, orange squares cells that must be read with them in that layout. The bars below compare the data read over the whole table on a logarithmic scale; each tick is a 1000-fold step. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
