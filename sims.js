@@ -7861,6 +7861,56 @@ SIMS.moranlab = {
   }
 };
 
+SIMS.hotlab = {
+  get title() { return L('Kaza noktaları: DBSCAN kümeleri ve Gi* sıcak bölgeleri', 'Accident points: DBSCAN clusters and Gi* hot spots'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'eps', label: L('DBSCAN eps (yarıçap)', 'DBSCAN eps (radius)'), opts: [['150', '150 m'], ['300', '300 m'], ['600', '600 m']], val: '300' },
+      { id: 'mp', label: L('DBSCAN minPts', 'DBSCAN minPts'), opts: [['4', '4'], ['8', '8'], ['15', '15']], val: '8' },
+      { id: 'bg', label: L('arka plan (rastgele) kaza sayısı', 'background (random) accidents'), opts: [['150', '150'], ['400', '400'], ['900', '900']], val: '150' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('6 km × 6 km\'lik bir bölgede bir yılın kazaları: üç gerçek kaza yoğunluğu (biri sıkı ve küçük, biri geniş ve seyrek, biri bir yol boyunca uzanan) ve rastgele dağılmış arka plan. Sol: DBSCAN kümeleri (gri = gürültü). Sağ: 300 m\'lik hücrelere sayılmış kazalar ve Getis-Ord Gi* ile anlamlı sıcak (kırmızı) ve soğuk (mavi) hücreler.', 'A year of accidents in a 6 km × 6 km area: three true concentrations (one tight and small, one wide and sparse, one stretched along a road) plus randomly scattered background. Left: DBSCAN clusters (grey = noise). Right: accidents counted in 300 m cells, with significant hot (red) and cold (blue) cells from Getis-Ord Gi*.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const COL = ['#e0115f', '#1c7ed6', '#0a9f6e', '#f08c00', '#7048e8', '#0c8599', '#d6336c', '#5c940d', '#e8590c', '#3b5bdb'];
+    const draw = v => {
+      const R = mk(v.seed * 43 + 1), P = [], S = 6000;
+      for (let i = 0; i < 70; i++) P.push([1500 + 120 * R.g(), 4500 + 120 * R.g()]);
+      for (let i = 0; i < 90; i++) P.push([4300 + 450 * R.g(), 4200 + 450 * R.g()]);
+      for (let i = 0; i < 80; i++) { const t = R.u(); P.push([800 + 4400 * t + 60 * R.g(), 1300 + 900 * t + 60 * R.g()]); }
+      for (let i = 0; i < +v.bg; i++) P.push([S * R.u(), S * R.u()]);
+      const pts = P.filter(q2 => q2[0] >= 0 && q2[0] <= S && q2[1] >= 0 && q2[1] <= S), n = pts.length, eps = +v.eps, mp = +v.mp;
+      const cs = 200, gx = Math.ceil(S / cs), bins = {}; pts.forEach((q2, i) => { const k = Math.floor(q2[0] / cs) + ',' + Math.floor(q2[1] / cs); (bins[k] = bins[k] || []).push(i); });
+      const nbrs = i => { const [x, y] = pts[i], cx = Math.floor(x / cs), cy = Math.floor(y / cs), rr = Math.ceil(eps / cs), out = []; for (let a = cx - rr; a <= cx + rr; a++) for (let b = cy - rr; b <= cy + rr; b++) (bins[a + ',' + b] || []).forEach(j => { if ((pts[j][0] - x) ** 2 + (pts[j][1] - y) ** 2 <= eps * eps) out.push(j); }); return out; };
+      const NB = pts.map((_, i) => nbrs(i)), core = NB.map(nb => nb.length >= mp), lab = new Array(n).fill(-1); let c = 0;
+      for (let i = 0; i < n; i++) { if (!core[i] || lab[i] >= 0) continue; const st = [i]; lab[i] = c; while (st.length) { const j = st.pop(); if (!core[j]) continue; NB[j].forEach(k => { if (lab[k] < 0) { lab[k] = c; st.push(k); } }); } c++; }
+      const fa = frame(q('a'), { x0: 0, x1: 6, y0: 0, y1: 6, h: 300, tf: x => fmt(x, 0) + ' km', yf: y => fmt(y, 0) });
+      q('a').innerHTML = fa.ax + pts.map((q2, i) => `<circle cx="${fa.X(q2[0] / 1000)}" cy="${fa.Y(q2[1] / 1000)}" r="${lab[i] >= 0 ? 2.6 : 1.8}" fill="${lab[i] >= 0 ? COL[lab[i] % COL.length] : '#adb5bd'}" opacity="${lab[i] >= 0 ? 0.85 : 0.6}"/>`).join('');
+      const G = 20, cw = S / G, cnt = new Array(G * G).fill(0); pts.forEach(q2 => { const a = Math.min(G - 1, Math.floor(q2[0] / cw)), b = Math.min(G - 1, Math.floor(q2[1] / cw)); cnt[b * G + a]++; });
+      const N = G * G, xb = cnt.reduce((s, t) => s + t, 0) / N, Ss = Math.sqrt(cnt.reduce((s, t) => s + t * t, 0) / N - xb * xb);
+      const gi = cnt.map((_, i) => { const r = Math.floor(i / G), cc = i % G; let sw = 0, swx = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const rr = r + a, c2 = cc + b; if (rr >= 0 && rr < G && c2 >= 0 && c2 < G) { sw++; swx += cnt[rr * G + c2]; } } return (swx - xb * sw) / (Ss * Math.sqrt((N * sw - sw * sw) / (N - 1))); });
+      const fb = frame(q('b'), { x0: 0, x1: 6, y0: 0, y1: 6, h: 300, tf: x => fmt(x, 0) + ' km', yf: y => fmt(y, 0) });
+      const mx = Math.max(...cnt);
+      q('b').innerHTML = fb.ax + cnt.map((t, i) => { const a = i % G, b = Math.floor(i / G), z = gi[i], fill = z > 1.96 ? `rgba(224,17,95,${Math.min(0.9, 0.35 + 0.1 * (z - 1.96))})` : z < -1.96 ? 'rgba(28,126,214,.5)' : `rgba(134,142,150,${0.06 + 0.4 * t / mx})`; return `<rect x="${fb.X(a * cw / 1000)}" y="${fb.Y((b + 1) * cw / 1000)}" width="${fb.X(cw / 1000) - fb.X(0) - 0.5}" height="${fb.Y(0) - fb.Y(cw / 1000) - 0.5}" fill="${fill}"/>`; }).join('');
+      const noise = lab.filter(t => t < 0).length, hot = gi.filter(z => z > 1.96).length, cold = gi.filter(z => z < -1.96).length, tile = (cl, a, b) => `<div class="${cl}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(c === 3 ? 'a' : 'x', String(c), L('DBSCAN küme sayısı (gerçek yoğunluk: 3)', 'DBSCAN clusters (true concentrations: 3)')) + tile('', pct(noise / n), L('gürültü sayılan kaza', 'accidents labelled noise')) + tile('', String(n), L('toplam kaza', 'total accidents')) + tile('', `${hot} / ${cold}`, L('anlamlı sıcak / soğuk hücre (|Gi*| > 1,96)', 'significant hot / cold cells (|Gi*| > 1.96)'));
+      let T = '';
+      if (c > 3) T = L(`eps küçük ya da minPts düşük: DBSCAN ${c} küme buldu, büyük yoğunlukları parçalara ayırıyor ya da arka plandaki şans birikimlerini küme sayıyor.`, `eps is small or minPts low: DBSCAN found ${c} clusters, splitting the big concentrations into pieces or counting chance clumps in the background as clusters.`);
+      else if (c < 3) T = L(`DBSCAN yalnız ${c} küme buldu: ya eps çok büyük olduğu için yakın yoğunluklar birleşti, ya da minPts çok yüksek olduğu için seyrek yoğunluk gürültü sayıldı. Tek bir eps, yoğunluğu farklı kümeleri aynı anda yakalamakta zorlanır; HDBSCAN bunun için var.`, `DBSCAN found only ${c} clusters: either eps is so large that nearby concentrations merged, or minPts is so high that the sparse concentration counted as noise. A single eps struggles to catch clusters of different densities at once; that's what HDBSCAN is for.`);
+      else T = L('DBSCAN üç yoğunluğu da ayrı kümeler olarak buldu; yol boyunca uzanan küme de dahil, çünkü DBSCAN şekil varsaymaz (K-Means bunu yuvarlak parçalara bölerdi).', 'DBSCAN found all three concentrations as separate clusters, including the one along the road, because DBSCAN assumes no shape (K-Means would cut it into round pieces).');
+      T += ' ' + L(`Gi* ise noktaları değil hücre sayımlarını kullanıyor ve "bu hücre ve komşuları beklenenden fazla kaza içeriyor mu?" diye soruyor: ${hot} hücre anlamlı sıcak. Arka plan arttıkça (900) DBSCAN'in eps/minPts ayarı zorlaşır, Gi* daha kararlı kalır.`, `Gi* uses cell counts instead of points and asks "do this cell and its neighbours hold more accidents than expected?": ${hot} cells are significantly hot. As the background grows (900), tuning DBSCAN's eps/minPts gets harder, while Gi* stays more stable.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
