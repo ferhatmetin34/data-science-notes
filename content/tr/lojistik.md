@@ -10,6 +10,16 @@ Doğrusal regresyon olasılık için uygun değildir: çıktısı $(-\infty, \in
 
 $$\text{odds} = \frac{p}{1-p} \qquad \ln\frac{p}{1-p} = \beta_0+\beta_1x \qquad p = \frac{1}{1+e^{-(\beta_0+\beta_1x)}}$$
 
+**Terimler:**
+- $p$: olayın olma olasılığı (örneğin sınavı geçme), 0 ile 1 arasında. Çalışma saati örneğinde 3 saat için 0,61.
+- $1 - p$: olayın olmama olasılığı. Aynı örnekte 0,39.
+- $\text{odds} = p/(1-p)$: olma şansının olmama şansına oranı, 0 ile sonsuz arasında. 0,61/0,39 = 1,55: "geçme şansı kalma şansının 1,55 katı".
+- $\ln\frac{p}{1-p}$: **log-odds** ya da **logit**, odds'un doğal logaritması; $-\infty$ ile $+\infty$ arasında. Modelin doğrusal olduğu ölçek bu.
+- $\beta_0$: **kesişim**, $x = 0$ iken log-odds. Örnekte −4,078: hiç çalışmayan öğrencinin geçme odds'u $e^{-4{,}078} = 0{,}017$.
+- $\beta_1$: **eğim**, $x$ 1 birim artınca log-odds'un artışı. Örnekte 1,505 (saat başına).
+- $x$: açıklayıcı değişken, burada çalışma saati.
+- $e$: doğal logaritmanın tabanı (≈ 2,718). $e^{-(\beta_0 + \beta_1 x)}$ terimi log-odds'u olasılığa geri çevirir.
+
 ![Lojistik regresyon](gorseller/10_lojistik.png)
 
 - Logit $x$'te doğrusaldır, olasılık değildir. Bu yüzden "genelleştirilmiş doğrusal model" denir.
@@ -17,6 +27,14 @@ $$\text{odds} = \frac{p}{1-p} \qquad \ln\frac{p}{1-p} = \beta_0+\beta_1x \qquad 
 - Katsayılar EKK ile değil **maximum likelihood** ile bulunur. Minimize edilen fonksiyon log-loss'tur:
 
 $$J = -\frac{1}{n}\sum\big[y_i\ln p_i+(1-y_i)\ln(1-p_i)\big]$$
+
+**Terimler:**
+- $J$: **log-loss** (binary cross-entropy), modelin ortalama "şaşkınlığı". 0'a yakın iyi; her şeye 0,5 diyen modelde $\ln 2 = 0{,}693$.
+- $n$: gözlem sayısı (örnekte 20 öğrenci).
+- $y_i$: $i$. gözlemin gerçek sınıfı, 0 ya da 1.
+- $p_i$: modelin $i$. gözlem için verdiği "sınıf 1" olasılığı.
+- $y_i \ln p_i$: gerçek sınıf 1 ise devreye giren kısım; $p_i$ küçükse büyük ceza. $(1 - y_i)\ln(1 - p_i)$: gerçek sınıf 0 ise devreye giren kısım.
+- Baştaki eksi: $\ln$ 0 ile 1 arasındaki sayılarda negatif olduğu için kaybı pozitif yapar.
 
 **Aranmayanlar:** artıkların normalliği, sabit varyans. **Arananlar:** bağımsız gözlemler, düşük çoklu bağlantı, logit ile doğrusallık, yeterli örneklem (kabaca değişken başına en az 10-15 gözlem).
 
@@ -76,6 +94,11 @@ MSE ise sigmoid ile birleşince dışbükey (convex) olmayan, düz bölgeleri ol
 
 $$\frac{\partial J}{\partial \beta_j} = \frac{1}{n}\sum (p_i - y_i)\, x_{ij}$$
 
+**Terimler:**
+- $\partial J / \partial \beta_j$: $j$. katsayı biraz artınca kaybın ne kadar değiştiği (gradyan). Gradient descent katsayıyı bunun tersi yönünde günceller.
+- $p_i - y_i$: $i$. gözlemdeki **hata**. Gerçek 1 iken $p = 0{,}26$ diyen modelde −0,74: katsayıyı olasılığı yükseltecek yöne itiyor.
+- $x_{ij}$: $i$. gözlemin $j$. değişkeni. Hata, o değişkenin değeriyle ağırlıklanır: değişkeni büyük olan gözlemler katsayıyı daha çok çeker.
+
 Doğrusal regresyondakiyle aynı biçim: "hata × girdi". (Log-loss neden doğal: [Bilgi teorisi](#bilgi-teorisi).)
 
 ## Karar sınırı
@@ -84,7 +107,9 @@ Model olasılık verir, karar sen verirsin. Eşik 0,5 ise $p \ge 0{,}5 \iff z \g
 
 $$\beta_0 + \beta_1 x_1 + \beta_2 x_2 = 0$$
 
-bir **doğrudur** (çok boyutta bir düzlem). Eşik $t$ olursa doğru $z = \ln\frac{t}{1-t}$'ye kayar ama yönü değişmez. Lojistik regresyon bu yüzden **doğrusal bir sınıflandırıcıdır**; eğri sınırlar için değişken dönüşümleri, etkileşimler ya da spline gerekir ([GLM ve spline](#glm)).
+**Terimler:** $x_1, x_2$ iki değişken (simülasyonda yatay ve dikey eksen); $\beta_1, \beta_2$ onların katsayıları; $\beta_0$ kesişim. Denklemin sol tarafı log-odds $z$; $z = 0$ demek odds = 1, yani $p = 0{,}5$. Bu denklemi sağlayan noktalar bir doğru üzerinde dizilir. Tek değişkenli örnekte $-4{,}078 + 1{,}505x = 0 \Rightarrow x = 2{,}71$ saat.
+
+Bu sınır bir **doğrudur** (çok boyutta bir düzlem). Eşik $t$ olursa doğru $z = \ln\frac{t}{1-t}$'ye kayar ama yönü değişmez. Burada $t$ seçtiğin olasılık eşiği, $\ln\frac{t}{1-t}$ ise o eşiğin log-odds karşılığı: $t = 0{,}2$ için $\ln(0{,}25) = -1{,}39$, yani sınır log-odds ekseninde 1,39 birim sola kayar ve daha çok gözlem "1" diye sınıflanır. Lojistik regresyon bu yüzden **doğrusal bir sınıflandırıcıdır**; eğri sınırlar için değişken dönüşümleri, etkileşimler ya da spline gerekir ([GLM ve spline](#glm)).
 
 **Eşik 0,5 olmak zorunda değil:** yanlış negatifin maliyeti yanlış pozitifin 4 katıysa, beklenen maliyeti en küçük yapan eşik $1/(1+4) = 0{,}2$. Eşik seçimi bir iş kararıdır ([Confusion matrix](#confusion), [Lift](#lift)).
 

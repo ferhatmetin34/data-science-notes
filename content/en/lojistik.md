@@ -10,6 +10,16 @@ Linear regression isn't suited to probabilities: its output ranges over $(-\inft
 
 $$\text{odds} = \frac{p}{1-p} \qquad \ln\frac{p}{1-p} = \beta_0+\beta_1x \qquad p = \frac{1}{1+e^{-(\beta_0+\beta_1x)}}$$
 
+**Terms:**
+- $p$: the probability of the event (for example passing the exam), between 0 and 1. In the study-hours example, 0.61 for 3 hours.
+- $1 - p$: the probability of the event not happening. 0.39 in the same example.
+- $\text{odds} = p/(1-p)$: the chance of it happening relative to the chance of it not happening, between 0 and infinity. 0.61/0.39 = 1.55: "the chance of passing is 1.55 times the chance of failing".
+- $\ln\frac{p}{1-p}$: the **log-odds** or **logit**, the natural log of the odds; between $-\infty$ and $+\infty$. This is the scale on which the model is linear.
+- $\beta_0$: the **intercept**, the log-odds when $x = 0$. In the example −4.078: the odds of passing for a student who didn't study at all are $e^{-4.078} = 0.017$.
+- $\beta_1$: the **slope**, how much the log-odds rise when $x$ rises by 1 unit. 1.505 per hour in the example.
+- $x$: the explanatory variable, here hours studied.
+- $e$: the base of the natural logarithm (≈ 2.718). The term $e^{-(\beta_0 + \beta_1 x)}$ turns log-odds back into a probability.
+
 ![Logistic regression](gorseller/10_lojistik.png)
 
 - The logit is linear in $x$; the probability is not. That's why it's called a "generalized linear model".
@@ -17,6 +27,14 @@ $$\text{odds} = \frac{p}{1-p} \qquad \ln\frac{p}{1-p} = \beta_0+\beta_1x \qquad 
 - The coefficients are found not by least squares but by **maximum likelihood**. The function minimized is the log-loss:
 
 $$J = -\frac{1}{n}\sum\big[y_i\ln p_i+(1-y_i)\ln(1-p_i)\big]$$
+
+**Terms:**
+- $J$: the **log-loss** (binary cross-entropy), the model's average "surprise". Close to 0 is good; a model that says 0.5 to everything gets $\ln 2 = 0.693$.
+- $n$: the number of observations (20 students in the example).
+- $y_i$: the true class of observation $i$, 0 or 1.
+- $p_i$: the model's probability of "class 1" for observation $i$.
+- $y_i \ln p_i$: the part that applies when the true class is 1; a small $p_i$ means a big penalty. $(1 - y_i)\ln(1 - p_i)$: the part that applies when the true class is 0.
+- The leading minus: $\ln$ is negative for numbers between 0 and 1, so the minus makes the loss positive.
 
 **Not required:** normal residuals, constant variance. **Required:** independent observations, low multicollinearity, linearity in the logit, a large enough sample (roughly at least 10-15 observations per variable).
 
@@ -76,6 +94,11 @@ MSE combined with the sigmoid gives a non-convex loss with flat regions, where g
 
 $$\frac{\partial J}{\partial \beta_j} = \frac{1}{n}\sum (p_i - y_i)\, x_{ij}$$
 
+**Terms:**
+- $\partial J / \partial \beta_j$: how much the loss changes when coefficient $j$ rises a little (the gradient). Gradient descent moves the coefficient the opposite way.
+- $p_i - y_i$: the **error** on observation $i$. A model that says $p = 0.26$ when the truth is 1 has −0.74: it pushes the coefficient in the direction that raises the probability.
+- $x_{ij}$: variable $j$ of observation $i$. The error is weighted by that variable's value: observations with large values pull the coefficient more.
+
 The same form as in linear regression: "error × input". (Why log-loss is natural: [Information theory](#bilgi-teorisi).)
 
 ## The decision boundary
@@ -84,7 +107,9 @@ The model gives a probability; you make the decision. With a threshold of 0.5, $
 
 $$\beta_0 + \beta_1 x_1 + \beta_2 x_2 = 0$$
 
-is a **straight line** (a plane in more dimensions). With threshold $t$ the line moves to $z = \ln\frac{t}{1-t}$ but keeps its direction. That's why logistic regression is a **linear classifier**; curved boundaries need feature transformations, interactions or splines ([GLMs and splines](#glm)).
+**Terms:** $x_1, x_2$ are the two variables (the horizontal and vertical axes in the simulation); $\beta_1, \beta_2$ their coefficients; $\beta_0$ the intercept. The left-hand side is the log-odds $z$; $z = 0$ means odds = 1, that is $p = 0.5$. The points that satisfy this equation lie on a straight line. In the one-variable example $-4.078 + 1.505x = 0 \Rightarrow x = 2.71$ hours.
+
+This boundary is a **straight line** (a plane in more dimensions). With threshold $t$ the line moves to $z = \ln\frac{t}{1-t}$ but keeps its direction. Here $t$ is the probability threshold you choose, and $\ln\frac{t}{1-t}$ is its log-odds equivalent: for $t = 0.2$, $\ln(0.25) = -1.39$, so the boundary moves 1.39 units left on the log-odds axis and more observations are classified as "1". That's why logistic regression is a **linear classifier**; curved boundaries need feature transformations, interactions or splines ([GLMs and splines](#glm)).
 
 **The threshold doesn't have to be 0.5:** if a false negative costs 4 times as much as a false positive, the threshold that minimizes expected cost is $1/(1+4) = 0.2$. Choosing the threshold is a business decision ([Confusion matrix](#confusion), [Lift](#lift)).
 
