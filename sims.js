@@ -230,7 +230,7 @@ FIGS.smoke = el => {
 
 // Aynı H0/H_A çiftinde tek bir parametreyi değiştiren küçük grafikler (small multiples)
 function multiples(el, items, cap) {
-  el.innerHTML = `<div class="mult">${items.map((_, i) => `<div><svg class="ch" data-i="${i}" role="img"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div>${cap ? `<p class="cap">${cap}</p>` : ''}`;
+  el.innerHTML = `<div class="multgrid">${items.map((_, i) => `<div><svg class="ch" data-i="${i}" role="img"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div>${cap ? `<p class="cap">${cap}</p>` : ''}`;
   const draw = () => items.forEach((it, i) => {
     const se = it.s / Math.sqrt(it.n), c = it.m0 + invPhi(1 - it.a) * se, pw = 1 - Phi((c - it.ma) / se);
     const x0 = 1080, x1 = 1390, svg = el.querySelector(`[data-i="${i}"]`);
@@ -4809,6 +4809,73 @@ FIGS.floyd = el => {
     q('t').innerHTML = !k ? L('Başlangıç: matris sadece direkt uçuşları içerir. Direkt uçuş yoksa ∞.', 'Start: the matrix holds only direct flights. No direct flight means ∞.') : (ch.length ? L(`${k} numaralı şehir üzerinden aktarma: `, `Stopover in city ${k}: `) + ch.join('; ') + '.' : L(`${k} üzerinden aktarma hiçbir rotayı ucuzlatmadı.`, `A stopover in ${k} made no route cheaper.`)) + (k === 4 ? L(' <b>Bitti:</b> artık her hücre gerçek en ucuz fiyat. 4 şehir için 4 × 4 × 4 = 64 karşılaştırma yaptık: genel olarak n³.', ' <b>Done:</b> every cell is now the true cheapest price. For 4 cities we made 4 × 4 × 4 = 64 comparisons: n³ in general.') : '');
   };
   q('k').addEventListener('input', draw); draw();
+};
+
+FIGS.kruskal = el => {
+  const N = [{ x: .05, y: .2, l: 'A' }, { x: .4, y: .02, l: 'B' }, { x: .3, y: .75, l: 'C' }, { x: .8, y: .1, l: 'D' }, { x: .65, y: .8, l: 'E' }, { x: .98, y: .65, l: 'F' }];
+  const E = [[0, 1, 4], [0, 2, 2], [1, 2, 5], [1, 3, 10], [2, 4, 3], [4, 3, 4], [3, 5, 11], [4, 5, 7], [2, 3, 8]];
+  const ord = { '0-2': 1, '2-4': 2, '0-1': 3, '4-3': 4, '4-5': 5 };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('6 kasabayı en ucuz kabloyla bağlamak', 'Connecting 6 towns with the cheapest cable')}</h3>
+<p class="lead">${L('Sayılar km cinsinden kablo maliyeti. Kalın yeşil edge\'ler minimum spanning tree; daire içindeki sayı Kruskal\'ın onu seçtiği sıra. Kesikli edge\'ler kullanılmadı.', 'Numbers are cable cost in km. Thick green edges form the minimum spanning tree; the circled number is the order in which Kruskal picks it. Dashed edges are not used.')}</p>
+<svg class="ch" data-k="g"></svg><p class="note">${L('Toplam: 2 + 3 + 4 + 4 + 7 = <b>20 km</b>, 6 node için 5 edge. B–C (5) reddedildi: A–B ve A–C zaten seçilmişti, B–C bir cycle kapatırdı. Bu ağaçtaki en pahalı edge\'i (E–F, 7) silersen F tek başına kalır: MST tabanlı clustering\'in fikri tam olarak bu.', 'Total: 2 + 3 + 4 + 4 + 7 = <b>20 km</b>, 5 edges for 6 nodes. B–C (5) was rejected: A–B and A–C were already chosen, so B–C would close a cycle. Delete the most expensive edge of this tree (E–F, 7) and F is left on its own: that is exactly the idea of MST-based clustering.')}</p></div>`;
+  const s = el.querySelector('[data-k=g]'), W = Math.max(280, s.clientWidth || 600), H = 240, pad = 30; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+  let g = gsvg(W, H, N, E.map(([a, b, w]) => { const o = ord[a + '-' + b]; return o ? { a, b, w, c: '#0a9f6e', sw: 5 } : { a, b, w, dash: 1 }; }), { r: 16, pad });
+  E.forEach(([a, b]) => { const o = ord[a + '-' + b]; if (!o) return; const P = n => [pad + n.x * (W - 2 * pad), pad + n.y * (H - 2 * pad)], [x1, y1] = P(N[a]), [x2, y2] = P(N[b]), mx = x1 + (x2 - x1) * .3, my = y1 + (y2 - y1) * .3; g += `<circle cx="${mx}" cy="${my}" r="9" fill="#0a9f6e"/><text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="11" font-weight="700" style="fill:#fff">${o}</text>`; });
+  s.innerHTML = g;
+};
+
+SIMS.mstlab = {
+  get title() { return L('Minimum spanning tree: Kruskal, Prim ve MST clustering', 'Minimum spanning tree: Kruskal, Prim and MST clustering'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Noktalar, kabloyla bağlanacak evler; iki ev arası maliyet = aradaki mesafe. Kruskal bütün edge\'leri ucuzdan pahalıya dener ve cycle oluşturmayanı alır. Prim tek bir evden başlar ve ağacı her adımda en ucuz edge\'le büyütür. İkisi de aynı toplam uzunluğa ulaşır. Ağaç bitince "cluster sayısı" ile en uzun k − 1 edge\'i kes: geriye kalan parçalar cluster\'lardır.', 'The points are houses to be connected by cable; the cost between two houses is their distance. Kruskal tries all edges from cheapest to most expensive and keeps each one that doesn\'t create a cycle. Prim starts from one house and grows the tree by the cheapest edge at each step. Both reach the same total length. When the tree is complete, use "number of clusters" to cut the k − 1 longest edges: the pieces left are the clusters.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('algoritma', 'algorithm')}</span><select data-k="al"><option value="k">Kruskal</option><option value="p">Prim</option></select></label><label><span>${L('cluster sayısı (k)', 'number of clusters (k)')}: <b data-k="kv"></b></span><input type="range" min="1" max="6" step="1" value="1" data-k="k"></label></div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="all">${L('Ağacı bitir', 'Finish the tree')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button><button data-k="nw">${L('Yeni noktalar', 'New points')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), CC = ['#2a6fdb', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0b7285'];
+    let P, n, pairs, T, inT, ptr, rej, lastRej, uf;
+    const d = (a, b) => Math.hypot(P[a][0] - P[b][0], (P[a][1] - P[b][1]) * 0.6);
+    const find = (u, x) => { while (u[x] !== x) { u[x] = u[u[x]]; x = u[x]; } return x; };
+    const gen = () => {
+      const C = [[.18, .3], [.5, .72], [.82, .28]]; P = [];
+      C.forEach(([cx, cy]) => { for (let i = 0; i < 6; i++) P.push([Math.min(.98, Math.max(.02, cx + randn() * .07)), Math.min(.98, Math.max(.02, cy + randn() * .11))]); });
+      P.push([.5, .2], [.15, .85]); n = P.length; pairs = [];
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j, d(i, j)]);
+      pairs.sort((a, b) => a[2] - b[2]); reset();
+    };
+    const reset = () => { T = []; inT = new Array(n).fill(false); inT[0] = true; ptr = 0; rej = 0; lastRej = null; uf = Array.from({ length: n }, (_, i) => i); q('k').value = 1; draw(); };
+    const step = () => {
+      if (T.length >= n - 1) return; lastRej = null;
+      if (q('al').value === 'k') {
+        while (ptr < pairs.length) { const [a, b, w] = pairs[ptr++], ra = find(uf, a), rb = find(uf, b); if (ra === rb) { rej++; lastRej = [a, b]; continue; } uf[ra] = rb; T.push([a, b, w]); return; }
+      } else {
+        let best = null; for (let i = 0; i < n; i++) if (inT[i]) for (let j = 0; j < n; j++) if (!inT[j]) { const w = d(i, j); if (!best || w < best[2]) best = [i, j, w]; }
+        if (best) { inT[best[1]] = true; T.push(best); }
+      }
+    };
+    const draw = () => {
+      const W = Math.max(300, svg.clientWidth || 600), H = 320, pad = 16, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad), done = T.length === n - 1, k = +q('k').value;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px'; q('kv').textContent = k;
+      let cut = new Set(), col = new Array(n).fill(-1);
+      if (done) {
+        const srt = T.map((e, i) => [e[2], i]).sort((a, b) => b[0] - a[0]); for (let i = 0; i < k - 1; i++) cut.add(srt[i][1]);
+        const u = Array.from({ length: n }, (_, i) => i); T.forEach(([a, b], i) => { if (!cut.has(i)) u[find(u, a)] = find(u, b); });
+        const map = {}; let c = 0; for (let i = 0; i < n; i++) { const r = find(u, i); if (map[r] === undefined) map[r] = c++; col[i] = map[r]; }
+      }
+      let s = '';
+      if (lastRej) { const [a, b] = lastRej; s += `<line x1="${X(P[a][0])}" y1="${Y(P[a][1])}" x2="${X(P[b][0])}" y2="${Y(P[b][1])}" stroke="#e0115f" stroke-width="2" stroke-dasharray="5 4"/>`; }
+      T.forEach(([a, b], i) => { const last = i === T.length - 1 && !done; s += `<line x1="${X(P[a][0])}" y1="${Y(P[a][1])}" x2="${X(P[b][0])}" y2="${Y(P[b][1])}" stroke="${cut.has(i) ? '#adb5bd' : last ? '#f08c00' : '#0a9f6e'}" stroke-width="${cut.has(i) ? 1.5 : 3.5}"${cut.has(i) ? ' stroke-dasharray="4 4"' : ''}/>`; });
+      P.forEach(([x, y], i) => { const c = done && k > 1 ? CC[col[i] % CC.length] : q('al').value === 'p' ? (inT[i] ? '#0a9f6e' : '#adb5bd') : (T.some(([a, b]) => a === i || b === i) ? '#0a9f6e' : '#adb5bd'); s += `<circle cx="${X(x)}" cy="${Y(y)}" r="7" fill="${c}" stroke="#fff" stroke-width="1.5"/>`; });
+      svg.innerHTML = s;
+      const tot = T.reduce((a, e) => a + e[2], 0), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', `${T.length} / ${n - 1}`, L('ağaçtaki edge (n − 1 gerekir)', 'edges in the tree (n − 1 needed)')) + tile('a', fmt(tot * 100, 0), L('toplam kablo uzunluğu', 'total cable length')) + (q('al').value === 'k' ? tile('x', rej, L('reddedilen edge (cycle kurardı)', 'rejected edges (would close a cycle)')) : '') + tile('', done ? k : '–', L('cluster', 'clusters'));
+      q('t').innerHTML = !T.length ? L('"Adım"a bas. Kruskal\'da kırmızı kesikli çizgi, az önce reddedilen edge\'i gösterir: iki ucu zaten aynı parçadaydı.', 'Press "Step". In Kruskal, a dashed red line shows the edge just rejected: both its ends were already in the same piece.') : !done ? (q('al').value === 'k' ? L('Kruskal\'da ağaç bir "orman" olarak büyür: birbirinden kopuk birkaç parça zamanla birleşir. Turuncu edge son eklenen.', 'In Kruskal the tree grows as a "forest": several separate pieces that merge over time. The orange edge is the newest.') : L('Prim\'de her zaman tek bir parça vardır: yeşil node\'lar ağaçta, gri olanlar dışarıda. Her adımda içeriyle dışarıyı bağlayan en kısa edge eklenir.', 'In Prim there is always a single piece: green nodes are in the tree, grey ones outside. Each step adds the shortest edge between inside and outside.')) : (k === 1 ? L(`Ağaç tamam: ${n} node, ${n - 1} edge, cycle yok. Şimdi cluster sayısını artır.`, `Tree complete: ${n} nodes, ${n - 1} edges, no cycle. Now raise the number of clusters.`) : L(`En uzun ${k - 1} edge kesildi (gri kesikli) ve ağaç ${k} parçaya bölündü. Bu, single-linkage hierarchical clustering ile aynı sonucu verir. Dikkat: tek başına kalan uzak noktalar (outlier) da kendi "cluster"ını alabilir; single linkage'ın zayıf yanı budur.`, `The ${k - 1} longest edges were cut (grey dashed) and the tree split into ${k} pieces. This gives the same result as single-linkage hierarchical clustering. Note: far-away lone points (outliers) can get a "cluster" of their own; that is single linkage's weak spot.`));
+    };
+    q('st').addEventListener('click', () => { step(); draw(); });
+    q('all').addEventListener('click', () => { while (T.length < n - 1) step(); lastRej = null; draw(); });
+    q('rs').addEventListener('click', reset); q('nw').addEventListener('click', gen); q('al').addEventListener('change', reset); q('k').addEventListener('input', draw);
+    gen();
+  }
 };
 
 window.SIMS = SIMS;
