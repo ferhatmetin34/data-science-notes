@@ -77,7 +77,7 @@ window.CURRICULUM = [
  { p: ['Causal inference', 'Causal inference'], d: ['Correlation\'dan causation\'a: bir aksiyonun gerçek etkisini ölçmek.', 'From correlation to causation: measuring the real effect of an action.'], topics: [
   { id: 'nedensellik', t: ['Causal inference temelleri: potential outcomes ve DAG', 'Foundations: potential outcomes and DAGs'], n: [], c: true, sim: 'dagadjust', k: [] },
   { id: 'propensity', t: ['Propensity score: matching ve weighting (IPW)', 'Propensity scores: matching and weighting (IPW)'], n: [], c: true, sim: 'pslab', k: [] },
-  { id: 'did', t: ['Difference-in-differences ve synthetic control', 'Difference-in-differences and synthetic control'], n: [], k: [] },
+  { id: 'did', t: ['Difference-in-differences ve synthetic control', 'Difference-in-differences and synthetic control'], n: [], c: true, sim: 'didlab', k: [] },
   { id: 'iv-rdd', t: ['Instrumental variables ve regression discontinuity', 'Instrumental variables and regression discontinuity'], n: [], k: [] },
   { id: 'double-ml', t: ['Double/Debiased Machine Learning (DML)', 'Double/Debiased Machine Learning (DML)'], n: [], k: ['Neyman orthogonality', 'Cross-fitting'] },
   { id: 'uplift', t: ['Uplift modeling, meta-learners ve causal forests', 'Uplift modeling, meta-learners and causal forests'], n: [], k: ['S-, T-, X-learner', 'Heterogeneous treatment effects'] },

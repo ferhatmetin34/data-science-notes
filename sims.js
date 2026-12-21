@@ -5318,6 +5318,48 @@ SIMS.gdcontour = {
   }
 };
 
+// ================= 8.3 Difference-in-differences =================
+SIMS.didlab = {
+  get title() { return L('Difference-in-differences: parallel trends sınavı', 'Difference-in-differences: the parallel trends test'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_', K = 12, K0 = 7;
+    const C = [
+      { id: 'tau', label: L('gerçek etki', 'true effect'), min: -4, max: 6, step: 0.5, val: 3, f: x => fmt(x, 1) },
+      { id: 'gap', label: L('gruplar arası seviye farkı', 'level gap between groups'), min: -10, max: 10, step: 1, val: 6, f: x => fmt(x, 0) },
+      { id: 'dr', label: L('treatment grubunun ek trendi (parallel trends ihlali)', 'extra trend in the treated group (violation of parallel trends)'), min: -1, max: 1, step: 0.1, val: 0, f: x => fmt(x, 1) },
+      { id: 'sd', label: L('gürültü', 'noise'), min: 0, max: 3, step: 0.25, val: 0.75, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki şube grubu 12 ay boyunca izleniyor; kırmızı grup 7. aydan itibaren yeni bir uygulamaya geçiyor, mavi grup geçmiyor. Kesikli kırmızı çizgi, treatment olmasaydı kırmızı grubun izleyeceği yol: mavi grubun değişimi kırmızının başlangıç seviyesine eklenmiş hali. DiD tahmini, kırmızı noktalar ile bu kesikli çizgi arasındaki fark. Gruplar arası seviye farkı DiD\'yi bozmaz; farklı trend bozar.', 'Two groups of branches are followed for 12 months; the red group switches to a new practice from month 7, the blue one doesn\'t. The dashed red line is the path the red group would have taken without treatment: the blue group\'s change added to the red group\'s starting level. The DiD estimate is the gap between the red dots and that dashed line. A level gap between the groups doesn\'t hurt DiD; a different trend does.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni gürültü', 'New noise')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const yc = [], yt = [];
+      for (let t = 1; t <= K; t++) { yc.push(20 + 0.6 * t + v.sd * randn()); yt.push(20 + v.gap + (0.6 + v.dr) * t + (t >= K0 ? v.tau : 0) + v.sd * randn()); }
+      const avg = (a, i0, i1) => { let s = 0; for (let i = i0; i < i1; i++) s += a[i]; return s / (i1 - i0); };
+      const pre = K0 - 1, did = (avg(yt, pre, K) - avg(yt, 0, pre)) - (avg(yc, pre, K) - avg(yc, 0, pre));
+      const ba = avg(yt, pre, K) - avg(yt, 0, pre), post = avg(yt, pre, K) - avg(yc, pre, K);
+      const plc = (avg(yt, 3, pre) - avg(yt, 0, 3)) - (avg(yc, 3, pre) - avg(yc, 0, 3));
+      const cf = yc.map(y => y + avg(yt, 0, pre) - avg(yc, 0, pre));
+      const all = [...yt, ...yc, ...cf], lo = Math.min(...all) - 2, hi = Math.max(...all) + 2;
+      const g = q('g'), F = frame(g, { x0: 0.5, x1: K + 0.5, y0: lo, y1: hi, h: 260, l: 44, tf: x => Number.isInteger(x) && x >= 1 ? fmt(x, 0) : '', yf: y => fmt(y, 0), xl: L('ay', 'month'), yl: L('sonuç (ör. şube başı satış)', 'outcome (e.g. sales per branch)') });
+      const pts = a => a.map((y, i) => [i + 1, y]);
+      let s = F.ax + `<rect x="${F.X(K0 - 0.5)}" y="${F.Y(hi)}" width="${F.X(K + 0.5) - F.X(K0 - 0.5)}" height="${F.Y(lo) - F.Y(hi)}" fill="#e0115f" opacity=".06"/><text x="${F.X(K0 - 0.4)}" y="${F.Y(hi) + 14}" font-size="12" style="fill:#e0115f">${L('treatment başladı', 'treatment starts')}</text>`;
+      s += `<path d="${path(pts(yc), F.X, F.Y)}" fill="none" stroke="#2457c5" stroke-width="2.5"/><path d="${path(pts(yt), F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/>`;
+      s += `<path d="${path(pts(cf).slice(pre - 1), F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2" stroke-dasharray="6 4" opacity=".8"/>`;
+      s += yc.map((y, i) => `<circle cx="${F.X(i + 1)}" cy="${F.Y(y)}" r="4" fill="#2457c5"/>`).join('') + yt.map((y, i) => `<circle cx="${F.X(i + 1)}" cy="${F.Y(y)}" r="4" fill="#e0115f"/>`).join('');
+      g.innerHTML = s;
+      const tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('x', fmt(v.tau, 1), L('gerçek etki', 'true effect')) + tile('', fmt(ba, 2), L('sadece önce / sonra (kırmızı)', 'before / after only (red)')) + tile('', fmt(post, 2), L('sadece sonrası: kırmızı − mavi', 'after only: red − blue')) + tile('a', fmt(did, 2), 'DiD') + tile(Math.abs(plc) > 1 ? 'x' : '', fmt(plc, 2), L('placebo DiD (1-3. ay vs 4-6. ay)', 'placebo DiD (months 1-3 vs 4-6)'));
+      q('t').innerHTML = Math.abs(v.dr) < 0.05 ? L(`Trendler paralel: DiD (${fmt(did, 2)}) gerçek etkiye yakın. "Sadece önce / sonra" zamanla gelen genel artışı da etkiye sayıyor, "sadece sonrası" ise gruplar arasındaki seviye farkını (${fmt(v.gap, 0)}). Placebo testi 0 civarında: treatment öncesinde gruplar aynı hızda ilerlemiş.`, `The trends are parallel: DiD (${fmt(did, 2)}) is close to the true effect. "Before / after only" also counts the general growth over time as effect, and "after only" counts the level gap between the groups (${fmt(v.gap, 0)}). The placebo test is near 0: before treatment the groups moved at the same pace.`)
+        : L(`Kırmızı grup zaten ayda ${fmt(v.dr, 1)} birim farklı bir trendde. DiD bu trend farkını da etkiye ekliyor: tahmin ${fmt(did, 2)}, gerçek ${fmt(v.tau, 1)}. Treatment öncesi dönemdeki <b>placebo testi</b> (${fmt(plc, 2)}) sorunu yakalıyor: treatment yokken bile "etki" çıkıyor. Grafikte treatment öncesi çizgilerin birbirinden uzaklaştığını gör.`, `The red group already trends ${fmt(v.dr, 1)} units a month differently. DiD adds that trend gap to the effect: the estimate is ${fmt(did, 2)}, the truth ${fmt(v.tau, 1)}. The <b>placebo test</b> in the pre-treatment period (${fmt(plc, 2)}) catches it: an "effect" appears even with no treatment. Look at how the lines drift apart before treatment.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => draw(w.read()));
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
