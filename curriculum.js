@@ -179,7 +179,7 @@ window.CURRICULUM = [
   { id: 'anomali-istatistik', t: ['Statistical methods ve extreme value analysis', 'Statistical methods and extreme value analysis'], n: [], c: true, sim: 'outlab', k: [] },
   { id: 'anomali-dogrusal', t: ['Linear methods: regression, PCA, one-class SVM', 'Linear methods: regression, PCA, one-class SVM'], n: [], c: true, sim: 'linanlab', k: [] },
   { id: 'anomali-yakinlik', t: ['Proximity-based methods: kNN, clustering, LOF', 'Proximity-based methods: kNN, clustering, LOF'], n: [], c: true, sim: 'proxlab', k: [] },
-  { id: 'anomali-yuksek-boyut', t: ['High-dimensional anomaly detection: subspace methods ve Isolation Forest', 'High-dimensional anomaly detection: subspace methods and Isolation Forest'], n: [], k: ['Curse of dimensionality', 'Feature bagging'] },
+  { id: 'anomali-yuksek-boyut', t: ['High-dimensional anomaly detection: subspace methods ve Isolation Forest', 'High-dimensional anomaly detection: subspace methods and Isolation Forest'], n: [], c: true, sim: 'iforlab', k: [] },
   { id: 'anomali-gozetimli', t: ['Supervised anomaly detection', 'Supervised anomaly detection'], n: [], k: ['Cost-sensitive learning', 'Resampling and boosting'] },
   { id: 'anomali-zaman', t: ['Time series anomaly detection', 'Time series anomaly detection'], n: [], k: ['Statistical process control', 'Streaming detection with AR models'] },
   { id: 'anomali-degerlendirme', t: ['Anomaly detection evaluation', 'Evaluating anomaly detection'], n: [], k: [] },

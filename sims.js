@@ -13558,6 +13558,67 @@ SIMS.scorelab = {
   }
 };
 
+SIMS.iforlab = {
+  get title() { return L('Isolation Forest: aykırı noktalar daha kısa yolda yalnız kalır', 'Isolation Forest: outliers are isolated on shorter paths'); },
+  mount(el) {
+    const pre = 'if' + (uid++) + '_';
+    const C = [
+      { id: 'ds', label: L('normal verinin biçimi', 'shape of the normal data'), opts: [['blob', L('tek küme', 'one cluster')], ['two', L('iki küme', 'two clusters')], ['ring', L('halka', 'ring')]], val: 'two' },
+      { id: 'sp', label: L('bölme türü', 'type of split'), opts: [['ax', L('eksene paralel (standart)', 'axis-parallel (standard)')], ['ex', L('eğik (extended Isolation Forest)', 'oblique (extended Isolation Forest)')]], val: 'ax' },
+      { id: 't', label: L('ağaç sayısı t', 'number of trees t'), min: 1, max: 200, step: 1, val: 100 },
+      { id: 'psi', label: L('her ağacın alt örnek büyüklüğü ψ', 'subsample size ψ of each tree'), min: 8, max: 256, step: 8, val: 64 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her ağaç verinin rastgele bir alt örneğini alır ve onu rastgele bölmelerle, her nokta yalnız kalana kadar ya da derinlik sınırına gelene kadar ikiye ayırır. Bir noktanın kaç bölmede yalnız kaldığına yol uzunluğu denir; bütün ağaçlarda ortalama yol uzunluğu kısa olan noktalar aykırıdır. Arka plandaki renk her konumun aykırılık skorunu gösterir: koyu turuncu yüksek skor, yani kısa yoldur.', 'Each tree takes a random subsample of the data and splits it in two with random cuts until every point is alone or a depth limit is reached. The number of cuts needed to isolate a point is its path length; points with a short average path length over all trees are outliers. The background colour shows the outlier score at each location: dark orange means a high score, that is, a short path.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const cn = n => n <= 1 ? 0 : n === 2 ? 1 : 2 * (Math.log(n - 1) + 0.5772156649) - 2 * (n - 1) / n;
+    const draw = () => { rd();
+      const r = mulb(P.seed * 6151 + 7), X = [], out = [];
+      for (let i = 0; i < 250; i++) { let x, y;
+        if (P.ds === 'blob') { x = 0.8 * nr(r); y = 0.8 * nr(r); }
+        else if (P.ds === 'two') { const c = r() < 0.5 ? [-1.6, -1.2] : [1.4, 1.3]; x = c[0] + 0.45 * nr(r); y = c[1] + 0.45 * nr(r); }
+        else { const a = 2 * Math.PI * r(), rr = 2 + 0.2 * nr(r); x = rr * Math.cos(a); y = rr * Math.sin(a); }
+        X.push([x, y]); out.push(false); }
+      const OU = { blob: [[2.8, 2.6], [-3, 1.5], [0.5, -3.2], [3.2, -1.8], [-2.4, -2.8], [-0.6, 3.1]], two: [[-1.5, 1.4], [1.4, -1.3], [0, 0], [-3.3, 3], [3.4, -3.1], [-0.3, 0.4]], ring: [[0, 0], [0.4, -0.3], [-0.3, 0.4], [3.4, 3.2], [-0.5, -0.4], [0.3, 0.5]] }[P.ds];
+      OU.forEach(p => { X.push([p[0] + 0.12 * nr(r), p[1] + 0.12 * nr(r)]); out.push(true); });
+      const N = X.length, psi = Math.min(P.psi, N), lim = Math.ceil(Math.log2(psi)), trees = [];
+      const build = (idx, d) => { if (d >= lim || idx.length <= 1) return { s: idx.length };
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; idx.forEach(i => { x0 = Math.min(x0, X[i][0]); x1 = Math.max(x1, X[i][0]); y0 = Math.min(y0, X[i][1]); y1 = Math.max(y1, X[i][1]); });
+        let nv, pt;
+        if (P.sp === 'ax') { const f = (x1 - x0 > 0 && (y1 - y0 === 0 || r() < 0.5)) ? 0 : 1; nv = f ? [0, 1] : [1, 0]; pt = [x0 + (x1 - x0) * r(), y0 + (y1 - y0) * r()]; }
+        else { nv = [nr(r), nr(r)]; pt = [x0 + (x1 - x0) * r(), y0 + (y1 - y0) * r()]; }
+        const Lf = [], Rt = []; idx.forEach(i => ((X[i][0] - pt[0]) * nv[0] + (X[i][1] - pt[1]) * nv[1] <= 0 ? Lf : Rt).push(i));
+        return { nv, pt, l: build(Lf, d + 1), r: build(Rt, d + 1) }; };
+      for (let t = 0; t < P.t; t++) { const all = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } trees.push(build(all.slice(0, psi), 0)); }
+      const path = p => { let s = 0; trees.forEach(tr => { let n = tr, d = 0; while (n.nv) { n = (p[0] - n.pt[0]) * n.nv[0] + (p[1] - n.pt[1]) * n.nv[1] <= 0 ? n.l : n.r; d++; } s += d + cn(n.s); }); return s / trees.length; };
+      const cp = cn(psi), score = p => Math.pow(2, -path(p) / cp), sc = X.map(score);
+      const ord = sc.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]), top = new Set(ord.slice(0, 6).map(([, i]) => i));
+      let auc = 0; const pos = sc.filter((_, i) => out[i]), neg = sc.filter((_, i) => !out[i]); pos.forEach(a => neg.forEach(b => { auc += a > b ? 1 : a === b ? 0.5 : 0; })); auc /= pos.length * neg.length;
+      const svg = q('g'), lm = 4, F = frame(svg, { x0: -lm, x1: lm, y0: -lm, y1: lm, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: 'x₁', yl: 'x₂', tf: v2 => fmt(v2, 0) });
+      let s = F.ax; const GR = 34, cw = 2 * lm / GR;
+      for (let i = 0; i < GR; i++) for (let j = 0; j < GR; j++) { const p = [-lm + (i + 0.5) * cw, -lm + (j + 0.5) * cw], v = Math.max(0, Math.min(1, (score(p) - 0.35) / 0.4)); s += `<rect x="${F.X(p[0] - cw / 2)}" y="${F.Y(p[1] + cw / 2)}" width="${F.X(cw) - F.X(0) + 0.6}" height="${F.Y(0) - F.Y(cw) + 0.6}" fill="#fd7e14" fill-opacity="${(0.05 + 0.6 * v).toFixed(2)}"/>`; }
+      X.forEach((p, i) => { s += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="3.2" fill="${top.has(i) ? '#c92a2a' : '#495057'}" stroke="${out[i] ? '#1c7ed6' : '#fff'}" stroke-width="${out[i] ? 2.2 : 0.5}"/>`; });
+      svg.innerHTML = s;
+      const tp = [...top].filter(i => out[i]).length, mo = pos.reduce((a, b) => a + b, 0) / pos.length, mn = neg.reduce((a, b) => a + b, 0) / neg.length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', tp + ' / 6', L('en yüksek 6 skorda gerçek aykırı', 'true outliers among the top 6 scores')) + tile('', fmt(auc, 3), 'AUC') + tile('', fmt(mo, 2) + ' / ' + fmt(mn, 2), L('ortalama skor: aykırı / normal', 'mean score: outlier / normal')) + tile('', fmt(cp, 2), L('c(ψ): ψ noktalık ağaçta ortalama yol', 'c(ψ): average path in a tree of ψ points'));
+      let msg;
+      if (P.t < 10) msg = L('Az ağaçla skor tek tek rastgele bölmelere bağlıdır ve harita gürültülüdür. Ağaç sayısını artırınca ortalama yol uzunluğu kararlı hâle gelir; Liu ve arkadaşları 100 ağacın genellikle yettiğini gösterir.', 'With few trees the score depends on individual random cuts and the map is noisy. Adding trees stabilises the average path length; Liu and colleagues show that 100 trees are usually enough.');
+      else if (P.sp === 'ax' && P.ds !== 'blob') msg = L('Eksene paralel bölmeler, kümelerin hizasında yatay ve dikey "gölge" şeritler bırakır: iki kümenin arasındaki boş bölge ya da halkanın ortası, kümelerle aynı x ya da y aralığında olduğu için olması gerekenden düşük skor alır. Eğik bölmeye geçince bu şeritler kaybolur.', 'Axis-parallel cuts leave horizontal and vertical "shadow" bands aligned with the clusters: the empty region between two clusters or the middle of the ring shares an x or y range with the clusters and scores lower than it should. Switching to oblique cuts removes these bands.');
+      else if (P.ds === 'ring') msg = L('Halkanın ortası boş olsa da her yönden halka noktalarıyla çevrilidir; rastgele bir bölmenin orayı yalnız bırakması zordur. Isolation Forest yalnızlaştırılması kolay olan noktaları bulur; çevrelenmiş boşluklar bu yüzden zor bir durumdur.', 'The middle of the ring is empty, but it is surrounded by ring points on every side; a random cut has a hard time isolating it. Isolation Forest finds points that are easy to isolate, so enclosed gaps are a hard case.');
+      else msg = L('ψ küçükken her ağaç verinin seyrek bir örneğini görür; birbirine yakın aykırı noktalar aynı örnekte nadiren birlikte bulunur ve birbirini daha az maskeler. Ama ψ çok küçülürse (örneğin 16) ağaçlar verinin biçimini kaba görür ve sıralama bozulur; ψ\'yi 16 ile 256 arasında değiştirip AUC\'ye bak.', 'With a small ψ each tree sees a thin sample of the data; outliers close to each other rarely appear in the same sample and mask each other less. But if ψ gets too small (say 16), the trees see the shape of the data only roughly and the ranking suffers; move ψ between 16 and 256 and watch the AUC.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Arka plan rengi o konumdaki skoru gösterir; koyu turuncu bölgelerdeki bir nokta az bölmeyle yalnız kalır. Mavi halkalı noktalar gerçek aykırı değerlerdir, kırmızı dolgulu noktalar skoru en yüksek 6 noktadır. Skor 2 üzeri eksi (ortalama yol / c(ψ)) biçiminde hesaplanır: 0,5 civarı sıradan, 1\'e yakın değerler belirgin aykırıdır. ', 'The background colour shows the score at that location; a point in a dark orange region is isolated with few cuts. Blue-ringed points are the true outliers, red-filled points the 6 highest-scoring points. The score is 2 to the power of minus (average path / c(ψ)): around 0.5 is ordinary, values near 1 are clear outliers. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
