@@ -4221,6 +4221,112 @@ FIGS.levene = el => {
   fresh();
 };
 
+// ---------- non-parametric helpers ----------
+const rankAll = a => { const idx = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = new Array(a.length); let ties = 0;
+  for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; const avg = (i + j) / 2 + 1, t = j - i + 1; if (t > 1) ties += t ** 3 - t; for (let k = i; k <= j; k++) r[idx[k][1]] = avg; i = j + 1; }
+  return { r, ties }; };
+const mwTest = (A, B) => { const n1 = A.length, n2 = B.length, N = n1 + n2, { r, ties } = rankAll(A.concat(B)), R1 = r.slice(0, n1).reduce((s, v) => s + v, 0), U = R1 - n1 * (n1 + 1) / 2;
+  const mu = n1 * n2 / 2, sg = Math.sqrt(n1 * n2 / 12 * ((N + 1) - ties / (N * (N - 1)))), z = sg > 0 ? Math.max(0, Math.abs(U - mu) - 0.5) / sg : 0; return { U, R1, R2: N * (N + 1) / 2 - R1, r, p: 2 * (1 - Phi(z)) }; };
+const welchP = (A, B) => { const m = a => a.reduce((s, v) => s + v, 0) / a.length, v = a => { const k = m(a); return a.reduce((s, x) => s + (x - k) ** 2, 0) / (a.length - 1); };
+  const a = v(A) / A.length, b = v(B) / B.length, t = (m(A) - m(B)) / Math.sqrt(a + b), df = (a + b) ** 2 / (a * a / (A.length - 1) + b * b / (B.length - 1)); return 2 * (1 - tCdf(Math.abs(t), df)); };
+const fpv = x => x < 0.0001 ? (en() ? '< 0.0001' : '< 0,0001') : fmt(x, 4);
+
+SIMS.ranklab = {
+  get title() { return L('Rank laboratuvarı: Mann-Whitney U ve Welch t-test yan yana', 'Rank lab: Mann-Whitney U and Welch t-test side by side'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sh', label: L('verinin şekli', 'shape of the data'), opts: [['norm', L('Normal', 'Normal')], ['heavy', L('Kalın kuyruklu (t3)', 'Heavy-tailed (t3)')], ['skew', L('Sağa çarpık (lognormal)', 'Right-skewed (lognormal)')], ['outl', L('Normal + A grubunda 1 dev outlier', 'Normal + 1 huge outlier in group A')]], val: 'outl' },
+      { id: 'd', label: L('gerçek kayma (B − A, SD cinsinden)', 'true shift (B − A, in SDs)'), min: 0, max: 2, step: 0.1, val: 1.5, f: x => fmt(x, 1) },
+      { id: 'n', label: L('n (grup başına)', 'n (per group)'), min: 5, max: 60, step: 1, val: 10 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki destek ekibinin yanıt süresi (saat). B ekibi gerçekte daha yavaş. Noktaların üstündeki sayılar rank\'ler: Mann-Whitney değerlere değil, bu sıralara bakar. Bir outlier ekle, şekli değiştir; sonra "1000 kez tekrarla" ile iki testin power\'ını karşılaştır.', 'Response time of two support teams (hours). Team B really is slower. The numbers above the dots are ranks: Mann-Whitney looks at these ranks, not at the values. Add an outlier, change the shape, then use "Repeat 1000 times" to compare the power of the two tests.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="new">${L('Yeni örneklem', 'New sample')}</button><button data-a="pow">${L('1000 kez tekrarla (power)', 'Repeat 1000 times (power)')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tdr = nu => { let s = 0; for (let i = 0; i < nu; i++) s += randn() ** 2; return randn() / Math.sqrt(s / nu); };
+    const noise = sh => sh === 'heavy' ? tdr(3) / Math.sqrt(3) : sh === 'skew' ? (Math.exp(0.8 * randn()) - Math.exp(0.32)) / 0.95 : randn();
+    let v, A = [], B = [], pw = null;
+    const gen = () => { const a = Array.from({ length: v.n }, () => 6 + 1.5 * noise(v.sh)), b = Array.from({ length: v.n }, () => 6 + 1.5 * (v.d + noise(v.sh))); if (v.sh === 'outl') a[0] = 6 + 1.5 * 14; return [a, b]; };
+    const sample = () => { [A, B] = gen(); draw(); };
+    const draw = () => {
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 600), H = 160; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const all = A.concat(B), lo = Math.min(...all), hi = Math.max(...all), X = x => 46 + (x - lo) / (hi - lo || 1) * (W - 66), mw = mwTest(A, B), show = all.length <= 30;
+      let g = nice(lo, hi, 6).map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="12" y2="${H - 22}" stroke="var(--line)" opacity=".5"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" style="fill:var(--mute)">${fmt(t, 0)}</text>`).join('');
+      [[A, 40, 'var(--h0)', 'A', 0], [B, 98, '#e0115f', 'B', A.length]].forEach(([arr, y, c, nm, off]) => {
+        g += `<text x="6" y="${y + 4}" font-size="12" font-weight="700" style="fill:${c}">${nm}</text>`;
+        const lv = {}; arr.map((x, i) => i).sort((a, b) => arr[a] - arr[b]).forEach((i, k) => lv[i] = k % 3);
+        arr.forEach((x, i) => { const jy = show ? 0 : ((i * 37) % 13 - 6); g += `<circle cx="${X(x)}" cy="${y + jy}" r="5" fill="${c}" fill-opacity=".8"/>` + (show ? `<text x="${X(x)}" y="${y + [-10, -21, 19][lv[i]]}" text-anchor="middle" font-size="10" style="fill:var(--ink)">${fmt(mw.r[off + i], mw.r[off + i] % 1 ? 1 : 0)}</text>` : ''); });
+      });
+      svg.innerHTML = g;
+      const m = a => a.reduce((s, x) => s + x, 0) / a.length, md = a => { const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }, wp = welchP(A, B);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', `${fmt(m(A), 1)} / ${fmt(m(B), 1)}`, L('ortalama A / B', 'mean A / B')) + tile('', `${fmt(md(A), 1)} / ${fmt(md(B), 1)}`, L('median A / B', 'median A / B')) + tile(wp < 0.05 ? 'x' : 'a', fpv(wp), 'Welch t p') + tile(mw.p < 0.05 ? 'x' : 'a', fpv(mw.p), `Mann-Whitney p (U = ${fmt(mw.U, 1)})`) + (pw ? tile('', `${pct(pw[0], 0)} / ${pct(pw[1], 0)}`, L('power: t / Mann-Whitney (1000 tekrar)', 'power: t / Mann-Whitney (1000 runs)')) : '');
+      const msg = { norm: L('Normal veride iki test neredeyse aynı güçtedir: Mann-Whitney\'in verimi t-test\'in yaklaşık %95\'i. Yani "garanti olsun" diye rank testi seçmek çok az şey kaybettirir.', 'With normal data the two tests have almost the same power: Mann-Whitney is about 95% as efficient as the t-test. So choosing the rank test "to be safe" costs very little.'),
+        heavy: L('Kalın kuyruklarda tek tek uç değerler ortalamayı ve SD\'yi şişirir, t-test gücünü kaybeder. Rank\'ler uç değerden etkilenmez: Mann-Whitney genelde açıkça daha güçlüdür.', 'With heavy tails, single extreme values inflate the mean and the SD, and the t-test loses power. Ranks don\'t care how extreme a value is: Mann-Whitney is usually clearly more powerful.'),
+        skew: L('Çarpık veride Mann-Whitney de genelde daha güçlüdür. Ama dikkat: şimdi iki test farklı sorular soruyor. t-test ortalamaları, Mann-Whitney "B\'den rastgele biri A\'dan rastgele birinden büyük mü?" sorusunu karşılaştırıyor.', 'With skewed data Mann-Whitney is usually more powerful too. But note that the two tests now ask different questions: the t-test compares means, Mann-Whitney asks "is a random B larger than a random A?".'),
+        outl: L('Tek bir dev değer A\'nın ortalamasını B\'nin üstüne çıkarır ve SD\'yi patlatır: Welch farkı göremez. Mann-Whitney için o değer sadece "en büyük rank"tir, 1.000 saat de olsa 30 saat de olsa aynı.', 'One huge value pulls A\'s mean above B\'s and blows up the SD: Welch can\'t see the difference. For Mann-Whitney that value is just "the largest rank", whether it is 1,000 hours or 30 hours.') }[v.sh];
+      q('t').innerHTML = `H0: ${L('iki ekibin yanıt süresi dağılımı aynı', 'the two teams have the same distribution of response times')}. H1: ${L('biri sistematik olarak daha büyük', 'one is systematically larger')}. ${msg}`;
+    };
+    wire(el.querySelector('.ctl'), C, p, val => { v = { ...val }; pw = null; sample(); });
+    el.querySelector('[data-a=new]').addEventListener('click', sample);
+    el.querySelector('[data-a=pow]').addEventListener('click', () => { let a = 0, b = 0; for (let i = 0; i < 1000; i++) { const [x, y] = gen(); if (welchP(x, y) < 0.05) a++; if (mwTest(x, y).p < 0.05) b++; } pw = [a / 1000, b / 1000]; draw(); });
+  }
+};
+
+FIGS.signrank = el => {
+  const pre = [31, 25, 40, 22, 35, 28, 30, 26], post0 = [36, 27, 45, 21, 41, 30, 38, 29];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Wilcoxon signed-rank adım adım', 'Wilcoxon signed-rank step by step')}</h3>
+<p class="lead">${L('8 kullanıcının yeni özellikten önce ve sonra günlük uygulama süresi (dakika). Her çubuk bir kullanıcının farkı (sonra − önce), |fark|\'a göre sıralı. Çubuğun altındaki sayı rank\'i. Yeşil rank\'ler W+\'ya, pembe rank\'ler W−\'ye gider.', 'Daily app time (minutes) for 8 users before and after a new feature. Each bar is one user\'s difference (after − before), sorted by |difference|. The number under a bar is its rank. Green ranks go to W+, pink ranks to W−.')}</p>
+<div class="ctl"><label><span>${L('7. kullanıcının farkı', 'difference of user 7')}</span><select data-k="o"><option value="8">+8 ${L('dk (orijinal)', 'min (original)')}</option><option value="60">+60 ${L('dk (aşırı uç değer)', 'min (extreme value)')}</option><option value="-8">−8 ${L('dk (yön değişti)', 'min (direction flipped)')}</option></select></label></div>
+<svg class="ch" data-k="s"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const post = post0.slice(); post[6] = pre[6] + +q('o').value;
+    const d = post.map((x, i) => x - pre[i]), { r } = rankAll(d.map(Math.abs)), n = d.length, ord = d.map((_, i) => i).sort((a, b) => Math.abs(d[a]) - Math.abs(d[b]) || a - b);
+    const Wp = d.reduce((s, x, i) => s + (x > 0 ? r[i] : 0), 0), Wm = d.reduce((s, x, i) => s + (x < 0 ? r[i] : 0), 0);
+    let cnt = 0; const Wmin = Math.min(Wp, Wm); for (let m = 0; m < 1 << n; m++) { let w = 0; for (let i = 0; i < n; i++) if (m >> i & 1) w += r[i]; if (Math.min(w, n * (n + 1) / 2 - w) <= Wmin + 1e-9) cnt++; }
+    const pW = cnt / (1 << n), md = d.reduce((s, x) => s + x, 0) / n, sd = Math.sqrt(d.reduce((s, x) => s + (x - md) ** 2, 0) / (n - 1)), tt = md / (sd / Math.sqrt(n)), pT = 2 * (1 - tCdf(Math.abs(tt), n - 1));
+    const s = q('s'), W = Math.max(300, s.clientWidth || 600), H = 220; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const mx = Math.max(10, ...d.map(Math.abs)), Y0 = 130, Y = v => Y0 - v / mx * 110, bw = (W - 60) / n;
+    let g = `<line x1="40" x2="${W - 10}" y1="${Y0}" y2="${Y0}" stroke="var(--ink)"/>`;
+    ord.forEach((i, k) => { const x = 46 + k * bw, c = d[i] > 0 ? '#0a9f6e' : '#e0115f'; g += `<rect x="${x}" y="${Math.min(Y(d[i]), Y0)}" width="${bw - 8}" height="${Math.abs(Y(d[i]) - Y0)}" fill="${c}" fill-opacity=".75"/><text x="${x + (bw - 8) / 2}" y="${d[i] > 0 ? Y(d[i]) - 4 : Y(d[i]) + 13}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${d[i] > 0 ? '+' : ''}${d[i]}</text><text x="${x + (bw - 8) / 2}" y="${H - 50}" text-anchor="middle" font-size="12" font-weight="700" style="fill:${c}">${fmt(r[i], r[i] % 1 ? 1 : 0)}</text><text x="${x + (bw - 8) / 2}" y="${H - 34}" text-anchor="middle" font-size="9" style="fill:var(--mute)">${L('k', 'u')}${i + 1}</text>`; });
+    g += `<text x="40" y="${H - 50}" text-anchor="end" font-size="10" style="fill:var(--mute)">rank</text><text x="40" y="${H - 12}" font-size="11" style="fill:var(--mute)">${L('|fark| küçükten büyüğe →', '|difference| from small to large →')}</text>`;
+    s.innerHTML = g;
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    q('kp').innerHTML = tile('a', fmt(Wp, 1), 'W+') + tile('x', fmt(Wm, 1), 'W−') + tile(pW < 0.05 ? 'x' : 'a', fpv(pW), L('Wilcoxon p (exact)', 'Wilcoxon p (exact)')) + tile(pT < 0.05 ? 'x' : 'a', fpv(pT), 'paired t p');
+    const o = q('o').value;
+    q('t').innerHTML = o === '8' ? L('Sadece bir kullanıcı (k4) düştü ve o da en küçük farkla: W− = 1. H0 doğru olsaydı W+ ile W− yaklaşık eşit (18 civarı) olurdu.', 'Only one user (u4) went down, and by the smallest amount: W− = 1. If H0 were true, W+ and W− would be roughly equal (around 18 each).') : o === '60' ? L('Farkı 60 yapınca rank\'i değişmiyor (zaten en büyüğüydü), Wilcoxon p aynı kalıyor. Paired t ise SD patladığı için p\'yi büyütüyor: tek bir uç değer t-test\'i zayıflattı.', 'Making that difference 60 doesn\'t change its rank (it was already the largest), so the Wilcoxon p stays the same. The paired t-test\'s p goes up because the SD explodes: one extreme value weakened the t-test.') : L('En büyük farkın yönü değişince W− = 1 + 8 = 9 oluyor ve test artık anlamlı değil. Wilcoxon büyüklüğü tamamen atmaz: büyük farkların rank\'i büyüktür.', 'When the largest difference flips direction, W− becomes 1 + 8 = 9 and the test is no longer significant. Wilcoxon doesn\'t throw away size completely: large differences get large ranks.');
+  };
+  q('o').addEventListener('change', draw); draw();
+};
+
+FIGS.ks2 = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('İki örneklem Kolmogorov-Smirnov: ECDF\'ler arasındaki en büyük boşluk', 'Two-sample Kolmogorov-Smirnov: the largest gap between the ECDFs')}</h3>
+<p class="lead">${L('İki şehirde teslimat süresi (dakika), şehir başına 50 teslimat. İkisinin de merkezi 30 dakika; sadece B şehrinin yayılımı değişiyor. Basamaklı çizgiler ECDF: "x dakikadan kısa süren teslimatların oranı". D, iki çizgi arasındaki en büyük dikey mesafe.', 'Delivery times (minutes) in two cities, 50 deliveries each. Both are centred at 30 minutes; only the spread of city B changes. The step lines are ECDFs: "share of deliveries faster than x minutes". D is the largest vertical gap between the two lines.')}</p>
+<div class="ctl"><label><span>${L('B şehrinin SD oranı', 'SD ratio of city B')}</span><output data-k="ro"></output><input type="range" data-k="r" min="1" max="4" step="0.1" value="3"></label></div>
+<svg class="ch" data-k="s"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rn = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const Z1 = Array.from({ length: 50 }, rn), Z2 = Array.from({ length: 50 }, rn);
+  const ctr = a => { const m = a.reduce((s, x) => s + x, 0) / a.length; return a.map(x => x - m); };
+  const z1 = ctr(Z1), z2 = ctr(Z2);
+  const ksP = (D, n1, n2) => { const ne = n1 * n2 / (n1 + n2), lam = (Math.sqrt(ne) + 0.12 + 0.11 / Math.sqrt(ne)) * D; let s = 0; for (let k = 1; k < 100; k++) s += 2 * (-1) ** (k - 1) * Math.exp(-2 * k * k * lam * lam); return Math.min(1, Math.max(0, s)); };
+  const draw = () => {
+    const r = +q('r').value; q('ro').textContent = fmt(r, 1);
+    const A = z1.map(z => 30 + 3 * z).sort((a, b) => a - b), B = z2.map(z => 30 + 3 * r * z).sort((a, b) => a - b);
+    const ec = (S, x) => { let k = 0; while (k < S.length && S[k] <= x) k++; return k / S.length; };
+    let D = 0, at = 0; for (const x of A.concat(B)) { const g = Math.abs(ec(A, x) - ec(B, x)); if (g > D) { D = g; at = x; } }
+    const s = q('s'); const F = frame(s, { x0: 0, x1: 60, y0: 0, y1: 1, h: 240, l: 40, yf: v => pct(v, 0), xl: L('dakika', 'minutes') });
+    const step = (S, c) => { let d = `M${F.X(0)},${F.Y(0)}`; S.forEach((x, i) => { const xx = F.X(Math.max(0, Math.min(60, x))); d += `L${xx},${F.Y(i / S.length)}L${xx},${F.Y((i + 1) / S.length)}`; }); return `<path d="${d}L${F.X(60)},${F.Y(1)}" fill="none" stroke="${c}" stroke-width="2.2"/>`; };
+    s.innerHTML = F.ax + step(A, 'var(--h0)') + step(B, '#e0115f') + `<line x1="${F.X(at)}" x2="${F.X(at)}" y1="${F.Y(ec(A, at))}" y2="${F.Y(ec(B, at))}" stroke="var(--ink)" stroke-width="3"/><text x="${F.X(at) + 6}" y="${(F.Y(ec(A, at)) + F.Y(ec(B, at))) / 2 + 4}" font-size="12" font-weight="700" style="fill:var(--ink)">D = ${fmt(D, 2)}</text><text x="${F.X(2)}" y="${F.Y(0.92)}" font-size="12" style="fill:var(--h0)">A</text><text x="${F.X(2)}" y="${F.Y(0.82)}" font-size="12" style="fill:#e0115f">B</text>`;
+    const pk = ksP(D, 50, 50), pm = mwTest(A, B).p, pt = welchP(A, B), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    q('kp').innerHTML = tile(pk < 0.05 ? 'x' : 'a', fpv(pk), 'KS p') + tile(pm < 0.05 ? 'x' : 'a', fpv(pm), 'Mann-Whitney p') + tile(pt < 0.05 ? 'x' : 'a', fpv(pt), 'Welch t p');
+    q('t').innerHTML = r < 1.4 ? L('İki şehir aynı dağılımdan geliyor gibi: üç test de bir fark görmüyor.', 'The two cities look like the same distribution: none of the three tests sees a difference.') : L('Merkezler aynı olduğu için t-test ve Mann-Whitney bir şey görmez. KS ise şeklin tamamına bakar: B şehrinde hem çok hızlı hem çok yavaş teslimatlar var, bu da ECDF\'ler arasında büyük bir boşluk açıyor.', 'Because the centres are the same, the t-test and Mann-Whitney see nothing. KS looks at the whole shape: city B has both very fast and very slow deliveries, which opens a big gap between the ECDFs.');
+  };
+  q('r').addEventListener('input', draw); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
