@@ -9837,6 +9837,57 @@ SIMS.callab = {
   }
 };
 
+SIMS.costlab = {
+  get title() { return L('Hatanın bedeli: maliyete göre en iyi eşik', 'The price of an error: the best threshold by cost'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'cfp', label: L('bir yanlış alarmın maliyeti C_FP (TL)', 'cost of a false alarm C_FP (TL)'), min: 10, max: 1000, step: 10, val: 100, f: x => fmt(x, 0) },
+      { id: 'cfn', label: L('kaçırılan bir vakanın maliyeti C_FN (TL)', 'cost of a missed case C_FN (TL)'), min: 10, max: 5000, step: 10, val: 900, f: x => fmt(x, 0) },
+      { id: 'prev', label: L('pozitiflerin oranı', 'share of positives'), min: 0.01, max: 0.5, step: 0.01, val: 0.1, f: x => pct(x, 0) },
+      { id: 'd', label: L('modelin ayırma gücü', 'model\'s separating power'), min: 0.3, max: 4, step: 0.1, val: 1.8, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('10.000 vakalık bir işte model her vakaya kalibre bir olasılık veriyor; olasılığı eşiğin üstündeki vakalara "pozitif" deyip işlem yapıyoruz. Grafik, eşiğe göre toplam maliyeti gösteriyor. İki hatanın maliyetini değiştir ve en ucuz eşiğin nereye kaydığını izle.', 'In a job of 10,000 cases, the model gives each case a calibrated probability; we act on the cases above the threshold. The chart shows the total cost by threshold. Change the cost of the two errors and watch where the cheapest threshold moves.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash, w = 3) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const box = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="14" height="12"><rect width="14" height="12" fill="${c}" fill-opacity=".55"/></svg>${txt}</span>`;
+    const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+    const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), N = 10000;
+    const draw = v => {
+      const P = N * v.prev, Ng = N - P, m1 = v.d / 2, m0 = -v.d / 2;
+      // posterior p(s) = 1/(1+exp(-(d*s + log(prev/(1-prev))))) for unit-variance normals; invert to s(t)
+      const lo = Math.log(v.prev / (1 - v.prev)), sOf = t => (Math.log(t / (1 - t)) - lo) / v.d;
+      const at = t => { const s = sOf(t), tp = P * (1 - Phi(s - m1)), fp = Ng * (1 - Phi(s - m0)); return { tp, fp, fn: P - tp, cfp: fp * v.cfp, cfn: (P - tp) * v.cfn }; };
+      const ts = Array.from({ length: 197 }, (_, i) => 0.01 + i * 0.005);
+      const ser = ts.map(t => { const r = at(t); return [t, r.cfp, r.cfn, r.cfp + r.cfn]; });
+      let best = ser[0]; ser.forEach(r => { if (r[3] < best[3]) best = r; });
+      const tstar = v.cfp / (v.cfp + v.cfn), cs = at(tstar), c5 = at(0.5);
+      const allPos = Ng * v.cfp, allNeg = P * v.cfn;
+      const ymax = Math.max(...ser.map(r => r[3])) * 1.08;
+      const fa = frame(q('a'), { x0: 0, x1: 1, y0: 0, y1: ymax, h: 320, l: 64, tf: t => fmt(t, 1), yf: t => fmt(t / 1000, 0) + 'k', xl: L('eşik (olasılık)', 'threshold (probability)'), yl: L('toplam maliyet (bin TL)', 'total cost (thousand TL)') });
+      let s = fa.ax;
+      s += `<path d="M${fa.X(ts[0])},${fa.Y(0)} ` + ser.map(r => `L${fa.X(r[0]).toFixed(1)},${fa.Y(r[1]).toFixed(1)}`).join(' ') + ` L${fa.X(ts[ts.length - 1])},${fa.Y(0)} Z" fill="#ff8787" fill-opacity=".45"/>`;
+      s += `<path d="M${fa.X(ts[0])},${fa.Y(ser[0][1])} ` + ser.map(r => `L${fa.X(r[0]).toFixed(1)},${fa.Y(r[3]).toFixed(1)}`).join(' ') + ' ' + ser.slice().reverse().map(r => `L${fa.X(r[0]).toFixed(1)},${fa.Y(r[1]).toFixed(1)}`).join(' ') + ' Z" fill="#fab005" fill-opacity=".45"/>';
+      s += `<path d="${path(ser.map(r => [r[0], r[3]]), fa.X, fa.Y)}" fill="none" stroke="#1c1c1c" stroke-width="2.6"/>`;
+      s += `<line x1="${fa.X(tstar)}" x2="${fa.X(tstar)}" y1="${fa.Y(0)}" y2="${fa.Y(ymax)}" stroke="#2f9e44" stroke-width="2.2" stroke-dasharray="6 3"/>`;
+      s += `<line x1="${fa.X(0.5)}" x2="${fa.X(0.5)}" y1="${fa.Y(0)}" y2="${fa.Y(ymax)}" stroke="#868e96" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+      s += `<circle cx="${fa.X(best[0])}" cy="${fa.Y(best[3])}" r="7" fill="#2f9e44" stroke="#1c1c1c"/>`;
+      q('a').innerHTML = s;
+      q('lg').innerHTML = sw('#1c1c1c', L('toplam maliyet', 'total cost')) + box('#ff8787', L('yanlış alarmların maliyeti', 'cost of false alarms')) + box('#fab005', L('kaçırılan vakaların maliyeti', 'cost of missed cases')) + sw('#2f9e44', L('formül: t* = C_FP / (C_FP + C_FN)', 'formula: t* = C_FP / (C_FP + C_FN)'), true, 2.2) + sw('#868e96', L('varsayılan eşik 0,5', 'default threshold 0.5'), true, 1.6);
+      const k = x => fmt(Math.round(x / 1000), 0) + 'k TL';
+      q('kp').innerHTML = tile('a', fmt(tstar, 3) + ' · ' + fmt(best[0], 3), L('formülün eşiği · grafikte en ucuz eşik', 'formula threshold · cheapest threshold on the chart')) + tile('a', k(cs.cfp + cs.cfn), L('en iyi eşikte maliyet', 'cost at the best threshold')) + tile('', k(c5.cfp + c5.cfn), L('0,5 eşiğinde maliyet', 'cost at threshold 0.5')) + tile('', k(allNeg) + ' · ' + k(allPos), L('hiç işlem yapmamak · herkese işlem yapmak', 'act on nobody · act on everybody'));
+      q('t').innerHTML = L(`Olasılıklar kalibre olduğu için grafikteki en ucuz eşik ile formülün eşiği aynı yere düşer (kutucuktaki iki sayı, 0,005'lik ızgara farkı dışında eşittir). Varsayılan ayarlarda kaçırılan bir vaka bir yanlış alarmın 9 katı pahalı ve en iyi eşik 0,1'dir; 0,5 eşiği bu işte çok daha pahalıdır. İki maliyeti eşitle: eşik 0,5'e gelir. Maliyet oranı sabitken pozitif oranını ya da ayırma gücünü değiştir: en iyi eşik yerinde kalır, değişen sadece toplam maliyettir. Bu, formülün modelin kalitesinden ve taban orandan bağımsız olduğunu gösterir; tek şartı olasılıkların kalibre olmasıdır.`, `Because the probabilities are calibrated, the cheapest threshold on the chart and the formula's threshold land in the same place (the two numbers in the tile are equal apart from the 0.005 grid). With the defaults a missed case costs 9 times a false alarm and the best threshold is 0.1; the 0.5 threshold is far more expensive here. Make the two costs equal: the threshold moves to 0.5. Keep the cost ratio fixed and change the positive share or the separating power: the best threshold stays put, only the total cost changes. This shows the formula doesn't depend on the model's quality or the base rate; its only condition is calibrated probabilities.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
