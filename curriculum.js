@@ -202,7 +202,7 @@ window.CURRICULUM = [
   { id: 'hmm', t: ['Gizli Markov modelleri', 'Hidden Markov models'], n: [], c: true, sim: 'hmmlab', k: [] },
   { id: 'sinyal', t: ['Signal transformations: Fourier ve wavelet', 'Signal transformations: Fourier and wavelets'], n: [], k: ['Frequency domain', 'Periodogram'] },
   { id: 'ts-ml', t: ['ML ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], k: ['Lag features', 'Forecasting with RNN and LSTM'] },
-  { id: 'ts-backtest', t: ['Time series cross-validation ve backtesting', 'Time series cross-validation and backtesting'], n: [], k: ['Walk-forward validation'] },
+  { id: 'ts-backtest', t: ['Zaman serisinde çapraz doğrulama ve geriye dönük test', 'Time series cross-validation and backtesting'], n: [], c: true, sim: 'backtestlab', k: [] },
  ]},
  { p: ['Deep learning', 'Deep learning'], d: ['Neural network\'lerden Transformer\'a.', 'From neural networks to Transformers.'], topics: [
   { id: 'mlp', t: ['Perceptron ve multilayer perceptron (MLP)', 'Perceptron and multilayer perceptron (MLP)'], n: [], c: true, sim: 'mlplab', k: [] },

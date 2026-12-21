@@ -231,7 +231,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 9. ✅ [Gizli Markov modelleri](https://ferhatmetin34.github.io/data-science-notes/#hmm) / Hidden Markov models
 10. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
 11. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
-12. ⏳ [Time series cross-validation ve backtesting](https://ferhatmetin34.github.io/data-science-notes/#ts-backtest) / Time series cross-validation and backtesting
+12. ✅ [Zaman serisinde çapraz doğrulama ve geriye dönük test](https://ferhatmetin34.github.io/data-science-notes/#ts-backtest) / Time series cross-validation and backtesting
 
 ### 21. Deep learning
 

@@ -786,6 +786,58 @@ SIMS.hmmlab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:backtestlab ----
+SIMS.backtestlab = {
+  get title() { return L('Geriye dönük test şemaları: katlar, ufuk ve boşluk', 'Backtesting schemes: folds, horizon and gap'); },
+  mount(el) {
+    const pre = 'bt' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('şema', 'scheme'), opts: [['exp', L('genişleyen pencere', 'expanding window')], ['sld', L('kayan pencere', 'sliding window')], ['rnd', L('rastgele k-katlı (yanlış)', 'random k-fold (wrong)')]], val: 'exp' },
+      { id: 'K', label: L('kat sayısı', 'number of folds'), min: 2, max: 10, step: 1, val: 5 },
+      { id: 'h', label: L('tahmin ufku h (ay)', 'forecast horizon h (months)'), min: 1, max: 24, step: 1, val: 12 },
+      { id: 'gap', label: L('boşluk (ay)', 'gap (months)'), min: 0, max: 6, step: 1, val: 0 },
+      { id: 'w', label: L('kayan pencere uzunluğu (ay)', 'sliding window length (months)'), min: 24, max: 96, step: 12, val: 48 },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Trendli ve mevsimsel 144 aylık bir satış serisinde üç basit tahmin yöntemini (naif, mevsimsel naif ve trendli mevsimsel naif) seçtiğin şemayla değerlendiriyoruz. Üstteki şemada her satır bir kattır: mavi eğitim, gri boşluk, turuncu test dönemidir. Tablo her yöntemin bütün katlardaki ortalama MAE ve MASE değerlerini gösterir.', 'On a 144-month sales series with trend and seasonality we evaluate three simple forecasting methods (naive, seasonal naive and seasonal naive with drift) with the scheme you choose. In the top diagram each row is a fold: blue is training, grey the gap, orange the test period. The table shows each method\'s average MAE and MASE over all folds.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="d"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const N = 144;
+    const draw = () => { rd();
+      const r = mulb(P.sd * 211 + 5), y = []; for (let t = 0; t < N; t++) y.push(100 + 0.6 * t + 12 * Math.sin(2 * Math.PI * t / 12) + 4 * nr(r));
+      const folds = [];
+      if (P.sc === 'rnd') { const idx = Array.from({ length: N - 12 }, (_, i) => i + 12), rr = mulb(P.sd * 7 + 1); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+        for (let k = 0; k < P.K; k++) { const te = idx.filter((_, i) => i % P.K === k); folds.push({ te, tr: idx.filter(i => !te.includes(i)) }); } }
+      else { const lastEnd = N - P.h, step = Math.max(1, Math.floor((N - P.h - 36 - P.gap) / P.K));
+        for (let k = 0; k < P.K; k++) { const end = lastEnd - (P.K - 1 - k) * step - P.gap; const st = P.sc === 'sld' ? Math.max(0, end - P.w) : 0; if (end - st < 24) continue;
+          const te = []; for (let t = end + P.gap; t < end + P.gap + P.h && t < N; t++) te.push(t); folds.push({ tr: Array.from({ length: end - st }, (_, i) => st + i), te }); } }
+      // yöntemler: eğitimin son gözlemlerinden tahmin (rastgele şemada komşu gözlemler sızar)
+      const fc = (tr, t, m) => { if (P.sc === 'rnd') { const prev = tr.filter(i => i < t); const l = prev.length ? Math.max(...prev) : tr[0]; const ls = prev.filter(i => (t - i) % 12 === 0); const s = ls.length ? Math.max(...ls) : l;
+            return m === 0 ? y[l] : m === 1 ? y[s] : y[s] + 0.6 * (t - s); }
+          const e = tr[tr.length - 1], hh = t - e, s = e - 11 + ((hh - 1) % 12), drift = (y[e] - y[tr[0]]) / (tr.length - 1);
+          return m === 0 ? y[e] : m === 1 ? y[s] : y[s] + drift * Math.ceil(hh / 12) * 12; };
+      let sc = 0; for (let t = 12; t < N; t++) sc += Math.abs(y[t] - y[t - 12]); sc /= N - 12;
+      const res = [0, 1, 2].map(m => { let s = 0, c = 0; folds.forEach(f => f.te.forEach(t => { s += Math.abs(y[t] - fc(f.tr, t, m)); c++; })); return s / Math.max(1, c); });
+      const H = 26 * folds.length + 40, F = frame(q('d'), { x0: 0, x1: N, y0: 0, y1: folds.length + 0.5, h: Math.max(140, H), xl: L('ay', 'month'), yl: L('kat', 'fold'), tf: v => fmt(v, 0), yf: v => '' });
+      let s = F.ax; const bw = F.X(1) - F.X(0);
+      folds.forEach((f, k) => { const yy = folds.length - k; const box = (t, c) => `<rect x="${F.X(t)}" y="${F.Y(yy + 0.35)}" width="${Math.max(1, bw)}" height="${F.Y(yy - 0.35) - F.Y(yy + 0.35)}" fill="${c}"/>`;
+        f.tr.forEach(t => s += box(t, '#4dabf7')); f.te.forEach(t => s += box(t, '#fd7e14'));
+        if (P.sc !== 'rnd') for (let t = f.tr[f.tr.length - 1] + 1; t < f.te[0]; t++) s += box(t, '#ced4da'); });
+      q('d').innerHTML = s;
+      const nm = [L('naif', 'naive'), L('mevsimsel naif', 'seasonal naive'), L('trendli mevsimsel naif', 'seasonal naive + drift')];
+      q('kp').innerHTML = res.map((v, m) => `<div><b>${fmt(v, 2)} · ${fmt(v / sc, 2)}</b><span>${nm[m]}: MAE · MASE</span></div>`).join('');
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('MASE, tahmin hatasını eğitim verisinde mevsimsel naif yöntemin bir adımlık hatasına böler; 1\'in altı bu ölçütten iyi demektir. ', 'MASE divides the forecast error by the one-step error of the seasonal naive method on the data; below 1 means better than this benchmark. ');
+      if (P.sc === 'rnd') msg += L('Rastgele katlarda test ayları eğitim aylarının arasına dağılır: her test ayının hemen öncesindeki ve sonrasındaki aylar eğitimdedir. Naif yöntem bir önceki aydan tahmin yaptığı için hatası gerçek ileri tahmindekinden çok küçük çıkar ve yöntemlerin sıralaması bile değişebilir. Genişleyen pencereye geçip farka bak.', 'In random folds the test months are scattered between the training months: the months right before and after each test month are in training. Because the naive method forecasts from the previous month, its error comes out much smaller than in a real forward forecast, and even the ranking of the methods can change. Switch to the expanding window and look at the difference.');
+      else if (P.h > 12) msg += L('Ufuk 12 ayı aşınca mevsimsel naif tahmin trendi iki yıl geriden izler ve hatası büyür; trendli sürüm bu gecikmeyi kapatır. Değerlendirme ufku, modelin gerçekte kullanılacağı ufukla aynı seçilmelidir.', 'When the horizon exceeds 12 months, the seasonal naive forecast follows the trend two years behind and its error grows; the drift version closes this gap. The evaluation horizon should be the horizon at which the model will really be used.');
+      else msg += L('Her kat, geçmişte bir tarihte durup geleceği tahmin etmeyi taklit eder. Boşluk, verinin geç gelmesini ya da özelliklerin hedefle örtüşmesini engellemek için eğitim ile test arasında bırakılan aralıktır.', 'Each fold imitates stopping at a past date and forecasting the future. The gap is an interval left between training and test to prevent late-arriving data or features overlapping the target.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
