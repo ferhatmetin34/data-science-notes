@@ -2190,6 +2190,82 @@ SIMS.pmfcdf = {
   }
 };
 
+SIMS.joint = {
+  get title() { return L('Joint, marginal ve conditional: kafede kahve ve tatlı', 'Joint, marginal and conditional: coffee and dessert at a café'); },
+  mount(el) {
+    const p = 'j' + (uid++) + '_';
+    const px = [0.3, 0.5, 0.2], py = [0.4, 0.4, 0.2], v3 = [0, 1, 2];
+    const cum = a => a.reduce((s, x, i) => (s.push((s[i - 1] || 0) + x), s), []);
+    const Fx = cum(px), Fy = cum(py);
+    const ov = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+    const co = v3.map(i => v3.map(j => ov(Fx[i] - px[i], Fx[i], Fy[j] - py[j], Fy[j])));
+    const cn = v3.map(i => v3.map(j => ov(Fx[i] - px[i], Fx[i], 1 - Fy[j], 1 - Fy[j] + py[j])));
+    const C = [{ id: 'l', label: L('bağımlılık gücü λ', 'dependence strength λ'), min: -1, max: 1, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 'c', label: L('koşul (condition)', 'condition on'), opts: [['n', L('yok: sadece joint', 'none: joint only')], ['x0', 'X = 0'], ['x1', 'X = 1'], ['x2', 'X = 2'], ['y0', 'Y = 0'], ['y1', 'Y = 1'], ['y2', 'Y = 2']], val: 'x2' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('X = bir müşterinin aldığı kahve sayısı, Y = aldığı tatlı sayısı. Tablo joint distribution: her hücre P(X = x, Y = y). Kenarlardaki toplamlar marginal. λ ile bağımlılığı değiştir (0 = bağımsız, + = birlikte artıyor, − = biri artınca diğeri azalıyor) ve bir koşul seç: o satır ya da sütun yeniden 1\'e ölçeklenir.', 'X = number of coffees a customer buys, Y = number of desserts. The table is the joint distribution: each cell is P(X = x, Y = y). The totals on the edges are the marginals. Change the dependence with λ (0 = independent, + = rise together, − = one up, the other down) and pick a condition: that row or column is rescaled to sum to 1.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:8px"><div data-k="tb" style="flex:1 1 300px;overflow-x:auto"></div><svg class="ch" data-k="bar" style="flex:1 1 300px;min-width:260px"></svg></div>
+<div class="kp"><div><b data-k="cov"></b><span>Cov(X, Y)</span></div><div><b data-k="r"></b><span>Corr(X, Y)</span></div><div><b data-k="vs"></b><span>Var(X + Y)</span></div><div><b data-k="vv"></b><span>Var X + Var Y</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const l = v.l, P = v3.map(i => v3.map(j => l >= 0 ? (1 - l) * px[i] * py[j] + l * co[i][j] : (1 + l) * px[i] * py[j] - l * cn[i][j]));
+      const mx = v3.reduce((s, i) => s + i * px[i], 0), my = v3.reduce((s, j) => s + j * py[j], 0);
+      const vx = v3.reduce((s, i) => s + (i - mx) ** 2 * px[i], 0), vy = v3.reduce((s, j) => s + (j - my) ** 2 * py[j], 0);
+      let exy = 0; v3.forEach(i => v3.forEach(j => exy += i * j * P[i][j]));
+      const cov = exy - mx * my, r = cov / Math.sqrt(vx * vy);
+      const cd = v.c, ax = cd[0], k = +cd[1];
+      const sel = (i, j) => cd === 'n' ? false : ax === 'x' ? i === k : j === k;
+      const mxP = Math.max(...P.flat());
+      const cell = (i, j) => { const s = sel(i, j); return `<td style="text-align:center;padding:8px 6px;border:1px solid var(--line);background:rgba(37,99,235,${(0.08 + 0.55 * P[i][j] / mxP).toFixed(2)});${s ? 'outline:3px solid #e0115f;outline-offset:-3px;font-weight:800' : ''}">${fmt(P[i][j], 3)}</td>`; };
+      q('tb').innerHTML = `<table style="border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px"><tr><th style="padding:6px"></th>${v3.map(j => `<th style="padding:6px">Y = ${j}</th>`).join('')}<th style="padding:6px;color:var(--ha)">P(X = x)</th></tr>`
+        + v3.map(i => `<tr><th style="padding:6px">X = ${i}</th>${v3.map(j => cell(i, j)).join('')}<td style="text-align:center;color:var(--ha);font-weight:700">${fmt(px[i], 2)}</td></tr>`).join('')
+        + `<tr><th style="padding:6px;color:var(--ha)">P(Y = y)</th>${v3.map(j => `<td style="text-align:center;color:var(--ha);font-weight:700">${fmt(py[j], 2)}</td>`).join('')}<td style="text-align:center;color:var(--mute)">1</td></tr></table>`;
+      // conditional vs marginal bars
+      let marg, cond, lab;
+      if (cd === 'n') { marg = py; cond = null; lab = 'Y'; }
+      else if (ax === 'x') { marg = py; const s = px[k]; cond = v3.map(j => P[k][j] / s); lab = 'Y'; }
+      else { marg = px; const s = py[k]; cond = v3.map(i => P[i][k] / s); lab = 'X'; }
+      const T = frame(q('bar'), { x0: -0.6, x1: 2.6, y0: 0, y1: 1.25, h: 230, l: 40, yf: x => x <= 1 ? fmt(x, 1) : "", tf: x => Math.abs(x - Math.round(x)) < 1e-6 && x >= 0 && x <= 2 ? lab + '=' + x : '', xl: lab });
+      let s = T.ax;
+      v3.forEach(t => {
+        s += `<rect x="${T.X(t - 0.34)}" y="${T.Y(marg[t])}" width="${T.X(0.3) - T.X(0)}" height="${T.Y(0) - T.Y(marg[t])}" fill="var(--ha)" fill-opacity=".35"/>`;
+        if (cond) s += `<rect x="${T.X(t + 0.02)}" y="${T.Y(cond[t])}" width="${T.X(0.3) - T.X(0)}" height="${T.Y(0) - T.Y(cond[t])}" fill="#e0115f"/><text x="${T.X(t + 0.17)}" y="${T.Y(cond[t]) - 4}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${fmt(cond[t], 2)}</text>`;
+      });
+      s += `<rect x="${T.X(1.2)}" y="${T.Y(1.22)}" width="12" height="12" fill="var(--ha)" fill-opacity=".35"/><text x="${T.X(1.2) + 16}" y="${T.Y(1.22) + 11}" font-size="12" style="fill:var(--ink)">P(${lab})</text>`;
+      if (cond) s += `<rect x="${T.X(1.2)}" y="${T.Y(1.12)}" width="12" height="12" fill="#e0115f"/><text x="${T.X(1.2) + 16}" y="${T.Y(1.12) + 11}" font-size="12" style="fill:var(--ink)">P(${lab} | ${ax.toUpperCase()} = ${k})</text>`;
+      q('bar').innerHTML = s;
+      q('cov').textContent = fmt(cov, 3); q('r').textContent = fmt(r, 2);
+      q('vs').textContent = fmt(vx + vy + 2 * cov, 3); q('vv').textContent = fmt(vx + vy, 3);
+      const indep = Math.abs(l) < 1e-9;
+      let t = indep ? L('λ = 0: her hücre iki marginal\'ın çarpımı, P(X=x, Y=y) = P(X=x)·P(Y=y). Bağımsızlık bu demek. Koşul koyunca dağılım hiç değişmiyor: X\'i bilmek Y hakkında bir şey söylemiyor. Cov = 0 ve Var(X+Y) = Var X + Var Y.', 'λ = 0: every cell is the product of the two marginals, P(X=x, Y=y) = P(X=x)·P(Y=y). That is what independence means. Conditioning changes nothing: knowing X tells you nothing about Y. Cov = 0 and Var(X+Y) = Var X + Var Y.')
+        : l > 0 ? L('Pozitif bağımlılık: çok kahve alan çok tatlı da alıyor. Marginal\'lar (kenardaki toplamlar) hiç değişmedi, sadece içerideki hücreler yer değiştirdi. Cov > 0 olduğu için Var(X+Y), Var X + Var Y\'den büyük: toplam sepet daha çok dalgalanıyor.', 'Positive dependence: customers who buy more coffee also buy more dessert. The marginals (edge totals) did not change at all, only the inner cells moved. Because Cov > 0, Var(X+Y) is larger than Var X + Var Y: the total basket swings more.')
+        : L('Negatif bağımlılık: kahveyi çok alan tatlıyı az alıyor (bütçe ya da tokluk). Cov < 0 olduğu için Var(X+Y), Var X + Var Y\'den küçük: ikisi birbirini dengeliyor. Portföy çeşitlendirmenin mantığı bu.', 'Negative dependence: those who buy more coffee buy fewer desserts (budget or fullness). Because Cov < 0, Var(X+Y) is smaller than Var X + Var Y: the two balance each other. That is the logic of portfolio diversification.');
+      if (cd !== 'n') t += ' ' + L(`Seçili ${ax === 'x' ? 'satırın' : 'sütunun'} hücreleri toplamı ${fmt(ax === 'x' ? px[k] : py[k], 2)}; her birini buna bölünce pembe çubuklar (conditional) çıkıyor.`, `The cells of the selected ${ax === 'x' ? 'row' : 'column'} sum to ${fmt(ax === 'x' ? px[k] : py[k], 2)}; dividing each by that gives the pink bars (conditional).`);
+      q('t').innerHTML = t;
+    };
+    wire(el, C, p, draw);
+  }
+};
+
+FIGS.corrzoo = el => {
+  let sd = 15; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const mk = f => Array.from({ length: 160 }, () => f());
+  const sets = [
+    [L('Güçlü pozitif', 'Strong positive'), mk(() => { const x = nrm(); return [x, 0.9 * x + 0.44 * nrm()]; })],
+    [L('Orta negatif', 'Moderate negative'), mk(() => { const x = nrm(); return [x, -0.4 * x + 0.92 * nrm()]; })],
+    [L('Bağımsız', 'Independent'), mk(() => [nrm(), nrm()])],
+    [L('r ≈ 0 ama BAĞIMLI', 'r ≈ 0 but DEPENDENT'), mk(() => { const x = 2 * rnd() - 1; return [x * 2, 4 * x * x - 1.3 + 0.25 * nrm()]; })]
+  ];
+  const corr = d => { const n = d.length, mx = d.reduce((s, p) => s + p[0], 0) / n, my = d.reduce((s, p) => s + p[1], 0) / n; let a = 0, b = 0, c = 0; d.forEach(([x, y]) => { a += (x - mx) * (y - my); b += (x - mx) ** 2; c += (y - my) ** 2; }); return a / Math.sqrt(b * c); };
+  const cell = ([t, d]) => { const W = 200, H = 180, X = x => W / 2 + x * 34, Y = y => H / 2 + 22 - y * 26;
+    return `<svg viewBox="0 0 ${W} ${H + 20}" style="width:100%;max-width:220px"><rect x="1" y="1" width="${W - 2}" height="${H + 18}" rx="10" fill="none" stroke="var(--line)"/><text x="${W / 2}" y="20" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--ink)">${t}</text><svg x="4" y="28" width="${W - 8}" height="${H - 34}" viewBox="4 28 ${W - 8} ${H - 34}">${d.map(([x, y]) => `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="2.6" fill="var(--h0)" fill-opacity=".55"/>`).join('')}</svg><text x="${W / 2}" y="${H + 12}" text-anchor="middle" font-size="14" style="fill:var(--ha)">r = ${fmt(corr(d), 2)}</text></svg>`; };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Correlation neyi ölçer, neyi ölçmez?', 'What correlation measures and what it does not')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;justify-items:center">${sets.map(cell).join('')}</div>
+<p class="note">${L('Correlation (r) sadece <b>doğrusal</b> ilişkiyi ölçer. Sağdaki U şeklinde Y, X tarafından neredeyse tamamen belirleniyor, ama r ≈ 0. "Correlation 0" bağımsızlık demek değildir; bağımsızlık ise her zaman correlation 0 demektir.', 'Correlation (r) measures only <b>linear</b> association. In the U shape on the right, Y is almost fully determined by X, yet r ≈ 0. "Correlation 0" does not mean independence; independence always means correlation 0.')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
