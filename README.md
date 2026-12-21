@@ -8,7 +8,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ## İçindekiler / Contents
 
-37 bölüm, 258 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+37 bölüm, 259 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -107,8 +107,9 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 5. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
 6. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
 7. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
-8. ⏳ [Resampling teknikleri: SMOTE ailesi ve undersampling](https://ferhatmetin34.github.io/data-science-notes/#resampling) / Resampling techniques: the SMOTE family and undersampling
-9. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
+8. ⏳ [Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE](https://ferhatmetin34.github.io/data-science-notes/#oversampling)
+9. ⏳ [Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN ve hibrit yöntemler](https://ferhatmetin34.github.io/data-science-notes/#undersampling) / Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN and hybrid methods
+10. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
 
 ### 10. ML temelleri / ML fundamentals
 
