@@ -14656,6 +14656,52 @@ SIMS.testsec = {
   }
 };
 
+SIMS.loralab = {
+  get title() { return L('LoRA: rank, yakalanan değişiklik ve bellek', 'LoRA: rank, captured change and memory'); },
+  mount(el) {
+    const pre = 'lr' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('model boyutu (milyar parametre)', 'model size (billion parameters)'), opts: [[1, '1'], [7, '7'], [13, '13'], [70, '70']], val: 7 },
+      { id: 'd', label: L('gizli boyut, d', 'hidden size, d'), opts: [[1024, '1024'], [2048, '2048'], [4096, '4096'], [8192, '8192']], val: 4096 },
+      { id: 'r', label: L('LoRA rankı, r', 'LoRA rank, r'), min: 1, max: 128, step: 1, val: 8 },
+      { id: 't', label: L('gereken değişikliğin tekil değerlerinin azalma hızı (küçük = hızlı)', 'decay of the needed change\'s singular values (small = fast)'), min: 1, max: 64, step: 1, val: 4 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Fine-tuning\'in bir ağırlık matrisinde gerektirdiği değişiklik ΔW, tekil değerleri belli bir hızla azalan bir matris olarak modellenir. LoRA rankı r, bu değişikliğin en büyük r yönünü yakalayabilir (Eckart–Young). Bellek, Adam ile karma hassasiyetli eğitimde parametre başına baytlarla ve LoRA bütün kare doğrusal katmanlara eklenmiş varsayılarak hesaplanır; aktivasyonlar dahil değildir.', 'The change ΔW that fine-tuning needs in a weight matrix is modelled as a matrix whose singular values decay at a given rate. A LoRA rank r can capture the r largest directions of this change (Eckart–Young). Memory is computed from bytes per parameter for mixed-precision training with Adam, assuming LoRA is added to all square linear layers; activations are not included.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = P => {
+      const M = +P.m, d = +P.d, r = Math.min(P.r, d), tau = P.t, n = 256;
+      const s = Array.from({ length: n }, (_, i) => Math.exp(-i / tau) + 0.005);
+      const tot = s.reduce((a, v) => a + v * v, 0), cap = s.slice(0, r).reduce((a, v) => a + v * v, 0) / tot, err = Math.sqrt(Math.max(0, 1 - cap));
+      const frac = r * 2 * d / (d * d), full = 16 * M, lora = 2 * M + 16 * M * frac, qlora = 0.5 * M + 16 * M * frac;
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), H = 220, l = 40, rr = 40, t = 22, b = 36, show = 64;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const bw = (W - l - rr) / show, Y = v => t + (H - t - b) * (1 - v / 1.02);
+      let g = `<text x="${l}" y="13" font-size="12" fill="currentColor">${L('ΔW\'nin ilk 64 tekil değeri ve yakalanan enerji', 'first 64 singular values of ΔW and captured energy')}</text>`;
+      for (let i = 0; i < show; i++) { const x = l + i * bw; g += `<rect x="${x + bw * 0.1}" y="${Y(s[i])}" width="${bw * 0.8}" height="${Y(0) - Y(s[i])}" fill="${i < r ? '#4c6ef5' : '#ced4da'}"/>`; }
+      let cum = 0; const pts = []; for (let i = 0; i < show; i++) { cum += s[i] * s[i]; pts.push([i + 0.5, cum / tot]); }
+      g += `<path d="${path(pts, i => l + i * bw, Y)}" fill="none" stroke="#f08c00" stroke-width="2"/>`;
+      for (let i = 0; i <= 4; i++) { const v = i / 4; g += `<text x="${l - 4}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v, 2)}</text>`; }
+      [1, 16, 32, 48, 64].forEach(i => g += `<text x="${l + (i - 0.5) * bw}" y="${H - 20}" font-size="10.5" text-anchor="middle" fill="currentColor">${i}</text>`);
+      if (r <= show) g += `<line x1="${l + r * bw}" y1="${t}" x2="${l + r * bw}" y2="${Y(0)}" stroke="#4c6ef5" stroke-dasharray="4 3"/><text x="${Math.min(l + r * bw + 4, W - rr - 30)}" y="${t + 10}" font-size="10.5" fill="#4c6ef5">r = ${r}</text>`;
+      g += `<text x="${l}" y="${H - 4}" font-size="10.5" fill="currentColor"><tspan fill="#4c6ef5">■</tspan> ${L('LoRA\'nın yakaladığı yönler', 'directions LoRA captures')} <tspan fill="#ced4da">■</tspan> ${L('kaçırılan yönler', 'missed directions')} <tspan fill="#f08c00">━</tspan> ${L('birikimli enerji', 'cumulative energy')}</text>`;
+      svg.innerHTML = g;
+      const tile = (c, x, sub) => `<div class="${c}"><b>${x}</b><span>${sub}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(r * 2 * d, 0), L('matris başına öğrenilen parametre', 'trained parameters per matrix')) + tile('', pct(frac, 3), L('tam matrise oranı', 'share of the full matrix'))
+        + tile('a', pct(cap, 1), L('yakalanan enerji', 'captured energy')) + tile(err > 0.2 ? 'x' : '', fmt(err, 3), L('göreli hata (Eckart–Young)', 'relative error (Eckart–Young)'))
+        + tile('', `${fmt(full, 0)} / ${fmt(lora, 1)} / ${fmt(qlora, 1)} GB`, L('bellek: tam / LoRA / QLoRA', 'memory: full / LoRA / QLoRA'));
+      let msg;
+      if (err > 0.2) msg = L(`Rank ${r}, gereken değişikliğin enerjisinin yalnızca ${pct(cap, 1)}'ini yakalayabiliyor; kalan yönler LoRA ile öğrenilemez ve model tam fine-tuning'in gerisinde kalır. Tekil değerler yavaş azalıyorsa (görev temel modelin bilmediği yeni beceriler gerektiriyorsa) rankı artırmak ya da tam fine-tuning'i denemek gerekir.`, `Rank ${r} captures only ${pct(cap, 1)} of the needed change's energy; the remaining directions cannot be learned with LoRA and the model falls behind full fine-tuning. If the singular values decay slowly (the task needs new skills the base model lacks), raise the rank or try full fine-tuning.`);
+      else if (cap > 0.995 && r > 2 * tau) msg = L(`Rank ${r} değişikliğin neredeyse tamamını yakalıyor; rankı daha da artırmak parametreyi ve aşırı uydurma riskini artırır ama hatayı neredeyse hiç düşürmez. Bu ayarda tam fine-tuning ${fmt(full, 0)} GB, LoRA ${fmt(lora, 1)} GB, QLoRA ${fmt(qlora, 1)} GB bellek ister.`, `Rank ${r} captures almost all of the change; raising the rank further adds parameters and overfitting risk but barely lowers the error. In this setting full fine-tuning needs ${fmt(full, 0)} GB, LoRA ${fmt(lora, 1)} GB and QLoRA ${fmt(qlora, 1)} GB of memory.`);
+      else msg = L(`Rank ${r} enerjinin ${pct(cap, 1)}'ini yakalıyor ve matris başına yalnızca ${fmt(r * 2 * d, 0)} parametre (tam matrisin ${pct(frac, 3)}'i) öğreniyor. Belleğin büyük kısmı dondurulmuş temel ağırlıklardır; QLoRA bunları 4 bit'e sıkıştırarak belleği ${fmt(lora, 1)} GB'tan ${fmt(qlora, 1)} GB'a indirir.`, `Rank ${r} captures ${pct(cap, 1)} of the energy and trains only ${fmt(r * 2 * d, 0)} parameters per matrix (${pct(frac, 3)} of the full matrix). Most of the memory is the frozen base weights; QLoRA compresses them to 4 bits and cuts memory from ${fmt(lora, 1)} GB to ${fmt(qlora, 1)} GB.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Çubuklar, fine-tuning\'in gerektirdiği ağırlık değişikliğinin tekil değerleridir; her çubuk bağımsız bir değişim yönünün gücünü gösterir. Mavi çubuklar rank r\'li LoRA\'nın yakalayabildiği en güçlü r yön, gri çubuklar kaçırılan yönlerdir. Turuncu çizgi ilk i yönün toplam enerjideki payıdır; r\'deki değeri yakalanan enerjiyi verir. ', 'The bars are the singular values of the weight change fine-tuning needs; each bar shows the strength of an independent direction of change. Blue bars are the r strongest directions a rank-r LoRA can capture, grey bars the missed ones. The orange line is the share of the total energy in the first i directions; its value at r gives the captured energy. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
