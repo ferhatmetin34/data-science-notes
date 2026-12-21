@@ -105,7 +105,7 @@ window.CURRICULUM = [
   { id: 'regresyon-varsayimlari', t: ['Regression assumptions ve OLS output', 'Regression assumptions and reading OLS output'], n: ['7.3', '7.5'], c: true, sim: 'residlab', k: [] },
   { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], c: true, sim: 'viflab', k: [] },
   { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], c: true, sim: 'l1l2lab', k: [] },
-  { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], k: ['MAE, RMSE, MAPE'] },
+  { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], c: true, sim: 'metriclab', k: [] },
   { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], k: ['Poisson regression', 'Non-linear relationships'] },
   { id: 'mixed-models', t: ['Mixed models ve hiyerarşik modeller', 'Mixed models and hierarchical models'], n: [], k: ['Random effects', 'Partial pooling'] },
   { id: 'quantile-conformal', t: ['Quantile regression ve conformal prediction', 'Quantile regression and conformal prediction'], n: [], k: ['Prediction intervals'] },

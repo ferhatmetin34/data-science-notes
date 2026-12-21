@@ -7353,6 +7353,51 @@ SIMS.regpath = {
   }
 };
 
+SIMS.metriclab = {
+  get title() { return L('Hangi metrik neye tepki veriyor?', 'Which metric reacts to what?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'o', label: L('tek bir büyük hata (kaçırılan kampanya günü)', 'one big error (a missed promotion day)'), opts: [['0', L('yok', 'none')], ['40', '+40'], ['120', '+120'], ['300', '+300']], val: '0' },
+      { id: 'b', label: L('sistematik sapma (tahminler hep yüksek/düşük)', 'systematic bias (forecasts always high/low)'), min: -0.3, max: 0.3, step: 0.05, val: 0, f: x => (x > 0 ? '+' : '') + pct(x) },
+      { id: 'z', label: L('satışı çok düşük bir mağaza (gerçek 2)', 'a store with very low sales (actual 2)'), opts: [['0', L('yok', 'no')], ['1', L('var', 'yes')]], val: '0' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('25 mağazanın günlük satışı ve bir modelin tahmini. Sol: gerçek ve tahmin (köşegen üstü = fazla tahmin). Sağ: herkese aynı sabit c değerini söyleyen en basit modelin MAE ve RMSE\'si; MAE medyanda, RMSE ortalamada en küçük. Bozulmaları tek tek aç ve kutucuklarda hangi metriğin ne kadar oynadığına bak.', 'Daily sales of 25 stores and a model\'s forecast. Left: actual vs forecast (above the diagonal = over-forecast). Right: MAE and RMSE of the simplest model that tells everyone the same constant c; MAE is smallest at the median, RMSE at the mean. Turn on the distortions one at a time and watch how much each metric moves in the tiles.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const met = (y, f) => { const n = y.length, e = y.map((v, i) => v - f[i]), ae = e.map(Math.abs), ym = y.reduce((a, b) => a + b, 0) / n, sse = e.reduce((a, b) => a + b * b, 0);
+      return { mae: ae.reduce((a, b) => a + b, 0) / n, rmse: Math.sqrt(sse / n), mape: y.reduce((a, v, i) => a + ae[i] / Math.abs(v), 0) / n, wape: ae.reduce((a, b) => a + b, 0) / y.reduce((a, b) => a + Math.abs(b), 0), rmsle: Math.sqrt(y.reduce((a, v, i) => a + (Math.log1p(Math.max(0, f[i])) - Math.log1p(v)) ** 2, 0) / n), r2: 1 - sse / y.reduce((a, v) => a + (v - ym) ** 2, 0), med: ae.slice().sort((a, b) => a - b)[Math.floor(n / 2)], bias: -e.reduce((a, b) => a + b, 0) / n }; };
+    const draw = v => {
+      const R = mk(v.seed * 53 + 1), y = [], f = [];
+      for (let i = 0; i < 25; i++) { const a = Math.round(60 + 90 * R.u()); y.push(a); f.push(a * (1 + +v.b) + 8 * R.g()); }
+      if (+v.o) y[7] += +v.o;
+      if (v.z === '1') { y[12] = 2; f[12] = 12 + 2 * R.g(); }
+      const M = met(y, f), base = (() => { const R2 = mk(v.seed * 53 + 1), y0 = [], f0 = []; for (let i = 0; i < 25; i++) { const a = Math.round(60 + 90 * R2.u()); y0.push(a); f0.push(a + 8 * R2.g()); } return met(y0, f0); })();
+      const mx = Math.max(...y, ...f) * 1.05;
+      const fa = frame(q('a'), { x0: 0, x1: mx, y0: 0, y1: mx, h: 290, tf: x => fmt(x, 0), yf: x => fmt(x, 0), xl: L('gerçek satış', 'actual sales'), yl: L('tahmin', 'forecast') });
+      q('a').innerHTML = fa.ax + `<line x1="${fa.X(0)}" y1="${fa.Y(0)}" x2="${fa.X(mx)}" y2="${fa.Y(mx)}" stroke="var(--ink)" stroke-dasharray="4 3"/>` + y.map((a, i) => `<circle cx="${fa.X(a)}" cy="${fa.Y(Math.max(0, f[i]))}" r="${(i === 7 && +v.o) || (i === 12 && v.z === '1') ? 6 : 3.5}" fill="${(i === 7 && +v.o) || (i === 12 && v.z === '1') ? '#e0115f' : '#1c7ed6'}" opacity=".75"/>`).join('');
+      const ys = y.slice().sort((a, b) => a - b), med = ys[12], mean = y.reduce((a, b) => a + b, 0) / 25, cs = []; for (let c = 0; c <= mx; c += mx / 120) cs.push(c);
+      const maeC = cs.map(c => y.reduce((a, v2) => a + Math.abs(v2 - c), 0) / 25), rmseC = cs.map(c => Math.sqrt(y.reduce((a, v2) => a + (v2 - c) ** 2, 0) / 25)), top = Math.max(...maeC, ...rmseC);
+      const fb = frame(q('b'), { x0: 0, x1: mx, y0: 0, y1: top, h: 290, tf: x => fmt(x, 0), yf: x => fmt(x, 0), xl: L('herkese söylenen sabit tahmin c', 'constant forecast c for everyone'), yl: L('hata', 'error') });
+      const pth = (arr, col) => `<path d="${cs.map((c, i) => (i ? 'L' : 'M') + fb.X(c) + ' ' + fb.Y(arr[i])).join(' ')}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+      const vl = (x, col, txt, dy) => `<line x1="${fb.X(x)}" x2="${fb.X(x)}" y1="${fb.Y(0)}" y2="${fb.Y(top)}" stroke="${col}" stroke-dasharray="4 3"/><text x="${fb.X(x) + 4}" y="${fb.Y(top) + dy}" font-size="12" font-weight="600" fill="${col}">${txt}</text>`;
+      q('b').innerHTML = fb.ax + pth(maeC, '#0a9f6e') + pth(rmseC, '#7048e8') + vl(med, '#0a9f6e', L('medyan ', 'median ') + fmt(med, 0) + ' (MAE)', 14) + vl(mean, '#7048e8', L('ortalama ', 'mean ') + fmt(mean, 0) + ' (RMSE)', 30);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, ch = (k, s = 1) => { const r = M[k] / base[k]; return r > 1.5 ? 'x' : r > 1.15 ? '' : 'a'; };
+      q('kp').innerHTML = tile(ch('mae'), fmt(M.mae, 1), 'MAE') + tile(ch('rmse'), fmt(M.rmse, 1), 'RMSE') + tile('', fmt(M.rmse / M.mae, 2), 'RMSE / MAE') + tile(ch('med'), fmt(M.med, 1), 'MedAE') + tile(ch('mape'), pct(M.mape), 'MAPE') + tile(ch('wape'), pct(M.wape), 'WAPE') + tile(ch('rmsle'), fmt(M.rmsle, 3), 'RMSLE') + tile(M.r2 < base.r2 - 0.1 ? 'x' : 'a', fmt(M.r2, 3), 'R²') + tile(Math.abs(M.bias) > 5 ? 'x' : 'a', (M.bias > 0 ? '+' : '') + fmt(M.bias, 1), L('ortalama sapma (bias)', 'mean error (bias)'));
+      const parts = [];
+      if (+v.o) parts.push(L(`Tek bir büyük hata RMSE'yi ${fmt(base.rmse, 1)} → ${fmt(M.rmse, 1)} taşıdı, MAE ise ${fmt(base.mae, 1)} → ${fmt(M.mae, 1)}; MedAE neredeyse hiç kıpırdamadı. RMSE / MAE oranı 1,25'in çok üstüne çıktıysa hatalar birkaç büyük hatada toplanıyor demektir. Sağda RMSE'nin en iyi sabiti (ortalama) aykırı değere doğru kaydı, MAE'ninki (medyan) yerinde.`, `A single big error moved RMSE ${fmt(base.rmse, 1)} → ${fmt(M.rmse, 1)}, and MAE ${fmt(base.mae, 1)} → ${fmt(M.mae, 1)}; MedAE barely moved. When the RMSE / MAE ratio rises well above 1.25, the errors are concentrated in a few big misses. On the right, RMSE's best constant (the mean) moved toward the outlier, MAE's (the median) stayed put.`));
+      if (+v.b) parts.push(L(`Sistematik ${+v.b > 0 ? 'fazla' : 'eksik'} tahmin: ortalama sapma ${(M.bias > 0 ? '+' : '') + fmt(M.bias, 1)}. MAE ve RMSE bunun yönünü söylemez; ortalama sapmaya (bias) ayrıca bakmak gerekir. Stok planlamasında fazla ve eksik tahminin maliyeti farklıysa bu ayrım kritik.`, `Systematic ${+v.b > 0 ? 'over' : 'under'}-forecasting: mean error ${(M.bias > 0 ? '+' : '') + fmt(M.bias, 1)}. MAE and RMSE don't tell you the direction; you need to look at the mean error (bias) separately. When over- and under-forecasting cost differently, as in inventory planning, this distinction is critical.`));
+      if (v.z === '1') parts.push(L(`Gerçek satışı 2 olan mağazada 10 birimlik bir hata %500 yüzde hata demek: MAPE ${pct(base.mape)} → ${pct(M.mape)} fırladı. WAPE (toplam hata / toplam satış) ise ${pct(M.wape)}: küçük değerli gözlemler onu domine edemez.`, `At the store with actual sales of 2, an error of 10 units is a 500% percentage error: MAPE jumped ${pct(base.mape)} → ${pct(M.mape)}. WAPE (total error / total sales) is ${pct(M.wape)}: small-valued observations can't dominate it.`));
+      q('t').innerHTML = parts.length ? parts.join(' ') : L('Temiz durum: hatalar küçük ve dengeli, RMSE / MAE yaklaşık 1,25 (normal dağılan hatalarda beklenen oran). Bozulmaları tek tek aç.', 'Clean case: errors are small and balanced, and RMSE / MAE is about 1.25 (the ratio expected for normally distributed errors). Turn on the distortions one at a time.');
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
