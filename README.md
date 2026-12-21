@@ -148,7 +148,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ### 14. Model evaluation
 
-1. ⏳ [Confusion matrix metrics](https://ferhatmetin34.github.io/data-science-notes/#confusion)
+1. ✅ [Confusion matrix metrics](https://ferhatmetin34.github.io/data-science-notes/#confusion)
 2. ⏳ [ROC ve precision-recall curves](https://ferhatmetin34.github.io/data-science-notes/#roc-pr) / ROC and precision-recall curves
 3. ⏳ [Ranking ve recommendation metrics: MRR, NDCG, MAP](https://ferhatmetin34.github.io/data-science-notes/#ranking-metrics) / Ranking and recommendation metrics: MRR, NDCG, MAP
 4. ⏳ [Calibration ve Brier score](https://ferhatmetin34.github.io/data-science-notes/#kalibrasyon) / Calibration and the Brier score

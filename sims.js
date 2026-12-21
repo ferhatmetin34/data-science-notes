@@ -9615,6 +9615,67 @@ SIMS.lblab = {
   }
 };
 
+SIMS.cmlab = {
+  get title() { return L('Eşik, confusion matrix ve metrikler', 'Threshold, confusion matrix and metrics'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 't', label: L('karar eşiği (bu skorun üstü "pozitif")', 'decision threshold (above this score is "positive")'), min: 1, max: 99, step: 1, val: 50, f: x => fmt(x, 0) },
+      { id: 'prev', label: L('pozitiflerin oranı (prevalence)', 'share of positives (prevalence)'), min: 0.01, max: 0.6, step: 0.01, val: 0.1, f: x => pct(x, 0) },
+      { id: 'd', label: L('modelin ayırma gücü (iki grubun uzaklığı)', 'model\'s separating power (distance between groups)'), min: 0.3, max: 4, step: 0.1, val: 2, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir model 10.000 kişinin her birine 0 ile 100 arası bir skor veriyor; skoru eşiğin üstünde olanlara "pozitif" diyoruz. Sol grafikte gerçek pozitiflerin (turuncu) ve gerçek negatiflerin (mavi) skor dağılımı var; eğrilerin altındaki alan kişi sayısıyla orantılı. Eşiği kaydır ve dört hücrenin, metriklerin nasıl değiştiğini izle.', 'A model gives each of 10,000 people a score between 0 and 100; we call those above the threshold "positive". The left chart shows the score distributions of the true positives (orange) and true negatives (blue); the area under each curve is proportional to the number of people. Move the threshold and watch the four cells and the metrics change.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div data-k="m" style="margin:10px 0"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash, w = 3) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const box = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="14" height="12"><rect width="14" height="12" fill="${c}"/></svg>${txt}</span>`;
+    const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+    const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), SD = 12.5, N = 10000;
+    const cells = (t, v) => { const m1 = 50 + 6.25 * v.d, m0 = 50 - 6.25 * v.d, P = N * v.prev, Ng = N - P;
+      const tp = P * (1 - Phi((t - m1) / SD)), fp = Ng * (1 - Phi((t - m0) / SD)); return { tp, fn: P - tp, fp, tn: Ng - fp }; };
+    const met = c => { const acc = (c.tp + c.tn) / N, pr = c.tp + c.fp > 0.5 ? c.tp / (c.tp + c.fp) : NaN, re = c.tp / (c.tp + c.fn), sp = c.tn / (c.tn + c.fp);
+      const f1 = pr > 0 ? 2 * pr * re / (pr + re) : 0, d = Math.sqrt((c.tp + c.fp) * (c.tp + c.fn) * (c.tn + c.fp) * (c.tn + c.fn)), mcc = d > 1e-9 ? (c.tp * c.tn - c.fp * c.fn) / d : 0;
+      return { acc, pr, re, sp, f1, mcc }; };
+    const draw = v => {
+      const m1 = 50 + 6.25 * v.d, m0 = 50 - 6.25 * v.d, dens = (x, m, w) => w * Math.exp(-0.5 * ((x - m) / SD) ** 2) / (SD * Math.sqrt(2 * Math.PI));
+      const xs = Array.from({ length: 201 }, (_, i) => i / 2), P = N * v.prev, Ng = N - P;
+      const ymax = Math.max(dens(m1, m1, P), dens(m0, m0, Ng)) * 1.1;
+      const fa = frame(q('a'), { x0: 0, x1: 100, y0: 0, y1: ymax, h: 290, l: 50, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('model skoru', 'model score'), yl: L('kişi sayısı (skor birimi başına)', 'people (per score unit)') });
+      const reg = (m, w, a, b) => { const pts = xs.filter(x => x >= a && x <= b).map(x => [x, dens(x, m, w)]); if (pts.length < 2) return ''; return `M${fa.X(pts[0][0])},${fa.Y(0)} ` + pts.map(([x, y]) => `L${fa.X(x).toFixed(1)},${fa.Y(y).toFixed(1)}`).join(' ') + ` L${fa.X(pts[pts.length - 1][0])},${fa.Y(0)} Z`; };
+      let s = fa.ax;
+      s += `<path d="${reg(m0, Ng, v.t, 100)}" fill="#ff8787" fill-opacity=".45"/><path d="${reg(m0, Ng, 0, v.t)}" fill="#74c0fc" fill-opacity=".35"/>`;
+      s += `<path d="${reg(m1, P, v.t, 100)}" fill="#40c057" fill-opacity=".5"/><path d="${reg(m1, P, 0, v.t)}" fill="#fab005" fill-opacity=".55"/>`;
+      s += `<path d="${path(xs.map(x => [x, dens(x, m0, Ng)]), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.4"/><path d="${path(xs.map(x => [x, dens(x, m1, P)]), fa.X, fa.Y)}" fill="none" stroke="#e8590c" stroke-width="2.4"/>`;
+      s += `<line x1="${fa.X(v.t)}" x2="${fa.X(v.t)}" y1="${fa.Y(0)}" y2="${fa.Y(ymax)}" stroke="#212529" stroke-width="2" stroke-dasharray="5 3"/>`;
+      q('a').innerHTML = s;
+      const fb = frame(q('b'), { x0: 0, x1: 100, y0: 0, y1: 1, h: 290, l: 42, tf: t => fmt(t, 0), yf: t => fmt(t, 1), xl: L('eşik', 'threshold'), yl: L('metrik değeri', 'metric value') });
+      const ts = Array.from({ length: 99 }, (_, i) => i + 1), ser = ts.map(t => [t, met(cells(t, v))]);
+      let s2 = fb.ax;
+      [['acc', '#868e96', true], ['pr', '#7048e8', false], ['re', '#e8590c', false], ['f1', '#2f9e44', false], ['mcc', '#c2255c', false]].forEach(([k, c, d]) => {
+        const pts = ser.filter(([, m]) => isFinite(m[k])).map(([t, m]) => [t, Math.max(0, m[k])]); s2 += `<path d="${path(pts, fb.X, fb.Y)}" fill="none" stroke="${c}" stroke-width="2.4" ${d ? 'stroke-dasharray="5 4"' : ''}/>`; });
+      s2 += `<line x1="${fb.X(v.t)}" x2="${fb.X(v.t)}" y1="${fb.Y(0)}" y2="${fb.Y(1)}" stroke="#212529" stroke-width="2" stroke-dasharray="5 3"/>`;
+      q('b').innerHTML = s2;
+      q('lg').innerHTML = box('#40c057', 'TP') + box('#fab005', 'FN') + box('#ff8787', 'FP') + box('#74c0fc', 'TN') + sw('#e8590c', L('sol: gerçek pozitifler, sağ: recall', 'left: true positives, right: recall')) + sw('#1c7ed6', L('gerçek negatifler', 'true negatives')) + sw('#868e96', 'accuracy', true) + sw('#7048e8', 'precision') + sw('#2f9e44', 'F1') + sw('#c2255c', 'MCC') + sw('#212529', L('eşik', 'threshold'), true, 2);
+      const c = cells(v.t, v), mm = met(c), r = x => fmt(Math.round(x), 0);
+      const cell = (bg, lab, val, sub) => `<td style="background:${bg};padding:8px 10px;border:1px solid #fff;text-align:center"><b style="font-size:17px">${val}</b><br><span style="font-size:12px">${lab}</span><br><span style="font-size:11px;opacity:.8">${sub}</span></td>`;
+      q('m').innerHTML = `<table style="border-collapse:collapse;margin:auto;font-size:13px;color:#1c1c1c"><tr><td></td><th style="padding:4px 10px">${L('Tahmin: pozitif', 'Predicted: positive')}</th><th style="padding:4px 10px">${L('Tahmin: negatif', 'Predicted: negative')}</th></tr>
+<tr><th style="padding:4px 10px;text-align:right">${L('Gerçek: pozitif', 'Actual: positive')}<br><span style="font-weight:400">${r(c.tp + c.fn)}</span></th>${cell('#b2f2bb', 'TP', r(c.tp), L('doğru alarm', 'correct alarm'))}${cell('#ffe8a1', 'FN', r(c.fn), L('kaçırılan', 'missed'))}</tr>
+<tr><th style="padding:4px 10px;text-align:right">${L('Gerçek: negatif', 'Actual: negative')}<br><span style="font-weight:400">${r(c.fp + c.tn)}</span></th>${cell('#ffc9c9', 'FP', r(c.fp), L('yanlış alarm', 'false alarm'))}${cell('#d0ebff', 'TN', r(c.tn), L('doğru sessizlik', 'correct silence'))}</tr></table>`;
+      const f = x => isFinite(x) ? fmt(x, 3) : '–';
+      q('kp').innerHTML = tile('', f(mm.acc), 'accuracy') + tile('', f(mm.pr), 'precision') + tile('', f(mm.re), L('recall (TPR)', 'recall (TPR)')) + tile('', f(mm.sp), 'specificity') + tile('a', f(mm.f1), 'F1') + tile('a', f(mm.mcc), 'MCC');
+      const allneg = 1 - v.prev;
+      q('t').innerHTML = L(`Herkese "negatif" diyen bir model %${fmt(100 * allneg, 0)} accuracy alırdı; accuracy eğrisinin sağa doğru bu değere yaklaşmasının nedeni budur. Eşiği düşürdükçe recall artar, precision düşer; F1 ve MCC ikisinin dengesini arar. Pozitif oranını %1'e indir: aynı model ve aynı eşikte precision çöker, çünkü az sayıdaki pozitifin yanında çok sayıdaki negatiften küçük bir oran bile çok sayıda yanlış alarm demektir. Ayırma gücünü 4'e çıkar: iki dağılım ayrışır ve bütün metrikler aynı anda iyileşir.`, `A model that calls everyone "negative" would score ${fmt(100 * allneg, 0)}% accuracy; that's why the accuracy curve approaches this value on the right. Lowering the threshold raises recall and lowers precision; F1 and MCC look for the balance. Set the positive share to 1%: with the same model and threshold, precision collapses, because next to few positives, even a small share of many negatives means many false alarms. Raise the separating power to 4: the two distributions pull apart and all metrics improve together.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
