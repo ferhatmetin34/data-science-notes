@@ -24,7 +24,7 @@ window.CURRICULUM = [
   { id: 'matris-ayristirma', t: ['Eigenvalues, eigenvectors ve SVD', 'Eigenvalues, eigenvectors and SVD'], n: [], c: true, sim: 'eigen', k: [] },
   { id: 'positive-definite', t: ['Positive definite matrices ve quadratic forms', 'Positive definite matrices and quadratic forms'], n: [], c: true, sim: 'quadform', k: [] },
   { id: 'norm-kosul', t: ['Norms, condition number, pseudo-inverse ve numerical linear algebra', 'Norms, condition number, pseudo-inverse and numerical linear algebra'], n: [], c: true, sim: 'norms', k: [] },
-  { id: 'matris-kalkulus', t: ['Matrix calculus: ML formüllerinin türevleri', 'Matrix calculus: derivatives of ML formulas'], n: [], k: ['Gradients of aᵀx, xᵀAx, ‖Ax − b‖²', 'Deriving the least squares solution', 'Jacobians of layers in a neural network'] },
+  { id: 'matris-kalkulus', t: ['Matrix calculus: ML formüllerinin türevleri', 'Matrix calculus: derivatives of ML formulas'], n: [], c: true, sim: 'jacobian', k: [] },
  ]},
  { p: ['Calculus ve optimization', 'Calculus and optimization'], d: ['Değişimi ölçmek ve en iyi noktayı bulmak: derivative, gradient ve optimizer\'lar.', 'Measuring change and finding the best point: derivatives, gradients and optimizers.'], topics: [
   { id: 'turev-gradyan', t: ['Derivative, gradient ve chain rule', 'Derivatives, gradients and the chain rule'], n: [], c: true, sim: 'tangent', k: [] },

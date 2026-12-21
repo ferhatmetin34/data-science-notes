@@ -1645,6 +1645,93 @@ FIGS.sparse = el => {
   <p class="note">${L(`Sadece sıfır olmayanları sakla: değer, sütun numarası, ve her satırın nerede başladığı. Dense: ${tot} sayı. CSR: ${nz} + ${nz} + ${ptr.length} = ${2 * nz + ptr.length} sayı. 500 milyar hücrelik gerçek tabloda dense hâli float64 ile 4 TB tutar; %0,1 doluluktaki CSR hâli yaklaşık 6 GB.`, `Store only the non-zeros: the value, its column, and where each row starts. Dense: ${tot} numbers. CSR: ${nz} + ${nz} + ${ptr.length} = ${2 * nz + ptr.length} numbers. For the real 500-billion-cell table, the dense float64 version takes 4 TB; the CSR version at 0.1% density takes about 6 GB.`)}</p></div>`;
 };
 
+
+// Jacobian: a curved map looks linear up close
+SIMS.jacobian = {
+  get title() { return L('Jacobian: eğri bir dönüşüm, yakından bakınca linear', 'Jacobian: a curved map looks linear up close'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const M = {
+      sq: { f: ([x, y]) => [x * x - y * y, 2 * x * y], J: ([x, y]) => [[2 * x, -2 * y], [2 * y, 2 * x]], n: 'f(x, y) = (x² − y², 2xy)', Ri: 2.5, Ro: 5 },
+      wv: { f: ([x, y]) => [x + 0.6 * Math.sin(1.5 * y), y + 0.6 * Math.sin(1.5 * x)], J: ([x, y]) => [[1, 0.9 * Math.cos(1.5 * y)], [0.9 * Math.cos(1.5 * x), 1]], n: 'f(x, y) = (x + 0.6 sin 1.5y, y + 0.6 sin 1.5x)', Ri: 3, Ro: 3.5 },
+      pl: { f: ([r, t]) => [r * Math.cos(t), r * Math.sin(t)], J: ([r, t]) => [[Math.cos(t), -r * Math.sin(t)], [Math.sin(t), r * Math.cos(t)]], n: L('polar → kartezyen: (r, θ) → (r cos θ, r sin θ)', 'polar → Cartesian: (r, θ) → (r cos θ, r sin θ)'), Ri: 3.2, Ro: 3.5 }
+    };
+    const C = [{ id: 'm', label: L('dönüşüm', 'map'), opts: [['sq', 'x² − y², 2xy'], ['wv', L('dalgalı', 'wavy')], ['pl', 'polar']], val: 'sq' }, { id: 'h', label: L('kare boyu h', 'square size h'), min: 0.05, max: 1, step: 0.05, val: 0.5, f: x => fmt(x, 2) }];
+    let pt = [1.2, 0.6], drag = false, V;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Soldaki küçük pembe kare, sağda eğri bir şekle dönüşüyor. Kesikli mavi paralelkenar ise Jacobian\'ın tahmini: dönüşümü o noktada linear bir matrix gibi düşünürsek kare buraya gider. Kareyi küçült (h): eğri şekil paralelkenara yapışır. Soldaki noktayı sürükle.', 'The small pink square on the left becomes a curved shape on the right. The dashed blue parallelogram is the Jacobian\'s guess: where the square would go if the map were a linear matrix at that point. Shrink the square (h): the curved shape hugs the parallelogram. Drag the point on the left.')}</p>
+<div class="ctl" style="display:flex;flex-wrap:wrap;gap:6px 22px">${controls(C, p)}</div>
+<div class="two"><svg data-k="a" style="width:100%;max-width:330px;touch-action:none;display:block;margin:auto" role="img" aria-label="input"></svg><svg data-k="b" style="width:100%;max-width:330px;display:block;margin:auto" role="img" aria-label="output"></svg></div>
+<div class="kp" style="grid-template-columns:2fr 1fr 1fr;margin-top:10px"><div><b data-k="J" style="font-size:17px"></b><span>${L('Jacobian J (bu noktada)', 'Jacobian J (at this point)')}</span></div><div><b data-k="d"></b><span>det J = ${L('alan çarpanı', 'area factor')}</span></div><div><b data-k="r"></b><span>${L('gerçek alan oranı', 'true area ratio')}</span></div></div>
+<p class="note" data-k="t"></p>`;
+    const A = el.querySelector('[data-k=a]'), B = el.querySelector('[data-k=b]'), q = k => el.querySelector(`[data-k=${k}]`);
+    let Pa, Pb;
+    const poly = (P, pts, col, op, dash) => `<path d="${pts.map((v, i) => (i ? 'L' : 'M') + P.X(v[0]).toFixed(1) + ',' + P.Y(v[1]).toFixed(1)).join('')}Z" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="6 4"' : ''}/>`;
+    const area = pts => { let a = 0; pts.forEach((v, i) => { const w = pts[(i + 1) % pts.length]; a += v[0] * w[1] - w[0] * v[1]; }); return Math.abs(a) / 2; };
+    const draw = v => { V = v; const m = M[v.m], h = v.h;
+      const k1 = Math.round(m.Ri), k2 = Math.round(m.Ro); Pa = plane(A, k1 === m.Ri ? m.Ri : Math.ceil(m.Ri), 330); Pb = plane(B, Math.ceil(m.Ro), 330);
+      const sq = []; const N = 40; const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      for (let c = 0; c < 4; c++) { const a = corners[c], b = corners[(c + 1) % 4]; for (let i = 0; i < N; i++) { const t = i / N; sq.push([pt[0] + h / 2 * (a[0] + (b[0] - a[0]) * t), pt[1] + h / 2 * (a[1] + (b[1] - a[1]) * t)]); } }
+      const img = sq.map(m.f), J = m.J(pt), f0 = m.f(pt);
+      const par = corners.map(([u, w]) => [f0[0] + J[0][0] * u * h / 2 + J[0][1] * w * h / 2, f0[1] + J[1][0] * u * h / 2 + J[1][1] * w * h / 2]);
+      // background grid lines mapped
+      let ga = Pa.grid, gb = Pb.grid;
+      for (let i = -6; i <= 6; i++) { const c = i * 0.5; const l1 = [], l2 = []; for (let j = 0; j <= 60; j++) { const t = -3.2 + j * 6.4 / 60; l1.push(m.f([c, t])); l2.push(m.f([t, c])); }
+        gb += [l1, l2].map(l => `<path d="${l.map((v, i) => (i ? 'L' : 'M') + Pb.X(v[0]).toFixed(1) + ',' + Pb.Y(v[1]).toFixed(1)).join('')}" fill="none" stroke="var(--h0)" stroke-opacity=".12"/>`).join(''); }
+      ga += poly(Pa, sq, 'var(--ha)', .3) + `<circle cx="${Pa.X(pt[0])}" cy="${Pa.Y(pt[1])}" r="5" fill="var(--ha)"/><circle data-h="1" cx="${Pa.X(pt[0])}" cy="${Pa.Y(pt[1])}" r="18" fill="var(--ha)" fill-opacity=".12" style="cursor:grab"/>`;
+      gb += poly(Pb, img, 'var(--ha)', .3) + poly(Pb, par, 'var(--h0)', 0, 1) + `<circle cx="${Pb.X(f0[0])}" cy="${Pb.Y(f0[1])}" r="5" fill="var(--ha)"/>`;
+      A.innerHTML = ga + lbl(8, 20, L('girdi', 'input'), 'var(--mute)'); B.innerHTML = gb + lbl(8, 20, L('çıktı', 'output'), 'var(--mute)');
+      const det = J[0][0] * J[1][1] - J[0][1] * J[1][0], ratio = area(img) / (h * h);
+      q('J').textContent = `[[${fmt(J[0][0], 2)}, ${fmt(J[0][1], 2)}], [${fmt(J[1][0], 2)}, ${fmt(J[1][1], 2)}]]`; q('d').textContent = fmt(det, 2); q('r').textContent = fmt(ratio, 2);
+      q('t').innerHTML = `${m.n}. ` + L(`Jacobian'ın her satırı bir çıktının gradient'i: 1. satır "x-çıktısı girdilere göre nasıl değişir", 2. satır "y-çıktısı". |det J| ≈ ${fmt(Math.abs(det), 2)}: bu noktanın yakınında alanlar yaklaşık bu kadar büyür. h küçüldükçe gerçek oran det J'ye yaklaşır.`, `Each row of the Jacobian is the gradient of one output: row 1 is "how the x-output changes with the inputs", row 2 "the y-output". |det J| ≈ ${fmt(Math.abs(det), 2)}: near this point, areas grow by about this much. As h shrinks, the true ratio approaches det J.`);
+    };
+    const W = wire(el, C, p, draw);
+    A.addEventListener('pointerdown', e => { if (!e.target.closest('[data-h]')) return; drag = true; A.setPointerCapture(e.pointerId); e.preventDefault(); });
+    A.addEventListener('pointermove', e => { if (!drag) return; const R = M[V.m].Ri - 0.2; pt = Pa.inv(e).map(t => Math.max(-R, Math.min(R, Math.round(t * 10) / 10))); draw(V); });
+    A.addEventListener('pointerup', () => drag = false);
+    el.querySelector('#' + p + 'm').addEventListener('change', () => { pt = V.m === 'pl' ? [2, 0.8] : V.m === 'wv' ? [0.5, 0.5] : [1.2, 0.6]; draw(W.read()); });
+  }
+};
+
+// Backprop on one neuron: forward values and backward gradients
+SIMS.backprop1 = {
+  get title() { return L('Chain rule iş başında: tek bir neuron\'da backpropagation', 'The chain rule at work: backpropagation on one neuron'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const C = [{ id: 'x', label: 'x (input)', min: -2, max: 2, step: 0.1, val: 1.5, f: x => fmt(x, 1) }, { id: 'w', label: 'w (weight)', min: -2, max: 2, step: 0.01, val: 0.8, f: x => fmt(x, 1) }, { id: 'b', label: 'b (bias)', min: -2, max: 2, step: 0.01, val: -0.5, f: x => fmt(x, 1) }, { id: 't', label: L('t (hedef)', 't (target)'), min: 0, max: 1, step: 0.05, val: 1, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üstte siyah sayılar ileri geçiş (forward): değerler soldan sağa akar. Altta pembe sayılar geri geçiş (backward): her kutu, loss\'un kendisine göre türevini sağdan aldığı sayıyla kendi yerel türevini çarparak bulur. Bu, chain rule\'un ta kendisidir.', 'Black numbers on top are the forward pass: values flow left to right. Pink numbers below are the backward pass: each box gets the loss\'s derivative with respect to itself by multiplying the number from its right by its own local derivative. That is the chain rule itself.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="overflow-x:auto"><svg role="img" aria-label="computational graph" style="width:100%;min-width:620px;height:auto;display:block"></svg></div>
+<div class="btns"><button data-s="1">${L('Bir gradient descent adımı (lr = 0,5)', 'One gradient descent step (lr = 0.5)')}</button></div>
+<p class="note" data-k="t"></p>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const sig = z => 1 / (1 + Math.exp(-z));
+    let W;
+    const draw = v => {
+      const z = v.w * v.x + v.b, y = sig(z), Ls = (y - v.t) ** 2;
+      const dy = 2 * (y - v.t), dz = dy * y * (1 - y), dw = dz * v.x, db = dz, dx = dz * v.w;
+      const Wd = 760, H = 250; svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
+      const nodes = [[60, 50, 'x', v.x, dx], [60, 150, 'w', v.w, dw], [250, 100, 'z = wx + b', z, dz], [250, 205, 'b', v.b, db], [450, 100, 'y = σ(z)', y, dy], [650, 100, 'L = (y − t)²', Ls, 1]];
+      let g = '';
+      const edge = (a, b, dy = 0) => `<line x1="${nodes[a][0] + 52}" y1="${nodes[a][1]}" x2="${nodes[b][0] - 64}" y2="${nodes[b][1] + dy}" stroke="var(--line)" stroke-width="3" marker-end="url(#${p}ar)"/>`;
+      g += `<defs><marker id="${p}ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>`;
+      g += edge(0, 2, -10) + edge(1, 2, 10) + `<line x1="250" y1="180" x2="250" y2="128" stroke="var(--line)" stroke-width="3" marker-end="url(#${p}ar)"/>` + edge(2, 4) + edge(4, 5);
+      nodes.forEach(([x, y0, n, val, gr], i) => { const w = i >= 2 && i !== 3 ? 124 : 100;
+        g += `<rect x="${x - w / 2}" y="${y0 - 24}" width="${w}" height="48" rx="10" fill="var(--soft)" stroke="${i === 5 ? 'var(--ha)' : 'var(--line)'}"/><text x="${x}" y="${y0 - 5}" text-anchor="middle" font-size="12.5" fill="var(--mute)">${n}</text><text x="${x}" y="${y0 + 15}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${fmt(val, 3)}</text>`;
+        g += `<text x="${x}" y="${y0 + (i === 2 ? -32 : 42)}" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ha)">∂L/∂${n.split(' ')[0]} = ${fmt(gr, 3)}</text>`; });
+      svg.innerHTML = g;
+      const e = 1e-5, num = ((sig((v.w + e) * v.x + v.b) - v.t) ** 2 - (sig((v.w - e) * v.x + v.b) - v.t) ** 2) / (2 * e);
+      q('t').innerHTML = L(`Zincir: ∂L/∂w = ∂L/∂y · ∂y/∂z · ∂z/∂w = ${fmt(dy, 3)} · ${fmt(y * (1 - y), 3)} · ${fmt(v.x, 2)} = <b>${fmt(dw, 4)}</b>. Kontrol (sayısal türev, w'yi ±0,00001 oynatarak): ${fmt(num, 4)}. ${dw > 0 ? 'Pozitif: w\'yi azaltmak loss\'u azaltır.' : dw < 0 ? 'Negatif: w\'yi artırmak loss\'u azaltır.' : ''}`,
+        `Chain: ∂L/∂w = ∂L/∂y · ∂y/∂z · ∂z/∂w = ${fmt(dy, 3)} · ${fmt(y * (1 - y), 3)} · ${fmt(v.x, 2)} = <b>${fmt(dw, 4)}</b>. Check (numerical derivative, nudging w by ±0.00001): ${fmt(num, 4)}. ${dw > 0 ? 'Positive: decreasing w lowers the loss.' : dw < 0 ? 'Negative: increasing w lowers the loss.' : ''}`);
+      return { dw, db };
+    };
+    W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { if (!e.target.closest('[data-s]')) return; const v = W.read(), { dw, db } = draw(v), cl = t => Math.max(-2, Math.min(2, t));
+      el.querySelector('#' + p + 'w').value = cl(v.w - 0.5 * dw); el.querySelector('#' + p + 'b').value = cl(v.b - 0.5 * db); draw(W.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
