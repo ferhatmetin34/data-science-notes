@@ -1003,6 +1003,67 @@ SIMS.kernellab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:recsyslab ----
+SIMS.recsyslab = {
+  get title() { return L('Matrix factorization: k, λ ve seyreklik', 'Matrix factorization: k, λ and sparsity'); },
+  mount(el) {
+    const pre = 'rs' + (uid++) + '_';
+    const C = [
+      { id: 'k', label: L('latent faktör sayısı k', 'number of latent factors k'), min: 1, max: 12, step: 1, val: 3 },
+      { id: 'lm', label: L('regularization λ', 'regularization λ'), min: 0, max: 30, step: 0.5, val: 2, f: x => fmt(x, 1) },
+      { id: 'dn', label: L('gözlenen oran (density)', 'observed share (density)'), min: 0.02, max: 0.3, step: 0.01, val: 0.15, f: x => pct(x) },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('200 kullanıcı ve 120 ürünlük bir puan matrisi, gerçekte 3 gizli zevk boyutundan üretiliyor; matrisin yalnızca seçilen oranı gözleniyor. Gözlenen puanların %80\'iyle bias terimleri ve ALS ile matrix factorization eğitiliyor, %20\'siyle test ediliyor. Grafik, ALS iterasyonları boyunca eğitim (mavi) ve test (kırmızı) RMSE değerini gösteriyor.', 'A rating matrix of 200 users and 120 items is generated from 3 hidden taste dimensions; only the chosen share of the matrix is observed. Bias terms and matrix factorization with ALS are trained on 80% of the observed ratings and tested on 20%. The chart shows training (blue) and test (red) RMSE over the ALS iterations.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = +e.value; el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const solve = (A, b) => { const n = b.length, M = A.map((row, i) => row.concat([b[i]]));
+      for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]];
+        for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let j = c; j <= n; j++) M[r][j] -= f * M[c][j]; } }
+      return M.map((row, i) => row[n] / row[i]); };
+    const draw = () => { rd();
+      const U = 200, I = 120, KT = 3, r = mulb(P.sd * 977 + 3);
+      const Pu = Array.from({ length: U }, () => Array.from({ length: KT }, () => nr(r))), Qi = Array.from({ length: I }, () => Array.from({ length: KT }, () => nr(r)));
+      const bu = Array.from({ length: U }, () => 0.4 * nr(r)), bi = Array.from({ length: I }, () => 0.6 * nr(r));
+      const tr = [], te = [];
+      for (let u = 0; u < U; u++) for (let i = 0; i < I; i++) { if (r() >= P.dn) continue;
+        let t = 3.4 + bu[u] + bi[i]; for (let k = 0; k < KT; k++) t += 0.5 * Pu[u][k] * Qi[i][k];
+        const y = Math.min(5, Math.max(1, Math.round(t + 0.5 * nr(r)))); (r() < 0.8 ? tr : te).push([u, i, y, t]); }
+      const mu = tr.reduce((a, o) => a + o[2], 0) / tr.length, lb = 5;
+      let Bu = new Array(U).fill(0), Bi = new Array(I).fill(0);
+      for (let it = 0; it < 10; it++) {
+        const si = new Array(I).fill(0), ci = new Array(I).fill(0); for (const [u, i, y] of tr) { si[i] += y - mu - Bu[u]; ci[i]++; } Bi = si.map((s, i) => s / (ci[i] + lb));
+        const su = new Array(U).fill(0), cu = new Array(U).fill(0); for (const [u, i, y] of tr) { su[u] += y - mu - Bi[i]; cu[u]++; } Bu = su.map((s, u) => s / (cu[u] + lb)); }
+      const rm = (S, f) => Math.sqrt(S.reduce((a, o) => a + (o[2] - f(o)) ** 2, 0) / S.length);
+      const base = o => mu + Bu[o[0]] + Bi[o[1]], rB = rm(te, base), rO = rm(te, o => o[3]);
+      const K = P.k, X = Array.from({ length: U }, () => Array.from({ length: K }, () => 0.1 * nr(r))), Y = Array.from({ length: I }, () => Array.from({ length: K }, () => 0.1 * nr(r)));
+      const byU = Array.from({ length: U }, () => []), byI = Array.from({ length: I }, () => []); for (const o of tr) { byU[o[0]].push(o); byI[o[1]].push(o); }
+      const upd = (list, F, G, idx) => { const A = Array.from({ length: K }, (_, a) => Array.from({ length: K }, (_, b) => a === b ? P.lm + 1e-6 : 0)), b = new Array(K).fill(0);
+        for (const o of list) { const g = G[o[idx]], e = o[2] - base(o); for (let a = 0; a < K; a++) { b[a] += g[a] * e; for (let c = 0; c < K; c++) A[a][c] += g[a] * g[c]; } } return solve(A, b); };
+      const pred = o => { let s = base(o); for (let a = 0; a < K; a++) s += X[o[0]][a] * Y[o[1]][a]; return s; };
+      const cT = [], cE = [];
+      for (let it = 1; it <= 15; it++) { for (let u = 0; u < U; u++) X[u] = upd(byU[u], X, Y, 1); for (let i = 0; i < I; i++) Y[i] = upd(byI[i], Y, X, 0); cT.push([it, rm(tr, pred)]); cE.push([it, rm(te, pred)]); }
+      const all = cT.concat(cE).map(p => p[1]).concat([rB, rO]), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.08 + 0.01;
+      const F = frame(q('f'), { x0: 1, x1: 15, y0: lo - pd, y1: hi + pd, h: 250, xl: L('ALS iterasyonu', 'ALS iteration'), yl: L('RMSE: eğitim (mavi), test (kırmızı); kesikli: yalnız bias (gri), gürültü tabanı (yeşil)', 'RMSE: training (blue), test (red); dashed: biases only (grey), noise floor (green)'), tf: v => fmt(v, 0), yf: v => fmt(v, 2) });
+      const hl = (v, c) => `<line x1="${F.X(1)}" x2="${F.X(15)}" y1="${F.Y(v)}" y2="${F.Y(v)}" stroke="${c}" stroke-dasharray="5 3" stroke-width="1.5"/>`;
+      q('f').innerHTML = F.ax + hl(rB, '#868e96') + hl(rO, '#2f9e44') + `<path d="${path(cT, F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/><path d="${path(cE, F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="2.2"/>`;
+      const fT = cT[14][1], fE = cE[14][1], tile = (c, v, t) => `<div class="${c}"><b>${v}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile(fE < rB ? 'a' : 'x', fmt(fE, 3), L('matrix factorization test RMSE', 'matrix factorization test RMSE'))
+        + tile('', fmt(rB, 3), L('yalnız bias terimleri test RMSE', 'biases only test RMSE'))
+        + tile('', fmt(fT, 3), L('eğitim RMSE', 'training RMSE'))
+        + tile('', `${fmt(rO, 3)} · ${tr.length}`, L('gürültü tabanı · eğitim puanı sayısı', 'noise floor · training ratings'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Yeşil çizgi, gerçek zevk modelini bilen birinin bile geçemeyeceği hata düzeyidir (puan gürültüsü ve yuvarlama). Gri çizgi, kişiselleştirme yapmayan bias modelidir. ', 'The green line is the error level that even someone who knows the true taste model cannot beat (rating noise and rounding). The grey line is the bias model, which does no personalisation. ');
+      if (fT < fE - 0.25) m += L('Eğitim hatası test hatasının çok altında: model gözlenen puanları ezberliyor (overfitting). λ\'yı artır ya da k\'yı azalt.', 'Training error is far below test error: the model is memorising the observed ratings (overfitting). Increase λ or decrease k.');
+      else if (fE > rB - 0.01) m += L('Matrix factorization bias modelinden iyi değil: λ çok büyük olduğu için faktörler sıfıra bastırılmış ya da veri, kişisel zevki öğrenmeye yetmeyecek kadar seyrek.', 'Matrix factorization is no better than the bias model: either λ is so large that the factors are pushed to zero, or the data is too sparse to learn personal taste.');
+      else m += L('Model bias modelinin altına iniyor ve kişisel zevkten öğreniyor. k\'yı gerçek boyut olan 3\'ün çok üstüne çıkar ve λ\'yı 0\'a indir: eğitim hatası düşerken test hatası yükselir.', 'The model goes below the bias model and learns personal taste. Raise k well above the true dimension 3 and set λ to 0: training error falls while test error rises.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
