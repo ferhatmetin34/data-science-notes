@@ -11186,6 +11186,65 @@ SIMS.silab = {
   }
 };
 
+SIMS.pcalab = {
+  get title() { return L('PCA: en çok varyans = en az yeniden kurma hatası', 'PCA: most variance = least reconstruction error'); },
+  mount(el) {
+    const pre = 'pc' + (uid++) + '_';
+    const C = [
+      { id: 'r', label: L('iki özellik arasındaki korelasyon', 'correlation between the two features'), min: -0.95, max: 0.95, step: 0.05, val: 0.8 },
+      { id: 'sc', label: L('ikinci özelliğin ölçeği (birim farkı)', 'scale of the second feature (unit difference)'), min: 1, max: 5, step: 0.5, val: 1 },
+      { id: 'st', label: L('PCA hangi veride?', 'PCA on which data?'), opts: [['raw', L('ham (sadece merkezlenmiş)', 'raw (centred only)')], ['z', L('standartlaştırılmış', 'standardised')]], val: 'raw' },
+      { id: 'ang', label: L('aday yönün açısı (derece)', 'angle of the candidate direction (degrees)'), min: 0, max: 179, step: 1, val: 10 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Kırmızı ok bir aday yön. Her nokta bu yöne dik olarak izdüşürülür (gri çizgiler). İzdüşümlerin varyansı ile gri çizgilerin kareleri toplamı (yeniden kurma hatası) aşağıdaki göstergelerdedir. Açıyı değiştirerek varyansı en büyük yapan yönü ara: aynı yön hatayı da en küçük yapar ve PCA\'nın bulduğu birinci bileşenle (mavi ok) çakışır.', 'The red arrow is a candidate direction. Each point is projected onto it at a right angle (grey lines). The variance of the projections and the sum of the squared grey lines (the reconstruction error) are in the tiles below. Change the angle to look for the direction with the largest variance: the same direction also gives the smallest error, and it coincides with the first component PCA finds (blue arrow).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="b1">${L('Aday yönü PC1\'e getir', 'Move the candidate to PC1')}</button></div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="v" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'r' ? 2 : c.id === 'sc' ? 1 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    let pc1 = 0;
+    const draw = () => { rd();
+      const r = mulb(P.seed * 7919 + 3), n = 80, raw = [];
+      for (let i = 0; i < n; i++) { const a = nr(r), b = nr(r); raw.push([a, P.r * a + Math.sqrt(1 - P.r * P.r) * b]); }
+      let X = raw.map(p => [p[0], p[1] * P.sc]);
+      const mean = [0, 1].map(j => X.reduce((s, p) => s + p[j], 0) / n); X = X.map(p => [p[0] - mean[0], p[1] - mean[1]]);
+      if (P.st === 'z') { const sd = [0, 1].map(j => Math.sqrt(X.reduce((s, p) => s + p[j] ** 2, 0) / (n - 1))); X = X.map(p => [p[0] / sd[0], p[1] / sd[1]]); }
+      const sxx = X.reduce((s, p) => s + p[0] ** 2, 0) / (n - 1), syy = X.reduce((s, p) => s + p[1] ** 2, 0) / (n - 1), sxy = X.reduce((s, p) => s + p[0] * p[1], 0) / (n - 1);
+      const tr = sxx + syy, det = sxx * syy - sxy * sxy, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = tr - l1;
+      pc1 = Math.abs(sxy) < 1e-12 ? (sxx >= syy ? 0 : 90) : (Math.atan2(l1 - sxx, sxy) * 180 / Math.PI + 180) % 180;
+      const th = P.ang * Math.PI / 180, u = [Math.cos(th), Math.sin(th)], proj = X.map(p => p[0] * u[0] + p[1] * u[1]);
+      const varU = proj.reduce((s, z) => s + z * z, 0) / (n - 1), err = X.reduce((s, p, i) => s + (p[0] - proj[i] * u[0]) ** 2 + (p[1] - proj[i] * u[1]) ** 2, 0) / (n - 1);
+      const lim = Math.max(3, ...X.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) * 1.08;
+      const svg = q('g'), F = frame(svg, { x0: -lim, x1: lim, y0: -lim, y1: lim, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: L('özellik 1', 'feature 1'), yl: L('özellik 2', 'feature 2'), tf: v => fmt(v, 0) });
+      let s = F.ax;
+      X.forEach((p, i) => { const qx = proj[i] * u[0], qy = proj[i] * u[1]; s += `<line x1="${F.X(p[0])}" y1="${F.Y(p[1])}" x2="${F.X(qx)}" y2="${F.Y(qy)}" stroke="#adb5bd" stroke-width="1"/>`; });
+      s += `<line x1="${F.X(-u[0] * lim * 1.5)}" y1="${F.Y(-u[1] * lim * 1.5)}" x2="${F.X(u[0] * lim * 1.5)}" y2="${F.Y(u[1] * lim * 1.5)}" stroke="#e03131" stroke-width="1" stroke-dasharray="4,3"/>`;
+      X.forEach((p, i) => { s += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="3.2" fill="#495057" opacity=".8"/><circle cx="${F.X(proj[i] * u[0])}" cy="${F.Y(proj[i] * u[1])}" r="2.4" fill="#e03131"/>`; });
+      const arrow = (ang, len, col, w) => { const a = ang * Math.PI / 180, x2 = Math.cos(a) * len, y2 = Math.sin(a) * len, X2 = F.X(x2), Y2 = F.Y(y2), X0 = F.X(0), Y0 = F.Y(0), dx = X2 - X0, dy = Y2 - Y0, L2 = Math.hypot(dx, dy) || 1, ux = dx / L2, uy = dy / L2;
+        return `<line x1="${X0}" y1="${Y0}" x2="${X2}" y2="${Y2}" stroke="${col}" stroke-width="${w}"/><path d="M${X2},${Y2}L${X2 - 10 * ux + 5 * uy},${Y2 - 10 * uy - 5 * ux}L${X2 - 10 * ux - 5 * uy},${Y2 - 10 * uy + 5 * ux}Z" fill="${col}"/>`; };
+      s += arrow(pc1, 2 * Math.sqrt(l1), '#1c7ed6', 3.5) + arrow(pc1 + 90, 2 * Math.sqrt(Math.max(l2, 1e-9)), '#74c0fc', 2.5) + arrow(P.ang, 2 * Math.sqrt(varU), '#e03131', 2.5);
+      svg.innerHTML = s;
+      // açıya göre varyans ve hata
+      const sv = q('v'), G = frame(sv, { x0: 0, x1: 180, y0: 0, y1: tr * 1.05, h: 190, xl: L('yönün açısı (derece)', 'angle of the direction (degrees)'), yl: L('mavi: izdüşüm varyansı · turuncu: yeniden kurma hatası', 'blue: projection variance · orange: reconstruction error'), tf: v => fmt(v, 0), yf: v => fmt(v, v < 10 ? 1 : 0) });
+      const cv = [], ce = []; for (let a = 0; a <= 180; a += 2) { const t = a * Math.PI / 180, c = Math.cos(t), si = Math.sin(t), v = sxx * c * c + 2 * sxy * c * si + syy * si * si; cv.push([a, v]); ce.push([a, tr - v]); }
+      sv.innerHTML = G.ax + `<path d="${path(cv, G.X, G.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/><path d="${path(ce, G.X, G.Y)}" fill="none" stroke="#e8590c" stroke-width="2"/>`
+        + `<line x1="${G.X(P.ang)}" x2="${G.X(P.ang)}" y1="${G.Y(0)}" y2="${G.Y(tr * 1.05)}" stroke="#e03131" stroke-dasharray="4,3"/><line x1="${G.X(pc1)}" x2="${G.X(pc1)}" y1="${G.Y(0)}" y2="${G.Y(tr * 1.05)}" stroke="#1c7ed6" stroke-width="1" opacity=".6"/>`
+        + `<line x1="${G.X(0)}" x2="${G.X(180)}" y1="${G.Y(tr)}" y2="${G.Y(tr)}" stroke="#868e96" stroke-dasharray="2,3"/><text x="${G.X(178)}" y="${G.Y(tr) - 4}" text-anchor="end" fill="#868e96">${L('toplam varyans', 'total variance')}</text>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(varU, 2) + ' / ' + fmt(l1, 2), L('aday yöndeki varyans / en büyük (λ₁)', 'variance along the candidate / largest (λ₁)')) + tile('', fmt(err, 2) + ' / ' + fmt(l2, 2), L('yeniden kurma hatası / en küçük (λ₂)', 'reconstruction error / smallest (λ₂)')) + tile('a', pct(l1 / tr, 1), L('PC1\'in açıkladığı varyans', 'variance explained by PC1')) + tile('', fmt(pc1, 0) + '°', L('PC1\'in açısı', 'angle of PC1'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstte koyu mavi ok birinci bileşen (PC1), açık mavi ok ikinci bileşendir; okların uzunluğu o yöndeki standart sapmanın iki katıdır. Kırmızı noktalar verinin aday yön üzerindeki izdüşümleridir. Alttaki grafikte mavi eğri her açı için izdüşüm varyansını, turuncu eğri yeniden kurma hatasını gösterir; ikisinin toplamı her açıda toplam varyansa (gri kesikli çizgi) eşittir. Bu yüzden varyansı en büyük yapan açı hatayı en küçük yapar. ', 'At the top the dark blue arrow is the first component (PC1) and the light blue arrow the second; each arrow is twice the standard deviation in its direction. The red points are the projections of the data onto the candidate direction. In the lower chart the blue curve shows the projection variance for each angle and the orange curve the reconstruction error; at every angle their sum equals the total variance (grey dashed line). This is why the angle that maximises the variance minimises the error. ')
+        + (P.sc > 1 && P.st === 'raw' ? L('İkinci özelliğin ölçeği büyütüldü: ham veride PC1 bu özelliğin eksenine yaklaşır, çünkü PCA büyük sayılı özelliği "daha çok değişen" sanar. "Standartlaştırılmış" seçince iki özellik eşit söz hakkı alır.', 'The scale of the second feature has been enlarged: on raw data PC1 moves towards this feature\'s axis, because PCA takes the feature with larger numbers to be the one that "varies more". With "standardised" both features get an equal say.') : Math.abs(P.r) < 0.15 ? L('Korelasyon sıfıra yakın: iki yönde de varyans benzer, PC1\'in yönü kararsızdır ve bir bileşen veriyi iyi özetleyemez.', 'The correlation is close to zero: the variance is similar in both directions, the direction of PC1 is unstable, and one component cannot summarise the data well.') : L('Korelasyon güçlüyse noktalar bir doğru boyunca uzanır ve tek bir bileşen varyansın büyük kısmını taşır.', 'When the correlation is strong, the points lie along a line and a single component carries most of the variance.'));
+    };
+    q('b1').onclick = () => { const e = el.querySelector('#' + pre + 'ang'); e.value = Math.round(pc1) % 180; draw(); };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -8,7 +8,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ## İçindekiler / Contents
 
-37 bölüm, 259 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+37 bölüm, 260 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -104,12 +104,13 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ✅ [Outlier handling](https://ferhatmetin34.github.io/data-science-notes/#aykiri-deger)
 3. ✅ [Feature scaling ve transformations](https://ferhatmetin34.github.io/data-science-notes/#olcekleme) / Feature scaling and transformations
 4. ⏳ [Discretization (binning)](https://ferhatmetin34.github.io/data-science-notes/#discretization)
-5. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
-6. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
-7. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
-8. ⏳ [Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE](https://ferhatmetin34.github.io/data-science-notes/#oversampling)
-9. ⏳ [Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN ve hibrit yöntemler](https://ferhatmetin34.github.io/data-science-notes/#undersampling) / Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN and hybrid methods
-10. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
+5. ⏳ [Seyrek veriyle çalışmak (sparsity)](https://ferhatmetin34.github.io/data-science-notes/#seyrek-veri) / Working with sparse data (sparsity)
+6. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
+7. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
+8. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
+9. ⏳ [Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE](https://ferhatmetin34.github.io/data-science-notes/#oversampling)
+10. ⏳ [Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN ve hibrit yöntemler](https://ferhatmetin34.github.io/data-science-notes/#undersampling) / Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN and hybrid methods
+11. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
 
 ### 10. ML temelleri / ML fundamentals
 
@@ -168,7 +169,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ✅ [Hierarchical clustering, DBSCAN ve spectral clustering](https://ferhatmetin34.github.io/data-science-notes/#hiyerarsik) / Hierarchical clustering, DBSCAN and spectral clustering
 3. ✅ [Gaussian Mixture Models ve EM algorithm](https://ferhatmetin34.github.io/data-science-notes/#gmm) / Gaussian Mixture Models and the EM algorithm
 4. ✅ [Number of clusters ve cluster validation](https://ferhatmetin34.github.io/data-science-notes/#kume-kalitesi) / Number of clusters and cluster validation
-5. ⏳ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
+5. ✅ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
 6. ⏳ [Manifold learning: kernel PCA, Isomap, LLE, Laplacian eigenmaps, t-SNE, UMAP](https://ferhatmetin34.github.io/data-science-notes/#manifold)
 7. ⏳ [Association rules ve market basket analysis: Apriori, FP-growth](https://ferhatmetin34.github.io/data-science-notes/#apriori) / Association rules and market basket analysis: Apriori, FP-growth
 
