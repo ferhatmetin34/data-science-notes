@@ -1887,6 +1887,60 @@ FIGS.aimap = el => {
   <p class="note">${L('İç içe halkalar: her deep learning modeli bir ML modelidir, her ML modeli bir AI yöntemidir; tersi doğru değil. Statistics ML ile büyük ölçüde örtüşür (regression ikisinde de var). Data science hepsini ve fazlasını kapsayan bir meslektir.', 'Nested rings: every deep learning model is an ML model, every ML model is an AI method; not the other way round. Statistics overlaps heavily with ML (regression lives in both). Data science is a profession that spans all of them and more.')}</p></div>`;
 };
 
+
+// Lanczos log-gamma and Beta helpers
+const lgamma = z => { if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgamma(1 - z); z -= 1; const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; let x = c[0]; for (let i = 1; i < 9; i++) x += c[i] / (z + i); const t = z + 7.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x); };
+const betaPdf = (x, a, b) => x <= 0 || x >= 1 ? 0 : Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) + lgamma(a + b) - lgamma(a) - lgamma(b));
+const lchoose = (n, k) => lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+
+// Two lenses on the same coin: frequentist vs Bayesian
+SIMS.twolens = {
+  get title() { return L('Aynı para, iki bakış: frequentist ve Bayesian', 'One coin, two lenses: frequentist and Bayesian'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const C = [{ id: 'n', label: L('atış sayısı n', 'number of flips n'), min: 2, max: 200, step: 1, val: 10, f: x => fmt(x, 0) },
+      { id: 'k', label: L('yazı sayısı k', 'number of heads k'), min: 0, max: 200, step: 1, val: 8, f: x => fmt(x, 0) },
+      { id: 'pr', label: L('Bayesian prior (önceki inanç)', 'Bayesian prior (belief before data)'), opts: [['1,1', L('Düz: her olasılık eşit', 'Flat: every value equally likely')], ['20,20', L('"Paralar genelde adildir"', '"Coins are usually fair"')], ['100,100', L('Çok emin: bu para kesin adil', 'Very sure: this coin is fair')], ['2,8', L('"Bu para hileli, tura atıyor"', '"This coin is rigged towards tails"')]], val: '20,20' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir arkadaşın parayı n kez attı, k kez yazı geldi. Soru: bu para adil mi, yazı gelme olasılığı p ne? Solda frequentist cevap, sağda Bayesian cevap. Prior\'u ve veri miktarını değiştir: veri arttıkça iki cevap birbirine yaklaşır.', 'A friend flipped a coin n times and got k heads. The question: is the coin fair, what is the probability of heads p? On the left the frequentist answer, on the right the Bayesian one. Change the prior and the amount of data: as data grows, the two answers converge.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="two"><div><p class="cap"><b>Frequentist</b></p><svg class="ch" data-k="f"></svg><p class="note" data-k="ft"></p></div><div><p class="cap"><b>Bayesian</b></p><svg class="ch" data-k="b"></svg><p class="note" data-k="bt"></p></div></div>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const n = v.n, k = Math.min(v.k, n); if (v.k > n) { el.querySelector('#' + p + 'k').value = n; el.querySelector('#' + p + 'ko').textContent = n; }
+      const ph = k / n, se = Math.sqrt(Math.max(ph * (1 - ph), 1e-9) / n);
+      // Wilson interval (behaves at the edges)
+      const z = 1.96, den = 1 + z * z / n, cen = (ph + z * z / (2 * n)) / den, hw = z * Math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / den, lo = cen - hw, hi = cen + hw;
+      const pmf = j => Math.exp(lchoose(n, j) + n * Math.log(0.5)), p0 = pmf(k); let pv = 0; for (let j = 0; j <= n; j++) if (pmf(j) <= p0 * (1 + 1e-9)) pv += pmf(j); pv = Math.min(1, pv);
+      // frequentist chart: sampling distribution of k under H0 (fair coin)
+      const ymax = Math.max(...Array.from({ length: n + 1 }, (_, j) => pmf(j))) * 1.15;
+      let F = frame(q('f'), { x0: 0, x1: n, y0: 0, y1: ymax, h: 220, l: 14, yt: false, xl: L('yazı sayısı (adil para varsayımıyla)', 'number of heads (if the coin were fair)') }), g = F.ax;
+      const bw = Math.max(1, (F.X(1) - F.X(0)) * 0.8);
+      for (let j = 0; j <= n; j++) { const ext = pmf(j) <= p0 * (1 + 1e-9); g += `<rect x="${F.X(j) - bw / 2}" y="${F.Y(pmf(j))}" width="${bw}" height="${F.Y(0) - F.Y(pmf(j))}" fill="${ext ? '#e0115f' : 'var(--h0)'}" fill-opacity="${ext ? .8 : .35}"/>`; }
+      g += `<line x1="${F.X(k)}" x2="${F.X(k)}" y1="${F.Y(0)}" y2="${F.Y(ymax)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/><text x="${F.X(k) + 5}" y="${F.Y(ymax) + 12}" font-size="12" style="fill:var(--ink)">k = ${k}</text>`;
+      q('f').innerHTML = g;
+      q('ft').innerHTML = L(`Tahmin p̂ = ${fmt(ph, 2)}, 95% confidence interval [${fmt(lo, 2)}, ${fmt(hi, 2)}]. H0: p = 0,5 için p-value = <b>${fmt(pv, 3)}</b> (pembe çubuklar: adil parada en az bu kadar "uç" sonuçların toplam olasılığı). ${pv < 0.05 ? 'p < 0,05: "adil" hipotezini reddediyoruz.' : 'p ≥ 0,05: "adil" hipotezini reddedemiyoruz. Bu, paranın adil olduğu anlamına gelmez.'} Parametre p sabit ama bilinmeyen bir sayı; olasılık sadece tekrarlanan deneyler için konuşulur.`,
+        `Estimate p̂ = ${fmt(ph, 2)}, 95% confidence interval [${fmt(lo, 2)}, ${fmt(hi, 2)}]. p-value for H0: p = 0.5 is <b>${fmt(pv, 3)}</b> (pink bars: the total probability, for a fair coin, of results at least this "extreme"). ${pv < 0.05 ? 'p < 0.05: we reject "fair".' : 'p ≥ 0.05: we cannot reject "fair". That does not mean the coin is fair.'} The parameter p is a fixed but unknown number; probability is only about repeated experiments.`);
+      // bayesian chart
+      const [a0, b0] = v.pr.split(',').map(Number), a = a0 + k, b = b0 + n - k;
+      const xs = curve(x => betaPdf(x, a, b), 0.001, 0.999, 300), pri = curve(x => betaPdf(x, a0, b0), 0.001, 0.999, 300), lik = curve(x => Math.exp(k * Math.log(x) + (n - k) * Math.log(1 - x)), 0.001, 0.999, 300);
+      const ym = Math.max(...xs.map(d => d[1]), ...pri.map(d => d[1])) * 1.1, lm = Math.max(...lik.map(d => d[1])), likS = lik.map(([x, y]) => [x, y / lm * ym * 0.85]);
+      let cdf = 0; const dx = 0.998 / 300; let c1 = 0, c2 = 1, pg = 0; xs.forEach(([x, y]) => { const pc = cdf; cdf += y * dx; if (pc < 0.025 && cdf >= 0.025) c1 = x; if (pc < 0.975 && cdf >= 0.975) c2 = x; if (x > 0.5) pg += y * dx; });
+      const B = frame(q('b'), { x0: 0, x1: 1, y0: 0, y1: ym, h: 220, l: 14, yt: false, tf: x => fmt(x, 1), xl: L('p (yazı olasılığı)', 'p (probability of heads)') });
+      const ci = xs.filter(([x]) => x >= c1 && x <= c2);
+      let h = B.ax + `<path d="${area(ci, B.X, B.Y)}" fill="#e0115f" fill-opacity=".18"/>`;
+      h += `<path d="${path(pri, B.X, B.Y)}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 4"/><path d="${path(likS, B.X, B.Y)}" fill="none" stroke="#f2a900" stroke-width="2"/><path d="${path(xs, B.X, B.Y)}" fill="none" stroke="#e0115f" stroke-width="3"/>`;
+      h += `<line x1="${B.X(0.5)}" x2="${B.X(0.5)}" y1="${B.Y(0)}" y2="${B.Y(ym)}" stroke="var(--line)" stroke-width="2"/>`;
+      h += `<text x="${B.X(0.02)}" y="${B.Y(ym) + 12}" font-size="11.5" style="fill:var(--mute)">- - prior</text><text x="${B.X(0.02)}" y="${B.Y(ym) + 27}" font-size="11.5" style="fill:#b37d00">— likelihood</text><text x="${B.X(0.02)}" y="${B.Y(ym) + 42}" font-size="11.5" font-weight="700" style="fill:#e0115f">— posterior</text>`;
+      q('b').innerHTML = h;
+      const mean = a / (a + b);
+      q('bt').innerHTML = L(`Prior Beta(${a0}, ${b0}) + veri (${k} yazı, ${n - k} tura) = posterior Beta(${a}, ${b}). Posterior ortalaması ${fmt(mean, 2)}, 95% credible interval [${fmt(c1, 2)}, ${fmt(c2, 2)}]: "p'nin bu aralıkta olma olasılığı %95". P(p > 0,5 | veri) = <b>${pct(pg, 0)}</b>. Parametre p bir rastgele değişken gibi ele alınıyor; olasılık bir inanç derecesi.`,
+        `Prior Beta(${a0}, ${b0}) + data (${k} heads, ${n - k} tails) = posterior Beta(${a}, ${b}). Posterior mean ${fmt(mean, 2)}, 95% credible interval [${fmt(c1, 2)}, ${fmt(c2, 2)}]: "there is a 95% probability that p is in this interval". P(p > 0.5 | data) = <b>${pct(pg, 0)}</b>. The parameter p is treated like a random variable; probability is a degree of belief.`);
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
