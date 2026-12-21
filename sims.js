@@ -13466,6 +13466,98 @@ SIMS.proxlab = {
   }
 };
 
+SIMS.scorelab = {
+  get title() { return L('Scorecard kur: WoE, lojistik regresyon ve puan ölçekleme', 'Build a scorecard: WoE, logistic regression and score scaling'); },
+  mount(el) {
+    const pre = 'sc' + (uid++) + '_';
+    const C = [
+      { id: 'vs', label: L('modeldeki değişkenler', 'variables in the model'), opts: [['g', L('sadece gecikme', 'delinquency only')], ['gk', L('gecikme + limit kullanımı', 'delinquency + limit utilisation')], ['gkb', L('+ başvuru sayısı', '+ number of applications')], ['all', L('dördü birden (+ yaş)', 'all four (+ age)')]], val: 'all' },
+      { id: 'pdo', label: L('PDO (oranı ikiye katlayan puan)', 'PDO (points to double the odds)'), min: 10, max: 60, step: 5, val: 20 },
+      { id: 's0', label: L('taban puan', 'base score'), min: 300, max: 800, step: 10, val: 600 },
+      { id: 'o0', label: L('taban puandaki iyi/kötü oranı', 'good/bad odds at the base score'), min: 10, max: 100, step: 5, val: 50, f: v => fmt(v, 0) + ':1' },
+      { id: 'cut', label: L('onay eşiği (bu puan ve üstü onaylanır)', 'approval cut-off (this score and above is approved)'), min: 0, max: 1, step: 0.01, val: 0.35, f: v => L('başvuruların alt ', 'lowest ') + pct(v, 0) + L('\'i reddedilir', ' declined') },
+      { id: 'seed', label: L('yeni örneklem', 'new sample'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Kurgusal bir finans şirketinin 6.000 başvurusuyla bir scorecard kuruyoruz: değişkenler kutulanır, her kutu WoE ile kodlanır, lojistik regresyon kurulur ve katsayılar PDO ile taban puana göre puan tablosuna çevrilir. Grafikler 6.000 yeni başvuruda (test) çizilir.', 'We build a scorecard from 6,000 applications to a fictional finance company: variables are binned, each bin is coded with its WoE, a logistic regression is fitted and the coefficients are turned into a points table using the PDO and the base score. The charts are drawn on 6,000 new applications (test).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px"><svg class="ch" data-k="h"></svg><svg class="ch" data-k="o"></svg></div>
+<div class="kp" data-k="kp"></div><div data-k="tb" style="overflow-x:auto"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const VARS = [
+      { k: 'g', n: L('gecikmeli ay (son 12 ay)', 'months in arrears (last 12)'), e: [1, 2, 3], lab: ['0', '1', '2', '3+'] },
+      { k: 'u', n: L('limit kullanım oranı', 'limit utilisation'), e: [0.3, 0.6, 0.9], lab: ['<%30', '%30–60', '%60–90', '≥%90'].map(s => en() ? s.replace(/%(\d+)/g, '$1%') : s) },
+      { k: 'b', n: L('son 6 ayda başvuru', 'applications in last 6 months'), e: [1, 2, 3], lab: ['0', '1', '2', '3+'] },
+      { k: 'a', n: L('yaş', 'age'), e: [25, 35, 50], lab: ['<25', '25–34', '35–49', '50+'] }];
+    const gen = (n, r) => { const D = [], y = [];
+      for (let i = 0; i < n; i++) { const f = nr(r);
+        const g = Math.min(6, Math.max(0, Math.round(Math.exp(0.9 * f + nr(r) - 0.6)))), u = Math.min(1.1, Math.max(0, Phi(0.8 * f + 0.6 * nr(r)) * 1.1));
+        const a = Math.min(75, Math.max(19, 38 + 11 * nr(r))); let b = 0; const lam = Math.exp(0.4 * f); let p = Math.exp(-lam), c = p, x = r(); while (x > c && b < 15) { b++; p *= lam / b; c += p; }
+        const lo = -4.7 + 0.55 * g + 1.8 * u * u + 0.025 * (40 - a) + 0.35 * Math.log1p(b);
+        D.push({ g, u, a, b }); y.push(r() < 1 / (1 + Math.exp(-lo)) ? 1 : 0); }
+      return { D, y }; };
+    const binOf = (v, x) => { let k = 0; while (k < v.e.length && x >= v.e[k]) k++; return k; };
+    const fit = (Xs, y) => { // IRLS, hedef: iyi olma (1 - y)
+      const p = Xs[0].length; let b = new Array(p).fill(0);
+      for (let it = 0; it < 25; it++) { const H = Array.from({ length: p }, () => new Array(p).fill(0)), g = new Array(p).fill(0);
+        Xs.forEach((x, i) => { const eta = x.reduce((s, v, j) => s + v * b[j], 0), m = 1 / (1 + Math.exp(-eta)), w = m * (1 - m), t = (1 - y[i]) - m;
+          for (let j = 0; j < p; j++) { g[j] += x[j] * t; for (let k = 0; k <= j; k++) H[j][k] += w * x[j] * x[k]; } });
+        for (let j = 0; j < p; j++) for (let k = 0; k < j; k++) H[k][j] = H[j][k];
+        const A = H.map((row, j) => row.concat([g[j]])); // Gauss eliminasyonu
+        for (let c = 0; c < p; c++) { let mx = c; for (let r = c + 1; r < p; r++) if (Math.abs(A[r][c]) > Math.abs(A[mx][c])) mx = r; [A[c], A[mx]] = [A[mx], A[c]];
+          for (let r = 0; r < p; r++) if (r !== c) { const fct = A[r][c] / A[c][c]; for (let k = c; k <= p; k++) A[r][k] -= fct * A[c][k]; } }
+        const d = A.map((row, j) => row[p] / row[j]); b = b.map((v, j) => v + d[j]); if (Math.max(...d.map(Math.abs)) < 1e-8) break; }
+      return b; };
+    const giniKs = (s, y) => { const o = s.map((v, i) => [v, y[i]]).sort((a, b) => a[0] - b[0]), B = y.reduce((a, b) => a + b, 0), G = y.length - B; let cb = 0, cg = 0, auc = 0, ks = 0;
+      let i = 0; while (i < o.length) { let j = i, nb = 0, ng = 0; while (j < o.length && o[j][0] === o[i][0]) { if (o[j][1]) nb++; else ng++; j++; }
+        auc += ng * (cb + nb / 2); cb += nb; cg += ng; ks = Math.max(ks, Math.abs(cb / B - cg / G)); i = j; } return { gini: 1 - 2 * auc / (B * G), ks }; };
+    const draw = P => {
+      const tr = gen(6000, mulb(P.seed * 4099 + 11)), te = gen(6000, mulb(P.seed * 733 + 5)), use = VARS.slice(0, { g: 1, gk: 2, gkb: 3, all: 4 }[P.vs]);
+      const G = tr.y.filter(v => !v).length, B = tr.y.length - G;
+      use.forEach(v => { const g = [0, 0, 0, 0], b = [0, 0, 0, 0]; tr.D.forEach((d, i) => { const k = binOf(v, d[v.k]); if (tr.y[i]) b[k]++; else g[k]++; });
+        v.cnt = g.map((x, k) => [x, b[k]]); v.woe = g.map((x, k) => Math.log(((x + 0.5) / (G + 2)) / ((b[k] + 0.5) / (B + 2)))); v.iv = v.woe.reduce((s, w, k) => s + ((g[k] + 0.5) / (G + 2) - (b[k] + 0.5) / (B + 2)) * w, 0); });
+      const feat = d => [1].concat(use.map(v => v.woe[binOf(v, d[v.k])]));
+      const beta = fit(tr.D.map(feat), tr.y);
+      const factor = P.pdo / Math.LN2, offset = P.s0 - factor * Math.log(P.o0), base = (offset + factor * beta[0]) / use.length;
+      use.forEach((v, j) => { v.pts = v.woe.map(w => Math.round(factor * beta[j + 1] * w + base)); });
+      const score = d => use.reduce((s, v) => s + v.pts[binOf(v, d[v.k])], 0);
+      const sc = te.D.map(score), srt = sc.slice().sort((a, b) => a - b), cut = srt[Math.min(srt.length - 1, Math.floor(P.cut * srt.length))];
+      const { gini, ks } = giniKs(sc.map(v => -v), te.y);
+      let na = 0, ba = 0, nd = 0, bd = 0; sc.forEach((s, i) => { if (s >= cut) { na++; ba += te.y[i]; } else { nd++; bd += te.y[i]; } });
+      // histogram
+      const lo = srt[0] - 5, hi = srt.at(-1) + 5, NB = 30, bw = (hi - lo) / NB, hg = new Array(NB).fill(0), hb = new Array(NB).fill(0);
+      sc.forEach((s, i) => { const k = Math.min(NB - 1, Math.floor((s - lo) / bw)); if (te.y[i]) hb[k]++; else hg[k]++; });
+      const nG = te.y.filter(v => !v).length, nB = te.y.length - nG, dg = hg.map(c => c / nG), db = hb.map(c => c / nB), ym = Math.max(...dg, ...db) * 1.1;
+      const svg = q('h'), F = frame(svg, { x0: lo, x1: hi, y0: 0, y1: ym, h: 250, yt: false, tf: v => fmt(v, 0), xl: L('puan', 'score'), yl: L('başvuruların payı (grup içinde)', 'share of applications (within group)') });
+      let s = F.ax; const bx = (arr, col, op) => arr.forEach((d, k) => { s += `<rect x="${F.X(lo + k * bw) + 0.5}" y="${F.Y(d)}" width="${Math.max(0.5, F.X(bw) - F.X(0) - 1)}" height="${F.Y(0) - F.Y(d)}" fill="${col}" opacity="${op}"/>`; });
+      bx(dg, '#495057', 0.45); bx(db, '#e8590c', 0.55);
+      s += `<line x1="${F.X(cut)}" x2="${F.X(cut)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="#1971c2" stroke-width="2"/><text x="${F.X(cut) + 4}" y="${F.T + 12}" fill="#1971c2" style="font-size:12px">${L('eşik', 'cut-off')} ${cut}</text>`;
+      s += `<text x="${F.W - F.R}" y="${F.T + 12}" text-anchor="end" style="font-size:12px"><tspan fill="#495057">■ ${L('iyi', 'good')}</tspan> <tspan fill="#e8590c">■ ${L('kötü', 'bad')}</tspan></text>`;
+      svg.innerHTML = s;
+      // gözlenen ln(odds) - puan
+      const groups = {}; sc.forEach((v, i) => { const k = Math.round(v / 10) * 10; (groups[k] ||= [0, 0])[te.y[i]]++; });
+      const pts = Object.entries(groups).filter(([, c]) => c[0] >= 5 && c[1] >= 5).map(([k, c]) => [+k, Math.log(c[0] / c[1]), c[0] + c[1]]);
+      const o = q('o'), lnO = v => (v - offset) / factor, yv = pts.map(p => p[1]).concat([lnO(lo), lnO(hi)]);
+      const F2 = frame(o, { x0: lo, x1: hi, y0: Math.min(...yv) - 0.3, y1: Math.max(...yv) + 0.3, h: 250, tf: v => fmt(v, 0), yf: v => fmt(v, 1), xl: L('puan', 'score'), yl: L('ln(iyi/kötü oranı)', 'ln(good/bad odds)') });
+      let s2 = F2.ax + `<path d="${path([[lo, lnO(lo)], [hi, lnO(hi)]], F2.X, F2.Y)}" stroke="#7048e8" stroke-width="2" fill="none"/>`;
+      pts.forEach(p => { s2 += `<circle cx="${F2.X(p[0])}" cy="${F2.Y(p[1])}" r="${Math.min(7, 2 + Math.sqrt(p[2]) / 6)}" fill="#1971c2" opacity=".6"/>`; });
+      o.innerHTML = s2;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(factor, 2) + ' / ' + fmt(offset, 1), 'Factor / Offset')
+        + tile('', fmt(gini, 3) + ' / ' + fmt(ks, 3), L('Gini / KS (test)', 'Gini / KS (test)'))
+        + tile('', pct(na / sc.length, 0), L('onay oranı', 'approval rate'))
+        + tile('', pct(ba / Math.max(1, na), 1), L('onaylananlarda kötü oranı', 'bad rate among approved'))
+        + tile('', pct(bd / Math.max(1, nd), 1), L('reddedilenlerde kötü oranı', 'bad rate among declined'))
+        + tile('', beta.slice(1).map(b => fmt(b, 2)).join(' · '), L('WoE katsayıları β', 'WoE coefficients β'));
+      const th = s => `<th style="text-align:left;padding:2px 8px">${s}</th>`, td = (s, r) => `<td style="padding:2px 8px${r ? ';text-align:right' : ''}">${s}</td>`;
+      q('tb').innerHTML = `<table style="border-collapse:collapse;font-size:13px;margin:8px auto"><tr>${th(L('değişken', 'variable'))}${th(L('kutu', 'bin'))}${th(L('iyi', 'good'))}${th(L('kötü', 'bad'))}${th('WoE')}${th(L('puan', 'points'))}</tr>` +
+        use.map(v => v.lab.map((lb, k) => `<tr style="border-top:${k ? '0' : '1px solid var(--line,#ccc)'}">${td(k ? '' : v.n + ` <small>(IV ${fmt(v.iv, 2)})</small>`)}${td(lb)}${td(v.cnt[k][0], 1)}${td(v.cnt[k][1], 1)}${td(fmt(v.woe[k], 3), 1)}${td('<b>' + v.pts[k] + '</b>', 1)}</tr>`).join('')).join('') + '</table>';
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Soldaki grafik iyi ve kötü müşterilerin test puanlarının dağılımıdır; iki dağılım ne kadar ayrıksa model o kadar iyi ayırt eder (Gini, KS). Mavi çizginin sağındakiler onaylanır. Sağdaki grafikte her nokta 10 puanlık bir aralıktaki müşterilerin gözlenen iyi/kötü oranının logaritmasıdır; mor doğru ölçeklemenin vaat ettiği ilişkidir: her PDO puanda oran iki katına çıkar. Noktalar doğru üzerindeyse model kalibredir. PDO\'yu ya da taban puanı değiştirmek puanları kaydırır ve gerer, ama sıralamayı değiştirmez; Gini ve onay oranı sadece puanların tam sayıya yuvarlanması yüzünden çok az oynar; değişken eklemek ise ayırt ediciliği değiştirir. Birbiriyle ilişkili gecikme ve limit kullanımı katsayıları 1\'in altında, diğerlerinden bağımsız yaş katsayısı ise 1\'in üstündedir.', 'The left chart is the distribution of test scores of good and bad customers; the further apart the two distributions, the better the model discriminates (Gini, KS). Applicants to the right of the blue line are approved. In the right chart each point is the log of the observed good/bad odds of customers in a 10-point score band; the purple line is the relationship the scaling promises: the odds double every PDO points. If the points lie on the line the model is calibrated. Changing the PDO or the base score shifts and stretches the scores but does not change the ranking; the Gini and the approval rate move only slightly, because points are rounded to whole numbers; adding variables changes the discrimination. The coefficients of the correlated delinquency and utilisation variables are below 1, while that of age, which is independent of the others, is above 1.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
