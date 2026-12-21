@@ -165,7 +165,7 @@ window.CURRICULUM = [
   { id: 'geo-mesafe', t: ['Mesafeler (haversine) ve spatial join', 'Distances (haversine) and spatial joins'], n: [], c: true, sim: 'joinlab', k: [] },
   { id: 'geo-otokorelasyon', t: ['Spatial autocorrelation: Moran\'s I ve LISA', 'Spatial autocorrelation: Moran\'s I and LISA'], n: [], c: true, sim: 'moranlab', k: [] },
   { id: 'geo-kume', t: ['Mekânsal kümeleme ve hotspot analizi: DBSCAN, Getis-Ord Gi*', 'Spatial clustering and hotspot analysis: DBSCAN, Getis-Ord Gi*'], n: [], c: true, sim: 'hotlab', k: [] },
-  { id: 'geo-interpolasyon', t: ['Spatial interpolation: IDW ve kriging', 'Spatial interpolation: IDW and kriging'], n: [], k: [] },
+  { id: 'geo-interpolasyon', t: ['Spatial interpolation: IDW ve kriging', 'Spatial interpolation: IDW and kriging'], n: [], c: true, sim: 'kriglab', k: [] },
   { id: 'geo-ml', t: ['ML için mekânsal feature\'lar ve spatial cross-validation', 'Spatial features for ML and spatial cross-validation'], n: [], k: [] },
  ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [

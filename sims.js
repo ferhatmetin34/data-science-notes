@@ -7911,6 +7911,103 @@ SIMS.hotlab = {
   }
 };
 
+SIMS.kriglab = {
+  get title() { return L('Sensörlerden haritaya: nearest neighbour, IDW ve kriging', 'From sensors to a map: nearest neighbour, IDW and kriging'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('yöntem', 'method'), opts: [['nn', L('en yakın istasyon (Voronoi)', 'nearest station (Voronoi)')], ['idw', 'IDW'], ['ok', 'ordinary kriging']], val: 'idw' },
+      { id: 'pw', label: L('IDW kuvveti p', 'IDW power p'), min: 0.5, max: 6, step: 0.5, val: 2, f: x => fmt(x, 1) },
+      { id: 'rg', label: L('kriging: variogram menzili (km)', 'kriging: variogram range (km)'), min: 0.5, max: 8, step: 0.5, val: 3, f: x => fmt(x, 1) + ' km' },
+      { id: 'ng', label: L('kriging: nugget', 'kriging: nugget'), opts: [['0', L('yok (0)', 'none (0)')], ['0.1', L('sill\'in %10\'u', '10% of the sill')], ['0.4', L('sill\'in %40\'ı', '40% of the sill')]], val: '0' },
+      { id: 'n', label: L('istasyon sayısı', 'number of stations'), opts: [['12', '12'], ['30', '30'], ['60', '60']], val: '30' },
+      { id: 'lay', label: L('istasyon yerleşimi', 'station layout'), opts: [['r', L('rastgele dağılmış', 'scattered at random')], ['c', L('çoğu tek bölgede kümelenmiş', 'mostly clustered in one area')]], val: 'r' },
+      { id: 'view', label: L('harita', 'map'), opts: [['pred', L('tahmin', 'prediction')], ['err', L('hata (tahmin − gerçek)', 'error (prediction − truth)')], ['sd', L('kriging standart sapması', 'kriging standard deviation')], ['true', L('gerçek alan (normalde bilinmez)', 'true field (unknown in practice)')]], val: 'pred' },
+      { id: 'seed', label: L('yeni istasyonlar', 'new stations'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('10 km × 10 km\'lik bir şehirde hava kirliliği (PM2.5, µg/m³). Gerçek alan pürüzsüz bir yüzey (iki kirli bölge, bir temiz park, hafif bir doğu-batı eğimi), ama biz onu yalnızca istasyonlarda ve küçük bir ölçüm gürültüsüyle görüyoruz. Sol: yöntemin ürettiği harita, noktalar istasyonlar. Sağ: istasyon çiftlerinden hesaplanan empirical variogram (noktalar) ve kriging\'in kullandığı model (turuncu eğri).', 'Air pollution (PM2.5, µg/m³) over a 10 km × 10 km city. The true field is a smooth surface (two polluted areas, one clean park, a mild east-west slope), but we only see it at the stations, with a little measurement noise. Left: the map the method produces, dots are the stations. Right: the empirical variogram computed from station pairs (dots) and the model kriging uses (orange curve).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const bump = (x, y, cx, cy, s) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * s * s));
+    const truth = (x, y) => 32 + 0.9 * x + 22 * bump(x, y, 2.8, 7.2, 1.6) + 16 * bump(x, y, 7.6, 3.0, 1.3) - 14 * bump(x, y, 6.2, 7.8, 1.1) + 6 * bump(x, y, 4.5, 2.0, 0.8);
+    const solve = (A, b) => { // Gauss eleme, kısmi pivot / Gaussian elimination with partial pivoting
+      const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+      for (let c = 0; c < n; c++) { let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r; [M[c], M[piv]] = [M[piv], M[c]]; const d = M[c][c] || 1e-12;
+        for (let r = c + 1; r < n; r++) { const f = M[r][c] / d; if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } }
+      const x = new Array(n).fill(0); for (let r = n - 1; r >= 0; r--) { let s = M[r][n]; for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k]; x[r] = s / (M[r][r] || 1e-12); } return x; };
+    const G = 40, S = 10;
+    const draw = v => {
+      const R = mk(v.seed * 31 + 7), n = +v.n, st = [];
+      for (let i = 0; i < n; i++) { let x, y; if (v.lay === 'c' && i < Math.round(n * 0.7)) { x = 2.8 + 1.1 * R.g(); y = 7.2 + 1.1 * R.g(); } else { x = 0.3 + 9.4 * R.u(); y = 0.3 + 9.4 * R.u(); } x = Math.max(0.1, Math.min(9.9, x)); y = Math.max(0.1, Math.min(9.9, y)); st.push({ x, y, z: truth(x, y) + 1.5 * R.g() }); }
+      const zm = st.reduce((s, a) => s + a.z, 0) / n, sill = st.reduce((s, a) => s + (a.z - zm) ** 2, 0) / (n - 1), nug = +v.ng * sill;
+      const gam = h => h <= 1e-9 ? 0 : nug + (sill - nug) * (1 - Math.exp(-3 * h / v.rg));
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      // tahmin fonksiyonları; skip = LOO için çıkarılan istasyon / predictors; skip = station left out for LOO
+      const nn = (x, y, skip = -1) => { let b = Infinity, z = 0; st.forEach((s, i) => { if (i === skip) return; const d = Math.hypot(s.x - x, s.y - y); if (d < b) { b = d; z = s.z; } }); return { z }; };
+      const idw = (x, y, skip = -1) => { let sw = 0, sz = 0; for (let i = 0; i < n; i++) { if (i === skip) continue; const d = Math.hypot(st[i].x - x, st[i].y - y); if (d < 1e-9) return { z: st[i].z }; const w = d ** -v.pw; sw += w; sz += w * st[i].z; } return { z: sz / sw }; };
+      const okSys = skip => { const idx = st.map((_, i) => i).filter(i => i !== skip), m = idx.length, A = [];
+        for (let a = 0; a < m; a++) { const r = []; for (let b = 0; b < m; b++) r.push(a === b ? 0 : gam(dist(st[idx[a]], st[idx[b]]))); r.push(1); A.push(r); } const last = new Array(m).fill(1); last.push(0); A.push(last); return { idx, A }; };
+      const okAt = (sys, x, y) => { const b = sys.idx.map(i => gam(Math.hypot(st[i].x - x, st[i].y - y))); b.push(1); const w = solve(sys.A, b); let z = 0, s2 = 0; sys.idx.forEach((i, k) => { z += w[k] * st[i].z; s2 += w[k] * b[k]; }); s2 += w[w.length - 1]; return { z, sd: Math.sqrt(Math.max(0, s2)) }; };
+      let pred;
+      // kriging: sistemi bir kez çöz, ızgara için tersini kullan / kriging: invert the system once and reuse it for the grid
+      let Ainv = null; const full = okSys(-1);
+      if (v.m === 'ok' || v.view === 'sd') { const m1 = n + 1; Ainv = []; for (let c = 0; c < m1; c++) { const e = new Array(m1).fill(0); e[c] = 1; Ainv.push(solve(full.A, e)); } }
+      const okFast = (x, y) => { const b = st.map(s => gam(Math.hypot(s.x - x, s.y - y))); b.push(1); const m1 = n + 1; let z = 0, s2 = 0; for (let k = 0; k < n; k++) { let w = 0; for (let c = 0; c < m1; c++) w += Ainv[c][k] * b[c]; z += w * st[k].z; s2 += w * b[k]; } let mu = 0; for (let c = 0; c < m1; c++) mu += Ainv[c][n] * b[c]; return { z, sd: Math.sqrt(Math.max(0, s2 + mu)) }; };
+      pred = v.m === 'nn' ? nn : v.m === 'idw' ? idw : okFast;
+      const cells = []; let se = 0, zmin = Infinity, zmax = -Infinity, sdsum = 0;
+      for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) { const x = (c + 0.5) * S / G, y = S - (r + 0.5) * S / G, t = truth(x, y), pr = pred(x, y), sd = Ainv ? okFast(x, y).sd : 0; cells.push({ r, c, t, z: pr.z, sd }); se += (pr.z - t) ** 2; zmin = Math.min(zmin, pr.z); zmax = Math.max(zmax, pr.z); sdsum += sd; }
+      const rmseT = Math.sqrt(se / cells.length);
+      let lse = 0; for (let i = 0; i < n; i++) { const z = v.m === 'nn' ? nn(st[i].x, st[i].y, i).z : v.m === 'idw' ? idw(st[i].x, st[i].y, i).z : okAt(okSys(i), st[i].x, st[i].y).z; lse += (z - st[i].z) ** 2; }
+      const rmseL = Math.sqrt(lse / n);
+      const dmin = Math.min(...st.map(s => s.z)), dmax = Math.max(...st.map(s => s.z));
+      // renkler / colours
+      const stops = [[255, 247, 188], [254, 196, 79], [236, 112, 20], [204, 76, 2], [102, 37, 6]];
+      const seqc = (t, a = 18, b = 72) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(u)), f = u - i; const c = stops[i].map((s, k) => Math.round(s + (stops[i + 1][k] - s) * f)); return `rgb(${c})`; };
+      const divc = e => { const a = Math.max(-1, Math.min(1, e / 12)); return a >= 0 ? `rgba(224,17,95,${0.06 + 0.84 * a})` : `rgba(28,126,214,${0.06 + 0.84 * -a})`; };
+      const sdc = s => { const a = Math.max(0, Math.min(1, s / Math.sqrt(sill * 1.2))); return `rgba(112,72,232,${0.05 + 0.85 * a})`; };
+      const W = 300, H = 330, cs = W / G, svg = q('a'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const colOf = cl => v.view === 'err' ? divc(cl.z - cl.t) : v.view === 'sd' ? sdc(cl.sd) : v.view === 'true' ? seqc(cl.t) : seqc(cl.z);
+      const leg = v.view === 'err' ? L('mavi: düşük tahmin · kırmızı: yüksek tahmin (±12)', 'blue: under-predicted · red: over-predicted (±12)') : v.view === 'sd' ? L('koyu mor: belirsizlik yüksek', 'dark purple: high uncertainty') : L('açık: temiz (18) · koyu: kirli (72)', 'light: clean (18) · dark: polluted (72)');
+      const lg = v.view === 'err' || v.view === 'sd' ? '' : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<rect x="${W - 100 + i * 10}" y="${W + 8}" width="10" height="10" fill="${seqc(18 + i * 6)}"/>`).join('');
+      svg.innerHTML = cells.map(cl => `<rect x="${(cl.c * cs).toFixed(2)}" y="${(cl.r * cs).toFixed(2)}" width="${(cs + 0.4).toFixed(2)}" height="${(cs + 0.4).toFixed(2)}" fill="${colOf(cl)}"/>`).join('') +
+        st.map(s => `<circle cx="${(s.x / S * W).toFixed(1)}" cy="${((S - s.y) / S * W).toFixed(1)}" r="4" fill="${seqc(s.z)}" stroke="#1b1f3b" stroke-width="1.4"/>`).join('') +
+        `<text x="2" y="${W + 17}" font-size="11.5" fill="var(--mute)">${leg}</text>` + lg;
+      // variogram
+      const bw = 0.5, nb = 16, sum = new Array(nb).fill(0), cnt = new Array(nb).fill(0);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const d = dist(st[i], st[j]), k = Math.floor(d / bw); if (k < nb) { sum[k] += (st[i].z - st[j].z) ** 2 / 2; cnt[k]++; } }
+      const emp = sum.map((s, k) => cnt[k] >= 3 ? [(k + 0.5) * bw, s / cnt[k], cnt[k]] : null).filter(Boolean);
+      const ymax = Math.max(sill * 1.6, ...emp.map(e => e[1])) * 1.05;
+      const fb = frame(q('b'), { x0: 0, x1: 8, y0: 0, y1: ymax, h: 330, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('istasyonlar arası mesafe h (km)', 'distance between stations h (km)'), yl: L('semivariance γ(h)', 'semivariance γ(h)') });
+      const cmax = Math.max(...emp.map(e => e[2]));
+      q('b').innerHTML = fb.ax + `<line x1="${fb.X(0)}" x2="${fb.X(8)}" y1="${fb.Y(sill)}" y2="${fb.Y(sill)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".55"/><text x="${fb.X(7.9)}" y="${fb.Y(sill) - 5}" text-anchor="end" font-size="11.5">sill ≈ ${L('istasyon varyansı', 'station variance')} ${fmt(sill, 0)}</text>` +
+        emp.map(e => `<circle cx="${fb.X(e[0])}" cy="${fb.Y(e[1])}" r="${(2.5 + 4 * Math.sqrt(e[2] / cmax)).toFixed(1)}" fill="#1c7ed6" opacity=".7"/>`).join('') +
+        `<path d="${path(curve(h => h < 1e-6 ? nug : gam(h), 0.001, 8, 120), fb.X, fb.Y)}" fill="none" stroke="#f08c00" stroke-width="2.6"${v.m === 'ok' || v.view === 'sd' ? '' : ' opacity=".35"'}/>` +
+        (nug > 0 ? `<text x="${fb.X(0.15)}" y="${fb.Y(nug) - 6}" font-size="11.5" fill="#f08c00">nugget</text>` : '') +
+        `<line x1="${fb.X(v.rg)}" x2="${fb.X(v.rg)}" y1="${fb.Y(0)}" y2="${fb.Y(sill)}" stroke="#f08c00" stroke-dasharray="3 3"/><text x="${fb.X(v.rg) + 4}" y="${fb.Y(sill * 0.25)}" font-size="11.5" fill="#f08c00">range</text>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(rmseL, 2), L('leave-one-out RMSE (sadece istasyonlarla, pratikte bilinen)', 'leave-one-out RMSE (stations only, known in practice)')) + tile('', fmt(rmseT, 2), L('gerçek alana göre RMSE (pratikte bilinmez)', 'RMSE against the true field (unknown in practice)')) +
+        tile('', `${fmt(zmin, 1)} – ${fmt(zmax, 1)}`, L('harita tahminlerinin aralığı', 'range of the map predictions')) + tile('', `${fmt(dmin, 1)} – ${fmt(dmax, 1)}`, L('istasyon ölçümlerinin aralığı', 'range of the station readings')) +
+        (Ainv ? tile('', fmt(sdsum / cells.length, 2), L('ortalama kriging standart sapması', 'mean kriging standard deviation')) : '');
+      let T;
+      if (v.m === 'nn') T = L(`Her nokta en yakın istasyonun değerini alıyor: harita Voronoi (Thiessen) hücrelerinden oluşan bir yama işi. Hücre sınırında değer bir anda sıçrıyor, iki istasyon arasındaki gidiş yansımıyor. Leave-one-out RMSE ${fmt(rmseL, 2)}; IDW ve kriging ile karşılaştır.`, `Every point takes the value of its nearest station: the map is a patchwork of Voronoi (Thiessen) cells. The value jumps at each cell border, and the change between two stations isn't reflected. Leave-one-out RMSE is ${fmt(rmseL, 2)}; compare it with IDW and kriging.`);
+      else if (v.m === 'idw') T = v.pw <= 1 ? L(`p = ${fmt(v.pw, 1)} küçük: uzak istasyonlar da büyük ağırlık alıyor, harita her yerde ortalamaya (${fmt(zm, 1)}) doğru düzleşiyor ve tepeler eziliyor. Her istasyonun etrafında küçük "boğa gözü" halkaları oluşuyor.`, `p = ${fmt(v.pw, 1)} is small: distant stations get a lot of weight too, the map flattens towards the mean (${fmt(zm, 1)}) everywhere and the peaks get squashed. Small "bull's-eye" rings form around each station.`)
+        : v.pw >= 4 ? L(`p = ${fmt(v.pw, 1)} büyük: en yakın istasyon neredeyse tüm ağırlığı alıyor, harita en yakın istasyon haritasına benziyor (düz yamalar, keskin geçişler).`, `p = ${fmt(v.pw, 1)} is large: the nearest station takes almost all the weight, and the map starts to look like the nearest-station map (flat patches, sharp transitions).`)
+        : L(`IDW, p = ${fmt(v.pw, 1)}: yakın istasyon daha çok ağırlık alıyor. IDW bir ağırlıklı ortalama olduğu için harita hiçbir zaman istasyon ölçümlerinin dışına çıkamaz (tahmin aralığı ${fmt(zmin, 1)} – ${fmt(zmax, 1)}, ölçümler ${fmt(dmin, 1)} – ${fmt(dmax, 1)}). p'yi değiştirip leave-one-out RMSE'nin en küçük olduğu değeri bul: pratikte p böyle seçilir.`, `IDW, p = ${fmt(v.pw, 1)}: nearer stations get more weight. Because IDW is a weighted average, the map can never go outside the station readings (predictions ${fmt(zmin, 1)} – ${fmt(zmax, 1)}, readings ${fmt(dmin, 1)} – ${fmt(dmax, 1)}). Change p and find the value with the smallest leave-one-out RMSE: that's how p is chosen in practice.`);
+      else T = v.rg <= 1 ? L(`Menzil ${fmt(v.rg, 1)} km çok kısa: model "1 km'den uzak istasyonlar birbirinden habersiz" diyor. İstasyonlardan uzaklaşınca tahmin hızla genel ortalamaya düşüyor ve belirsizlik her yerde yüksek. Sağdaki mavi noktalar daha uzun bir menzil gösteriyor.`, `A range of ${fmt(v.rg, 1)} km is far too short: the model says "stations more than 1 km apart know nothing about each other". Away from the stations the prediction quickly falls back to the overall mean, and the uncertainty is high everywhere. The blue dots on the right point to a longer range.`)
+        : L(`Ordinary kriging: ağırlıkları variogram modelinden çözüyor. Turuncu eğriyi mavi noktalara oturtan menzil genellikle en küçük leave-one-out RMSE'yi verir. "kriging standart sapması" haritasını aç: istasyonların dibinde belirsizlik küçük, boşluklarda büyük${v.lay === 'c' ? '; kümelenmiş yerleşimde boş kalan doğu ve güney tarafı belirgin biçimde koyu' : ''}. ${nug > 0 ? 'Nugget > 0 iken harita istasyonların tam değerinden geçmiyor: ölçüm gürültüsünü düzlüyor.' : 'Nugget = 0 iken harita istasyon değerlerinden tam geçer (exact interpolator).'}`, `Ordinary kriging solves for its weights using the variogram model. The range that lays the orange curve over the blue dots usually gives the smallest leave-one-out RMSE. Open the "kriging standard deviation" map: uncertainty is small right next to the stations and large in the gaps${v.lay === 'c' ? '; with the clustered layout, the empty east and south are clearly darker' : ''}. ${nug > 0 ? 'With a nugget > 0 the map no longer passes exactly through the station values: it smooths out the measurement noise.' : 'With nugget = 0 the map passes exactly through the station values (an exact interpolator).'}`);
+      if (v.view === 'err') T += ' ' + L('Hata haritasında kırmızı fazla, mavi eksik tahmin. En büyük hatalar istasyonların seyrek olduğu yerlerde ve tepelerin zirvesinde.', 'On the error map, red is over-prediction and blue is under-prediction. The biggest errors sit where stations are sparse and at the tops of the peaks.');
+      if (v.view === 'true') T += ' ' + L('Bu gerçek alan: pratikte hiç göremezsin, burada yalnızca yöntemleri kıyaslamak için gösteriliyor.', 'This is the true field: you never see it in practice; it\'s shown here only to compare the methods.');
+      if (v.view === 'sd' && v.m !== 'ok') T += ' ' + L('(Standart sapma haritası kriging\'e ait; IDW ve en yakın istasyon belirsizlik vermez.)', '(The standard deviation map belongs to kriging; IDW and nearest station give no uncertainty.)');
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 90); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -202,7 +202,7 @@ const wmatch = (q, w) => {
 const SYN = { 'isi haritasi': 'heatmap', 'dirsek yontemi': 'elbow method', 'dirsek': 'elbow', 'karar agaci': 'decision tree', 'rastgele orman': 'random forest', 'sinir agi': 'neural network',
   'kumeleme': 'clustering', 'siniflandirma': 'classification', 'eksik veri': 'missing', 'aykiri': 'outlier', 'esik': 'threshold', 'agirlik': 'weight',
   'zaman serisi': 'time series', 'sabit varyans': 'heteroscedasticity', 'degisen varyans': 'heteroscedasticity', 'heteroskedastisite': 'heteroscedasticity',
-  'carpiklik': 'skewness', 'basiklik': 'kurtosis', 'guven araligi': 'confidence interval', 'hipotez': 'hypothesis', 'ozellik': 'feature', 'sepet': 'basket' };
+  'carpiklik': 'skewness', 'basiklik': 'kurtosis', 'guven araligi': 'confidence interval', 'hipotez': 'hypothesis', 'ozellik': 'feature', 'sepet analizi': 'market basket analysis', 'pazar sepeti': 'market basket', 'sepet': 'basket' };
 let SIDX = null, SDOCS = null, VOC = null;
 async function sindex() {
   if (SDOCS) return SDOCS;
