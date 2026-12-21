@@ -13733,6 +13733,66 @@ SIMS.lgdlab = {
   }
 };
 
+SIMS.suplab = {
+  get title() { return L('Gözetimli anomali tespiti: sınıf ağırlığı, maliyet eşiği ve yeni aykırı türü', 'Supervised anomaly detection: class weight, cost threshold and a new type of anomaly'); },
+  mount(el) {
+    const pre = 'sv' + (uid++) + '_';
+    const C = [
+      { id: 'me', label: L('yöntem', 'method'), opts: [['sup', L('gözetimli (ağırlıklı lojistik regresyon)', 'supervised (weighted logistic regression)')], ['uns', L('gözetimsiz (Mahalanobis uzaklığı)', 'unsupervised (Mahalanobis distance)')], ['hyb', L('melez (ikisinden biri işaretlerse)', 'hybrid (flag if either flags)')]], val: 'sup' },
+      { id: 'th', label: L('eşik kuralı (gözetimli model)', 'threshold rule (supervised model)'), opts: [['bayes', L('maliyet eşiği, ağırlığa göre düzeltilmiş', 'cost threshold, corrected for the weight')], ['naive', L('maliyet eşiği, düzeltmesiz', 'cost threshold, uncorrected')], ['half', L('0,5', '0.5')]], val: 'bayes' },
+      { id: 'w', label: L('aykırı sınıfın ağırlığı w', 'weight w of the anomaly class'), min: 1, max: 50, step: 1, val: 1 },
+      { id: 'cr', label: L('maliyet oranı: kaçan bir aykırı / bir yanlış alarm', 'cost ratio: one missed anomaly / one false alarm'), min: 1, max: 100, step: 1, val: 20 },
+      { id: 'nb', label: L('yeni aykırı türü (eğitimde yok)', 'new anomaly type (absent in training)'), opts: [['yes', L('var', 'present')], ['no', L('yok', 'absent')]], val: 'yes' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gri noktalar normal işlemler, mavi noktalar eğitimde etiketi bulunan bilinen dolandırıcılık türü (A), mor noktalar eğitim verisinde hiç görülmemiş yeni bir tür (B). Gözetimli model yalnızca normal ve A örnekleriyle eğitilir; turuncu çizgi onun karar sınırıdır. Gözetimsiz model yalnızca normal verinin dağılımını bilir ve ondan uzak olan her şeyi işaretler.', 'Grey points are normal transactions, blue points the known fraud type (A) labelled in training, purple points a new type (B) never seen in the training data. The supervised model is trained on normal and A examples only; the orange line is its decision boundary. The unsupervised model knows only the distribution of normal data and flags anything far from it.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 3301 + 5), X = [], lab = [];
+      for (let i = 0; i < 600; i++) { const a = nr(r), b = nr(r); X.push([0.9 * a, 0.5 * a + 0.75 * b]); lab.push(0); }
+      for (let i = 0; i < 24; i++) { X.push([2.1 + 0.45 * nr(r), -1.6 + 0.45 * nr(r)]); lab.push(1); }
+      if (P.nb === 'yes') for (let i = 0; i < 12; i++) { X.push([-2.4 + 0.35 * nr(r), 2.6 + 0.35 * nr(r)]); lab.push(2); }
+      const tr = X.map((_, i) => i).filter(i => lab[i] !== 2 && i % 2 === 0), te = X.map((_, i) => i).filter(i => !(lab[i] !== 2 && i % 2 === 0));
+      const phi = p => [1, p[0], p[1]];
+      let w = new Array(3).fill(0); const sg = z => 1 / (1 + Math.exp(-z));
+      for (let it = 0; it < 400; it++) { const g = new Array(3).fill(0); let sw = 0;
+        tr.forEach(i => { const f = phi(X[i]), y = lab[i] ? 1 : 0, wt = y ? P.w : 1, pr = sg(f.reduce((s, v, j) => s + v * w[j], 0)); sw += wt; f.forEach((v, j) => g[j] += wt * (pr - y) * v); });
+        w = w.map((v, j) => v - 1.0 * (g[j] / sw + 0.002 * (j ? v : 0))); }
+      const prob = p => sg(phi(p).reduce((s, v, j) => s + v * w[j], 0));
+      const pstar = 1 / (1 + P.cr), thr = P.th === 'half' ? 0.5 : P.th === 'naive' ? pstar : P.w / (P.w + P.cr);
+      const N0 = tr.filter(i => lab[i] === 0), mx = N0.reduce((s, i) => s + X[i][0], 0) / N0.length, my = N0.reduce((s, i) => s + X[i][1], 0) / N0.length;
+      let a = 0, b = 0, c = 0; N0.forEach(i => { const dx = X[i][0] - mx, dy = X[i][1] - my; a += dx * dx; b += dx * dy; c += dy * dy; }); a /= N0.length; b /= N0.length; c /= N0.length; const det = a * c - b * b;
+      const mah = p => { const dx = p[0] - mx, dy = p[1] - my; return (c * dx * dx - 2 * b * dx * dy + a * dy * dy) / det; };
+      const fs = p => prob(p) >= thr, fu = p => mah(p) > 9.21;
+      const fl = p => P.me === 'sup' ? fs(p) : P.me === 'uns' ? fu(p) : fs(p) || fu(p);
+      let cA = 0, nA = 0, cB = 0, nB = 0, fp = 0;
+      te.forEach(i => { const f = fl(X[i]); if (lab[i] === 1) { nA++; cA += f; } else if (lab[i] === 2) { nB++; cB += f; } else fp += f; });
+      const cost = fp + P.cr * ((nA - cA) + (nB - cB));
+      const svg = q('g'), lm = 4, F = frame(svg, { x0: -lm, x1: lm, y0: -lm, y1: lm, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: L('tutar (standart)', 'amount (standardised)'), yl: L('saat sapması (standart)', 'hour deviation (standardised)'), tf: v2 => fmt(v2, 0) });
+      let s = F.ax; const GR = 40, cw = 2 * lm / GR;
+      for (let i = 0; i < GR; i++) for (let j = 0; j < GR; j++) { const p = [-lm + (i + 0.5) * cw, -lm + (j + 0.5) * cw]; if (fl(p)) s += `<rect x="${F.X(p[0] - cw / 2)}" y="${F.Y(p[1] + cw / 2)}" width="${F.X(cw) - F.X(0) + 0.6}" height="${F.Y(0) - F.Y(cw) + 0.6}" fill="#ffe8cc"/>`; }
+      te.forEach(i => { const p = X[i], col = lab[i] === 1 ? '#1c7ed6' : lab[i] === 2 ? '#9c36b5' : '#adb5bd'; s += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="${lab[i] ? 4 : 2.6}" fill="${col}" stroke="${lab[i] && fl(p) ? '#e8590c' : '#fff'}" stroke-width="${lab[i] && fl(p) ? 2 : 0.5}"/>`; });
+      svg.innerHTML = s;
+      const tile = (cl, x, y) => `<div class="${cl}"><b>${x}</b><span>${y}</span></div>`;
+      q('kp').innerHTML = tile('a', cA + ' / ' + nA, L('yakalanan bilinen tür (A)', 'known type caught (A)')) + (nB ? tile(cB < nB / 2 ? 'x' : '', cB + ' / ' + nB, L('yakalanan yeni tür (B)', 'new type caught (B)')) : '') + tile('', fp, L('yanlış alarm (test verisinde)', 'false alarms (in test data)')) + tile('', fmt(cost, 0), L('toplam maliyet (yanlış alarm = 1)', 'total cost (false alarm = 1)')) + tile('', fmt(thr, 3), L('kullanılan olasılık eşiği', 'probability threshold used'));
+      let msg;
+      if (P.me !== 'uns' && P.th === 'naive' && P.w > 1) msg = L('Ağırlık w, modelin aykırı sınıf olasılıklarını yaklaşık w kat büyük oranlara (odds) iter. Bunun üstüne maliyet eşiği de düzeltmeden uygulanınca maliyet iki kez sayılır ve model gereğinden çok alarm üretir. Doğru eşik w·C_FP / (w·C_FP + C_FN) olmalıdır; "düzeltilmiş" kurala geçip yanlış alarmları karşılaştır.', 'The weight w pushes the model\'s anomaly probabilities to roughly w times larger odds. Applying the cost threshold on top without correction counts the cost twice and the model raises more alarms than needed. The right threshold is w·C_FP / (w·C_FP + C_FN); switch to the "corrected" rule and compare the false alarms.');
+      else if (P.me !== 'uns' && P.th === 'half') msg = L('0,5 eşiği iki hatanın maliyetinin eşit olduğunu varsayar. Kaçan bir dolandırıcılık bir yanlış alarmdan çok daha pahalıysa eşik düşük olmalıdır: maliyet oranı 20 ise eşik 1/21 ≈ 0,048 olur.', 'The 0.5 threshold assumes both errors cost the same. If a missed fraud is much more expensive than a false alarm, the threshold must be low: with a cost ratio of 20 the threshold is 1/21 ≈ 0.048.');
+      else if (P.me === 'sup' && P.nb === 'yes') msg = L('Gözetimli model bilinen türü (A) iyi yakalar, ama eğitimde hiç görmediği yeni türü (B) normal sayar: sınır yalnızca A ile normal veriyi ayırmayı öğrenmiştir. Melez yöntemi seç: gözetimsiz model B\'yi normal dağılımdan uzak olduğu için işaretler.', 'The supervised model catches the known type (A) well but treats the new type (B), never seen in training, as normal: its boundary has only learned to separate A from normal data. Choose the hybrid method: the unsupervised model flags B because it is far from the normal distribution.');
+      else if (P.me === 'uns') msg = L('Gözetimsiz model etiket kullanmaz: normal verinin elipsinin dışındaki her şeyi işaretler. Yeni türü yakalar ama bilinen türün normal veriye yakın örneklerini kaçırabilir ve eşiği maliyete göre ayarlanmaz.', 'The unsupervised model uses no labels: it flags everything outside the ellipse of normal data. It catches the new type but may miss known-type examples close to normal data, and its threshold is not tuned to costs.');
+      else msg = L('Melez yöntem iki modelden biri işaretlediğinde alarm verir: bilinen türü gözetimli model, yeni türü gözetimsiz model yakalar. Bedeli, iki modelin yanlış alarmlarının toplanmasıdır.', 'The hybrid method raises an alarm when either model flags: the supervised model catches the known type and the unsupervised model the new one. The price is that the false alarms of both models add up.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Yalnızca test noktaları çizilmiştir. Açık turuncu alan yöntemin alarm verdiği bölgedir. Turuncu halkalı mavi ya da mor noktalar yakalanan dolandırıcılıklardır. Toplam maliyet, yanlış alarm sayısı ile kaçan dolandırıcılık sayısının maliyet oranıyla çarpımının toplamıdır. ', 'Only test points are drawn. The light orange area is where the method raises alarms. Blue or purple points with orange rings are frauds caught. Total cost is the number of false alarms plus the number of missed frauds times the cost ratio. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

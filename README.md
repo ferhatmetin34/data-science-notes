@@ -207,7 +207,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ✅ [Linear methods: regression, PCA, one-class SVM](https://ferhatmetin34.github.io/data-science-notes/#anomali-dogrusal)
 3. ✅ [Proximity-based methods: kNN, clustering, LOF](https://ferhatmetin34.github.io/data-science-notes/#anomali-yakinlik)
 4. ✅ [High-dimensional anomaly detection: subspace methods ve Isolation Forest](https://ferhatmetin34.github.io/data-science-notes/#anomali-yuksek-boyut) / High-dimensional anomaly detection: subspace methods and Isolation Forest
-5. ⏳ [Supervised anomaly detection](https://ferhatmetin34.github.io/data-science-notes/#anomali-gozetimli)
+5. ✅ [Supervised anomaly detection](https://ferhatmetin34.github.io/data-science-notes/#anomali-gozetimli)
 6. ⏳ [Time series anomaly detection](https://ferhatmetin34.github.io/data-science-notes/#anomali-zaman)
 7. ⏳ [Anomaly detection evaluation](https://ferhatmetin34.github.io/data-science-notes/#anomali-degerlendirme) / Evaluating anomaly detection
 
