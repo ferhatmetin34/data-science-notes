@@ -12138,6 +12138,79 @@ SIMS.samplab = {
   }
 };
 
+SIMS.cvxlab = {
+  get title() { return L('Konveks optimizasyon ve dualite: iki santralli elektrik dağıtımı', 'Convex optimization and duality: dispatching two power plants'); },
+  mount(el) {
+    const pre = 'cx' + (uid++) + '_';
+    const C = [
+      { id: 'D', label: L('talep D (MWh)', 'demand D (MWh)'), min: 2, max: 10, step: 0.5, val: 6, f: v => fmt(v, 1) },
+      { id: 'a', label: L('1. santralin maliyet katsayısı a', 'cost coefficient a of plant 1'), min: 0.5, max: 3, step: 0.25, val: 1, f: v => fmt(v, 2) },
+      { id: 'b', label: L('2. santralin maliyet katsayısı b', 'cost coefficient b of plant 2'), min: 0.5, max: 3, step: 0.25, val: 2, f: v => fmt(v, 2) },
+      { id: 'cap', label: L('1. santralin kapasitesi (10 = sınırsız)', 'capacity of plant 1 (10 = unlimited)'), min: 1, max: 10, step: 0.5, val: 10, f: v => v >= 10 ? L('sınırsız', 'unlimited') : fmt(v, 1) },
+      { id: 's', label: L('2. santralin devreye alma maliyeti s (konveksliği bozar)', 'start-up cost s of plant 2 (breaks convexity)'), min: 0, max: 20, step: 1, val: 0 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki santral toplam D birimlik talebi karşılamak zorunda. 1. santralin maliyeti a·x², 2. santralin maliyeti b·y² (devreye alma maliyeti s eklenirse b·y² + s). Üstteki grafik asıl (primal) problemi, alttaki grafik talep kısıtının Lagrange çarpanı λ üzerinden kurulan dual fonksiyonu gösterir. s = 0 iken problem konvekstir ve iki grafiğin en iyi değeri eşittir; s büyüdükçe problem konveksliğini kaybeder ve aralarında dualite boşluğu açılır.', 'Two power plants must together meet a demand of D units. Plant 1 costs a·x², plant 2 costs b·y² (b·y² + s if a start-up cost s is added). The upper chart shows the original (primal) problem; the lower chart shows the dual function built on the Lagrange multiplier λ of the demand constraint. With s = 0 the problem is convex and both charts reach the same optimal value; as s grows the problem stops being convex and a duality gap opens between them.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="d" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const draw = P => {
+      const { D, a, b, s } = P, cap = P.cap >= 10 ? Infinity : P.cap;
+      // primal: x + y = D aktif (maliyetler artan), 0 <= x <= cap, y >= 0
+      let xc = b * D / (a + b); if (xc > cap) xc = cap; let yc = D - xc;
+      const costC = a * xc * xc + b * yc * yc + (yc > 1e-9 ? s : 0);
+      let x = xc, y = yc, p = costC, off = false;
+      if (cap >= D && a * D * D < costC - 1e-12) { x = D; y = 0; p = a * D * D; off = true; }
+      const lam = off ? 2 * a * x : 2 * b * y, mu = (!off && x >= cap - 1e-9) ? Math.max(0, lam - 2 * a * x) : 0;
+      // dual: g(λ) = min_{0<=x<=cap}(a x² − λx) + min(0, s − λ²/(4b)) + λD
+      const g = l => { const xx = Math.min(Math.max(l / (2 * a), 0), Math.min(cap, 1e9)); return a * xx * xx - l * xx + Math.min(0, s - l * l / (4 * b)) + l * D; };
+      const lhi = Math.max(4, 1.6 * Math.max(lam, 2 * a * D, 2 * b * D * a / (a + b)));
+      let lo = 0, hi = lhi; for (let i = 0; i < 120; i++) { const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3; if (g(m1) < g(m2)) lo = m1; else hi = m2; }
+      const lstar = (lo + hi) / 2, dstar = g(lstar), gap = Math.max(0, p - dstar);
+      // --- üst grafik: (x, y) düzlemi
+      const svg = q('g'), R = 11, F = frame(svg, { x0: 0, x1: R, y0: 0, y1: R, h: Math.max(260, Math.min(400, (svg.clientWidth || 500) * 0.72)), xl: L('x: 1. santralin üretimi', 'x: output of plant 1'), yl: L('y: 2. santralin üretimi', 'y: output of plant 2'), tf: v => fmt(v, 0) });
+      let sv = F.ax;
+      const cx = Math.min(cap, R);
+      const fpoly = D <= cx ? [[D, 0], [cx, 0], [cx, R], [0, R], [0, D]] : [[cx, D - cx], [cx, R], [0, R], [0, D]];
+      sv += `<path d="${path(fpoly, F.X, F.Y)}Z" fill="#d3f9d8" opacity=".75"/>`;
+      // maliyet eş-eğrileri (s'siz kısım): a x² + b y² = c
+      const lev = [0.25, 0.5, 1, 1.6, 2.4].map(k => k * Math.max(p - (y > 1e-9 ? s : 0), 1));
+      lev.forEach((c, i) => { const pts = []; for (let k = 0; k <= 90; k++) { const t = k / 90 * Math.PI / 2; pts.push([Math.sqrt(c / a) * Math.cos(t), Math.sqrt(c / b) * Math.sin(t)]); }
+        sv += `<path d="${path(pts.filter(pt => pt[0] <= R * 1.3 && pt[1] <= R * 1.3).map(pt => [Math.min(pt[0], R), Math.min(pt[1], R)]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="${i === 2 ? 2.4 : 1.1}" opacity="${i === 2 ? 0.95 : 0.5}"/>`; });
+      sv += `<line x1="${F.X(0)}" y1="${F.Y(D)}" x2="${F.X(Math.min(D, R))}" y2="${F.Y(D - Math.min(D, R))}" stroke="#2f9e44" stroke-width="2.5"/>`;
+      sv += `<text x="${F.X(0.25)}" y="${F.Y(D) - 7}" class="lb" style="fill:#2b8a3e">x + y = D</text>`;
+      if (cap < R) sv += `<line x1="${F.X(cap)}" y1="${F.Y(0)}" x2="${F.X(cap)}" y2="${F.Y(R)}" stroke="#e8590c" stroke-width="2" stroke-dasharray="6,4"/><text x="${F.X(cap) + 5}" y="${F.Y(R) + 14}" class="lb" style="fill:#d9480f">x ≤ ${fmt(cap, 1)}</text>`;
+      // gradyan okları: −∇f ve λ·∇h  (h: D − x − y ≤ 0 ⇒ ∇h = (−1, −1))
+      const gx = 2 * a * x, gy = 2 * b * y, sc = 1.6 / Math.max(1, Math.hypot(gx, gy));
+      const arr = (x0, y0, dx, dy, col) => { const X1 = F.X(x0 + dx), Y1 = F.Y(y0 + dy), X0 = F.X(x0), Y0 = F.Y(y0), an = Math.atan2(Y1 - Y0, X1 - X0);
+        return `<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y1}" stroke="${col}" stroke-width="3"/><path d="M${X1},${Y1} L${X1 - 9 * Math.cos(an - 0.4)},${Y1 - 9 * Math.sin(an - 0.4)} L${X1 - 9 * Math.cos(an + 0.4)},${Y1 - 9 * Math.sin(an + 0.4)}Z" fill="${col}"/>`; };
+      sv += arr(x, y, -gx * sc, -gy * sc, '#c92a2a');
+      sv += `<circle cx="${F.X(x)}" cy="${F.Y(y)}" r="7" fill="#212529" stroke="#fff" stroke-width="2"/>`;
+      sv += `<text x="${F.X(x) + 10}" y="${F.Y(y) + (y > 9 ? 18 : -10)}" class="lb">${L('en iyi', 'optimum')} (${fmt(x, 2)}; ${fmt(y, 2)})</text>`;
+      svg.innerHTML = sv;
+      // --- alt grafik: dual fonksiyon
+      const sd = q('d'), pts = curve(g, 0, lhi, 240), yl0 = Math.min(0, ...pts.map(t => t[1])), yl1 = Math.max(p, ...pts.map(t => t[1])) * 1.12 + 1;
+      const G = frame(sd, { x0: 0, x1: lhi, y0: yl0, y1: yl1, h: 230, xl: L('λ: talebin bir birimine ödenen fiyat', 'λ: price paid per unit of demand'), yl: L('g(λ): dual fonksiyon', 'g(λ): dual function'), tf: v => fmt(v, 0) });
+      let sg = G.ax;
+      if (gap > 1e-3) sg += `<rect x="${G.X(0)}" y="${G.Y(p)}" width="${G.X(lhi) - G.X(0)}" height="${Math.max(1, G.Y(dstar) - G.Y(p))}" fill="#ffe3e3"/>`;
+      sg += `<line x1="${G.X(0)}" x2="${G.X(lhi)}" y1="${G.Y(p)}" y2="${G.Y(p)}" stroke="#212529" stroke-dasharray="6,4"/><text x="${G.X(lhi) - 4}" y="${G.Y(p) - 6}" text-anchor="end" class="lb">p* = ${fmt(p, 2)}</text>`;
+      sg += `<path d="${path(pts, G.X, G.Y)}" fill="none" stroke="#5f3dc4" stroke-width="2.6"/>`;
+      sg += `<circle cx="${G.X(lstar)}" cy="${G.Y(dstar)}" r="6" fill="#5f3dc4" stroke="#fff" stroke-width="2"/><text x="${G.X(lstar)}" y="${G.Y(dstar) + 20}" text-anchor="middle" class="lb" style="fill:#5f3dc4">d* = ${fmt(dstar, 2)}</text>`;
+      sd.innerHTML = sg;
+      q('kp').innerHTML = tile('', fmt(x, 2) + ' / ' + fmt(y, 2), L('üretim x* / y*', 'output x* / y*')) + tile('a', fmt(p, 2), L('en düşük maliyet p*', 'minimum cost p*')) + tile('', fmt(lam, 2), L('λ: son birimin marjinal maliyeti (fiyat)', 'λ: marginal cost of the last unit (price)')) + tile(mu > 1e-6 ? 'a' : '', fmt(mu, 2), L('μ: kapasite kısıtının gölge fiyatı', 'μ: shadow price of the capacity limit')) + tile('', fmt(dstar, 2), L('dual en iyi değer d*', 'dual optimum d*')) + tile(gap > 1e-3 ? 'x' : '', fmt(gap, 2), L('dualite boşluğu p* − d*', 'duality gap p* − d*'));
+      let msg;
+      if (s > 0 && gap > 1e-3) msg = L(`Devreye alma maliyeti problemi konveks olmaktan çıkardı: 2. santral ya hiç çalışmaz ya da çalışırsa ${fmt(s, 0)} birimlik sabit maliyeti öder. Dual fonksiyon her zaman içbükeydir ve maliyetin konveks zarfını görür; bu yüzden en iyi dual değeri asıl maliyetin ${fmt(gap, 2)} birim altında kalır (pembe şerit). Zayıf dualite hâlâ geçerlidir, ama güçlü dualite artık yoktur.`, `The start-up cost made the problem non-convex: plant 2 either does not run or, if it runs, pays a fixed cost of ${fmt(s, 0)}. The dual function is always concave and only sees the convex envelope of the cost, so the best dual value stays ${fmt(gap, 2)} below the true cost (pink band). Weak duality still holds, but strong duality is gone.`);
+      else if (s > 0) msg = L('Devreye alma maliyeti var ama bu ayarda boşluk açılmadı; s\'yi artırarak 2. santralin kapanma noktasına yaklaş.', 'There is a start-up cost, but no gap opened at this setting; increase s to approach the point where plant 2 shuts down.');
+      else if (mu > 1e-6) msg = L(`Kapasite kısıtı aktif: 1. santral ${fmt(cap, 1)} birimde durdu ve kalan talebi pahalı olan 2. santral karşılıyor. Kapasitenin gölge fiyatı μ = ${fmt(mu, 2)}: kapasiteyi bir birim artırmak maliyeti yaklaşık bu kadar düşürür. KKT koşulunda 1. santralin marjinal maliyeti artık λ'ya eşit değildir; aradaki fark μ'dur.`, `The capacity limit is active: plant 1 stopped at ${fmt(cap, 1)} and the expensive plant 2 covers the rest. The shadow price of capacity is μ = ${fmt(mu, 2)}: one extra unit of capacity would lower the cost by about this much. In the KKT condition the marginal cost of plant 1 is no longer equal to λ; the difference is μ.`);
+      else msg = L(`Problem konveks ve güçlü dualite geçerli: dual fonksiyonun tepesi tam olarak p*'a değiyor. Tepedeki λ = ${fmt(lam, 2)} iki santralin marjinal maliyetinin eşitlendiği fiyattır (2ax = 2by = λ). Talebi bir birim artırırsan maliyet yaklaşık λ kadar artar.`, `The problem is convex and strong duality holds: the top of the dual function touches p* exactly. The λ = ${fmt(lam, 2)} at the top is the price at which the marginal costs of the two plants are equal (2ax = 2by = λ). Raising demand by one unit raises the cost by about λ.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üst grafikte yeşil bölge izin verilen üretim planlarıdır: iki santral birlikte en az D üretmeli ve 1. santral kapasitesini aşmamalı. Mavi elipsler aynı maliyeti veren planlardır (kalın olan en iyi plandan geçer). Kırmızı ok maliyetin en hızlı azaldığı yönü (−∇f) gösterir; en iyi noktada bu ok yeşil talep çizgisine diktir, yani maliyeti azaltmanın tek yolu talebi karşılamamaktır. Alt grafikte mor eğri dual fonksiyondur: her λ fiyatı için kısıtı "satın alan" bir piyasanın en iyi değeri. Bu eğri hiçbir zaman kesikli p* çizgisinin üstüne çıkmaz (zayıf dualite). ', 'In the upper chart the green region is the set of allowed production plans: the two plants together must produce at least D and plant 1 must stay within its capacity. The blue ellipses are plans with equal cost (the thick one passes through the best plan). The red arrow shows the direction in which cost falls fastest (−∇f); at the optimum it is perpendicular to the green demand line, so the only way to cut cost further would be to stop meeting demand. In the lower chart the purple curve is the dual function: for every price λ, the value a market that "buys out" the constraint would reach. This curve never rises above the dashed p* line (weak duality). ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

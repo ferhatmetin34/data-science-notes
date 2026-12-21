@@ -250,7 +250,7 @@ window.CURRICULUM = [
   { id: 'adversarial', t: ['Adversarial robustness', 'Adversarial robustness'], n: [], k: [] },
  ]},
  { p: ['Optimization ve Operations Research', 'Optimization and Operations Research'], d: ['Kısıtlar altında en iyi kararı vermek.', 'Making the best decision under constraints.'], topics: [
-  { id: 'convex-opt', t: ['Convex optimization ve duality', 'Convex optimization and duality'], n: [], k: ['Convex sets and functions', 'KKT conditions', 'Duality'] },
+  { id: 'convex-opt', t: ['Convex optimization ve duality', 'Convex optimization and duality'], n: [], c: true, sim: 'cvxlab', k: [] },
   { id: 'linear-programming', t: ['Linear programming ve simplex method', 'Linear programming and the simplex method'], n: [], k: ['Modeling a problem as an LP', 'Graphical solution with two variables', 'Standard form and matrix notation', 'Simplex method step by step', 'Duality', 'Sensitivity analysis and shadow prices'] },
   { id: 'integer-programming', t: ['Integer ve mixed-integer programming', 'Integer and mixed-integer programming'], n: [], k: ['Branch and bound'] },
   { id: 'network-opt', t: ['Network optimization: transportation, assignment, shortest path', 'Network optimization: transportation, assignment, shortest path'], n: [], k: [] },

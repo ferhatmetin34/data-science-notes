@@ -285,7 +285,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ### 26. Optimization ve Operations Research / Optimization and Operations Research
 
-1. ⏳ [Convex optimization ve duality](https://ferhatmetin34.github.io/data-science-notes/#convex-opt) / Convex optimization and duality
+1. ✅ [Convex optimization ve duality](https://ferhatmetin34.github.io/data-science-notes/#convex-opt) / Convex optimization and duality
 2. ⏳ [Linear programming ve simplex method](https://ferhatmetin34.github.io/data-science-notes/#linear-programming) / Linear programming and the simplex method
 3. ⏳ [Integer ve mixed-integer programming](https://ferhatmetin34.github.io/data-science-notes/#integer-programming) / Integer and mixed-integer programming
 4. ⏳ [Network optimization: transportation, assignment, shortest path](https://ferhatmetin34.github.io/data-science-notes/#network-opt)
