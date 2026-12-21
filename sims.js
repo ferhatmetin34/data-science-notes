@@ -8891,6 +8891,79 @@ SIMS.baglab = {
   }
 };
 
+SIMS.boostlab = {
+  get title() { return L('Gradient boosting: her ağaç bir öncekinin hatasını düzeltir', 'Gradient boosting: each tree fixes the previous one\'s errors'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('görünüm', 'view'), opts: [['fit', L('model ve artıklar', 'model and residuals')], ['err', L('eğitim ve test hatası', 'training and test error')]], val: 'fit' },
+      { id: 'm', label: L('ağaç sayısı (m)', 'number of trees (m)'), min: 0, max: 300, step: 1, val: 3, f: x => fmt(x, 0) },
+      { id: 'eta', label: L('learning rate (η)', 'learning rate (η)'), opts: [['0.05', '0,05'], ['0.1', '0,1'], ['0.3', '0,3'], ['1', '1']], val: '0.3' },
+      { id: 'd', label: L('her ağacın derinliği', 'depth of each tree'), opts: [['1', L('1 (stump)', '1 (stump)')], ['2', '2'], ['4', '4']], val: '2' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir aracın hızına göre yakıt tüketimini 80 ölçümden öğreniyoruz. Model önce bütün ölçümlerin ortalamasını tahmin eder (m = 0). Sonra her adımda, o ana kadarki modelin artıklarına (gerçek − tahmin) küçük bir ağaç uydurur ve bu ağacın tahmininin η katını modele ekler.', 'We learn a car\'s fuel consumption as a function of speed from 80 measurements. The model first predicts the average of all measurements (m = 0). Then at each step it fits a small tree to the residuals (actual − prediction) of the model so far and adds η times that tree\'s prediction to the model.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 16px"></div>
+<svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const f = v => 4.2 + 0.0011 * (v - 65) ** 2 + 0.6 * Math.sin(v / 9);
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const nrm = r => { const u = r() || 1e-9, w = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+    const R = mk(5), xs = [], ys = [], tx = [], ty = [];
+    for (let i = 0; i < 80; i++) { const v = 20 + 110 * R(); xs.push(v); ys.push(f(v) + 0.5 * nrm(R)); }
+    for (let i = 0; i < 400; i++) { const v = 20 + 110 * R(); tx.push(v); ty.push(f(v) + 0.5 * nrm(R)); }
+    const order = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b]);
+    const fit = (res, md) => { const rec = (ix, d) => { const n = ix.length, m = ix.reduce((s, i) => s + res[i], 0) / n; if (d >= md || n < 2) return { m };
+        let tot = 0, tot2 = 0; ix.forEach(i => { tot += res[i]; tot2 += res[i] ** 2; }); let best = null, ls = 0, ls2 = 0;
+        for (let k = 0; k < n - 1; k++) { const yi = res[ix[k]]; ls += yi; ls2 += yi * yi; if (xs[ix[k]] === xs[ix[k + 1]]) continue; const nl = k + 1, nr = n - nl; if (nl < 2 || nr < 2) continue;
+          const sse = (ls2 - ls * ls / nl) + ((tot2 - ls2) - (tot - ls) ** 2 / nr); if (!best || sse < best.s) best = { s: sse, k }; }
+        if (!best) return { m }; return { t: (xs[ix[best.k]] + xs[ix[best.k + 1]]) / 2, l: rec(ix.slice(0, best.k + 1), d + 1), r: rec(ix.slice(best.k + 1), d + 1) }; };
+      return rec(order, 0); };
+    const pr = (nd, x) => { while (nd.t !== undefined) nd = x < nd.t ? nd.l : nd.r; return nd.m; };
+    const cache = {};
+    const run = (eta, d) => { const key = eta + '|' + d; if (cache[key]) return cache[key];
+      const F0 = ys.reduce((s, y) => s + y, 0) / ys.length, trees = [], Ftr = ys.map(() => F0), Fte = ty.map(() => F0), etr = [], ete = [];
+      const mse = (a, b) => a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length;
+      etr.push(mse(Ftr, ys)); ete.push(mse(Fte, ty));
+      for (let m = 0; m < 300; m++) { const res = ys.map((y, i) => y - Ftr[i]), t = fit(res, d); trees.push(t);
+        for (let i = 0; i < xs.length; i++) Ftr[i] += eta * pr(t, xs[i]); for (let i = 0; i < tx.length; i++) Fte[i] += eta * pr(t, tx[i]);
+        etr.push(mse(Ftr, ys)); ete.push(mse(Fte, ty)); }
+      return cache[key] = { F0, trees, etr, ete }; };
+    const draw = v => {
+      const eta = +v.eta, d = +v.d, S = run(eta, d), m = v.m;
+      const Fm = x => { let s = S.F0; for (let k = 0; k < m; k++) s += eta * pr(S.trees[k], x); return s; };
+      const best = S.ete.indexOf(Math.min(...S.ete));
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(S.etr[m], 3), L('eğitim hatası (MSE)', 'training error (MSE)')) + tile('a', fmt(S.ete[m], 3), L('test hatası (MSE)', 'test error (MSE)')) + tile('', String(best), L('test hatasının en düşük olduğu ağaç sayısı', 'number of trees with the lowest test error')) + tile('', fmt(S.ete[best], 3), L('en düşük test hatası', 'lowest test error'));
+      const gx = Array.from({ length: 221 }, (_, i) => 20 + 110 * i / 220);
+      if (v.view === 'fit') {
+        q('b').style.display = '';
+        const fa = frame(q('a'), { x0: 20, x1: 130, y0: 2.5, y1: 12, h: 260, l: 46, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('hız (km/sa)', 'speed (km/h)'), yl: L('yakıt tüketimi (L/100 km)', 'fuel use (L/100 km)') });
+        q('a').innerHTML = fa.ax + xs.map((x, i) => `<circle cx="${fa.X(x).toFixed(1)}" cy="${fa.Y(ys[i]).toFixed(1)}" r="3" fill="#adb5bd"/>`).join('') +
+          `<path d="${path(gx.map(x => [x, f(x)]), fa.X, fa.Y)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4"/><path d="${path(gx.map(x => [x, Fm(x)]), fa.X, fa.Y)}" fill="none" stroke="#e0115f" stroke-width="3"/>`;
+        const res = xs.map((x, i) => ys[i] - Fm(x)), nt = m < 300 ? S.trees[m] : null, rr = Math.max(1, ...res.map(Math.abs)) * 1.1;
+        const fb = frame(q('b'), { x0: 20, x1: 130, y0: -rr, y1: rr, h: 200, l: 46, tf: t => fmt(t, 0), yf: t => fmt(t, 1), xl: L('hız (km/sa)', 'speed (km/h)'), yl: L(`artıklar ve ${m + 1}. ağaç`, `residuals and tree ${m + 1}`) });
+        q('b').innerHTML = fb.ax + `<line x1="${fb.X(20)}" x2="${fb.X(130)}" y1="${fb.Y(0)}" y2="${fb.Y(0)}" stroke="var(--ink)" opacity=".5"/>` + xs.map((x, i) => `<line x1="${fb.X(x).toFixed(1)}" x2="${fb.X(x).toFixed(1)}" y1="${fb.Y(0)}" y2="${fb.Y(res[i]).toFixed(1)}" stroke="#868e96" opacity=".5"/><circle cx="${fb.X(x).toFixed(1)}" cy="${fb.Y(res[i]).toFixed(1)}" r="2.6" fill="#868e96"/>`).join('') +
+          (nt ? `<path d="${path(gx.map(x => [x, pr(nt, x)]), fb.X, fb.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>` : '');
+        q('lg').innerHTML = `<span style="color:#868e96;font-weight:700">● ${L('ölçümler / artıklar', 'measurements / residuals')}</span><span>- - ${L('gerçek ilişki', 'true relationship')}</span><span style="color:#e0115f;font-weight:700">— F<sub>m</sub>(x): ${L(`${m} ağaçtan sonra model`, `model after ${m} trees`)}</span><span style="color:#1c7ed6;font-weight:700">— ${L(`alt grafik: artıklara uydurulan ${m + 1}. ağaç h<sub>${m + 1}</sub>`, `lower chart: tree ${m + 1}, h<sub>${m + 1}</sub>, fitted to the residuals`)}</span>`;
+        q('t').innerHTML = m === 0 ? L('Henüz hiç ağaç yok: model her hız için bütün ölçümlerin ortalamasını tahmin ediyor (düz kırmızı çizgi). Alttaki grafikte artıklar, yani gerçek değer ile bu tahmin arasındaki farklar görünüyor: düşük ve yüksek hızlarda pozitif (model az tahmin ediyor), orta hızlarda negatif. Mavi çizgi, bu artıklara uydurulacak ilk ağaç. Ağaç sayısını 1 yap ve kırmızı çizginin mavi ağacın η katı kadar nasıl kaydığını izle.', 'There are no trees yet: the model predicts the average of all measurements at every speed (the flat red line). The lower chart shows the residuals, the gaps between the actual values and this prediction: positive at low and high speeds (the model under-predicts), negative at middle speeds. The blue line is the first tree to be fitted to these residuals. Set the number of trees to 1 and watch the red line shift by η times the blue tree.') :
+          L(`Her adımda alt grafikteki artıklar biraz daha küçülüyor; çünkü her yeni ağaç, kalan hatanın deseni neyse onu öğreniyor ve model bu düzeltmenin yalnızca η = ${fmt(eta, 2)} kadarını alıyor. Artıklar sıfır etrafında desensiz bir gürültüye dönüştüğünde model öğrenebileceği her şeyi öğrenmiştir; bundan sonra eklenen ağaçlar gürültüyü ezberlemeye başlar. Görünümü "eğitim ve test hatası"na getirerek bunun hangi ağaç sayısında olduğunu gör.`, `At each step the residuals in the lower chart get a little smaller, because each new tree learns whatever pattern the remaining error has, and the model takes only η = ${fmt(eta, 2)} of that correction. Once the residuals turn into patternless noise around zero, the model has learned everything it can; trees added after that start memorising the noise. Switch the view to "training and test error" to see at which number of trees this happens.`);
+      } else {
+        q('b').style.display = 'none';
+        const ym = Math.max(S.ete[0], S.etr[0]) * 1.05;
+        const fa = frame(q('a'), { x0: 0, x1: 300, y0: 0, y1: Math.min(ym, 1.6), h: 300, l: 52, tf: t => fmt(t, 0), yf: t => fmt(t, 2), xl: L('ağaç sayısı m', 'number of trees m'), yl: 'MSE' });
+        const cl = a => a.map((e, i) => [i, Math.min(e, 1.6)]);
+        q('a').innerHTML = fa.ax + `<line x1="${fa.X(0)}" x2="${fa.X(300)}" y1="${fa.Y(0.25)}" y2="${fa.Y(0.25)}" stroke="#2f9e44" stroke-dasharray="4 3"/><path d="${path(cl(S.etr), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.5"/><path d="${path(cl(S.ete), fa.X, fa.Y)}" fill="none" stroke="#e0115f" stroke-width="3"/><line x1="${fa.X(best)}" x2="${fa.X(best)}" y1="${fa.Y(0)}" y2="${fa.Y(Math.min(ym, 1.6))}" stroke="#2f9e44" stroke-width="2"/><line x1="${fa.X(m)}" x2="${fa.X(m)}" y1="${fa.Y(0)}" y2="${fa.Y(Math.min(ym, 1.6))}" stroke="var(--ink)" stroke-dasharray="3 3"/>`;
+        q('lg').innerHTML = `<span style="color:#1c7ed6;font-weight:700">— ${L('eğitim hatası', 'training error')}</span><span style="color:#e0115f;font-weight:700">— ${L('test hatası', 'test error')}</span><span style="color:#2f9e44;font-weight:700">| ${L('test hatasının en düşük olduğu nokta (early stopping)', 'lowest test error (early stopping)')}</span><span style="color:#2f9e44">- - ${L('gürültü varyansı 0,25: ulaşılabilecek en iyi test hatası', 'noise variance 0.25: the best achievable test error')}</span>`;
+        q('t').innerHTML = L(`Eğitim hatası (mavi) ağaç eklendikçe hep düşer, çünkü her ağaç eğitim artıklarını biraz daha küçültür. Test hatası (kırmızı) ise önce düşer, ${best} ağaçta en düşük değerine (${fmt(S.ete[best], 3)}) ulaşır, sonra yavaşça yükselir: model artık gürültüyü öğreniyor. En iyi noktada durmaya early stopping denir. Learning rate'i 1'den 0,05'e indir: en iyi noktaya ulaşmak için çok daha fazla ağaç gerekir ama yükseliş daha yavaş olur ve en düşük test hatası genellikle biraz daha iyidir.`, `Training error (blue) keeps falling as trees are added, because every tree shrinks the training residuals a little more. Test error (red) first falls, reaches its lowest value (${fmt(S.ete[best], 3)}) at ${best} trees, then slowly rises: the model is now learning the noise. Stopping at the best point is called early stopping. Lower the learning rate from 1 to 0.05: many more trees are needed to reach the best point, but the rise is slower and the lowest test error is usually a little better.`);
+      }
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

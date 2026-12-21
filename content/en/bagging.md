@@ -120,7 +120,7 @@ In practice, with enough trees the OOB error comes out very close to 5-fold cros
 
 ## Things to watch out for
 
-**The extrapolation problem.** Trees can't go beyond the range they saw in training, and since a random forest is an average of trees, it has the same limit. If the highest-priced product it saw in training cost 20,000 TL, it will predict at most around 20,000 for a 25,000 TL product. Keep this in mind when forecasting a trend that rises over time, or for inputs outside the training range.
+**The extrapolation problem.** Trees can't go beyond the range they saw in training, and since a random forest is an average of trees, it has the same limit. Because this is an important limit, we cover it and its solutions in a separate section below.
 
 **Feature importance.** The random forest's `feature_importances_` is based on the total impurity reduced in the trees; it can be misleading for features with many values and for groups of correlated features. For a reliable importance ranking, prefer [permutation importance](#feature-importance) or [SHAP](#shap-lime).
 
@@ -129,6 +129,74 @@ In practice, with enough trees the OOB error comes out very close to 5-fold cros
 **Which columns are a problem? (adversarial validation)** A practical use of the random forest is checking whether the training and test data resemble each other. Training rows get the label 0, test rows the label 1, the two are combined, and a model is built to predict this label. If the AUC is close to 0.5, the two datasets have similar distributions; the model can't tell them apart. If the AUC is high, the distributions differ, and the variables the model finds most important are the source of the shift. In the example below we shifted a single column (x5) in the test data; the AUC rises to 0.73 and the most important variable is clearly x5.
 
 **In short:** a random forest can't go beyond the training range, its own importance values can mislead, adding trees doesn't overfit; and it can also be used to find differences between training and test data.
+
+## The extrapolation problem and how to solve it
+
+**The problem.** Each leaf of a tree predicts the average of the observations that fell into it during training. So a tree's prediction, and therefore a random forest's, can never go above the largest target value in the training data. A concrete example: a shop sells its products at 1.6 times their cost. The most expensive product in the training data cost 12,500 TL and sold for 20,000 TL. When a new product with a cost of 15,625 TL arrives, the right price is $1.6 \times 15{,}625 = 25{,}000$ TL. The random forest sends this product to the leaves where the most expensive products fell and predicts at most around 20,000 TL. The same thing happens with anything that grows over time: if sales rise every year, the model gets stuck at the past's highest level when predicting next year.
+
+There's no single solution to this problem; depending on the situation, one or more of the following routes is used.
+
+**1. Transform the target: predict a ratio, a difference or a change instead of the level.** What trees struggle with is the magnitude itself; ratios and differences usually stay within a narrow range. In the shop example, if we predict the **price / cost** ratio instead of the price, the ratio is around 1.6 both in training and for the new product. The tree learns the ratio easily, and multiplying the prediction by the cost gives $1.6 \times 15{,}625 = 25{,}000$ TL. In time series the same idea is to predict the **difference** or the **growth rate** from the previous period instead of the level: if monthly sales go 100, 110, 120, the tree learns the difference "up 10 each month" and adds it to the last value to get 130. Removing the trend first (detrending) and modelling what's left works on the same logic. Pros: simple and often very effective. Cons: finding the right transformation needs domain knowledge, and if the ratio or difference itself moves into a range never seen in training, the problem returns.
+
+**2. A hybrid model: leave the trend to a linear model and the rest to trees.** First a simple model that can extrapolate (linear regression or a [GLM](#glm)) is built, and it learns the large, smooth trend. Then a random forest or [gradient boosting](#boosting) model is fitted to that model's residuals (actual − linear prediction); the trees learn the curvature and interactions the linear model can't capture. The final prediction is the sum of the two. In spatial data, [regression kriging](#geo-interpolasyon) works on the same logic. Pros: thanks to the linear part it can go beyond the training range, while the tree part keeps the flexibility. Cons: the quality of predictions outside the range depends entirely on the linear part being right; if the real trend isn't linear, it extrapolates in the wrong direction.
+
+**3. Trees with linear models in their leaves.** A classic tree predicts a constant number in each leaf. **Model trees** (the M5 algorithm) and LightGBM's `linear_tree=True` option instead fit a small linear regression in each leaf. The linear slope in the outermost leaf then carries on beyond the training range. Pros: a single model has both the tree's flexibility and linear extrapolation. Cons: with more parameters per leaf it is more prone to overfitting, harder to interpret, and if the slope in an edge leaf was estimated from little data, it can give exaggerated results at distant points.
+
+**4. Use relative features.** Besides the target, the features can be transformed too: unit price instead of a total amount, spending/income instead of income, per-person values instead of population. Relative features are more stable over time and across scales, so new observations are more likely to fall within the training range. Pros: makes the model robust to scale changes such as inflation and growth. Cons: not every problem has a meaningful ratio, and some information can be lost in the ratio.
+
+**5. Switch to a model that can extrapolate, or add one to the ensemble.** Linear models, GLMs and neural networks can go beyond the training range (with no guarantee those predictions are right, but at least they continue a trend). Combining the tree model's prediction with a linear model's through [stacking](#stacking) or a simple weighted average is another option. Pros: the model isn't completely blind on out-of-range inputs. Cons: some of the trees' accuracy inside the range may be sacrificed.
+
+**6. Detect out-of-range inputs and update the model often.** Sometimes the most honest solution is to notice that the model is in a region it doesn't know. For each new input the features are compared with the smallest and largest training values; if they're outside the range, the prediction is flagged as "unreliable", sent to a person, or replaced by a rule. For a finer check, the adversarial validation logic described above can measure how different new data is from the training data. For data that changes over time, retraining the model regularly on new data keeps the range current. Pros: makes the risk visible instead of silently giving a wrong prediction. Cons: it doesn't solve the problem, it only manages it; flagged cases need a separate process.
+
+The code below compares these methods on data where the price depends on the cost and on a nonlinear demand effect. The highest price in training is 21,721 TL; two new products, each costing 15,000 TL, one with low and one with high demand, have true prices of 19,856 and 26,644 TL.
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+import lightgbm as lgb
+
+rng = np.random.default_rng(0)
+n = 600
+cost = rng.uniform(1000, 12000, n)                        # TL
+demand = rng.uniform(0, 10, n)                            # demand score from 0 to 10
+markup = 1.3 + 0.5 / (1 + np.exp(-(demand - 5)))          # the margin rises with demand (nonlinearly)
+price = cost * markup * rng.normal(1, 0.03, n)
+X = pd.DataFrame({"cost": cost, "demand": demand})
+print("highest price in training:", round(price.max()))
+
+new = pd.DataFrame({"cost": [15000, 15000], "demand": [2, 8]})
+true = new.cost * (1.3 + 0.5 / (1 + np.exp(-(new.demand - 5))))
+print("true price:", true.round().tolist())
+
+# 0) Plain random forest
+rf = RandomForestRegressor(n_estimators=300, random_state=0).fit(X, price)
+print("0) random forest:", rf.predict(new).round().tolist())
+
+# 1) Transform the target: predict price/cost instead of price
+rf_ratio = RandomForestRegressor(n_estimators=300, random_state=0).fit(X, price / cost)
+print("1) ratio target:", (rf_ratio.predict(new) * new.cost).round().tolist())
+
+# 2) Hybrid: a linear model learns the trend, trees learn the residuals
+lin = LinearRegression().fit(X, price)
+rf_res = RandomForestRegressor(n_estimators=300, random_state=0).fit(X, price - lin.predict(X))
+print("2) linear + trees:", (lin.predict(new) + rf_res.predict(new)).round().tolist())
+
+# 3) Trees with linear models in their leaves (LightGBM linear_tree)
+lt = lgb.LGBMRegressor(linear_tree=True, n_estimators=300, learning_rate=0.05, num_leaves=8,
+                       verbose=-1, random_state=0).fit(X, price)
+print("3) linear_tree:", lt.predict(new).round().tolist())
+
+# 4) Flag inputs outside the training range
+low, high = X.min(), X.max()
+outside = ((new < low) | (new > high)).any(axis=1)
+print("4) out of range?:", outside.tolist())
+```
+
+The results show the problem and the solutions clearly. The plain random forest predicts 15,738 and 20,839 TL for the two products; for the high-demand product it falls about 5,800 TL short of the truth, because it is stuck at the training ceiling. The ratio target comes very close to the truth, with 19,595 and 26,583 TL. The linear + trees hybrid predicts 20,673 and 25,946 TL, and LightGBM's `linear_tree` option 20,516 and 26,984 TL; both break through the ceiling, but because the linear part can't fully capture demand's nonlinear effect, they're a little further off than the ratio target. The last line flags both products as outside the training range; in a real system these predictions would be set aside for extra checks.
+
+**In short:** trees can't go beyond the target range they saw in training; this is managed by turning the target into a ratio or difference, by hybrid models that leave the trend to a linear model, by trees with linear models in their leaves, by relative features, by bringing in models that can extrapolate, and by detecting out-of-range inputs and updating the model regularly.
 
 ## In Python
 
@@ -208,4 +276,9 @@ No. Adding trees only reduces the variance of the average and after some point b
 <details><summary>6. In adversarial validation the AUC came out at 0.95 and the most important variable is "registration date". What does this mean and what should be done?</summary>
 
 The model can tell training and test rows apart almost perfectly; the two datasets have very different distributions, and the main source of the difference is the registration date. The training and test data probably come from different periods. The date should be removed from the model or the date-dependent features reviewed, and validation should be done over time ([time-based cross-validation](#capraz-dogrulama)).
+</details>
+
+<details><summary>7. A random forest predicts an e-commerce site's daily order count, and the site grows 30% a year. Why do next year's predictions come out too low, and how can this be fixed?</summary>
+
+Trees can't go above the highest order count seen in training; in a growing series they get stuck at the past's ceiling when predicting next year. Predicting the growth rate versus the same day last year, or the difference from the previous day, instead of the order count itself; leaving the trend to a linear model and teaching the trees only the residuals; or using trees with linear models in their leaves (for example LightGBM `linear_tree`) fixes this problem.
 </details>

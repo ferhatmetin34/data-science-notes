@@ -120,7 +120,7 @@ Pratikte OOB hatası, ağaç sayısı yeterince büyükse 5 katlı cross-validat
 
 ## Dikkat edilecekler
 
-**Ekstrapolasyon sorunu.** Ağaçlar eğitimde gördükleri aralığın dışına çıkamaz; random forest da ağaçların ortalaması olduğu için aynı sınıra sahiptir. Eğitimde en yüksek 20.000 TL'lik ürün gördüyse 25.000 TL'lik ürüne de en fazla 20.000 civarı tahmin eder. Zamanla artan bir trendi tahmin ederken ya da eğitim aralığının dışında kalan girdilerde buna dikkat edilmelidir.
+**Ekstrapolasyon sorunu.** Ağaçlar eğitimde gördükleri aralığın dışına çıkamaz; random forest da ağaçların ortalaması olduğu için aynı sınıra sahiptir. Bu önemli bir sınır olduğu için ayrıntısını ve çözümlerini aşağıda ayrı bir bölümde ele alıyoruz.
 
 **Özellik önemi.** Random forest'ın `feature_importances_` değeri ağaçlarda azaltılan toplam safsızlığa dayanır; çok değerli özellikleri ve korelasyonlu özellik gruplarını yanıltıcı biçimde gösterebilir. Güvenilir bir önem sıralaması için [permutation importance](#feature-importance) ya da [SHAP](#shap-lime) tercih edilmelidir.
 
@@ -129,6 +129,74 @@ Pratikte OOB hatası, ağaç sayısı yeterince büyükse 5 katlı cross-validat
 **Hangi sütunlar sorunlu? (adversarial validation)** Random forest'ın pratik bir kullanımı da eğitim ve test verilerinin birbirine benzeyip benzemediğini kontrol etmektir. Eğitim satırlarına 0, test satırlarına 1 etiketi verilir, iki veri birleştirilir ve bu etiketi tahmin eden bir model kurulur. AUC 0,5'e yakınsa iki veri setinin dağılımları benzerdir; model onları ayırt edemiyordur. AUC yüksekse dağılımlar farklıdır ve modelin en önemli bulduğu değişkenler kaymanın kaynağıdır. Aşağıdaki örnekte test verisindeki tek bir sütunu (x5) kaydırdık; AUC 0,73'e çıkar ve en önemli değişken açık ara x5 olur.
 
 **Kısaca:** random forest eğitim aralığının dışına çıkamaz, kendi önem değerleri yanıltıcı olabilir, ağaç eklemek overfit yapmaz; ayrıca eğitim ve test verilerinin farkını bulmak için de kullanılabilir.
+
+## Ekstrapolasyon sorunu ve nasıl çözülür?
+
+**Sorun.** Bir ağacın her yaprağı, eğitimde o yaprağa düşen gözlemlerin ortalamasını tahmin eder. Bu yüzden bir ağacın, dolayısıyla random forest'ın tahmini hiçbir zaman eğitim verisindeki en büyük hedef değerin üstüne çıkamaz. Somut bir örnek: bir mağaza ürünlerini maliyetin 1,6 katına satıyor. Eğitim verisindeki en pahalı ürünün maliyeti 12.500 TL, satış fiyatı 20.000 TL. Maliyeti 15.625 TL olan yeni bir ürün geldiğinde doğru fiyat $1{,}6 \times 15.625 = 25.000$ TL'dir. Random forest ise bu ürünü, maliyeti en yüksek ürünlerin düştüğü yapraklara gönderir ve en fazla 20.000 TL civarı tahmin eder. Aynı durum zamanla büyüyen her şeyde ortaya çıkar: satışlar her yıl artıyorsa model gelecek yıl için geçmişin en yüksek seviyesinde takılı kalır.
+
+Bu sorunun tek bir çözümü yoktur; durumuna göre aşağıdaki yollardan biri ya da birkaçı birlikte kullanılır.
+
+**1. Hedefi dönüştürmek: seviye yerine oran, fark ya da değişim tahmin etmek.** Ağaçların zorlandığı şey büyüklüğün kendisidir; oranlar ve farklar ise genellikle dar bir aralıkta kalır. Mağaza örneğinde fiyat yerine **fiyat / maliyet** oranını tahmin edersek, bu oran eğitimde de yeni üründe de 1,6 civarındadır. Ağaç oranı rahatça öğrenir ve tahmini maliyetle çarparak $1{,}6 \times 15.625 = 25.000$ TL'ye ulaşırız. Zaman serilerinde aynı fikir, seviye yerine bir önceki döneme göre **farkı** ya da **büyüme oranını** tahmin etmektir: aylık satışlar 100, 110, 120 diye ilerliyorsa ağaç "her ay 10 artış" farkını öğrenir ve son değere ekleyerek 130'u bulur. Trendi önce çıkarıp (detrend) kalanı modellemek de aynı mantıktadır. Artısı: basit ve çoğu zaman çok etkilidir. Eksisi: doğru dönüşümü bulmak alan bilgisi ister ve oran ya da farkın kendisi de eğitimde görülmemiş bir aralığa çıkarsa sorun geri döner.
+
+**2. Hibrit model: trendi doğrusal modele, geri kalanı ağaçlara bırakmak.** Önce, ekstrapolasyon yapabilen basit bir model (doğrusal regresyon ya da [GLM](#glm)) kurulur ve büyük, düzgün eğilimi o öğrenir. Ardından bu modelin artıklarına (gerçek − doğrusal tahmin) bir random forest ya da [gradient boosting](#boosting) modeli uydurulur; ağaçlar doğrusal modelin yakalayamadığı eğrilikleri ve etkileşimleri öğrenir. Son tahmin ikisinin toplamıdır. Mekânsal veride [regression kriging](#geo-interpolasyon) da aynı mantıkla çalışır. Artısı: doğrusal kısım sayesinde eğitim aralığının dışına çıkabilir, ağaç kısmı da esnekliği korur. Eksisi: dışarıdaki tahminin kalitesi tamamen doğrusal kısmın doğru olmasına bağlıdır; gerçek trend doğrusal değilse yanlış yöne ekstrapolasyon yapar.
+
+**3. Yapraklarında doğrusal model olan ağaçlar.** Klasik ağaç her yaprakta sabit bir sayı tahmin eder. **Model ağaçları** (M5 algoritması) ve LightGBM'in `linear_tree=True` seçeneği ise her yaprakta küçük bir doğrusal regresyon kurar. Böylece en uç yapraktaki doğrusal eğim, eğitim aralığının dışına doğru devam eder. Artısı: tek bir model içinde hem ağacın esnekliği hem doğrusal ekstrapolasyon vardır. Eksisi: yaprak başına daha fazla parametre olduğu için aşırı uyuma daha yatkındır, yorumlanması zorlaşır ve uç yapraktaki eğim az veriyle tahmin edildiyse uzak noktalarda abartılı sonuçlar verebilir.
+
+**4. Göreli özellikler kullanmak.** Hedefin yanında özellikler de dönüştürülebilir: mutlak tutar yerine birim fiyat, gelir yerine harcama/gelir oranı, nüfus yerine kişi başı değerler. Göreli özellikler zaman içinde ve farklı ölçeklerde daha kararlı olduğu için yeni gelen gözlemlerin eğitim aralığının içinde kalma olasılığı artar. Artısı: modeli enflasyon ve büyüme gibi ölçek değişimlerine karşı dayanıklı kılar. Eksisi: her problemde anlamlı bir oran bulunmaz ve bazı bilgiler oranlamayla kaybolabilir.
+
+**5. Ekstrapolasyon yapabilen bir modele geçmek ya da onu ensemble'a eklemek.** Doğrusal modeller, GLM'ler ve sinir ağları eğitim aralığının dışına çıkabilir (bu tahminlerin doğru olacağının garantisi yoktur, ama en azından bir eğilimi sürdürürler). Ağaç modelinin tahminiyle bir doğrusal modelin tahminini [stacking](#stacking) ya da basit bir ağırlıklı ortalamayla birleştirmek de bir seçenektir. Artısı: aralık dışındaki girdilerde model tamamen kör kalmaz. Eksisi: aralığın içinde ağaçların doğruluğundan bir miktar ödün verilebilir.
+
+**6. Aralık dışı girdileri tespit etmek ve modeli sık güncellemek.** Bazen en dürüst çözüm, modelin bilmediği bir bölgede olduğunu fark etmektir. Her yeni girdi için özellikler eğitimdeki en küçük ve en büyük değerlerle karşılaştırılır; aralığın dışındaysa tahmin "güvenilmez" diye işaretlenir, bir insana yönlendirilir ya da tahmin yerine bir kural kullanılır. Daha ince bir kontrol için yukarıda anlatılan adversarial validation mantığıyla, yeni verinin eğitim verisinden ne kadar farklı olduğu ölçülebilir. Zamanla değişen verilerde modeli düzenli aralıklarla yeni verilerle yeniden eğitmek de aralığı güncel tutar. Artısı: yanlış tahmini sessizce vermek yerine riski görünür kılar. Eksisi: sorunu çözmez, yalnızca yönetir; işaretlenen durumlar için ayrı bir süreç gerekir.
+
+Aşağıdaki kod, fiyatın maliyete ve doğrusal olmayan bir talep etkisine bağlı olduğu bir veride bu yöntemleri karşılaştırır. Eğitimdeki en yüksek fiyat 21.721 TL'dir; maliyeti 15.000 TL olan, biri düşük biri yüksek talepli iki yeni ürünün gerçek fiyatları 19.856 ve 26.644 TL'dir.
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+import lightgbm as lgb
+
+rng = np.random.default_rng(0)
+n = 600
+maliyet = rng.uniform(1000, 12000, n)                    # TL
+talep = rng.uniform(0, 10, n)                             # 0-10 arası talep skoru
+markup = 1.3 + 0.5 / (1 + np.exp(-(talep - 5)))           # talep arttıkça kâr marjı artar (doğrusal değil)
+fiyat = maliyet * markup * rng.normal(1, 0.03, n)
+X = pd.DataFrame({"maliyet": maliyet, "talep": talep})
+print("eğitimdeki en yüksek fiyat:", round(fiyat.max()))
+
+yeni = pd.DataFrame({"maliyet": [15000, 15000], "talep": [2, 8]})
+gercek = yeni.maliyet * (1.3 + 0.5 / (1 + np.exp(-(yeni.talep - 5))))
+print("gerçek fiyat:", gercek.round().tolist())
+
+# 0) Düz random forest
+rf = RandomForestRegressor(n_estimators=300, random_state=0).fit(X, fiyat)
+print("0) random forest:", rf.predict(yeni).round().tolist())
+
+# 1) Hedefi dönüştür: fiyat yerine fiyat/maliyet oranını tahmin et
+rf_oran = RandomForestRegressor(n_estimators=300, random_state=0).fit(X, fiyat / maliyet)
+print("1) oran hedefi:", (rf_oran.predict(yeni) * yeni.maliyet).round().tolist())
+
+# 2) Hibrit: trendi doğrusal model, artıkları ağaç öğrensin
+lin = LinearRegression().fit(X, fiyat)
+rf_art = RandomForestRegressor(n_estimators=300, random_state=0).fit(X, fiyat - lin.predict(X))
+print("2) doğrusal + ağaç:", (lin.predict(yeni) + rf_art.predict(yeni)).round().tolist())
+
+# 3) Yapraklarında doğrusal model olan ağaçlar (LightGBM linear_tree)
+lt = lgb.LGBMRegressor(linear_tree=True, n_estimators=300, learning_rate=0.05, num_leaves=8,
+                       verbose=-1, random_state=0).fit(X, fiyat)
+print("3) linear_tree:", lt.predict(yeni).round().tolist())
+
+# 4) Eğitim aralığı dışındaki girdileri işaretle
+alt, ust = X.min(), X.max()
+disarida = ((yeni < alt) | (yeni > ust)).any(axis=1)
+print("4) aralık dışı mı?:", disarida.tolist())
+```
+
+Sonuçlar sorunu ve çözümleri açıkça gösterir. Düz random forest iki ürün için 15.738 ve 20.839 TL tahmin eder; yüksek talepli üründe gerçeğin yaklaşık 5.800 TL altında kalır, çünkü eğitimdeki tavana takılmıştır. Oran hedefi 19.595 ve 26.583 TL ile gerçeğe çok yaklaşır. Doğrusal + ağaç hibriti 20.673 ve 25.946 TL, LightGBM'in `linear_tree` seçeneği 20.516 ve 26.984 TL tahmin eder; ikisi de tavanı aşar ama doğrusal kısım talebin doğrusal olmayan etkisini tam yakalayamadığı için oran hedefinden biraz daha uzaktadır. Son satır, iki ürünün de eğitim aralığının dışında olduğunu işaretler; gerçek bir sistemde bu tahminler ek kontrol için ayrılırdı.
+
+**Kısaca:** ağaçlar eğitimde gördükleri hedef aralığının dışına çıkamaz; bu sorun, hedefi oran ya da farka dönüştürerek, trendi doğrusal bir modele bırakan hibrit modellerle, yapraklarında doğrusal model olan ağaçlarla, göreli özelliklerle, ekstrapolasyon yapabilen modelleri işe katarak ve aralık dışı girdileri tespit edip modeli düzenli güncelleyerek yönetilir.
 
 ## Python ile
 
@@ -208,4 +276,9 @@ Hayır. Ağaç eklemek yalnızca ortalamanın varyansını azaltır ve belli bir
 <details><summary>6. Adversarial validation'da AUC 0,95 çıktı ve en önemli değişken "kayıt tarihi". Bu ne anlama gelir ve ne yapılmalı?</summary>
 
 Model eğitim ve test satırlarını neredeyse kusursuz ayırt edebiliyor; iki veri setinin dağılımları çok farklı ve farkın ana kaynağı kayıt tarihi. Muhtemelen eğitim ve test verisi farklı dönemlerden geliyor. Tarih modelden çıkarılmalı ya da tarihe bağlı özellikler gözden geçirilmeli, validasyon da zamana göre ([zaman bazlı cross-validation](#capraz-dogrulama)) yapılmalıdır.
+</details>
+
+<details><summary>7. Bir random forest, bir e-ticaret sitesinin günlük sipariş sayısını tahmin ediyor ve site her yıl %30 büyüyor. Gelecek yılın tahminleri neden düşük çıkar ve nasıl düzeltilir?</summary>
+
+Ağaçlar eğitimde görülen en yüksek sipariş sayısının üstüne çıkamaz; büyüyen bir seride gelecek yıl için geçmişin tavanında takılı kalır. Hedef olarak sipariş sayısının kendisi yerine geçen yılın aynı gününe göre büyüme oranını ya da bir önceki güne göre farkı tahmin etmek, trendi doğrusal bir modele bırakıp ağaçlara yalnızca artıkları öğretmek ya da yapraklarında doğrusal model olan ağaçlar (örneğin LightGBM `linear_tree`) kullanmak bu sorunu giderir.
 </details>
