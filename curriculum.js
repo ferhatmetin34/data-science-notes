@@ -95,7 +95,7 @@ window.CURRICULUM = [
  ]},
  { p: ['ML temelleri', 'ML fundamentals'], d: ['Her modelde geçerli olan fikirler.', 'Ideas that hold for every model.'], topics: [
   { id: 'ogrenme-turleri', t: ['Learning paradigms ve loss functions', 'Learning paradigms and loss functions'], n: [], c: true, sim: 'ermlab', k: [] },
-  { id: 'bias-varyans', t: ['Bias-variance tradeoff ve overfitting', 'Bias-variance tradeoff and overfitting'], n: ['10.1'], k: ['Model complexity', 'Learning curves'] },
+  { id: 'bias-varyans', t: ['Bias-variance tradeoff ve overfitting', 'Bias-variance tradeoff and overfitting'], n: ['10.1'], c: true, sim: 'bvlab', k: [] },
   { id: 'ogrenme-teorisi', t: ['Statistical learning theory: PAC, VC boyutu ve genelleme sınırları', 'Statistical learning theory: PAC, VC dimension and generalization bounds'], n: [], k: [] },
   { id: 'capraz-dogrulama', t: ['Train/dev/test split ve cross-validation', 'Train/dev/test split and cross-validation'], n: ['10.2'], k: ['k-fold, stratified, time series CV', 'Dev and test set distributions'] },
   { id: 'hata-analizi', t: ['Error analysis ve iterative development', 'Error analysis and iterative development'], n: [], k: ['Human-level performance', 'Avoidable bias', 'Error analysis table'] },

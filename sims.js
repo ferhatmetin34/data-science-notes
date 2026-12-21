@@ -6670,6 +6670,64 @@ SIMS.ermlab = {
   }
 };
 
+SIMS.bvlab = {
+  get title() { return L('Bias ve variance: aynı modeli 100 farklı veri setiyle eğitmek', 'Bias and variance: training the same model on 100 different datasets'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('polinom derecesi (model karmaşıklığı)', 'polynomial degree (model complexity)'), min: 1, max: 12, step: 1, val: 3, f: x => fmt(x, 0) },
+      { id: 'n', label: L('veri seti başına örnek sayısı n', 'examples per dataset n'), opts: [['10', '10'], ['20', '20'], ['50', '50'], ['100', '100']], val: '20' },
+      { id: 's', label: L('gürültü σ', 'noise σ'), min: 0.1, max: 0.6, step: 0.05, val: 0.3, f: x => fmt(x, 2) },
+      { id: 'mode', label: L('sağdaki grafik', 'right-hand chart'), opts: [['deg', L('hata ayrışımı, dereceye göre', 'error decomposition by degree')], ['lc', L('learning curve: hata, n\'e göre', 'learning curve: error by n')]], val: 'deg' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek ilişki y = sin(3x) (kesikli siyah) ve üstüne σ gürültüsü. Aynı dağılımdan 100 farklı eğitim seti çekip her birine aynı dereceli bir polinom uyduruyoruz. Sol: bunlardan 20\'sinin eğrisi (ince mor) ve 100 eğrinin ortalaması (kalın yeşil). Ortalama eğrinin gerçekten uzaklığı <b>bias</b>, eğrilerin birbirinden saçılması <b>variance</b>. Mavi noktalar tek bir veri seti.', 'The true relationship is y = sin(3x) (dashed black) plus σ noise. We draw 100 different training sets from the same distribution and fit a polynomial of the same degree to each. Left: the curves of 20 of them (thin purple) and the average of all 100 (thick green). How far the average curve is from the truth is the <b>bias</b>; how much the curves scatter is the <b>variance</b>. The blue points are a single dataset.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), f = x => Math.sin(3 * x), XS = Array.from({ length: 61 }, (_, i) => -0.9 + 1.8 * i / 60);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const solve = (A, b) => { const n = b.length; for (let i = 0; i < n; i++) { let m = i; for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[m][i])) m = k; [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]]; for (let k = i + 1; k < n; k++) { const c = A[k][i] / A[i][i]; for (let j = i; j < n; j++) A[k][j] -= c * A[i][j]; b[k] -= c * b[i]; } } const x = new Array(n).fill(0); for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; } return x; };
+    const fit = (X, Y, d) => { const D = d + 1, A = Array.from({ length: D }, () => new Array(D).fill(0)), b = new Array(D).fill(0);
+      X.forEach((x, i) => { const pw = [1]; for (let k = 1; k <= 2 * d; k++) pw.push(pw[k - 1] * x); for (let r = 0; r < D; r++) { b[r] += pw[r] * Y[i]; for (let c = 0; c < D; c++) A[r][c] += pw[r + c]; } });
+      for (let r = 0; r < D; r++) A[r][r] += 1e-4; const w = solve(A, b); return x => { let s = 0, t = 1; for (let k = 0; k < D; k++) { s += w[k] * t; t *= x; } return s; }; };
+    const data = (R, n, s) => { const X = [-1, 1]; for (let i = 2; i < n; i++) X.push(R.u() * 2 - 1); return { X, Y: X.map(x => f(x) + s * R.g()) }; };
+    const stats = (d, n, s, reps, seed) => { const R = mk(seed), P = XS.map(() => []), fits = []; let tr = 0;
+      for (let r = 0; r < reps; r++) { const D = data(R, n, s), h = fit(D.X, D.Y, d); fits.push(h); XS.forEach((x, i) => P[i].push(h(x))); tr += D.X.reduce((a, x, i) => a + (h(x) - D.Y[i]) ** 2, 0) / n; }
+      let b2 = 0, va = 0; P.forEach((ps, i) => { const m = ps.reduce((a, b) => a + b, 0) / ps.length; b2 += (m - f(XS[i])) ** 2; va += ps.reduce((a, b) => a + (b - m) ** 2, 0) / ps.length; });
+      return { b2: b2 / XS.length, va: va / XS.length, tr: tr / reps, fits, P }; };
+    const draw = v => {
+      const n = +v.n, s2 = v.s * v.s, st = stats(v.d, n, v.s, 100, 17);
+      const fr = frame(q('g'), { x0: -1, x1: 1, y0: -2, y1: 2, h: 300, tf: x => fmt(x, 1), xl: 'x', yl: 'y' }), cl = y => Math.max(-2, Math.min(2, y));
+      let s = fr.ax; st.fits.slice(0, 20).forEach(h => s += `<path d="${path(XS.map(x => [x, cl(h(x))]), fr.X, fr.Y)}" fill="none" stroke="#7048e8" stroke-width="1" opacity=".35"/>`);
+      s += `<path d="${path(curve(f, -1, 1, 100), fr.X, fr.Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      s += `<path d="${path(XS.map((x, i) => [x, cl(st.P[i].reduce((a, b) => a + b, 0) / st.P[i].length)]), fr.X, fr.Y)}" fill="none" stroke="#0a9f6e" stroke-width="3.2"/>`;
+      const D0 = data(mk(17), n, v.s); D0.X.forEach((x, i) => s += `<circle cx="${fr.X(x)}" cy="${fr.Y(cl(D0.Y[i]))}" r="3.5" fill="#1c7ed6"/>`);
+      q('g').innerHTML = s;
+      const h = q('h'); let b = '';
+      if (v.mode === 'deg') {
+        const rows = []; for (let d = 1; d <= 12; d++) { const t = d === v.d ? st : stats(d, n, v.s, 60, 17); rows.push([d, t.b2, t.va, t.tr]); }
+        const tot = rows.map(r => r[1] + r[2] + s2), ym = Math.min(1, Math.max(...tot.slice(0, 6), s2 * 2) * 1.2), fh = frame(h, { x0: 1, x1: 12, y0: 0, y1: ym, h: 300, tf: x => fmt(x, 0), yf: y => fmt(y, 2), xl: L('derece', 'degree') });
+        const L2 = (vals, c, w, dsh) => `<path d="${path(vals.map((y, i) => [i + 1, Math.min(ym, y)]), fh.X, fh.Y)}" fill="none" stroke="${c}" stroke-width="${w}"${dsh ? ' stroke-dasharray="5 4"' : ''}/>`;
+        b = fh.ax + `<line x1="${fh.X(v.d)}" x2="${fh.X(v.d)}" y1="${fh.Y(0)}" y2="${fh.Y(ym)}" stroke="var(--ink)" opacity=".3" stroke-width="6"/>` + L2(rows.map(r => r[1]), '#e0115f', 2.3) + L2(rows.map(r => r[2]), '#7048e8', 2.3) + L2(rows.map(() => s2), '#868e96', 1.5, 1) + L2(tot, 'var(--ink)', 3) + L2(rows.map(r => r[3]), '#1c7ed6', 2, 1);
+        [['bias²', '#e0115f'], ['variance', '#7048e8'], [L('gürültü σ²', 'noise σ²'), '#868e96'], [L('test hatası = toplam', 'test error = total'), 'var(--ink)'], [L('eğitim hatası', 'training error'), '#1c7ed6']].forEach(([t, c], i) => b += `<text x="${fh.W - fh.R}" y="${fh.T + 12 + 15 * i}" text-anchor="end" font-size="12" style="fill:${c}">${t}</text>`);
+      } else {
+        const NS = [10, 15, 20, 30, 50, 80, 120, 200], rows = NS.map(nn => { const t = stats(v.d, nn, v.s, 50, 29); return [nn, t.tr, t.b2 + t.va + s2]; });
+        const ym = Math.min(1, Math.max(...rows.map(r => r[2]).slice(1), s2 * 2) * 1.2), fh = frame(h, { x0: 10, x1: 200, y0: 0, y1: ym, h: 300, tf: x => fmt(x, 0), yf: y => fmt(y, 2), xl: 'n' });
+        const L2 = (i, c) => `<path d="${path(rows.map(r => [r[0], Math.min(ym, r[i])]), fh.X, fh.Y)}" fill="none" stroke="${c}" stroke-width="2.5"/>` + rows.map(r => `<circle cx="${fh.X(r[0])}" cy="${fh.Y(Math.min(ym, r[i]))}" r="3" fill="${c}"/>`).join('');
+        b = fh.ax + `<line x1="${fh.X(10)}" x2="${fh.X(200)}" y1="${fh.Y(s2)}" y2="${fh.Y(s2)}" stroke="#868e96" stroke-dasharray="5 4"/>` + L2(1, '#1c7ed6') + L2(2, 'var(--ink)');
+        [[L('eğitim hatası', 'training error'), '#1c7ed6'], [L('test hatası', 'test error'), 'var(--ink)'], [L('gürültü tabanı σ²', 'noise floor σ²'), '#868e96']].forEach(([t, c], i) => b += `<text x="${fh.W - fh.R}" y="${fh.T + 12 + 15 * i}" text-anchor="end" font-size="12" style="fill:${c}">${t}</text>`);
+      }
+      h.innerHTML = b;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`, tot = st.b2 + st.va + s2;
+      q('kp').innerHTML = tile(st.b2 > 0.05 ? 'x' : '', fmt(st.b2, 4), 'bias²') + tile(st.va > 0.05 ? 'x' : '', fmt(st.va, 4), 'variance') + tile('', fmt(s2, 4), L('gürültü σ²', 'noise σ²')) + tile('a', fmt(tot, 4), L('beklenen test hatası', 'expected test error')) + tile('', fmt(st.tr, 4), L('ortalama eğitim hatası', 'average training error'));
+      q('t').innerHTML = v.d <= 2 ? L('Derece 1-2: model sinüs dalgasını hiç çizemiyor. 100 eğri birbirine benziyor (düşük variance) ama hepsi aynı yerde yanılıyor (yüksek bias): underfitting. Daha çok veri bunu düzeltmez; learning curve\'e geç: n büyüdükçe test hatası bias\'ın üstünde takılıyor.', 'Degree 1-2: the model can\'t draw the sine wave at all. The 100 curves look alike (low variance) but all go wrong in the same place (high bias): underfitting. More data won\'t fix it; switch to the learning curve: as n grows, the test error gets stuck above the bias.')
+        : v.d >= 8 ? L(`Derece ${v.d}: ortalama eğri gerçeğe çok yakın (bias ≈ 0), ama tek tek eğriler her veri setindeki gürültüyü takip edip dalgalanıyor (yüksek variance): overfitting. Eğitim hatası gürültünün (σ²) bile altına inmiş: model gürültüyü ezberliyor. n'yi 100 yap: variance küçülür.`, `Degree ${v.d}: the average curve is very close to the truth (bias ≈ 0), but the individual curves chase the noise in each dataset and wiggle (high variance): overfitting. The training error has dropped even below the noise (σ²): the model is memorizing noise. Set n to 100: the variance shrinks.`)
+        : L('Orta karmaşıklık: bias ve variance birlikte küçük, test hatası gürültü tabanına (σ²) yakın. Sağdaki U şeklindeki toplam eğrinin dibi burası. Gürültüyü artır: en iyi derece sola kayar, çünkü gürültülü veride karmaşık modelin variance\'ı daha pahalıdır.', 'Medium complexity: bias and variance are both small, and the test error is close to the noise floor (σ²). This is the bottom of the U-shaped total curve on the right. Raise the noise: the best degree moves left, because with noisy data a complex model\'s variance costs more.');
+    };
+    let tm, first = true; wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 100); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
