@@ -168,7 +168,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 #### Müşteri analitiği / Customer analytics
 
-8. ⏳ [Müşteri analitiği: RFM analizi ve müşteri segmentasyonu](https://ferhatmetin34.github.io/data-science-notes/#rfm) / Customer analytics: RFM analysis and customer segmentation
+8. ✅ [Müşteri analitiği: RFM analizi ve müşteri segmentasyonu](https://ferhatmetin34.github.io/data-science-notes/#rfm) / Customer analytics: RFM analysis and customer segmentation
 9. ⏳ [Müşteri analitiği: Customer lifetime value (CLV)](https://ferhatmetin34.github.io/data-science-notes/#clv) / Customer analytics: customer lifetime value (CLV)
 10. ⏳ [Müşteri analitiği: Cohort analizi ve retention](https://ferhatmetin34.github.io/data-science-notes/#cohort) / Customer analytics: cohort analysis and retention
 11. ⏳ [Müşteri analitiği: Churn modelleme](https://ferhatmetin34.github.io/data-science-notes/#churn) / Customer analytics: churn modelling

@@ -8964,6 +8964,78 @@ SIMS.boostlab = {
   }
 };
 
+SIMS.rfmlab = {
+  get title() { return L('RFM: müşterileri skorlamak ve segmentlere ayırmak', 'RFM: scoring customers and splitting them into segments'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'meth', label: L('segmentleme yöntemi', 'segmentation method'), opts: [['rule', L('kural tabanlı RFM segmentleri (R ve F skorları)', 'rule-based RFM segments (R and F scores)')], ['km', L('k-means (log ve standartlaştırılmış R, F, M)', 'k-means (log and standardised R, F, M)')]], val: 'rule' },
+      { id: 'k', label: L('k-means küme sayısı (k)', 'number of k-means clusters (k)'), min: 2, max: 8, step: 1, val: 4, f: x => fmt(x, 0) },
+      { id: 'q', label: L('skor aralığı sayısı', 'number of score bands'), opts: [['5', L('5 (beşte birlik dilimler)', '5 (quintiles)')], ['3', L('3 (üçte birlik dilimler)', '3 (tertiles)')]], val: '5' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir online evcil hayvan mağazasının 500 müşterisi var. Her müşteri için son alışverişten bu yana geçen gün (Recency), son bir yıldaki alışveriş sayısı (Frequency) ve toplam harcama (Monetary) hesaplandı. Solda her nokta bir müşteri; noktanın büyüklüğü harcamayı gösteriyor. Sağda kural tabanlı yöntemde R ve F skorlarının ızgarası, k-means yönteminde ise her kümenin ortalama profili var.', 'An online pet store has 500 customers. For each one we computed the days since their last purchase (Recency), the number of purchases in the last year (Frequency) and total spend (Monetary). On the left every dot is a customer; the dot size shows spend. On the right, the rule-based method shows the grid of R and F scores, and the k-means method shows each cluster\'s average profile.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><svg class="ch" data-k="a"></svg><div data-k="b" style="overflow:auto"></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const R = mk(42), nrm = () => { const u = R() || 1e-9, v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    const arche = [[0.12, 12, 0.5, 14, 0.4, 420], [0.18, 40, 0.6, 7, 0.4, 330], [0.14, 15, 0.7, 1, 0, 260], [0.10, 30, 0.6, 2.5, 0.3, 300], [0.10, 160, 0.4, 8, 0.4, 380], [0.16, 150, 0.4, 2, 0.4, 240], [0.20, 280, 0.2, 1.3, 0.3, 200]];
+    const D = [];
+    for (let i = 0; i < 500; i++) { let u = R(), a = 0; while (u > arche[a][0] && a < arche.length - 1) { u -= arche[a][0]; a++; } const A = arche[a];
+      const r = Math.max(1, Math.min(365, Math.round(A[1] * Math.exp(A[2] * nrm())))), f = Math.max(1, Math.round(A[3] * Math.exp(A[4] * nrm()))), avg = Math.max(40, A[5] * Math.exp(0.45 * nrm()));
+      D.push({ r, f, m: Math.round(f * avg) }); }
+    const scoreBy = (key, nq, asc) => { const idx = D.map((_, i) => i).sort((a, b) => (D[a][key] - D[b][key]) || (a - b)); const s = new Array(D.length); idx.forEach((i, rank) => { const b = Math.floor(rank * nq / D.length) + 1; s[i] = asc ? b : nq + 1 - b; }); return s; };
+    const SEG = () => [
+      ['champ', L('Şampiyonlar', 'Champions'), '#2f9e44'], ['loyal', L('Sadık', 'Loyal'), '#69db7c'], ['new', L('Yeni', 'New'), '#1c7ed6'], ['prom', L('Umut vadeden', 'Promising'), '#74c0fc'],
+      ['cant', L('Kaybedilmemeli', 'Can\'t lose'), '#e0115f'], ['risk', L('Risk altında', 'At risk'), '#f08c00'], ['hib', L('Uykuda', 'Hibernating'), '#adb5bd'], ['lost', L('Kayıp', 'Lost'), '#495057']];
+    const seg5 = (r, f) => r >= 4 && f >= 4 ? 'champ' : (r >= 3 && f >= 3) ? 'loyal' : (r >= 4 && f === 1) ? 'new' : (r >= 3 && f <= 2) ? 'prom' : (r <= 2 && f >= 4) ? 'cant' : (r <= 2 && f === 3) ? 'risk' : (r === 2) ? 'hib' : 'lost';
+    const seg = (r, f, nq) => nq === 5 ? seg5(r, f) : seg5([0, 1, 2, 4][r] || 1, [0, 1, 3, 4][f] || 1);
+    const kmeans = k => { const X = D.map(d => [Math.log(d.r), Math.log(d.f), Math.log(d.m)]); const mu = [0, 1, 2].map(j => X.reduce((s, x) => s + x[j], 0) / X.length), sd = [0, 1, 2].map(j => Math.sqrt(X.reduce((s, x) => s + (x[j] - mu[j]) ** 2, 0) / X.length));
+      const Z = X.map(x => x.map((v, j) => (v - mu[j]) / sd[j])); let best = null; const Rk = mk(7 + k);
+      for (let rep = 0; rep < 6; rep++) { const cen = [Z[Math.floor(Rk() * Z.length)].slice()];
+        while (cen.length < k) { const d2 = Z.map(z => Math.min(...cen.map(c => (z[0] - c[0]) ** 2 + (z[1] - c[1]) ** 2 + (z[2] - c[2]) ** 2))); const tot = d2.reduce((s, v) => s + v, 0); let u = Rk() * tot, i = 0; while (u > d2[i] && i < d2.length - 1) { u -= d2[i]; i++; } cen.push(Z[i].slice()); }
+        let as = new Array(Z.length).fill(0);
+        for (let it = 0; it < 40; it++) { as = Z.map(z => { let b = 0, bd = 1e9; cen.forEach((c, j) => { const d = (z[0] - c[0]) ** 2 + (z[1] - c[1]) ** 2 + (z[2] - c[2]) ** 2; if (d < bd) { bd = d; b = j; } }); return b; });
+          for (let j = 0; j < k; j++) { const m = Z.filter((_, i) => as[i] === j); if (m.length) cen[j] = [0, 1, 2].map(t => m.reduce((s, z) => s + z[t], 0) / m.length); } }
+        const w = Z.reduce((s, z, i) => s + (z[0] - cen[as[i]][0]) ** 2 + (z[1] - cen[as[i]][1]) ** 2 + (z[2] - cen[as[i]][2]) ** 2, 0); if (!best || w < best.w) best = { w, as: as.slice() }; }
+      return best; };
+    const KC = ['#e0115f', '#1c7ed6', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#868e96', '#d6336c'];
+    const draw = v => {
+      const nq = +v.q, rs = scoreBy('r', nq, false), fs = scoreBy('f', nq, true), ms = scoreBy('m', nq, true);
+      const totalM = D.reduce((s, d) => s + d.m, 0), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      let col, lab, groups;
+      const segs = SEG();
+      if (v.meth === 'rule') { const sg = D.map((d, i) => seg(rs[i], fs[i], nq)); col = i => segs.find(s => s[0] === sg[i])[2]; lab = sg; groups = segs.map(s => ({ key: s[0], name: s[1], c: s[2], idx: D.map((_, i) => i).filter(i => sg[i] === s[0]) })).filter(g => g.idx.length); }
+      else { const km = kmeans(v.k); col = i => KC[km.as[i]]; groups = Array.from({ length: v.k }, (_, j) => ({ key: j, name: L('Küme ', 'Cluster ') + (j + 1), c: KC[j], idx: D.map((_, i) => i).filter(i => km.as[i] === j) })).filter(g => g.idx.length); }
+      const fa = frame(q('a'), { x0: 0, x1: 365, y0: 0, y1: Math.log2(64), h: 330, l: 44, tf: t => fmt(t, 0), yf: t => fmt(2 ** t, 0), xl: L('Recency: son alışverişten bu yana gün', 'Recency: days since last purchase'), yl: L('Frequency: alışveriş sayısı (log)', 'Frequency: purchases (log)') });
+      const Rj = mk(3);
+      q('a').innerHTML = fa.ax + D.map((d, i) => `<circle cx="${fa.X(d.r).toFixed(1)}" cy="${fa.Y(Math.log2(d.f) + (Rj() - 0.5) * 0.25).toFixed(1)}" r="${(1.6 + Math.sqrt(d.m) / 14).toFixed(1)}" fill="${col(i)}" opacity=".7"/>`).join('');
+      q('lg').innerHTML = groups.map(g => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="11" height="11"><circle cx="5.5" cy="5.5" r="5" fill="${g.c}"/></svg>${g.name}</span>`).join('') + `<span>${L('· büyük nokta = yüksek harcama', '· bigger dot = higher spend')}</span>`;
+      const avg = (g, key) => g.idx.reduce((s, i) => s + D[i][key], 0) / g.idx.length;
+      if (v.meth === 'rule') {
+        let h = `<table style="border-collapse:collapse;font-size:12.5px;margin:4px auto"><tr><td style="padding:2px 6px;text-align:right"><b>F ↓ / R →</b></td>${Array.from({ length: nq }, (_, j) => `<td style="text-align:center;padding:2px"><b>${j + 1}</b></td>`).join('')}</tr>`;
+        for (let fsc = nq; fsc >= 1; fsc--) { h += `<tr><td style="text-align:right;padding:2px 6px"><b>${fsc}</b></td>`;
+          for (let rsc = 1; rsc <= nq; rsc++) { const n = D.filter((_, i) => rs[i] === rsc && fs[i] === fsc).length, s = segs.find(t => t[0] === seg(rsc, fsc, nq));
+            h += `<td style="width:56px;height:40px;text-align:center;background:${s[2]};color:#fff;border:2px solid var(--bg,#fff);font-weight:700;line-height:1.1">${n}<br><span style="font-weight:400;font-size:10.5px">${s[1]}</span></td>`; } h += '</tr>'; }
+        h += `</table><p style="font-size:12.5px;margin:6px 0 0;text-align:center">${L('Her hücre: o R ve F skoruna sahip müşteri sayısı ve segment adı. R = ' + nq + ' en yeni, F = ' + nq + ' en sık alışveriş yapanlar.', 'Each cell: number of customers with that R and F score, and the segment name. R = ' + nq + ' is the most recent, F = ' + nq + ' the most frequent.')}</p>`;
+        q('b').innerHTML = h;
+      } else {
+        q('b').innerHTML = `<table style="border-collapse:collapse;font-size:13px;width:100%"><tr style="text-align:right"><th style="text-align:left;padding:4px">${L('küme', 'cluster')}</th><th style="padding:4px">${L('müşteri', 'customers')}</th><th style="padding:4px">${L('ort. R (gün)', 'avg R (days)')}</th><th style="padding:4px">${L('ort. F', 'avg F')}</th><th style="padding:4px">${L('ort. M (TL)', 'avg M (TL)')}</th><th style="padding:4px">${L('ciro payı', 'revenue share')}</th></tr>` +
+          groups.map(g => `<tr style="text-align:right;border-top:1px solid var(--line,#ddd)"><td style="text-align:left;padding:4px"><span style="color:${g.c};font-weight:700">● ${g.name}</span></td><td style="padding:4px">${g.idx.length}</td><td style="padding:4px">${fmt(avg(g, 'r'), 0)}</td><td style="padding:4px">${fmt(avg(g, 'f'), 1)}</td><td style="padding:4px">${fmt(avg(g, 'm'), 0)}</td><td style="padding:4px">${pct(g.idx.reduce((s, i) => s + D[i].m, 0) / totalM, 0)}</td></tr>`).join('') + `</table><p style="font-size:12.5px;margin:6px 0 0">${L('Küme numaraları bir isim değildir; her kümeye ortalamalarına bakarak bir isim vermek analistin işidir.', 'Cluster numbers aren\'t names; naming each cluster by looking at its averages is the analyst\'s job.')}</p>`;
+      }
+      const top = groups.slice().sort((a, b) => b.idx.reduce((s, i) => s + D[i].m, 0) - a.idx.reduce((s, i) => s + D[i].m, 0))[0];
+      const sorted = D.map(d => d.m).sort((a, b) => b - a), top20 = sorted.slice(0, 100).reduce((s, v) => s + v, 0) / totalM;
+      q('kp').innerHTML = tile('a', top.name, L('cironun en büyük kısmını getiren grup', 'group bringing in the most revenue')) + tile('', pct(top.idx.reduce((s, i) => s + D[i].m, 0) / totalM, 0), L(`${top.name}: ciro payı (müşterilerin ${pct(top.idx.length / 500, 0)})`, `${top.name}: revenue share (${pct(top.idx.length / 500, 0)} of customers)`)) + tile('', pct(top20, 0), L('en çok harcayan %20 müşterinin ciro payı', 'revenue share of the top 20% spenders'));
+      q('t').innerHTML = v.meth === 'rule' ? L('Kural tabanlı yöntemde her müşteri, R ve F değerlerinin sırasına göre 1 ile ' + nq + ' arasında skorlar alır; segment, bu iki skorun hangi bölgeye düştüğüne bakılarak verilir (M skoru, aynı segment içinde öncelik sırası için kullanılır). Soldaki grafikte segmentlerin recency ekseninde dikey şeritler, frequency ekseninde yatay bantlar gibi göründüğüne dikkat et: sınırlar veriden değil, skor dilimlerinden gelir. Bu yüzden yöntem çok anlaşılırdır ama gerçek gruplanmayı yakalamayabilir.', 'In the rule-based method each customer gets scores from 1 to ' + nq + ' according to the rank of their R and F values; the segment is given by where these two scores fall (the M score is used to set priority within a segment). On the left, notice that the segments look like vertical strips along recency and horizontal bands along frequency: the boundaries come from the score bands, not from the data. That makes the method very easy to understand, but it may not capture the real groupings.') :
+        L('k-means, R, F ve M\'nin logaritmasını alıp standartlaştırdıktan sonra birbirine benzeyen müşterileri gruplar; sınırlar skor dilimlerinden değil, verinin kendi yapısından gelir. Sağdaki tablo her kümenin ortalama profilini gösterir: örneğin ortalama R\'si düşük, F\'si yüksek bir küme "şampiyonlar"a, R\'si yüksek ve F\'si 1 civarında bir küme "kayıplar"a karşılık gelir. k\'yı değiştirip kümelerin nasıl bölündüğünü ve tabloyu okuyarak her birine nasıl isim verilebileceğini dene.', 'k-means groups similar customers after taking the logarithm of R, F and M and standardising them; the boundaries come from the structure of the data itself, not from score bands. The table on the right shows each cluster\'s average profile: for example, a cluster with low average R and high F corresponds to "champions", and one with high R and F around 1 to "lost". Change k and see how the clusters split, and try naming each one by reading the table.');
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
