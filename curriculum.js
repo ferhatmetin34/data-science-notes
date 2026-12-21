@@ -150,7 +150,7 @@ window.CURRICULUM = [
   { id: 'kume-kalitesi', t: ['Number of clusters ve cluster validation', 'Number of clusters and cluster validation'], n: ['11.3'], c: true, sim: 'silab', k: [] },
   { id: 'pca', t: ['PCA ve dimensionality reduction', 'PCA and dimensionality reduction'], n: ['12.1', '12.2'], c: true, sim: 'pcalab', k: [] },
   { id: 'manifold', t: ['Manifold learning: kernel PCA, Isomap, LLE, Laplacian eigenmaps, t-SNE, UMAP', 'Manifold learning: kernel PCA, Isomap, LLE, Laplacian eigenmaps, t-SNE, UMAP'], n: [], c: true, sim: 'mflab', k: [] },
-  { id: 'apriori', t: ['Association rules ve market basket analysis: Apriori, FP-growth', 'Association rules and market basket analysis: Apriori, FP-growth'], n: ['13'], k: ['Support, confidence, lift, leverage, conviction by hand on a small basket table', 'Apriori: candidate generation and pruning', 'FP-growth: FP-tree, no candidate generation, why it is faster', 'Market basket analysis: cross-sell, product placement, reading rules critically'] },
+  { id: 'apriori', t: ['Association rules ve market basket analysis: Apriori, FP-growth', 'Association rules and market basket analysis: Apriori, FP-growth'], n: ['13'], c: true, sim: 'aprlab', k: [] },
   { id: 'rfm', t: ['Müşteri analitiği: RFM analizi ve müşteri segmentasyonu', 'Customer analytics: RFM analysis and customer segmentation'], n: [], c: true, sim: 'rfmlab', k: [] },
   { id: 'clv', t: ['Müşteri analitiği: Customer lifetime value (CLV)', 'Customer analytics: customer lifetime value (CLV)'], n: [], c: true, sim: 'clvlab', k: [] },
   { id: 'cohort', t: ['Müşteri analitiği: Cohort analizi ve retention', 'Customer analytics: cohort analysis and retention'], n: [], c: true, sim: 'cohortlab', k: [] },

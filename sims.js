@@ -11339,6 +11339,81 @@ SIMS.mflab = {
   }
 };
 
+SIMS.aprlab = {
+  get title() { return L('Apriori: sık ürün kümeleri ve kurallar', 'Apriori: frequent itemsets and rules'); },
+  mount(el) {
+    const pre = 'ap' + (uid++) + '_';
+    const NM = [['ekmek', 'bread'], ['süt', 'milk'], ['yumurta', 'eggs'], ['peynir', 'cheese'], ['zeytin', 'olives'], ['çay', 'tea'], ['makarna', 'pasta'], ['salça', 'tomato paste'], ['cips', 'crisps'], ['kola', 'cola'], ['deterjan', 'detergent'], ['muz', 'bananas']];
+    const POP = [0.45, 0.32, 0.2, 0.12, 0.1, 0.25, 0.12, 0.05, 0.08, 0.14, 0.07, 0.2], M = NM.length;
+    const C = [
+      { id: 'n', label: L('sepet sayısı', 'number of baskets'), min: 200, max: 4000, step: 100, val: 1000 },
+      { id: 'ms', label: L('minimum destek (%)', 'minimum support (%)'), min: 1, max: 30, step: 1, val: 5 },
+      { id: 'mc', label: L('minimum güven (%)', 'minimum confidence (%)'), min: 10, max: 95, step: 5, val: 50 },
+      { id: 'srt', label: L('kuralları sırala', 'sort rules by'), opts: [['lift', 'lift'], ['conf', L('güven', 'confidence')], ['sup', L('destek', 'support')], ['kulc', 'Kulczynski']], val: 'lift' },
+      { id: 'nul', label: L('yalnızca başka reyonlardan alışveriş yapan sepet (ürünlerimizden hiçbirini içermeyen)', 'baskets bought only in other aisles (containing none of our products)'), min: 0, max: 20000, step: 500, val: 0 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir marketin 12 ürünlük reyonundan rastgele sepetler üretiliyor. Verinin içinde üç gerçek birliktelik var: kahvaltı alan peynir, zeytin ve ekmeği birlikte alır, makarna alanların çoğu salça da alır, bazı müşteriler cips ile kolayı birlikte alır. Apriori önce sık ürün kümelerini düzey düzey bulur, sonra bunlardan güven eşiğini geçen kuralları çıkarır.', 'Random baskets are generated from a 12-product aisle of a supermarket. The data hides three real associations: breakfast shoppers buy cheese, olives and bread together, most people who buy pasta also buy tomato paste, and some customers buy crisps and cola together. Apriori first finds the frequent itemsets level by level, then extracts the rules that pass the confidence threshold.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div>
+<div data-k="tb" style="overflow-x:auto"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const nm = i => L(NM[i][0], NM[i][1]);
+    const bits = m => { const o = []; for (let i = 0; i < M; i++) if (m >> i & 1) o.push(i); return o; };
+    const pc = m => { let c = 0; while (m) { m &= m - 1; c++; } return c; };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 9973 + 5), T = [];
+      for (let t = 0; t < P.n; t++) { let m = 0; for (let i = 0; i < M; i++) if (r() < POP[i]) m |= 1 << i;
+        if (r() < 0.15) m |= (1 << 0) | (1 << 3) | (1 << 4);
+        if (m >> 6 & 1 && r() < 0.6) m |= 1 << 7;
+        if (r() < 0.07) m |= (1 << 8) | (1 << 9);
+        if (!m) m = 1 << 11; T.push(m); }
+      const cnt = new Map(), sup = m => { if (!cnt.has(m)) { let c = 0; for (const t of T) if ((t & m) === m) c++; cnt.set(m, c); } return cnt.get(m); };
+      const minc = Math.ceil(P.ms / 100 * P.n), lev = [];
+      let F = []; for (let i = 0; i < M; i++) if (sup(1 << i) >= minc) F.push(1 << i);
+      lev.push({ k: 1, gen: M, cand: M, freq: F.length }); const all = [...F];
+      for (let k = 2; F.length; k++) { const Fs = new Set(F), gen = new Set();
+        for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length; b++) { const u = F[a] | F[b]; if (pc(u) === k) gen.add(u); }
+        const cand = [...gen].filter(u => bits(u).every(i => Fs.has(u & ~(1 << i))));
+        F = cand.filter(u => sup(u) >= minc); lev.push({ k, gen: gen.size, cand: cand.length, freq: F.length }); all.push(...F); }
+      // kurallar
+      const Nt = P.n + P.nul, rules = [];
+      for (const z of all) { if (pc(z) < 2) continue; const sz = sup(z);
+        for (let x = (z - 1) & z; x > 0; x = (x - 1) & z) { const y = z & ~x, sx = sup(x), sy = sup(y), conf = sz / sx;
+          if (conf * 100 + 1e-9 < P.mc) continue;
+          rules.push({ x, y, sup: sz / Nt, conf, lift: (sz / Nt) / ((sx / Nt) * (sy / Nt)), kulc: 0.5 * (sz / sx + sz / sy) }); } }
+      rules.sort((a, b) => b[P.srt] - a[P.srt] || b.sup - a.sup);
+      // grafik: düzeylere göre aday ve sık küme sayısı
+      const svg = q('g'), mx = Math.max(...lev.map(l => l.gen), 1), K = lev.length;
+      const F2 = frame(svg, { x0: 0.4, x1: K + 0.6, y0: 0, y1: mx * 1.15, h: 210, xl: L('küme boyu k', 'itemset size k'), yl: L('küme sayısı', 'number of itemsets'), tf: v => Number.isInteger(v) && v >= 1 && v <= K ? fmt(v, 0) : '', yf: v => fmt(v, 0) });
+      const bw = Math.min(26, (F2.X(1.4) - F2.X(1)) * 0.9);
+      let s = F2.ax;
+      lev.forEach(l => { const x = F2.X(l.k);
+        [[l.gen, '#ced4da', -1.5], [l.cand, '#74c0fc', -0.5], [l.freq, '#1c7ed6', 0.5]].forEach(([v, c, o]) => { s += `<rect x="${x + o * bw}" y="${F2.Y(v)}" width="${bw * 0.95}" height="${F2.Y(0) - F2.Y(v)}" fill="${c}"/>`; });
+        s += `<text x="${x}" y="${F2.Y(l.gen) - 4}" text-anchor="middle" font-size="11">${l.gen}/${l.cand}/${l.freq}</text>`; });
+      svg.innerHTML = s;
+      const tot = lev.reduce((a, l) => a + l.cand, 0), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(2 ** M - 1, 0), L('olası ürün kümesi (2¹²−1)', 'possible itemsets (2¹²−1)')) + tile('', tot, L('desteği sayılan aday', 'candidates whose support was counted')) + tile('a', all.length, L('sık küme', 'frequent itemsets')) + tile('a', rules.length, L('kural', 'rules'));
+      const nmx = m => bits(m).map(nm).join(', ');
+      const td = 'style="padding:3px 6px;border-bottom:1px solid var(--line);text-align:right"';
+      q('tb').innerHTML = rules.length ? `<table style="border-collapse:collapse;font-size:12.5px;width:100%;min-width:320px;font-variant-numeric:tabular-nums"><tr><th style="text-align:left;padding:3px 6px">${L('kural', 'rule')}</th><th ${td}>${L('destek', 'support')}</th><th ${td}>${L('güven', 'conf.')}</th><th ${td}>lift</th><th ${td}>Kulc.</th></tr>`
+        + rules.slice(0, 8).map(u => `<tr><td style="padding:3px 6px;border-bottom:1px solid var(--line)">${nmx(u.x)} → ${nmx(u.y)}</td><td ${td}>${fmt(u.sup, 3)}</td><td ${td}>${fmt(u.conf, 2)}</td><td ${td}${u.lift < 1 ? ' class="neg"' : ''}>${fmt(u.lift, 2)}</td><td ${td}>${fmt(u.kulc, 2)}</td></tr>`).join('') + '</table>'
+        : `<p>${L('Bu eşiklerle hiçbir kural çıkmadı. Minimum desteği ya da güveni düşür.', 'No rule passes these thresholds. Lower the minimum support or confidence.')}</p>`;
+      const below1 = rules.filter(u => u.lift < 1).length;
+      let msg = '';
+      if (P.nul > 0) msg = L(`Ürünlerimizi hiç içermeyen ${fmt(P.nul, 0)} sepet eklendi. Kuralların güveni ve Kulczynski değeri değişmedi, çünkü ikisi de yalnızca bu ürünleri içeren sepetlere bakar; lift ise boş sepet sayısıyla birlikte büyüdü. Lift bu yüzden "null-invariant" değildir: veri kümesinin ne kadar geniş tanımlandığına bağlıdır.`, `${fmt(P.nul, 0)} baskets with none of our products were added. The confidence and Kulczynski values did not change, because both look only at baskets containing these products; lift, however, grew with the number of empty baskets. This is why lift is not "null-invariant": it depends on how widely the data set is defined.`);
+      else if (P.srt === 'conf' && below1) msg = L(`Güvene göre sıralandığında üstlerde ekmek gibi zaten çok satılan bir ürünü öngören kurallar çıkabilir. Listede lift'i 1'in altında olan ${below1} kural var: bu kurallarda sol taraf sağ tarafın alınma olasılığını artırmıyor, hatta azaltıyor.`, `Sorted by confidence, rules predicting an already popular product such as bread can rise to the top. The list has ${below1} rules with lift below 1: in these the left side does not raise the chance of buying the right side, it even lowers it.`);
+      else if (P.ms <= 2) msg = L('Destek eşiği çok düşük: aday sayısı hızla artar ve rastlantısal, az sepette görülen birliktelikler de kural olarak çıkar. Bu kuralların çoğu yeni veride tekrar etmez.', 'The support threshold is very low: the number of candidates grows fast and chance associations seen in only a few baskets come out as rules too. Most of these rules do not repeat on new data.');
+      else msg = L('Lift\'e göre sıralandığında üstte veriye gömülü gerçek birliktelikler çıkar: peynir ile zeytin, makarna ile salça, cips ile kola. Bu kurallarda lift 1\'den çok büyüktür, yani ürünler bağımsız olsalar beklenenden çok daha sık birlikte alınıyor.', 'Sorted by lift, the real associations hidden in the data rise to the top: cheese with olives, pasta with tomato paste, crisps with cola. In these rules lift is far above 1, meaning the products are bought together much more often than if they were independent.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her küme boyu için üç çubuk var: gri, sık kümelerin birleştirilmesiyle üretilen aday sayısı; açık mavi, Apriori ilkesiyle budandıktan sonra desteği gerçekten sayılan aday sayısı; koyu mavi, minimum desteği geçen sık küme sayısı. Çubuğun üstündeki üç sayı aynı sırayla bu değerlerdir. Gri ile açık mavi arasındaki fark, alt kümelerinden biri sık olmadığı için hiç sayılmadan elenen adaylardır. Tabloda ilk sekiz kural seçilen ölçüte göre sıralanır. ', 'For each itemset size there are three bars: grey, the number of candidates produced by joining frequent itemsets; light blue, the number of candidates whose support is actually counted after pruning with the Apriori principle; dark blue, the number of frequent itemsets that pass the minimum support. The three numbers above the bars are these values in the same order. The gap between grey and light blue is the candidates dropped without counting because one of their subsets is not frequent. The table shows the first eight rules sorted by the chosen measure. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
