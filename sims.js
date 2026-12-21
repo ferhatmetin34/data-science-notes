@@ -10860,6 +10860,80 @@ SIMS.tflab = {
   }
 };
 
+SIMS.kmeanslab = {
+  get title() { return L('K-Means adım adım: noktaları ata, merkezleri taşı', 'K-Means step by step: assign the points, move the centres'); },
+  mount(el) {
+    const pre = 'km' + (uid++) + '_', CL = ['#1c7ed6', '#e8590c', '#2f9e44', '#ae3ec9', '#f59f00', '#0ca678'];
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['blob', L('üç yuvarlak küme', 'three round clusters')], ['size', L('boyutları farklı kümeler', 'clusters of different sizes')], ['long', L('uzamış kümeler', 'elongated clusters')], ['moon', L('iç içe hilaller', 'interleaved crescents')], ['out', L('aykırı noktalı kümeler', 'clusters with outliers')], ['unit', L('birimleri farklı iki özellik', 'two features in different units')]], val: 'blob' },
+      { id: 'k', label: L('küme sayısı k', 'number of clusters k'), min: 2, max: 6, step: 1, val: 3 },
+      { id: 'in', label: L('başlangıç merkezleri', 'starting centres'), opts: [['pp', 'k-means++'], ['rnd', L('rastgele noktalar', 'random points')]], val: 'pp' },
+      { id: 'sc', label: L('özellikler', 'features'), opts: [['raw', L('ham (ölçeklenmemiş)', 'raw (unscaled)')], ['z', L('standartlaştırılmış', 'standardised')]], val: 'raw' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 40, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('K-Means iki adımı sırayla tekrarlar: her noktayı en yakın merkeze atar, sonra her merkezi kendi noktalarının ortalamasına taşır. "1 adım" bu iki adımdan birini yapar, "Sonuna kadar" atamalar değişmeyene kadar çalışır. Veriyi, küme sayısını ve başlangıç yöntemini değiştirerek algoritmanın hangi durumlarda iyi, hangi durumlarda kötü sonuç verdiğini görebilirsin.', 'K-Means repeats two steps in turn: it assigns each point to the nearest centre, then moves each centre to the mean of its points. "1 step" does one of these two steps, and "Run to the end" runs until the assignments stop changing. Change the data, the number of clusters and the starting method to see when the algorithm does well and when it does badly.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="b1">${L('1 adım', '1 step')}</button><button data-k="b2">${L('Sonuna kadar', 'Run to the end')}</button><button data-k="b3">${L('Yeni başlangıç', 'New start')}</button></div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gen = (ds, r) => { const o = [], blob = (cx, cy, sx, sy, n, g) => { for (let i = 0; i < n; i++) o.push({ x: cx + nr(r) * sx, y: cy + nr(r) * sy, g }); };
+      if (ds === 'blob') { blob(2, 2, 0.6, 0.6, 50, 0); blob(6, 2.5, 0.6, 0.6, 50, 1); blob(4, 6, 0.6, 0.6, 50, 2); }
+      if (ds === 'size') { blob(2.8, 4, 1.4, 1.4, 120, 0); blob(7, 6.5, 0.3, 0.3, 20, 1); blob(7, 1.5, 0.3, 0.3, 20, 2); }
+      if (ds === 'long') { for (const [cy, g] of [[2, 0], [4.2, 1], [6.4, 2]]) for (let i = 0; i < 50; i++) { const t = nr(r) * 2.2; o.push({ x: 4 + t, y: cy + 0.25 * t * 0.1 + nr(r) * 0.25, g }); } }
+      if (ds === 'moon') for (let i = 0; i < 160; i++) { const c = i % 2, a = Math.PI * r(); o.push({ x: 2.5 + 2 * (c ? 1 - Math.cos(a) : Math.cos(a)) + nr(r) * 0.15, y: 3.6 + 2 * (c ? 0.5 - Math.sin(a) : Math.sin(a)) + nr(r) * 0.15, g: c }); }
+      if (ds === 'out') { blob(2.5, 2.5, 0.5, 0.5, 45, 0); blob(5.5, 2.5, 0.5, 0.5, 45, 1); blob(4, 5.2, 0.5, 0.5, 45, 2); for (let i = 0; i < 4; i++) o.push({ x: 8.6 + r() * 0.8, y: 7.6 + r() * 0.8, g: 3 }); }
+      if (ds === 'unit') { blob(3, 4, 0.35, 2.2, 60, 0); blob(5, 4, 0.35, 2.2, 60, 1); }
+      return o; };
+    let D, X, cen, lab, step, hist, Ebest, Eworst, timer;
+    const feat = () => { if (P.sc === 'raw') return D.map(p => [p.x, p.y]); const m = [0, 1].map(j => D.reduce((a, p) => a + (j ? p.y : p.x), 0) / D.length), s = [0, 1].map(j => Math.sqrt(D.reduce((a, p) => a + ((j ? p.y : p.x) - m[j]) ** 2, 0) / D.length));
+      return D.map(p => [(p.x - m[0]) / s[0], (p.y - m[1]) / s[1]]); };
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const initC = r => { const n = X.length; if (P.in === 'rnd') { const ids = []; while (ids.length < P.k) { const i = Math.floor(r() * n); if (!ids.includes(i)) ids.push(i); } return ids.map(i => X[i].slice()); }
+      const c = [X[Math.floor(r() * n)].slice()]; while (c.length < P.k) { const w = X.map(x => Math.min(...c.map(m => d2(x, m)))), tot = w.reduce((a, b) => a + b, 0); let u = r() * tot, i = 0; while (u > w[i] && i < n - 1) { u -= w[i]; i++; } c.push(X[i].slice()); } return c; };
+    const assign = () => { let ch = 0; X.forEach((x, i) => { let b = 0; for (let k = 1; k < cen.length; k++) if (d2(x, cen[k]) < d2(x, cen[b])) b = k; if (lab[i] !== b) { ch++; lab[i] = b; } }); return ch; };
+    const update = () => { cen = cen.map((c, k) => { const m = X.filter((_, i) => lab[i] === k); return m.length ? [m.reduce((a, x) => a + x[0], 0) / m.length, m.reduce((a, x) => a + x[1], 0) / m.length] : c; }); };
+    const sse = () => X.reduce((a, x, i) => a + d2(x, cen[lab[i]]), 0);
+    const runFull = r => { cen = initC(r); lab = X.map(() => -1); for (let t = 0; t < 100; t++) { if (!assign()) break; update(); } return sse(); };
+    let initSeed = 0;
+    const reset = keepData => { stop(); rd(); if (!keepData) { D = gen(P.ds, mulb(P.seed * 7919 + 13)); initSeed = 0; } X = feat();
+      const sv = [cen, lab]; let es = []; for (let s = 0; s < 10; s++) es.push(runFull(mulb(P.seed * 31 + s * 977 + 5))); Ebest = Math.min(...es); Eworst = Math.max(...es);
+      cen = initC(mulb(P.seed * 131 + initSeed * 7 + 1)); lab = X.map(() => -1); step = 0; hist = [cen.map(c => c.slice())]; draw(); };
+    const one = () => { if (step % 2 === 0) { const ch = assign(); if (!ch && step > 0) { step = -1; return false; } } else { update(); hist.push(cen.map(c => c.slice())); } step++; return true; };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const toScreen = () => { const xs = X.map(x => x[0]), ys = X.map(x => x[1]), pad = 0.08; let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const dx = (x1 - x0) * pad + 1e-9, dy = (y1 - y0) * pad + 1e-9; return { x0: x0 - dx, x1: x1 + dx, y0: y0 - dy, y1: y1 + dy }; };
+    const draw = () => {
+      const svg = q('g'), B = toScreen(), F = frame(svg, { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, h: Math.max(280, Math.min(440, (svg.clientWidth || 500) * 0.85)), xl: P.sc === 'raw' ? L('özellik 1', 'feature 1') : L('özellik 1 (z)', 'feature 1 (z)'), yl: P.sc === 'raw' ? L('özellik 2', 'feature 2') : L('özellik 2 (z)', 'feature 2 (z)'), tf: v => fmt(v, 0) });
+      let s = F.ax; const g = 36, cw = (F.X(B.x1) - F.X(B.x0)) / g, chh = (F.Y(B.y0) - F.Y(B.y1)) / g;
+      for (let a = 0; a < g; a++) for (let b = 0; b < g; b++) { const p = [B.x0 + (a + 0.5) * (B.x1 - B.x0) / g, B.y0 + (b + 0.5) * (B.y1 - B.y0) / g]; let k0 = 0; for (let k = 1; k < cen.length; k++) if (d2(p, cen[k]) < d2(p, cen[k0])) k0 = k;
+        s += `<rect x="${F.X(p[0]) - cw / 2}" y="${F.Y(p[1]) - chh / 2}" width="${cw + 0.6}" height="${chh + 0.6}" fill="${CL[k0]}" opacity=".07"/>`; }
+      X.forEach((x, i) => { s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="3.6" fill="${lab[i] >= 0 ? CL[lab[i]] : '#adb5bd'}" opacity=".85"/>`; });
+      for (let k = 0; k < cen.length; k++) { const tr = hist.map(h => h[k]); if (tr.length > 1) s += `<path d="${path(tr, F.X, F.Y)}" fill="none" stroke="#212529" stroke-width="1.5" stroke-dasharray="3,3"/>`;
+        const [cx, cy] = [F.X(cen[k][0]), F.Y(cen[k][1])]; s += `<path d="M${cx - 8},${cy - 8}L${cx + 8},${cy + 8}M${cx - 8},${cy + 8}L${cx + 8},${cy - 8}" stroke="#fff" stroke-width="6"/><path d="M${cx - 8},${cy - 8}L${cx + 8},${cy + 8}M${cx - 8},${cy + 8}L${cx + 8},${cy - 8}" stroke="${CL[k]}" stroke-width="3.5"/>`; }
+      svg.innerHTML = s;
+      const E = lab[0] >= 0 ? sse() : NaN, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const phase = step < 0 ? L('bitti', 'done') : step === 0 ? L('başlangıç', 'start') : step % 2 ? L('atama', 'assign') : L('merkez güncelleme', 'update centres');
+      q('kp').innerHTML = tile('', Math.max(0, hist.length - 1), L('tur (merkez güncellemesi)', 'rounds (centre updates)')) + tile('', phase, L('son adım', 'last step')) + tile('a', Number.isFinite(E) ? fmt(E, 1) : '–', L('E: küme içi kareler toplamı', 'E: within-cluster sum of squares')) + tile('', fmt(Ebest, 1) + ' / ' + fmt(Eworst, 1), L('10 farklı başlangıçta en iyi / en kötü E', 'best / worst E over 10 different starts'));
+      const nt = { blob: L('Kümeler yuvarlak, aynı boyutta ve birbirinden uzak: K-Means\'in en iyi çalıştığı durum. k = 3 ile kümeleri bulur.', 'The clusters are round, the same size and far apart: the case where K-Means works best. With k = 3 it finds the clusters.'),
+        size: L('Büyük ve dağınık bir küme ile iki küçük ve sıkı küme var. K-Means her noktayı en yakın merkeze bağladığı için büyük kümenin kenarındaki noktaları küçük kümelere verebilir ya da büyük kümeyi ikiye bölebilir.', 'There is one large, spread-out cluster and two small, tight ones. Because K-Means links each point to the nearest centre, it can give the points on the edge of the large cluster to the small clusters, or split the large cluster in two.'),
+        long: L('Kümeler yatay olarak uzamış. K-Means yuvarlak kümeler varsaydığı için uzun kümeleri enlemesine bölebilir; uzamış kümeler için Gaussian karışım modeli daha uygundur.', 'The clusters are stretched horizontally. Because K-Means assumes round clusters, it can cut long clusters across; for elongated clusters a Gaussian mixture model is more suitable.'),
+        moon: L('İki hilal iç içe geçmiş. K-Means düz sınırlar çizdiği için hilalleri ayıramaz; bu şekiller için DBSCAN gibi yoğunluk tabanlı yöntemler gerekir. k = 2 ile dene.', 'The two crescents are interleaved. Because K-Means draws straight borders, it cannot separate the crescents; such shapes need density-based methods such as DBSCAN. Try k = 2.'),
+        out: L('Sağ üstte 4 aykırı nokta var. Kare uzaklık büyük sapmaları çok cezalandırdığı için bir merkez aykırı noktalara kayabilir ya da onlar için ayrı bir küme açılır.', 'There are 4 outliers at the top right. Because the squared distance penalises large deviations heavily, a centre can drift towards the outliers, or a separate cluster is opened for them.'),
+        unit: L('İki grup yatay eksende ayrılıyor, ama dikey eksenin birimi çok daha geniş bir aralığa yayılıyor. Ham veride K-Means uzaklığa en çok katkı yapan dikey eksene göre böler ve grupları bulamaz. k = 2 ile dene: özellikleri standartlaştırınca iki eksen eşit ağırlık alır ve gruplar bulunur.', 'The two groups separate along the horizontal axis, but the vertical feature spreads over a much wider range. On raw data K-Means splits along the vertical axis, which contributes most to the distance, and misses the groups. Try k = 2: after standardising the features, both axes get equal weight and the groups are found.') };
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Noktaların rengi atandıkları kümedir (gri: henüz atanmadı). Çarpılar küme merkezleridir; kesikli çizgiler merkezlerin her turda nereden nereye taşındığını gösterir. Arka plandaki renkli bölgeler, o noktaya en yakın merkezi gösterir; K-Means\'in kümeler arasına her zaman düz sınırlar çizdiği buradan görülür. Son gösterge, aynı veride 10 farklı başlangıçla bulunan en iyi ve en kötü E değeridir; ikisi farklıysa sonuç başlangıca bağlıdır. ', 'The colour of a point is the cluster it is assigned to (grey: not yet assigned). The crosses are the cluster centres; dashed lines show where each centre moved in each round. The coloured regions in the background show the nearest centre to each spot; they show that K-Means always draws straight borders between clusters. The last tile is the best and worst E found on the same data with 10 different starts; if they differ, the result depends on the start. ') + nt[P.ds];
+    };
+    q('b1').onclick = () => { stop(); one(); draw(); };
+    q('b2').onclick = () => { stop(); let g = 0; while (step >= 0 && g++ < 200) one(); draw(); };
+    q('b3').onclick = () => { stop(); initSeed++; cen = initC(mulb(P.seed * 131 + initSeed * 7 + 1)); lab = X.map(() => -1); step = 0; hist = [cen.map(c => c.slice())]; draw(); };
+    el.addEventListener('input', e => { if (e.target.tagName !== 'BUTTON') reset(false); });
+    el.addEventListener('change', e => { if (e.target.tagName !== 'BUTTON') reset(false); });
+    rd(); reset(false);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
