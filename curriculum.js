@@ -72,7 +72,9 @@ window.CURRICULUM = [
   { id: 'nonparametrik', t: ['Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman', 'Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman'], n: [], c: true, sim: 'ranklab', k: [] },
   { id: 'ki-kare', t: ['Chi-square tests', 'Chi-square tests'], n: ['5.5'], c: true, sim: 'chilab', k: [] },
   { id: 'anova', t: ['ANOVA ve multiple comparisons', 'ANOVA and multiple comparisons'], n: ['5.6'], c: true, sim: 'anovalab', k: [] },
+  { id: 'coklu-test', t: ['Multiple testing: Bonferroni, FDR ve p-hacking', 'Multiple testing: Bonferroni, FDR and p-hacking'], n: [], k: ['Benjamini-Hochberg'] },
   { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], c: true, sim: 'abplan', k: [] },
+  { id: 'bandit', t: ['Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling', 'Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling'], n: [], k: ['Exploration vs exploitation', 'Adaptive A/B testing'] },
  ]},
  { p: ['Causal inference', 'Causal inference'], d: ['Correlation\'dan causation\'a: bir aksiyonun gerçek etkisini ölçmek.', 'From correlation to causation: measuring the real effect of an action.'], topics: [
   { id: 'nedensellik', t: ['Causal inference temelleri: potential outcomes ve DAG', 'Foundations: potential outcomes and DAGs'], n: [], c: true, sim: 'dagadjust', k: [] },
@@ -94,6 +96,7 @@ window.CURRICULUM = [
  { p: ['ML temelleri', 'ML fundamentals'], d: ['Her modelde geçerli olan fikirler.', 'Ideas that hold for every model.'], topics: [
   { id: 'ogrenme-turleri', t: ['Learning paradigms ve loss functions', 'Learning paradigms and loss functions'], n: [], k: ['Supervised, unsupervised, reinforcement learning', 'Empirical risk minimization'] },
   { id: 'bias-varyans', t: ['Bias-variance tradeoff ve overfitting', 'Bias-variance tradeoff and overfitting'], n: ['10.1'], k: ['Model complexity', 'Learning curves'] },
+  { id: 'ogrenme-teorisi', t: ['Statistical learning theory: PAC, VC boyutu ve genelleme sınırları', 'Statistical learning theory: PAC, VC dimension and generalization bounds'], n: [], k: [] },
   { id: 'capraz-dogrulama', t: ['Train/dev/test split ve cross-validation', 'Train/dev/test split and cross-validation'], n: ['10.2'], k: ['k-fold, stratified, time series CV', 'Dev and test set distributions'] },
   { id: 'hata-analizi', t: ['Error analysis ve iterative development', 'Error analysis and iterative development'], n: [], k: ['Human-level performance', 'Avoidable bias', 'Error analysis table'] },
  ]},
@@ -104,6 +107,9 @@ window.CURRICULUM = [
   { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], k: ['Coefficient shrinkage', 'Why L1 gives sparse weights (exact zeros) and L2 does not: the diamond vs circle picture', 'Feature selection with Lasso', 'Sparsity as a goal: simpler, faster, more interpretable models'] },
   { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], k: ['MAE, RMSE, MAPE'] },
   { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], k: ['Poisson regression', 'Non-linear relationships'] },
+  { id: 'mixed-models', t: ['Mixed models ve hiyerarşik modeller', 'Mixed models and hierarchical models'], n: [], k: ['Random effects', 'Partial pooling'] },
+  { id: 'quantile-conformal', t: ['Quantile regression ve conformal prediction', 'Quantile regression and conformal prediction'], n: [], k: ['Prediction intervals'] },
+  { id: 'survival', t: ['Survival analysis: Kaplan-Meier, Cox modeli ve censoring', 'Survival analysis: Kaplan-Meier, the Cox model and censoring'], n: [], k: [] },
  ]},
  { p: ['Classification', 'Classification'], d: ['Categorical bir target\'ı tahmin etmek.', 'Predicting a categorical target.'], topics: [
   { id: 'lojistik', t: ['Logistic regression', 'Logistic regression'], n: ['8.1'], k: ['Sigmoid and log-odds', 'Decision boundary'] },
@@ -119,7 +125,7 @@ window.CURRICULUM = [
   { id: 'boosting', t: ['Boosting: AdaBoost ve Gradient Boosting', 'Boosting: AdaBoost and Gradient Boosting'], n: ['9.3'], k: ['Fitting trees to residuals'] },
   { id: 'hist-boosting', t: ['Histogram-based gradient boosting', 'Histogram-based gradient boosting'], n: [], k: ['Binning features into histograms (max_bins) and why it is fast', 'Histogram subtraction trick', 'Native missing value and categorical support', 'HistGradientBoostingClassifier/Regressor in scikit-learn', 'Early stopping'] },
   { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], k: ['Second-order (Newton) boosting and regularization', 'Leaf-wise vs level-wise growth, GOSS, EFB', 'Ordered boosting and target statistics for categoricals', 'Key hyperparameters'] },
-  { id: 'stacking', t: ['Stacking ve blending', 'Stacking and blending'], n: [], k: [] },
+  { id: 'stacking', t: ['Voting, stacking ve blending', 'Voting, stacking and blending'], n: [], k: ['Hard and soft voting', 'VotingClassifier and VotingRegressor'] },
  ]},
  { p: ['Model evaluation', 'Model evaluation'], d: ['Modelin gerçekten işe yarayıp yaramadığını ölçmek.', 'Measuring whether a model really works.'], topics: [
   { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], k: ['A memory trick for TP/FP/TN/FN: the second word is the prediction, the first says if it was right', 'Many worked scenarios: medical test, spam filter, fraud alarm, airport security, court verdict, smoke alarm', 'Interactive confusion matrix with a threshold slider', 'Precision, recall, specificity, F1', 'Matthews correlation coefficient (MCC) in depth: formula, MCC = phi, a worked imbalanced example where accuracy and F1 mislead but MCC does not', 'Which error is more costly in each scenario', 'Accuracy paradox on imbalanced data', 'A practice quiz: classify cases into TP/FP/TN/FN'] },
@@ -135,7 +141,8 @@ window.CURRICULUM = [
   { id: 'hiyerarsik', t: ['Hierarchical clustering ve DBSCAN', 'Hierarchical clustering and DBSCAN'], n: ['11.2'], k: ['Linkage types', 'Density-based clustering'] },
   { id: 'gmm', t: ['Gaussian Mixture Models ve EM algorithm', 'Gaussian Mixture Models and the EM algorithm'], n: [], k: [] },
   { id: 'kume-kalitesi', t: ['Number of clusters ve cluster validation', 'Number of clusters and cluster validation'], n: ['11.3'], k: ['Elbow method', 'Silhouette score: per-point formula a(i), b(i), worked example, silhouette plot sim', 'Davies-Bouldin and Calinski-Harabasz', 'Gap statistic', 'External validation: ARI, NMI'] },
-  { id: 'pca', t: ['PCA ve dimensionality reduction', 'PCA and dimensionality reduction'], n: ['12.1', '12.2'], k: ['t-SNE and UMAP'] },
+  { id: 'pca', t: ['PCA ve dimensionality reduction', 'PCA and dimensionality reduction'], n: ['12.1', '12.2'], k: [] },
+  { id: 'tsne-umap', t: ['t-SNE ve UMAP', 't-SNE and UMAP'], n: [], k: [] },
   { id: 'apriori', t: ['Association rules (Apriori)', 'Association rules (Apriori)'], n: ['13'], k: [] },
  ]},
  { p: ['Graph theory ve network analysis', 'Graph theory and network analysis'], d: ['İlişkileri modellemek: sosyal ağlar, yollar, ödeme ağları ve graph üzerinde ML.', 'Modelling relationships: social networks, roads, payment networks and ML on graphs.'], topics: [
@@ -148,6 +155,14 @@ window.CURRICULUM = [
   { id: 'community', t: ['Community detection', 'Community detection'], n: [], c: true, sim: 'commlab', k: [] },
   { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], c: true, sim: 'fraudprop', k: [] },
   { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], c: true, sim: 'msgpass', k: [] },
+ ]},
+ { p: ['Geospatial analiz', 'Geospatial analysis'], d: ['Konum verisiyle çalışmak: koordinatlar, mesafeler, mekânsal ilişki, kümeleme ve ML.', 'Working with location data: coordinates, distances, spatial dependence, clustering and ML.'], topics: [
+  { id: 'geo-temel', t: ['Koordinat sistemleri, projeksiyonlar ve geospatial veri formatları', 'Coordinate systems, projections and geospatial data formats'], n: [], k: ['GeoJSON, shapefile, GeoParquet', 'H3 and geohash'] },
+  { id: 'geo-mesafe', t: ['Mesafeler (haversine) ve spatial join', 'Distances (haversine) and spatial joins'], n: [], k: [] },
+  { id: 'geo-otokorelasyon', t: ['Spatial autocorrelation: Moran\'s I ve LISA', 'Spatial autocorrelation: Moran\'s I and LISA'], n: [], k: [] },
+  { id: 'geo-kume', t: ['Mekânsal kümeleme ve hotspot analizi: DBSCAN, Getis-Ord Gi*', 'Spatial clustering and hotspot analysis: DBSCAN, Getis-Ord Gi*'], n: [], k: [] },
+  { id: 'geo-interpolasyon', t: ['Spatial interpolation: IDW ve kriging', 'Spatial interpolation: IDW and kriging'], n: [], k: [] },
+  { id: 'geo-ml', t: ['ML için mekânsal feature\'lar ve spatial cross-validation', 'Spatial features for ML and spatial cross-validation'], n: [], k: [] },
  ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [
   { id: 'anomali-istatistik', t: ['Statistical methods ve extreme value analysis', 'Statistical methods and extreme value analysis'], n: [], k: ['Z-score, IQR, Grubbs test', 'Extreme value theory', 'Angle-based and depth-based methods'] },
@@ -171,9 +186,11 @@ window.CURRICULUM = [
   { id: 'smoothing', t: ['Moving average ve exponential smoothing', 'Moving averages and exponential smoothing'], n: ['15.4'], k: ['Holt-Winters'] },
   { id: 'arima', t: ['AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX', 'AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX'], n: ['15.5'], k: ['Model identification', 'Exogenous variables: ARIMAX and SARIMAX'] },
   { id: 'prophet', t: ['Prophet: trend, mevsimsellik ve tatil etkileri', 'Prophet: trend, seasonality and holiday effects'], n: [], k: ['Additive model: trend + seasonality + holidays', 'Changepoints', 'Extra regressors', 'When Prophet works and when it does not'] },
+  { id: 'var-granger', t: ['VAR ve Granger causality', 'VAR and Granger causality'], n: [], k: [] },
   { id: 'kalman', t: ['Kalman filter', 'Kalman filter'], n: [], k: ['Best estimate from a noisy signal', 'State space models'] },
   { id: 'sinyal', t: ['Signal transformations: Fourier ve wavelet', 'Signal transformations: Fourier and wavelets'], n: [], k: ['Frequency domain', 'Periodogram'] },
-  { id: 'ts-ml', t: ['ML ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], k: ['Lag features', 'Time series cross-validation', 'Forecasting with RNN and LSTM'] },
+  { id: 'ts-ml', t: ['ML ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], k: ['Lag features', 'Forecasting with RNN and LSTM'] },
+  { id: 'ts-backtest', t: ['Time series cross-validation ve backtesting', 'Time series cross-validation and backtesting'], n: [], k: ['Walk-forward validation'] },
  ]},
  { p: ['Deep learning', 'Deep learning'], d: ['Neural network\'lerden Transformer\'a.', 'From neural networks to Transformers.'], topics: [
   { id: 'mlp', t: ['Perceptron ve multilayer perceptron (MLP)', 'Perceptron and multilayer perceptron (MLP)'], n: [], k: ['Perceptron learning rule', 'Why one layer cannot learn XOR', 'Forward pass of an MLP by hand', 'Universal approximation'] },
@@ -188,6 +205,7 @@ window.CURRICULUM = [
  ]},
  { p: ['NLP ve LLM', 'NLP and LLMs'], d: ['Text ile çalışmak ve large language models.', 'Working with text, and large language models.'], topics: [
   { id: 'metin', t: ['Text preprocessing, TF-IDF ve embeddings', 'Text preprocessing, TF-IDF and embeddings'], n: [], k: ['Bag of words and TF-IDF give very sparse vectors; embeddings are dense', 'Tokenization, stop words, stemming and lemmatization'] },
+  { id: 'topic-modeling', t: ['Topic modeling: LDA ve embedding tabanlı yöntemler', 'Topic modeling: LDA and embedding-based methods'], n: [], k: [] },
   { id: 'llm', t: ['Bir LLM nasıl çalışır', 'How an LLM works'], n: ['17.1'], k: ['Next-token prediction', 'Tokenization (and why Turkish costs more tokens)', 'Embeddings: similar meaning = nearby vectors', 'Attention with Q, K, V', 'Context window and lost-in-the-middle'] },
   { id: 'prompt', t: ['Prompt engineering ve LLM API parametreleri', 'Prompt engineering and LLM API parameters'], n: ['17.3'], k: ['Zero-shot, few-shot, chain-of-thought', 'System messages and role prompting', 'Temperature, top-p, max tokens', 'Structured output (JSON) and multi-turn conversations', 'One API for many providers (LiteLLM)'] },
   { id: 'rag', t: ['RAG: semantic search ile LLM\'e bilgi vermek', 'RAG: giving an LLM knowledge with semantic search'], n: [], k: ['Chunking and indexing', 'Vector search and hybrid search', 'Two-stage retrieval with reranking', 'HyDE', 'Citing sources and keeping the index fresh'] },

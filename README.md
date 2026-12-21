@@ -6,7 +6,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 ## İçindekiler / Contents
 
-35 bölüm, 223 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+36 bölüm, 239 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -83,7 +83,9 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 5. ✅ [Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik) / Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman
 6. ✅ [Chi-square tests](https://ferhatmetin34.github.io/data-science-notes/#ki-kare)
 7. ✅ [ANOVA ve multiple comparisons](https://ferhatmetin34.github.io/data-science-notes/#anova) / ANOVA and multiple comparisons
-8. ✅ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
+8. ⏳ [Multiple testing: Bonferroni, FDR ve p-hacking](https://ferhatmetin34.github.io/data-science-notes/#coklu-test) / Multiple testing: Bonferroni, FDR and p-hacking
+9. ✅ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
+10. ⏳ [Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling](https://ferhatmetin34.github.io/data-science-notes/#bandit)
 
 ### 8. Causal inference
 
@@ -108,8 +110,9 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 1. ⏳ [Learning paradigms ve loss functions](https://ferhatmetin34.github.io/data-science-notes/#ogrenme-turleri) / Learning paradigms and loss functions
 2. ⏳ [Bias-variance tradeoff ve overfitting](https://ferhatmetin34.github.io/data-science-notes/#bias-varyans) / Bias-variance tradeoff and overfitting
-3. ⏳ [Train/dev/test split ve cross-validation](https://ferhatmetin34.github.io/data-science-notes/#capraz-dogrulama) / Train/dev/test split and cross-validation
-4. ⏳ [Error analysis ve iterative development](https://ferhatmetin34.github.io/data-science-notes/#hata-analizi) / Error analysis and iterative development
+3. ⏳ [Statistical learning theory: PAC, VC boyutu ve genelleme sınırları](https://ferhatmetin34.github.io/data-science-notes/#ogrenme-teorisi) / Statistical learning theory: PAC, VC dimension and generalization bounds
+4. ⏳ [Train/dev/test split ve cross-validation](https://ferhatmetin34.github.io/data-science-notes/#capraz-dogrulama) / Train/dev/test split and cross-validation
+5. ⏳ [Error analysis ve iterative development](https://ferhatmetin34.github.io/data-science-notes/#hata-analizi) / Error analysis and iterative development
 
 ### 11. Regression
 
@@ -119,6 +122,9 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
 5. ⏳ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
 6. ⏳ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
+7. ⏳ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
+8. ⏳ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction
+9. ⏳ [Survival analysis: Kaplan-Meier, Cox modeli ve censoring](https://ferhatmetin34.github.io/data-science-notes/#survival) / Survival analysis: Kaplan-Meier, the Cox model and censoring
 
 ### 12. Classification
 
@@ -136,7 +142,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 2. ⏳ [Boosting: AdaBoost ve Gradient Boosting](https://ferhatmetin34.github.io/data-science-notes/#boosting) / Boosting: AdaBoost and Gradient Boosting
 3. ⏳ [Histogram-based gradient boosting](https://ferhatmetin34.github.io/data-science-notes/#hist-boosting)
 4. ⏳ [XGBoost, LightGBM, CatBoost](https://ferhatmetin34.github.io/data-science-notes/#xgboost)
-5. ⏳ [Stacking ve blending](https://ferhatmetin34.github.io/data-science-notes/#stacking) / Stacking and blending
+5. ⏳ [Voting, stacking ve blending](https://ferhatmetin34.github.io/data-science-notes/#stacking) / Voting, stacking and blending
 
 ### 14. Model evaluation
 
@@ -155,7 +161,8 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 3. ⏳ [Gaussian Mixture Models ve EM algorithm](https://ferhatmetin34.github.io/data-science-notes/#gmm) / Gaussian Mixture Models and the EM algorithm
 4. ⏳ [Number of clusters ve cluster validation](https://ferhatmetin34.github.io/data-science-notes/#kume-kalitesi) / Number of clusters and cluster validation
 5. ⏳ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
-6. ⏳ [Association rules (Apriori)](https://ferhatmetin34.github.io/data-science-notes/#apriori)
+6. ⏳ [t-SNE ve UMAP](https://ferhatmetin34.github.io/data-science-notes/#tsne-umap) / t-SNE and UMAP
+7. ⏳ [Association rules (Apriori)](https://ferhatmetin34.github.io/data-science-notes/#apriori)
 
 ### 16. Graph theory ve network analysis / Graph theory and network analysis
 
@@ -169,7 +176,16 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 8. ✅ [Network analysis uygulamaları: fraud, öneri, sosyal ağ](https://ferhatmetin34.github.io/data-science-notes/#graph-fraud) / Network analysis in practice: fraud, recommendations, social networks
 9. ✅ [Graph ML ve GNN](https://ferhatmetin34.github.io/data-science-notes/#graph-ml) / Graph ML and GNNs
 
-### 17. Anomaly detection
+### 17. Geospatial analiz / Geospatial analysis
+
+1. ⏳ [Koordinat sistemleri, projeksiyonlar ve geospatial veri formatları](https://ferhatmetin34.github.io/data-science-notes/#geo-temel) / Coordinate systems, projections and geospatial data formats
+2. ⏳ [Mesafeler (haversine) ve spatial join](https://ferhatmetin34.github.io/data-science-notes/#geo-mesafe) / Distances (haversine) and spatial joins
+3. ⏳ [Spatial autocorrelation: Moran's I ve LISA](https://ferhatmetin34.github.io/data-science-notes/#geo-otokorelasyon) / Spatial autocorrelation: Moran's I and LISA
+4. ⏳ [Mekânsal kümeleme ve hotspot analizi: DBSCAN, Getis-Ord Gi*](https://ferhatmetin34.github.io/data-science-notes/#geo-kume) / Spatial clustering and hotspot analysis: DBSCAN, Getis-Ord Gi*
+5. ⏳ [Spatial interpolation: IDW ve kriging](https://ferhatmetin34.github.io/data-science-notes/#geo-interpolasyon) / Spatial interpolation: IDW and kriging
+6. ⏳ [ML için mekânsal feature'lar ve spatial cross-validation](https://ferhatmetin34.github.io/data-science-notes/#geo-ml) / Spatial features for ML and spatial cross-validation
+
+### 18. Anomaly detection
 
 1. ⏳ [Statistical methods ve extreme value analysis](https://ferhatmetin34.github.io/data-science-notes/#anomali-istatistik) / Statistical methods and extreme value analysis
 2. ⏳ [Linear methods: regression, PCA, one-class SVM](https://ferhatmetin34.github.io/data-science-notes/#anomali-dogrusal)
@@ -179,14 +195,14 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 6. ⏳ [Time series anomaly detection](https://ferhatmetin34.github.io/data-science-notes/#anomali-zaman)
 7. ⏳ [Anomaly detection evaluation](https://ferhatmetin34.github.io/data-science-notes/#anomali-degerlendirme) / Evaluating anomaly detection
 
-### 18. Interpretable ML
+### 19. Interpretable ML
 
 1. ⏳ [Interpretability nedir](https://ferhatmetin34.github.io/data-science-notes/#yorumlanabilirlik) / What interpretability means
 2. ⏳ [Permutation importance, PDP, ICE, ALE](https://ferhatmetin34.github.io/data-science-notes/#feature-importance)
 3. ⏳ [SHAP ve LIME](https://ferhatmetin34.github.io/data-science-notes/#shap-lime) / SHAP and LIME
 4. ⏳ [Counterfactual explanations](https://ferhatmetin34.github.io/data-science-notes/#counterfactual)
 
-### 19. Time series
+### 20. Time series
 
 1. ⏳ [Time series components ve decomposition](https://ferhatmetin34.github.io/data-science-notes/#ts-bilesenler) / Time series components and decomposition
 2. ⏳ [Stationarity ve unit root tests](https://ferhatmetin34.github.io/data-science-notes/#duraganlik) / Stationarity and unit root tests
@@ -194,11 +210,13 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Moving average ve exponential smoothing](https://ferhatmetin34.github.io/data-science-notes/#smoothing) / Moving averages and exponential smoothing
 5. ⏳ [AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX](https://ferhatmetin34.github.io/data-science-notes/#arima)
 6. ⏳ [Prophet: trend, mevsimsellik ve tatil etkileri](https://ferhatmetin34.github.io/data-science-notes/#prophet) / Prophet: trend, seasonality and holiday effects
-7. ⏳ [Kalman filter](https://ferhatmetin34.github.io/data-science-notes/#kalman)
-8. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
-9. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
+7. ⏳ [VAR ve Granger causality](https://ferhatmetin34.github.io/data-science-notes/#var-granger) / VAR and Granger causality
+8. ⏳ [Kalman filter](https://ferhatmetin34.github.io/data-science-notes/#kalman)
+9. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
+10. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
+11. ⏳ [Time series cross-validation ve backtesting](https://ferhatmetin34.github.io/data-science-notes/#ts-backtest) / Time series cross-validation and backtesting
 
-### 20. Deep learning
+### 21. Deep learning
 
 1. ⏳ [Perceptron ve multilayer perceptron (MLP)](https://ferhatmetin34.github.io/data-science-notes/#mlp) / Perceptron and multilayer perceptron (MLP)
 2. ⏳ [Backpropagation: computational graph üzerinde elle](https://ferhatmetin34.github.io/data-science-notes/#backprop) / Backpropagation: by hand on a computational graph
@@ -210,17 +228,18 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 8. ⏳ [Attention ve Transformer: encoder, decoder, BERT, GPT, T5](https://ferhatmetin34.github.io/data-science-notes/#transformer) / Attention and the Transformer: encoder, decoder, BERT, GPT, T5
 9. ⏳ [Autoencoder ve embedding'ler](https://ferhatmetin34.github.io/data-science-notes/#autoencoder) / Autoencoders and embeddings
 
-### 21. NLP ve LLM / NLP and LLMs
+### 22. NLP ve LLM / NLP and LLMs
 
 1. ⏳ [Text preprocessing, TF-IDF ve embeddings](https://ferhatmetin34.github.io/data-science-notes/#metin) / Text preprocessing, TF-IDF and embeddings
-2. ⏳ [Bir LLM nasıl çalışır](https://ferhatmetin34.github.io/data-science-notes/#llm) / How an LLM works
-3. ⏳ [Prompt engineering ve LLM API parametreleri](https://ferhatmetin34.github.io/data-science-notes/#prompt) / Prompt engineering and LLM API parameters
-4. ⏳ [RAG: semantic search ile LLM'e bilgi vermek](https://ferhatmetin34.github.io/data-science-notes/#rag) / RAG: giving an LLM knowledge with semantic search
-5. ⏳ [Fine-tuning: ne zaman, nasıl (LoRA)](https://ferhatmetin34.github.io/data-science-notes/#llm-uyarlama) / Fine-tuning: when and how (LoRA)
-6. ⏳ [Function calling, agents, MCP ve security](https://ferhatmetin34.github.io/data-science-notes/#ajanlar) / Function calling, agents, MCP and security
-7. ⏳ [LLMOps: evaluation, monitoring ve maliyet](https://ferhatmetin34.github.io/data-science-notes/#llmops) / LLMOps: evaluation, monitoring and cost
+2. ⏳ [Topic modeling: LDA ve embedding tabanlı yöntemler](https://ferhatmetin34.github.io/data-science-notes/#topic-modeling) / Topic modeling: LDA and embedding-based methods
+3. ⏳ [Bir LLM nasıl çalışır](https://ferhatmetin34.github.io/data-science-notes/#llm) / How an LLM works
+4. ⏳ [Prompt engineering ve LLM API parametreleri](https://ferhatmetin34.github.io/data-science-notes/#prompt) / Prompt engineering and LLM API parameters
+5. ⏳ [RAG: semantic search ile LLM'e bilgi vermek](https://ferhatmetin34.github.io/data-science-notes/#rag) / RAG: giving an LLM knowledge with semantic search
+6. ⏳ [Fine-tuning: ne zaman, nasıl (LoRA)](https://ferhatmetin34.github.io/data-science-notes/#llm-uyarlama) / Fine-tuning: when and how (LoRA)
+7. ⏳ [Function calling, agents, MCP ve security](https://ferhatmetin34.github.io/data-science-notes/#ajanlar) / Function calling, agents, MCP and security
+8. ⏳ [LLMOps: evaluation, monitoring ve maliyet](https://ferhatmetin34.github.io/data-science-notes/#llmops) / LLMOps: evaluation, monitoring and cost
 
-### 22. Advanced ML
+### 23. Advanced ML
 
 1. ⏳ [Confident learning ve label noise](https://ferhatmetin34.github.io/data-science-notes/#confident-learning) / Confident learning and label noise
 2. ⏳ [Semi-supervised ve active learning](https://ferhatmetin34.github.io/data-science-notes/#semi-supervised) / Semi-supervised and active learning
@@ -230,7 +249,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 6. ⏳ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)
 7. ⏳ [Generative models: VAE, GAN, diffusion](https://ferhatmetin34.github.io/data-science-notes/#generative)
 
-### 23. Privacy ve trustworthy ML / Privacy and trustworthy ML
+### 24. Privacy ve trustworthy ML / Privacy and trustworthy ML
 
 1. ⏳ [Federated learning](https://ferhatmetin34.github.io/data-science-notes/#federated)
 2. ⏳ [Differential privacy](https://ferhatmetin34.github.io/data-science-notes/#differential-privacy)
@@ -238,7 +257,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Fairness ve bias in ML](https://ferhatmetin34.github.io/data-science-notes/#fairness) / Fairness and bias in ML
 5. ⏳ [Adversarial robustness](https://ferhatmetin34.github.io/data-science-notes/#adversarial)
 
-### 24. Optimization ve Operations Research / Optimization and Operations Research
+### 25. Optimization ve Operations Research / Optimization and Operations Research
 
 1. ⏳ [Convex optimization ve duality](https://ferhatmetin34.github.io/data-science-notes/#convex-opt) / Convex optimization and duality
 2. ⏳ [Linear programming ve simplex method](https://ferhatmetin34.github.io/data-science-notes/#linear-programming) / Linear programming and the simplex method
@@ -248,7 +267,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 6. ⏳ [Stochastic optimization, queueing theory ve simulation](https://ferhatmetin34.github.io/data-science-notes/#stochastic-or) / Stochastic optimization, queueing theory and simulation
 7. ⏳ [Bayesian optimization ve black-box optimization](https://ferhatmetin34.github.io/data-science-notes/#bayesian-opt) / Bayesian optimization and black-box optimization
 
-### 25. Heuristic ve metaheuristic algoritmalar / Heuristic and metaheuristic algorithms
+### 26. Heuristic ve metaheuristic algoritmalar / Heuristic and metaheuristic algorithms
 
 1. ⏳ [Heuristic search temelleri: greedy, local search, hill climbing](https://ferhatmetin34.github.io/data-science-notes/#heuristik-temel) / Heuristic search basics: greedy, local search, hill climbing
 2. ⏳ [Simulated annealing](https://ferhatmetin34.github.io/data-science-notes/#simulated-annealing)
@@ -260,7 +279,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 8. ⏳ [Fuzzy logic ve fuzzy inference systems](https://ferhatmetin34.github.io/data-science-notes/#bulanik-mantik) / Fuzzy logic and fuzzy inference systems
 9. ⏳ [Metaheuristic'leri karşılaştırmak ve uygulamak](https://ferhatmetin34.github.io/data-science-notes/#metaheuristik-uygulama) / Comparing and applying metaheuristics
 
-### 26. Data engineering'e giriş / Introduction to data engineering
+### 27. Data engineering'e giriş / Introduction to data engineering
 
 1. ⏳ [Data engineering nedir: data lifecycle ve roller](https://ferhatmetin34.github.io/data-science-notes/#de-nedir) / What data engineering is: the data lifecycle and roles
 2. ⏳ [Linux command line, shell scripting ve Git](https://ferhatmetin34.github.io/data-science-notes/#linux-git) / Linux command line, shell scripting and Git
@@ -268,7 +287,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Networking temelleri: client-server, HTTP, REST API](https://ferhatmetin34.github.io/data-science-notes/#network) / Networking basics: client-server, HTTP, REST APIs
 5. ⏳ [Containers: Docker ve Docker Compose](https://ferhatmetin34.github.io/data-science-notes/#docker) / Containers: Docker and Docker Compose
 
-### 27. Database ve data modeling / Databases and data modeling
+### 28. Database ve data modeling / Databases and data modeling
 
 1. ⏳ [SQL](https://ferhatmetin34.github.io/data-science-notes/#sql)
 2. ⏳ [OLTP vs OLAP, row vs columnar storage](https://ferhatmetin34.github.io/data-science-notes/#oltp-olap)
@@ -277,7 +296,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 5. ⏳ [Dimensional modeling: star schema, snowflake, SCD](https://ferhatmetin34.github.io/data-science-notes/#boyutsal-model) / Dimensional modeling: star schema, snowflake, SCDs
 6. ⏳ [Data formats: CSV, JSON, Avro, Parquet](https://ferhatmetin34.github.io/data-science-notes/#veri-formatlari)
 
-### 28. System design ve distributed systems / System design and distributed systems
+### 29. System design ve distributed systems / System design and distributed systems
 
 1. ⏳ [System design temelleri: latency, throughput, scalability, availability](https://ferhatmetin34.github.io/data-science-notes/#system-design) / System design basics: latency, throughput, scalability, availability
 2. ⏳ [Architecture styles: monolith, microservices, event-driven](https://ferhatmetin34.github.io/data-science-notes/#mimari-stiller)
@@ -285,14 +304,14 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Replication, sharding ve consistent hashing](https://ferhatmetin34.github.io/data-science-notes/#replication-sharding) / Replication, sharding and consistent hashing
 5. ⏳ [CAP theorem, consistency models ve fault tolerance](https://ferhatmetin34.github.io/data-science-notes/#cap) / The CAP theorem, consistency models and fault tolerance
 
-### 29. Data storage architecture
+### 30. Data storage architecture
 
 1. ⏳ [Data warehouse](https://ferhatmetin34.github.io/data-science-notes/#dwh) / Data warehouses
 2. ⏳ [Data lake ve object storage](https://ferhatmetin34.github.io/data-science-notes/#data-lake) / Data lakes and object storage
 3. ⏳ [Lakehouse, open table formats ve medallion architecture](https://ferhatmetin34.github.io/data-science-notes/#lakehouse) / Lakehouses, open table formats and the medallion architecture
 4. ⏳ [Data architecture patterns: Lambda, Kappa, data mesh, data fabric](https://ferhatmetin34.github.io/data-science-notes/#veri-mimarileri)
 
-### 30. Data pipelines
+### 31. Data pipelines
 
 1. ⏳ [ETL vs ELT ve pipeline patterns](https://ferhatmetin34.github.io/data-science-notes/#etl-elt) / ETL vs ELT and pipeline patterns
 2. ⏳ [Data ingestion ve Change Data Capture (CDC)](https://ferhatmetin34.github.io/data-science-notes/#ingestion) / Data ingestion and Change Data Capture (CDC)
@@ -300,7 +319,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Workflow orchestration: DAG ve Airflow](https://ferhatmetin34.github.io/data-science-notes/#orchestration) / Workflow orchestration: DAGs and Airflow
 5. ⏳ [Data quality, observability ve data contracts](https://ferhatmetin34.github.io/data-science-notes/#data-quality) / Data quality, observability and data contracts
 
-### 31. Big data ve streaming / Big data and streaming
+### 32. Big data ve streaming / Big data and streaming
 
 1. ⏳ [Distributed processing: Hadoop, HDFS, MapReduce](https://ferhatmetin34.github.io/data-science-notes/#mapreduce)
 2. ⏳ [Apache Spark](https://ferhatmetin34.github.io/data-science-notes/#spark)
@@ -308,7 +327,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ⏳ [Message queues ve Apache Kafka](https://ferhatmetin34.github.io/data-science-notes/#kafka) / Message queues and Apache Kafka
 5. ⏳ [Stream processing engines ve real-time analytics](https://ferhatmetin34.github.io/data-science-notes/#stream-engine) / Stream processing engines and real-time analytics
 
-### 32. Cloud, DevOps ve governance / Cloud, DevOps and governance
+### 33. Cloud, DevOps ve governance / Cloud, DevOps and governance
 
 1. ⏳ [Cloud computing temelleri](https://ferhatmetin34.github.io/data-science-notes/#cloud) / Cloud computing basics
 2. ⏳ [Infrastructure as Code: Terraform](https://ferhatmetin34.github.io/data-science-notes/#terraform)
@@ -317,19 +336,19 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 5. ⏳ [Data governance, security ve compliance](https://ferhatmetin34.github.io/data-science-notes/#governance) / Data governance, security and compliance
 6. ⏳ [Cost optimization (FinOps)](https://ferhatmetin34.github.io/data-science-notes/#finops)
 
-### 33. ML system architecture
+### 34. ML system architecture
 
 1. ⏳ [ML system architecture: feature store, batch vs online serving, vector databases](https://ferhatmetin34.github.io/data-science-notes/#ml-sistem) / ML system architecture: feature stores, batch vs online serving, vector databases
 2. ⏳ [Uçtan uca proje: e-ticaret real-time data platform](https://ferhatmetin34.github.io/data-science-notes/#de-proje) / End-to-end project: an e-commerce real-time data platform
 
-### 34. MLOps ve deployment / MLOps and deployment
+### 35. MLOps ve deployment / MLOps and deployment
 
 1. ⏳ [MLOps nedir, ML lifecycle](https://ferhatmetin34.github.io/data-science-notes/#mlops) / What MLOps is, the ML lifecycle
 2. ⏳ [Reproducibility, versioning ve experiment tracking (MLflow)](https://ferhatmetin34.github.io/data-science-notes/#reproducibility) / Reproducibility, versioning and experiment tracking (MLflow)
 3. ⏳ [Deployment architectures, Docker ve cloud](https://ferhatmetin34.github.io/data-science-notes/#deployment) / Deployment architectures, Docker and the cloud
 4. ⏳ [Testing, monitoring ve drift](https://ferhatmetin34.github.io/data-science-notes/#izleme) / Testing, monitoring and drift
 
-### 35. Araçlar ve tekrar / Tools and review
+### 36. Araçlar ve tekrar / Tools and review
 
 1. ⏳ [Temel kavramlar sözlüğü](https://ferhatmetin34.github.io/data-science-notes/#kavramlar) / Glossary of core concepts
 2. ⏳ [Time complexity ve Big-O](https://ferhatmetin34.github.io/data-science-notes/#karmasiklik) / Time complexity and Big-O
