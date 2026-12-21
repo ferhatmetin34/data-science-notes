@@ -12275,6 +12275,7 @@ SIMS.cvxlab = {
   }
 };
 
+<<<<<<< Updated upstream
 SIMS.overlab = {
   get title() { return L('Oversampling: sentetik örnekler nereye düşüyor?', 'Oversampling: where do the synthetic examples land?'); },
   mount(el) {
@@ -12415,6 +12416,79 @@ SIMS.annlab = {
       else if (P.M <= 3) msg = L('Bağlantı sayısı çok azken graf parçalara ayrılabilir ve arama sorguya ulaşamadan yerel bir minimumda durur. M\'yi artırmak grafın bağlılığını ve recall\'u artırır, karşılığında bellek ve kurulum süresi büyür.', 'With very few links the graph can break into pieces and the search stops in a local minimum before reaching the query. Raising M improves connectivity and recall, at the cost of memory and build time.');
       else msg = L('Turuncu noktalar aramada uzaklığı hesaplanan düğümlerdir; mavi çizgiler bulunan ilk üç komşunun graf bağlantılarıdır. efSearch arama sırasında tutulan aday listesinin uzunluğudur: artırınca recall yükselir, iş yaklaşık doğrusal artar.', 'Orange points are the nodes whose distance was computed during the search; blue lines are the graph links of the first three neighbours found. efSearch is the length of the candidate list kept during the search: raising it increases recall, and the work grows roughly linearly.');
       q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri noktalar hiç bakılmayan vektörler, turuncular uzaklığı hesaplananlardır. Yıldızın gerçek en yakın 10 komşusundan bulunanlar mavi dolu, kaçırılanlar kırmızı halkayla gösterilir. Göstergeler 100 sorgunun ortalamasıdır; resim yalnızca ilk sorguyu gösterir. Gerçek embedding\'ler yüzlerce boyutludur ve orada sorun daha zordur, ama recall ile iş arasındaki takas aynıdır. ', 'Grey points are vectors that were never checked; orange ones had their distance computed. Of the star\'s 10 true nearest neighbours, those found are filled blue and those missed have a red ring. The tiles are averages over 100 queries; the picture shows only the first query. Real embeddings have hundreds of dimensions and the problem is harder there, but the trade-off between recall and work is the same. ') + msg;
+=======
+SIMS.lplab = {
+  get title() { return L('Doğrusal programlama: grafik çözüm ve simpleks yolu', 'Linear programming: graphical solution and the simplex path'); },
+  mount(el) {
+    const pre = 'lp' + (uid++) + '_';
+    const C = [
+      { id: 'c1', label: L('Klasik harmanın kg başına kârı (TL)', 'profit per kg of the Classic blend (TL)'), min: 5, max: 90, step: 5, val: 30 },
+      { id: 'c2', label: L('Espresso harmanın kg başına kârı (TL)', 'profit per kg of the Espresso blend (TL)'), min: 5, max: 90, step: 5, val: 40 },
+      { id: 'b1', label: L('Brezilya çekirdeği stoku (kg)', 'stock of Brazil beans (kg)'), min: 6, max: 24, step: 1, val: 16 },
+      { id: 'b2', label: L('Etiyopya çekirdeği stoku (kg)', 'stock of Ethiopia beans (kg)'), min: 4, max: 20, step: 1, val: 14 },
+      { id: 'b3', label: L('kavurma makinesi saati', 'roaster hours'), min: 3, max: 14, step: 1, val: 9 },
+      { id: 'ru', label: L('giren değişken kuralı', 'entering-variable rule'), opts: [['d', L('Dantzig: en büyük indirgenmiş kâr', 'Dantzig: largest reduced profit')], ['b', L('Bland: en küçük sıra numarası', 'Bland: smallest index')]], val: 'd' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir kahve kavurucusu iki harman üretiyor. Klasik harmanın her kilosu 2 kg Brezilya, 1 kg Etiyopya çekirdeği ve 1 saat kavurma ister; Espresso harmanın her kilosu 1 kg Brezilya, 2 kg Etiyopya ve 1 saat ister. Kârları, stokları ve makine saatini değiştir: yeşil çokgen olurlu planları, turuncu oklar simpleks yönteminin köşeden köşeye izlediği yolu, kesikli çizgi en iyi kârın eş-kâr doğrusunu gösterir.', 'A coffee roaster makes two blends. Each kg of the Classic blend needs 2 kg of Brazil beans, 1 kg of Ethiopia beans and 1 roaster hour; each kg of Espresso needs 1 kg of Brazil, 2 kg of Ethiopia and 1 hour. Change the profits, the stocks and the roaster hours: the green polygon is the set of feasible plans, the orange arrows are the path the simplex method takes from corner to corner, and the dashed line is the iso-profit line of the best profit.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const A = [[2, 1], [1, 2], [1, 1]], NM = () => [L('Brezilya', 'Brazil'), L('Etiyopya', 'Ethiopia'), L('kavurma', 'roasting')], COL = ['#1c7ed6', '#ae3ec9', '#e8590c'];
+    const simplex = (b, c, rule) => {
+      const m = 3, n = 2, T = A.map((r, i) => [...r, ...[0, 1, 2].map(j => +(i === j)), b[i]]); T.push([-c[0], -c[1], 0, 0, 0, 0]);
+      const basis = [2, 3, 4], path = [[0, 0]], steps = [];
+      for (let it = 0; it < 20; it++) {
+        let e = -1;
+        if (rule === 'b') { for (let j = 0; j < n + m; j++) if (T[m][j] < -1e-9) { e = j; break; } }
+        else { let mn = -1e-9; for (let j = 0; j < n + m; j++) if (T[m][j] < mn) { mn = T[m][j]; e = j; } }
+        if (e < 0) break;
+        let r = -1, best = Infinity;
+        for (let i = 0; i < m; i++) if (T[i][e] > 1e-9) { const ra = T[i][5] / T[i][e]; if (ra < best - 1e-9 || (Math.abs(ra - best) < 1e-9 && basis[i] < basis[r])) { best = ra; r = i; } }
+        if (r < 0) break;
+        const pv = T[r][e]; T[r] = T[r].map(v => v / pv);
+        for (let i = 0; i <= m; i++) if (i !== r) { const f = T[i][e]; T[i] = T[i].map((v, j) => v - f * T[r][j]); }
+        const lv = basis[r]; basis[r] = e; const x = [0, 0]; basis.forEach((bv, i) => { if (bv < 2) x[bv] = T[i][5]; });
+        path.push(x); steps.push([e, lv]);
+      }
+      const x = [0, 0]; basis.forEach((bv, i) => { if (bv < 2) x[bv] = T[i][5]; });
+      const degen = basis.some((bv, i) => Math.abs(T[i][5]) < 1e-9);
+      return { x, z: T[3][5], y: [T[3][2], T[3][3], T[3][4]], path, steps, degen };
+    };
+    const draw = P => {
+      const b = [P.b1, P.b2, P.b3], c = [P.c1, P.c2];
+      const R = Math.max(Math.min(b[0] / 2, b[1], b[2]), Math.min(b[0], b[1] / 2, b[2])) * 1.18 + 0.5;
+      // köşeler
+      const rows = [...A, [1, 0], [0, 1]], rhs = [...b, 0, 0], V = [];
+      for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { const d = rows[i][0] * rows[j][1] - rows[i][1] * rows[j][0]; if (Math.abs(d) < 1e-12) continue;
+        const x = [(rhs[i] * rows[j][1] - rows[i][1] * rhs[j]) / d, (rows[i][0] * rhs[j] - rhs[i] * rows[j][0]) / d];
+        if (x[0] >= -1e-9 && x[1] >= -1e-9 && A.every((a, k) => a[0] * x[0] + a[1] * x[1] <= b[k] + 1e-9) && !V.some(v => Math.hypot(v[0] - x[0], v[1] - x[1]) < 1e-7)) V.push(x); }
+      const cx = V.reduce((s, v) => s + v[0], 0) / V.length, cy = V.reduce((s, v) => s + v[1], 0) / V.length;
+      V.sort((u, v) => Math.atan2(u[1] - cy, u[0] - cx) - Math.atan2(v[1] - cy, v[0] - cx));
+      const S = simplex(b, c, P.ru);
+      const svg = q('g'), F = frame(svg, { x0: 0, x1: R, y0: 0, y1: R, h: Math.max(270, Math.min(420, (svg.clientWidth || 500) * 0.8)), xl: L('x₁: Klasik (kg)', 'x₁: Classic (kg)'), yl: L('x₂: Espresso (kg)', 'x₂: Espresso (kg)'), tf: v => fmt(v, 0) });
+      let s = F.ax + `<path d="${path(V, F.X, F.Y)}Z" fill="#d3f9d8" stroke="#2f9e44" stroke-width="1.5" opacity=".85"/>`;
+      A.forEach((a, k) => { const p1 = [0, b[k] / a[1]], p2 = [b[k] / a[0], 0];
+        s += `<line x1="${F.X(p1[0])}" y1="${F.Y(Math.min(p1[1], R * 1.5))}" x2="${F.X(Math.min(p2[0], R * 1.5))}" y2="${F.Y(0)}" stroke="${COL[k]}" stroke-width="1.8" opacity=".8"/>`;
+        const lx = Math.min(p2[0], R) * 0.12, ly = (b[k] - a[0] * lx) / a[1]; if (ly < R) s += `<text x="${F.X(lx) + 4}" y="${F.Y(ly) - 5 - k * 2}" class="lb" style="fill:${COL[k]}">${NM()[k]}</text>`; });
+      // eş-kâr doğrusu
+      if (c[1] > 0) { const z = S.z, pA = [0, z / c[1]], pB = [z / c[0], 0]; s += `<line x1="${F.X(pA[0])}" y1="${F.Y(pA[1])}" x2="${F.X(pB[0])}" y2="${F.Y(pB[1])}" stroke="#212529" stroke-width="1.6" stroke-dasharray="7,5"/>`; }
+      V.forEach(v => { const z = c[0] * v[0] + c[1] * v[1]; s += `<circle cx="${F.X(v[0])}" cy="${F.Y(v[1])}" r="4" fill="#2b8a3e"/><text x="${F.X(v[0]) + 6}" y="${F.Y(v[1]) + 15}" style="font-size:12px">${fmt(z, 0)}</text>`; });
+      for (let i = 1; i < S.path.length; i++) { const p0 = S.path[i - 1], p1 = S.path[i], X0 = F.X(p0[0]), Y0 = F.Y(p0[1]), X1 = F.X(p1[0]), Y1 = F.Y(p1[1]), an = Math.atan2(Y1 - Y0, X1 - X0);
+        if (Math.hypot(X1 - X0, Y1 - Y0) < 2) continue;
+        s += `<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y1}" stroke="#f76707" stroke-width="3.2"/><path d="M${X1},${Y1} L${X1 - 11 * Math.cos(an - 0.4)},${Y1 - 11 * Math.sin(an - 0.4)} L${X1 - 11 * Math.cos(an + 0.4)},${Y1 - 11 * Math.sin(an + 0.4)}Z" fill="#f76707"/><text x="${(X0 + X1) / 2 + 6}" y="${(Y0 + Y1) / 2 - 6}" class="lb" style="fill:#d9480f">${i}</text>`; }
+      s += `<circle cx="${F.X(S.x[0])}" cy="${F.Y(S.x[1])}" r="7.5" fill="#212529" stroke="#fff" stroke-width="2"/>`;
+      svg.innerHTML = s;
+      const vn = j => j < 2 ? 'x' + (j + 1) : 's' + (j - 1);
+      q('kp').innerHTML = tile('a', '(' + fmt(S.x[0], 2) + '; ' + fmt(S.x[1], 2) + ')', L('en iyi plan (kg)', 'best plan (kg)')) + tile('', fmt(S.z, 1), L('en yüksek kâr (TL)', 'maximum profit (TL)')) + tile('', S.steps.length, L('simpleks pivot sayısı', 'simplex pivots')) +
+        S.y.map((y, k) => tile(y > 1e-9 ? 'a' : '', fmt(Math.abs(y) < 1e-9 ? 0 : y, 2), L('gölge fiyat: ', 'shadow price: ') + NM()[k])).join('');
+      const pathTxt = S.steps.map(([e, lv], i) => `${i + 1}) ${vn(e)} ${L('girer', 'enters')}, ${vn(lv)} ${L('çıkar', 'leaves')}`).join('; ');
+      let msg = S.steps.length ? L('Pivotlar: ', 'Pivots: ') + pathTxt + '. ' : L('Başlangıç köşesi zaten en iyidir. ', 'The starting corner is already optimal. ');
+      if (S.degen) msg += L('En iyi köşede bir temel değişken sıfır: köşe dejenere. Burada üçten fazla kısıt aynı noktadan geçer ve gölge fiyat tek bir sayı değildir; sağ tarafı bir yönde artırınca ve azaltınca farklı fiyatlar görürsün.', 'At the optimal corner a basic variable is zero: the corner is degenerate. More constraints than needed pass through this point and the shadow price is not a single number; raising or lowering the right-hand side gives different prices.');
+      else msg += L('Gölge fiyatı sıfırdan büyük olan kaynaklar tamamen kullanılıyor (aktif kısıt); fiyatı sıfır olan kaynakta artan stok var ve o kaynaktan bir birim fazlası kârı değiştirmez.', 'Resources with a positive shadow price are fully used (active constraints); a resource with zero price has stock left over, and one more unit of it does not change the profit.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Renkli çizgiler üç kaynağın sınırıdır; her biri altındaki bölgeye izin verir ve yeşil çokgen hepsinin kesişimidir. Köşelerin yanındaki sayılar o köşedeki kârdır. Simpleks yöntemi orijinden (hiç üretim yok) başlar ve her adımda kârı artıran komşu köşeye geçer; oklardaki numaralar adım sırasıdır. Kesikli doğru, en iyi kârı veren bütün planların doğrusudur ve çokgene yalnızca en iyi köşede dokunur. Kâr katsayılarını değiştirmek bu doğrunun eğimini, stokları değiştirmek çokgenin kendisini değiştirir. ', 'The coloured lines are the limits of the three resources; each allows the region below it and the green polygon is their intersection. The numbers next to the corners are the profit at that corner. The simplex method starts at the origin (no production) and at each step moves to a neighbouring corner with higher profit; the numbers on the arrows give the order of the steps. The dashed line contains every plan with the best profit and touches the polygon only at the best corner. Changing the profits tilts this line; changing the stocks reshapes the polygon. ') + msg;
+>>>>>>> Stashed changes
     };
     wire(el, C, pre, draw);
   }
