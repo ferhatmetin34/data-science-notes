@@ -2595,6 +2595,71 @@ FIGS.bitcurve = el => {
     q('t').innerHTML = L(`p = ${fmt(v.p, 2)} için entropy ${fmt(Hb(v.p), 3)} bit. Adil para (p = 0,5) en belirsiz durumdur: tam 1 bit. Para hileliyse sonucu tahmin etmek kolaylaşır ve entropy düşer; p = 0 ya da 1'de hiç belirsizlik kalmaz.`, `For p = ${fmt(v.p, 2)} the entropy is ${fmt(Hb(v.p), 3)} bits. A fair coin (p = 0.5) is the most uncertain case: exactly 1 bit. If the coin is biased the result is easier to predict and the entropy drops; at p = 0 or 1 no uncertainty is left.`); });
 };
 
+SIMS.dragmean = {
+  get title() { return L('Noktaları sürükle: mean ve median ne kadar dayanıklı?', 'Drag the points: how robust are the mean and the median?'); },
+  mount(el) {
+    const p = 'd' + (uid++) + '_';
+    const base = [28, 30, 31, 32, 33, 35, 35, 36, 38, 40, 42, 45];
+    let xs = base.slice(), X0 = 0, X1 = 100, drag = -1;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir kafede oturan 12 kişinin aylık geliri (bin TL). Herhangi bir noktayı sağa sola sürükle ya da kafeye bir milyarder sok. Hangi ölçünün yerinden oynadığını, hangisinin sakin kaldığını izle.', 'The monthly income (thousand TL) of 12 people sitting in a café. Drag any point left or right, or let a billionaire walk in. Watch which statistics jump and which stay calm.')}</p>
+<div class="btns"><button class="p" data-a="b">${L('Milyarder içeri girdi', 'A billionaire walks in')}</button><button data-a="o">${L('Bir yazım hatası: 35 yerine 350', 'A typo: 350 instead of 35')}</button><button data-a="r">${L('Sıfırla', 'Reset')}</button></div>
+<svg data-k="g" style="width:100%;touch-action:none;user-select:none;display:block"></svg>
+<div class="kp"><div class="a"><b data-k="mean"></b><span>mean</span></div><div class="x"><b data-k="med"></b><span>median</span></div><div><b data-k="tm"></b><span>trimmed mean (10%)</span></div><div><b data-k="sd"></b><span>standard deviation</span></div><div><b data-k="iqr"></b><span>IQR (Q3 − Q1)</span></div><div><b data-k="mad"></b><span>MAD</span></div><div><b data-k="cv"></b><span>coefficient of variation</span></div><div><b data-k="rg"></b><span>range</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const qt = (s, pp) => { const h = (s.length - 1) * pp, lo = Math.floor(h); return s[lo] + (h - lo) * ((s[lo + 1] ?? s[lo]) - s[lo]); };
+    const stats = a => { const s = a.slice().sort((u, v) => u - v), n = s.length, m = s.reduce((u, v) => u + v, 0) / n, med = qt(s, 0.5), k = Math.floor(n * 0.1), tr = s.slice(k, n - k), tm = tr.reduce((u, v) => u + v, 0) / tr.length;
+      const sd = Math.sqrt(s.reduce((u, v) => u + (v - m) ** 2, 0) / (n - 1)), q1 = qt(s, 0.25), q3 = qt(s, 0.75), dev = s.map(v => Math.abs(v - med)).sort((u, v) => u - v), mad = qt(dev, 0.5);
+      return { m, med, tm, sd, q1, q3, mad, cv: sd / m, rg: s[n - 1] - s[0] }; };
+    let W = 700, H = 200, Lm = 30, Rm = 20;
+    let brk = 0; const BF = 0.75, B0 = 60;
+    const X = v => { const w = W - Lm - Rm; if (!brk) return Lm + (v - X0) / (X1 - X0) * w; v = Math.max(X0, Math.min(X1, v)); return v <= B0 ? Lm + v / B0 * w * BF : Lm + w * BF + 14 + (v - B0) / (X1 - B0) * (w * (1 - BF) - 14); };
+    const inv = px => { const w = W - Lm - Rm; if (!brk || px <= Lm + w * BF) return X0 + (px - Lm) / (w * (brk ? BF : 1)) * (brk ? B0 : X1 - X0); return B0 + (px - Lm - w * BF - 14) / (w * (1 - BF) - 14) * (X1 - B0); };
+    const draw = () => {
+      W = Math.max(300, svg.clientWidth || 700); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const mx = Math.max(...xs); brk = mx > 95 ? 1 : 0; X1 = brk ? Math.ceil(mx * 1.05 / 50) * 50 : 100;
+      const S = stats(xs), y0 = 120;
+      let s = `<line x1="${Lm}" x2="${W - Rm}" y1="${y0 + 30}" y2="${y0 + 30}" stroke="var(--line)"/>`;
+      const tk = brk ? [0, 20, 40, 60, X1] : nice(X0, X1, Math.max(4, Math.round(W / 110)));
+      if (brk) { const bx = Lm + (W - Lm - Rm) * BF + 7; s += `<rect x="${bx - 5}" y="${y0 + 22}" width="10" height="16" style="fill:var(--panel)"/><path d="M${bx - 6},${y0 + 38} l5,-16 M${bx + 1},${y0 + 38} l5,-16" stroke="var(--mute)"/>`; } tk.forEach(t => s += `<line x1="${X(t)}" x2="${X(t)}" y1="${y0 + 30}" y2="${y0 + 35}" stroke="var(--line)"/><text x="${X(t)}" y="${y0 + 50}" text-anchor="middle" font-size="12" style="fill:var(--mute)">${fmt(t, 0)}</text>`);
+      s += `<rect x="${X(S.q1)}" y="${y0 - 34}" width="${Math.max(1, X(S.q3) - X(S.q1))}" height="68" fill="var(--ok)" fill-opacity=".08" stroke="var(--ok)" stroke-dasharray="3 3"/><text x="${X(S.q1) + 3}" y="${y0 + 26}" font-size="11" style="fill:var(--ok)">IQR</text>`;
+      s += `<line x1="${X(S.m - S.sd)}" x2="${X(S.m + S.sd)}" y1="${y0 - 44}" y2="${y0 - 44}" stroke="var(--h0)" stroke-width="3"/><text x="${X(S.m + S.sd) + 4}" y="${y0 - 40}" font-size="11" style="fill:var(--h0)">mean ± SD</text>`;
+      const cnt = {}; const order = xs.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+      order.forEach(([v, i]) => { const key = Math.round(X(v) / 12); cnt[key] = (cnt[key] || 0) + 1; const yy = y0 + 12 - (cnt[key] - 1) * 14; s += `<circle data-i="${i}" cx="${X(v)}" cy="${yy}" r="8" fill="${v > 95 ? '#e0115f' : 'var(--ink)'}" fill-opacity=".7" stroke="#fff" stroke-width="1.5" style="cursor:ew-resize"/>`; });
+      s += `<line x1="${X(S.m)}" x2="${X(S.m)}" y1="20" y2="${y0 + 30}" stroke="var(--h0)" stroke-width="3"/><text x="${X(S.m)}" y="14" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--h0)">mean</text>`;
+      s += `<line x1="${X(S.med)}" x2="${X(S.med)}" y1="34" y2="${y0 + 30}" stroke="var(--ha)" stroke-width="3" stroke-dasharray="6 3"/><text x="${X(S.med)}" y="${Math.abs(X(S.med) - X(S.m)) < 50 ? 30 : 14}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ha)">median</text>`;
+      svg.innerHTML = s;
+      const f = v => fmt(v, 1);
+      q('mean').textContent = f(S.m); q('med').textContent = f(S.med); q('tm').textContent = f(S.tm); q('sd').textContent = f(S.sd); q('iqr').textContent = f(S.q3 - S.q1); q('mad').textContent = f(S.mad); q('cv').textContent = pct(S.cv, 0); q('rg').textContent = f(S.rg);
+      const out = xs.some(v => v > 95);
+      q('t').innerHTML = out ? L(`Tek bir uç değer mean'i ${f(S.m)}'e, SD'yi ${f(S.sd)}'e çıkardı; median (${f(S.med)}), IQR ve MAD neredeyse kımıldamadı. Mean ve SD <b>sensitive</b>, median, IQR ve MAD <b>robust</b> ölçülerdir. "Kafedekilerin ortalama geliri ${f(S.m)} bin TL" demek doğru ama yanıltıcı: 12 kişinin hiçbiri bu kadar kazanmıyor.`, `A single extreme value pushed the mean to ${f(S.m)} and the SD to ${f(S.sd)}; the median (${f(S.med)}), IQR and MAD barely moved. The mean and SD are <b>sensitive</b>; the median, IQR and MAD are <b>robust</b>. "The average income in the café is ${f(S.m)} thousand TL" is true but misleading: none of the 12 people earns that much.`)
+        : L('Veri simetrik ve uç değer yokken mean ve median birbirine çok yakın. Sağdaki bir noktayı tutup uzağa sürükle ya da milyardere bas.', 'With symmetric data and no extremes, the mean and median are very close. Grab a point on the right and drag it far away, or press the billionaire button.');
+    };
+    const loc = ev => { const r = svg.getBoundingClientRect(); return (ev.clientX - r.left) * W / r.width; };
+    svg.addEventListener('pointerdown', ev => { const c = ev.target.closest('circle[data-i]'); if (!c) return; drag = +c.dataset.i; svg.setPointerCapture(ev.pointerId); });
+    svg.addEventListener('pointermove', ev => { if (drag < 0) return; xs[drag] = Math.max(0, Math.round(inv(loc(ev)))); draw(); });
+    svg.addEventListener('pointerup', () => drag = -1);
+    el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') xs = base.slice(); if (a === 'b') { xs = base.slice(); xs.push(5000); } if (a === 'o') { xs = base.slice(); xs[6] = 350; } draw(); }));
+    new ResizeObserver(() => draw()).observe(svg); draw();
+  }
+};
+
+FIGS.meanzoo = el => {
+  const p = 'r' + (uid++) + '_';
+  const C = [{ id: 'a', label: L('gidiş hızı (km/sa)', 'speed there (km/h)'), min: 10, max: 120, step: 5, val: 60, f: x => fmt(x, 0) }, { id: 'b', label: L('dönüş hızı (km/sa)', 'speed back (km/h)'), min: 10, max: 120, step: 5, val: 30, f: x => fmt(x, 0) }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Ortalama hız: aritmetik ortalama neden yanılır?', 'Average speed: why the arithmetic mean fails')}</h3>
+<p class="lead">${L('120 km\'lik bir yolu bir hızla gidip başka bir hızla dönüyorsun. Bütün yolculuğun ortalama hızı nedir?', 'You drive a 120 km road at one speed and come back at another. What is the average speed of the whole trip?')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div><svg class="ch"></svg><p class="note" data-k="t"></p></div>`;
+  const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+  wire(el, C, p, v => {
+    const am = (v.a + v.b) / 2, hm = 2 / (1 / v.a + 1 / v.b), gm = Math.sqrt(v.a * v.b), t = 120 / v.a + 120 / v.b, real = 240 / t;
+    const F = frame(svg, { x0: 0, x1: 130, y0: 0, y1: 4, h: 190, l: 14, yt: false, tf: x => fmt(x, 0), xl: 'km/h' });
+    const row = (y, nm, val, col, bold) => `<line x1="${F.X(0)}" x2="${F.X(val)}" y1="${F.Y(y)}" y2="${F.Y(y)}" stroke="${col}" stroke-width="${bold ? 12 : 8}" stroke-linecap="round" opacity=".85"/><text x="${F.X(val) + 8}" y="${F.Y(y) + 4}" font-size="13" ${bold ? 'font-weight="700"' : ''} style="fill:var(--ink)">${nm}: ${fmt(val, 1)}</text>`;
+    svg.innerHTML = F.ax + row(3.3, L('aritmetik', 'arithmetic'), am, 'var(--mute)') + row(2.3, L('geometrik', 'geometric'), gm, '#f59e0b') + row(1.3, L('harmonik', 'harmonic'), hm, 'var(--h0)', true) + `<line x1="${F.X(real)}" x2="${F.X(real)}" y1="${F.Y(0.6)}" y2="${F.Y(3.8)}" stroke="#e0115f" stroke-dasharray="4 3" stroke-width="2"/><text x="${F.X(real)}" y="${F.Y(0.3)}" text-anchor="middle" font-size="12" style="fill:#e0115f">${L('gerçek', 'true')} = 240 km / ${fmt(t, 2)} ${L('sa', 'h')}</text>`;
+    q('t').innerHTML = L(`Toplam süre ${fmt(t, 2)} saat, toplam yol 240 km: gerçek ortalama hız ${fmt(real, 1)} km/sa. Bu, <b>harmonic mean</b>'e eşit; aritmetik ortalama (${fmt(am, 1)}) yanlış, çünkü yavaş giderken yolda daha uzun zaman geçirirsin. Oranların (hız, birim başına fiyat) ortalamasında harmonic mean, büyüme oranlarında geometric mean kullanılır. Her zaman: harmonik ≤ geometrik ≤ aritmetik.`, `Total time ${fmt(t, 2)} hours, total distance 240 km: the true average speed is ${fmt(real, 1)} km/h. That equals the <b>harmonic mean</b>; the arithmetic mean (${fmt(am, 1)}) is wrong because you spend more time on the road while driving slowly. Use the harmonic mean for averaging rates (speed, price per unit) and the geometric mean for growth rates. Always: harmonic ≤ geometric ≤ arithmetic.`);
+  });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
