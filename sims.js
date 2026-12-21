@@ -11245,6 +11245,100 @@ SIMS.pcalab = {
   }
 };
 
+SIMS.mflab = {
+  get title() { return L('Manifold learning: kıvrık bir eğriyi düzleştirmek', 'Manifold learning: unrolling a curved line'); },
+  mount(el) {
+    const pre = 'mf' + (uid++) + '_';
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['spiral', L('spiral', 'spiral')], ['horse', L('at nalı (U)', 'horseshoe (U)')], ['wave', L('dalga', 'wave')], ['ring', L('kapalı halka', 'closed ring')], ['gap', L('arası açık spiral', 'spiral with a gap')]], val: 'spiral' },
+      { id: 'me', label: L('yöntem', 'method'), opts: [['pca', 'PCA'], ['kpca', L('Kernel PCA (RBF)', 'Kernel PCA (RBF)')], ['iso', 'Isomap'], ['lap', L('Laplacian eigenmaps', 'Laplacian eigenmaps')]], val: 'iso' },
+      { id: 'k', label: L('komşu sayısı k (Isomap, Laplacian)', 'number of neighbours k (Isomap, Laplacian)'), min: 2, max: 30, step: 1, val: 5 },
+      { id: 'sg', label: L('RBF çekirdek genişliği σ (Kernel PCA)', 'RBF kernel width σ (Kernel PCA)'), min: 0.05, max: 2, step: 0.05, val: 0.3 },
+      { id: 'nz', label: L('gürültü', 'noise'), min: 0, max: 0.12, step: 0.01, val: 0.02 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Noktalar iki boyutlu düzlemde kıvrılmış tek boyutlu bir eğri üzerinde duruyor; rengi her noktanın eğri boyunca yerini (gerçek koordinatını) gösteriyor. Seçilen yöntem noktaları tek bir sayıya indiriyor. İyi bir yöntem eğriyi düzleştirir: alttaki grafikte renkler soldan sağa sırayla dizilir ve sıra korelasyonu 1\'e yaklaşır.', 'The points lie on a one-dimensional curve folded inside the two-dimensional plane; the colour of each point shows its position along the curve (its true coordinate). The chosen method reduces every point to a single number. A good method unrolls the curve: in the lower chart the colours line up in order from left to right and the rank correlation approaches 1.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="e" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'sg' || c.id === 'nz' ? 2 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    // simetrik matris için Jacobi özdeğer çözümü: özdeğerler ve sütun özvektörleri
+    const jac = A0 => { const n = A0.length, A = A0.map(r => r.slice()), V = A.map((r, i) => r.map((_, j) => +(i === j)));
+      let tot = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) tot += A[i][j] ** 2;
+      for (let sw = 0; sw < 30; sw++) { let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2; if (off < 1e-20 * tot + 1e-300) break;
+        for (let p = 0; p < n; p++) for (let r = p + 1; r < n; r++) { const apq = A[p][r]; if (Math.abs(apq) < 1e-14) continue;
+          const th = (A[r][r] - A[p][p]) / (2 * apq), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+          for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][r]; A[k][p] = c * akp - s * akq; A[k][r] = s * akp + c * akq; }
+          for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[r][k]; A[p][k] = c * apk - s * aqk; A[r][k] = s * apk + c * aqk; }
+          for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][r]; V[k][p] = c * vkp - s * vkq; V[k][r] = s * vkp + c * vkq; } } }
+      const ix = A.map((_, i) => i).sort((a, b) => A[b][b] - A[a][a]); return { w: ix.map(i => A[i][i]), v: ix.map(i => V.map(r => r[i])) }; };
+    const center2 = M => { const n = M.length, rm = M.map(r => r.reduce((s, x) => s + x, 0) / n), gm = rm.reduce((s, x) => s + x, 0) / n; return M.map((r, i) => r.map((x, j) => x - rm[i] - rm[j] + gm)); };
+    const rank = a => { const ix = a.map((_, i) => i).sort((i, j) => a[i] - a[j]), r = new Array(a.length); ix.forEach((i, k) => r[i] = k); return r; };
+    const corr = (a, b) => { const n = a.length, ma = a.reduce((s, x) => s + x, 0) / n, mb = b.reduce((s, x) => s + x, 0) / n; let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; } return sab / Math.sqrt(saa * sbb || 1); };
+    const col = t => `hsl(${Math.round(250 - 230 * t)},75%,${45 + 5 * Math.sin(6 * t)}%)`;
+    const draw = () => { rd();
+      const r = mulb(P.seed * 7919 + 11), n = 120, X = [], T = [];
+      for (let i = 0; i < n; i++) { let t = (i + 0.5 * r()) / n, x, y;
+        if (P.ds === 'gap' && t > 0.42 && t < 0.58) t = t < 0.5 ? 0.42 - (0.5 - t) * 0.3 : 0.58 + (t - 0.5) * 0.3;
+        if (P.ds === 'spiral' || P.ds === 'gap') { const a = Math.PI * (0.6 + 3 * t), rr = 0.25 + 0.75 * t; x = rr * Math.cos(a); y = rr * Math.sin(a); }
+        else if (P.ds === 'horse') { const a = Math.PI * (-0.35 + 1.7 * t); x = Math.cos(a); y = Math.sin(a); }
+        else if (P.ds === 'wave') { x = -1 + 2 * t; y = 0.45 * Math.sin(3 * Math.PI * t); }
+        else { const a = 2 * Math.PI * t; x = Math.cos(a); y = Math.sin(a); }
+        X.push([x + P.nz * nr(r), y + P.nz * nr(r)]); T.push(t); }
+      const D = X.map(p => X.map(q2 => Math.hypot(p[0] - q2[0], p[1] - q2[1])));
+      // kNN graph'ı (simetrik)
+      const A = X.map(() => new Array(n).fill(0));
+      for (let i = 0; i < n; i++) { const ix = D[i].map((d, j) => [d, j]).sort((a, b) => a[0] - b[0]).slice(1, P.k + 1); for (const [d, j] of ix) { A[i][j] = d; A[j][i] = d; } }
+      const tdist = (a, b) => P.ds === 'ring' ? Math.min(Math.abs(a - b), 1 - Math.abs(a - b)) : Math.abs(a - b);
+      let short = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (A[i][j] && tdist(T[i], T[j]) > 0.12) short++;
+      // bileşenler
+      const comp = new Array(n).fill(-1); let nc = 0; for (let s = 0; s < n; s++) if (comp[s] < 0) { const st = [s]; comp[s] = nc; while (st.length) { const u = st.pop(); for (let v = 0; v < n; v++) if (A[u][v] && comp[v] < 0) { comp[v] = nc; st.push(v); } } nc++; }
+      const sizes = Array.from({ length: nc }, (_, c) => comp.filter(x => x === c).length), big = sizes.indexOf(Math.max(...sizes));
+      const usesGraph = P.me === 'iso' || P.me === 'lap';
+      let keep = X.map((_, i) => i); if (usesGraph && nc > 1) keep = keep.filter(i => comp[i] === big);
+      let emb = new Array(n).fill(NaN), lam = [];
+      if (P.me === 'pca') { const mx = X.reduce((s, p) => s + p[0], 0) / n, my = X.reduce((s, p) => s + p[1], 0) / n, Z = X.map(p => [p[0] - mx, p[1] - my]);
+        const sxx = Z.reduce((s, p) => s + p[0] ** 2, 0), syy = Z.reduce((s, p) => s + p[1] ** 2, 0), sxy = Z.reduce((s, p) => s + p[0] * p[1], 0), tr = sxx + syy, l1 = tr / 2 + Math.sqrt(tr * tr / 4 - sxx * syy + sxy * sxy), th = Math.atan2(l1 - sxx, sxy || 1e-12);
+        emb = Z.map(p => p[0] * Math.cos(th) + p[1] * Math.sin(th)); lam = [l1, tr - l1]; }
+      else if (P.me === 'kpca') { const K = D.map(r => r.map(d => Math.exp(-d * d / (2 * P.sg * P.sg)))), E = jac(center2(K)); emb = E.v[0].map(x => x * Math.sqrt(Math.max(E.w[0], 0))); lam = E.w.slice(0, 3); }
+      else { const m = keep.length;
+        if (P.me === 'iso') { const G = keep.map(i => keep.map(j => i === j ? 0 : A[i][j] || Infinity));
+          for (let k = 0; k < m; k++) for (let i = 0; i < m; i++) { const gik = G[i][k]; if (gik === Infinity) continue; for (let j = 0; j < m; j++) { const v = gik + G[k][j]; if (v < G[i][j]) G[i][j] = v; } }
+          const E = jac(center2(G.map(r => r.map(d => -0.5 * d * d)))); keep.forEach((i, a) => emb[i] = E.v[0][a] * Math.sqrt(Math.max(E.w[0], 0))); lam = E.w.slice(0, 3); }
+        else { const W = keep.map(i => keep.map(j => A[i][j] ? 1 : 0)), dg = W.map(r => r.reduce((s, x) => s + x, 0));
+          const M = W.map((r, a) => r.map((x, b) => x / Math.sqrt(dg[a] * dg[b]))), E = jac(M); keep.forEach((i, a) => emb[i] = E.v[1][a] / Math.sqrt(dg[a])); lam = E.w.slice(0, 3).map(x => 1 - x); } }
+      const ok = keep.filter(i => Number.isFinite(emb[i])), rho = Math.abs(corr(rank(ok.map(i => emb[i])), rank(ok.map(i => T[i]))));
+      // üst grafik: veri ve graph
+      const svg = q('g'), F = frame(svg, { x0: -1.3, x1: 1.3, y0: -1.3, y1: 1.3, h: Math.max(250, Math.min(400, (svg.clientWidth || 500) * 0.8)), xl: 'x₁', yl: 'x₂', tf: v => fmt(v, 1) });
+      let s = F.ax;
+      if (usesGraph) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (A[i][j]) { const bad = tdist(T[i], T[j]) > 0.12; s += `<line x1="${F.X(X[i][0])}" y1="${F.Y(X[i][1])}" x2="${F.X(X[j][0])}" y2="${F.Y(X[j][1])}" stroke="${bad ? '#e03131' : '#adb5bd'}" stroke-width="${bad ? 2 : 1}" opacity="${bad ? .9 : .7}"/>`; }
+      X.forEach((p, i) => { s += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="3.6" fill="${usesGraph && !keep.includes(i) ? '#ced4da' : col(T[i])}" stroke="#fff" stroke-width=".6"/>`; });
+      svg.innerHTML = s;
+      // alt grafik: gömme ve gerçek koordinat
+      const ev = ok.map(i => emb[i]), lo = Math.min(...ev), hi = Math.max(...ev), sc = v => hi > lo ? (v - lo) / (hi - lo) : 0.5;
+      const sv = q('e'), G2 = frame(sv, { x0: 0, x1: 1, y0: 0, y1: 1, h: 200, xl: L('yöntemin verdiği tek koordinat (0–1 arasına ölçeklendi)', 'the single coordinate given by the method (scaled to 0–1)'), yl: L('eğri boyunca gerçek konum', 'true position along the curve'), tf: v => fmt(v, 1) });
+      sv.innerHTML = G2.ax + ok.map(i => `<circle cx="${G2.X(sc(emb[i]))}" cy="${G2.Y(T[i])}" r="3.4" fill="${col(T[i])}"/>`).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(rho, 2), L('sıra korelasyonu |ρ| (1 = eğri doğru sırayla açıldı)', 'rank correlation |ρ| (1 = curve unrolled in the right order)'))
+        + (usesGraph ? tile(short ? 'b' : '', short, L('kısa devre kenarı (kırmızı)', 'short-circuit edges (red)')) + tile(nc > 1 ? 'b' : '', nc, L('graph\'ın bağlı parça sayısı', 'connected pieces of the graph')) : '')
+        + (P.me === 'pca' ? tile('', pct(lam[0] / (lam[0] + lam[1]), 0), L('PC1\'in açıkladığı varyans', 'variance explained by PC1')) : '');
+      let msg = '';
+      if (P.ds === 'ring') msg = L('Halka kapalı bir eğridir: iki ucu yoktur. Onu kesmeden tek bir doğruya sermek mümkün değildir; hangi yöntemi seçersen seç halkanın karşı tarafları aynı koordinata düşer. Bu bir yöntem hatası değil, verinin topolojisinin sonucudur; halka için iki boyut gerekir.', 'A ring is a closed curve: it has no ends. It cannot be laid out on a line without cutting it; whatever method you choose, opposite sides of the ring land on the same coordinate. This is not a failure of the method but a consequence of the topology of the data; a ring needs two dimensions.');
+      else if (usesGraph && nc > 1) msg = L(`Graph ${nc} parçaya bölündü. Parçalar arasında yol olmadığı için geodesic uzaklık tanımsızdır; gri noktalar en büyük parçanın dışında kaldı ve hesaba katılmadı. k'yı büyütmek parçaları birleştirir.`, `The graph split into ${nc} pieces. With no path between the pieces the geodesic distance is not defined; the grey points lie outside the largest piece and were left out. Increasing k joins the pieces.`);
+      else if (usesGraph && short) msg = L(`${short} kenar eğrinin uzak kısımlarını birbirine bağlıyor (kırmızı). Bu kısa devreler yüzünden graph üzerindeki en kısa yol eğriyi takip etmek yerine kıvrımlar arasından atlıyor ve açılım bozuluyor. k'yı küçült ya da gürültüyü azalt.`, `${short} edges join distant parts of the curve (red). Because of these short circuits the shortest path on the graph jumps across the folds instead of following the curve, and the unrolling breaks. Decrease k or reduce the noise.`);
+      else if (P.me === 'pca') msg = L('PCA veriyi tek bir doğruya dik olarak izdüşürür. Eğri bu doğru boyunca tek yönde ilerliyorsa (dalga) sıra korunur; eğri geri dönüyorsa (spiral, at nalı) farklı kısımlar aynı noktaya katlanır.', 'PCA projects the data onto a single line at right angles. If the curve keeps moving in one direction along that line (wave) the order survives; if the curve turns back (spiral, horseshoe) different parts fold onto the same point.');
+      else if (P.me === 'kpca') msg = L('Kernel PCA uzaklığı σ\'dan küçük nokta çiftlerini benzer, büyük olanları ilgisiz sayar. Küçük σ\'da her nokta yalnızca çok yakın komşularını görür ve birinci bileşen eğrinin küçük bir parçasını öne çıkarır; büyük σ\'da çekirdek düz bir benzerliğe yaklaşır ve sonuç PCA\'ya benzer. RBF çekirdeği eğriyi açmak için tasarlanmadığından çoğu ayarda sıra yalnızca kısmen korunur.', 'Kernel PCA treats pairs closer than σ as similar and pairs farther apart as unrelated. With small σ each point sees only its nearest neighbours and the first component highlights a small piece of the curve; with large σ the kernel becomes a flat similarity and the result looks like PCA. The RBF kernel is not designed to unroll a curve, so for most settings the order is only partly kept.');
+      else msg = L('Graph yalnızca eğri boyunca komşu olan noktaları bağlıyor; bu yüzden graph üzerindeki uzaklıklar eğri boyunca ölçülen uzaklıklara yaklaşır ve yöntem eğriyi doğru sırayla açar.', 'The graph links only points that are neighbours along the curve, so distances on the graph approximate distances measured along the curve and the method unrolls it in the right order.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstteki grafikte renk, noktanın eğri boyunca yerini gösterir: mor başlangıç, sarı-turuncu sondur. Isomap ve Laplacian eigenmaps seçiliyken gri çizgiler k-en yakın komşu graph\'ının kenarlarıdır; kırmızı çizgiler eğrinin birbirinden uzak kısımlarını bağlayan hatalı kenarlardır. Alttaki grafikte yatay eksen yöntemin her noktaya verdiği tek sayıyı, dikey eksen gerçek konumu gösterir. Noktalar soldan sağa yükselen (ya da alçalan) tek bir çizgi oluşturuyorsa eğri doğru açılmıştır; çizgi kırılıp geri dönüyorsa eğrinin farklı kısımları üst üste binmiştir. ', 'In the upper chart the colour shows a point\'s position along the curve: purple is the start, yellow-orange the end. With Isomap or Laplacian eigenmaps the grey lines are the edges of the k-nearest-neighbour graph; red lines are faulty edges joining parts of the curve that are far apart. In the lower chart the horizontal axis is the single number the method gives each point and the vertical axis is the true position. If the points form one line that rises (or falls) from left to right, the curve was unrolled correctly; if the line breaks and turns back, different parts of the curve were laid on top of each other. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
