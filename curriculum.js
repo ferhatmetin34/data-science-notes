@@ -229,7 +229,7 @@ window.CURRICULUM = [
   { id: 'kredi-risk-temel', t: ['Kredi riskinin temelleri: PD, LGD, EAD ve beklenen kayıp', 'Credit risk basics: PD, LGD, EAD and expected loss'], n: [], c: true, sim: 'ellab', k: [] },
   { id: 'pd-scorecard', t: ['PD modelleme ve scorecard', 'PD modelling and scorecards'], n: [], c: true, sim: 'scorelab', k: [] },
   { id: 'lgd-ead', t: ['LGD ve EAD modelleme', 'LGD and EAD modelling'], n: [], c: true, sim: 'lgdlab', k: [] },
-  { id: 'ifrs9-dogrulama', t: ['IFRS 9 ve kredi risk modeli doğrulama', 'IFRS 9 and credit risk model validation'], n: [], k: ['12-month vs lifetime ECL', 'Stage 1/2/3 and SICR', 'Macroeconomic scenarios', 'Validation: Gini/AUC, KS, PSI/CSI', 'Backtesting: binomial test, Hosmer-Lemeshow'] },
+  { id: 'ifrs9-dogrulama', t: ['IFRS 9 ve kredi risk modeli doğrulama', 'IFRS 9 and credit risk model validation'], n: [], c: true, sim: 'btlab', k: [] },
  ]},
  { p: ['Advanced ML', 'Advanced ML'], d: ['Temel modellerin ötesi: label noise, semi-supervised, RL, recommender systems, generative models.', 'Beyond the core models: label noise, semi-supervised learning, RL, recommender systems, generative models.'], topics: [
   { id: 'confident-learning', t: ['Confident learning ve label noise', 'Confident learning and label noise'], n: [], c: true, sim: 'cllab', k: [] },

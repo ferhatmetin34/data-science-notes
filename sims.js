@@ -13793,6 +13793,57 @@ SIMS.suplab = {
   }
 };
 
+SIMS.btlab = {
+  get title() { return L('PD geriye dönük testi: binom testi ve korelasyon', 'PD backtesting: the binomial test and correlation'); },
+  mount(el) {
+    const pre = 'bt' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('derecedeki borçlu sayısı', 'borrowers in the grade'), opts: [['200', '200'], ['1000', '1.000'], ['2000', '2.000'], ['10000', '10.000']], val: '2000' },
+      { id: 'pd', label: L('modelin PD tahmini', 'the model\'s PD'), min: 0.005, max: 0.1, step: 0.005, val: 0.02, f: v => pct(v, 1) },
+      { id: 'm', label: L('gerçek PD / model PD', 'true PD / model PD'), min: 0.6, max: 1.8, step: 0.05, val: 1, f: v => '×' + fmt(v, 2) },
+      { id: 'rho', label: L('varlık korelasyonu ρ', 'asset correlation ρ'), min: 0, max: 0.25, step: 0.01, val: 0.12, f: v => fmt(v, 2) },
+      { id: 'cl', label: L('güven düzeyi', 'confidence level'), opts: [['0.95', '%95'], ['0.99', '%99']], val: '0.99' },
+      { id: 'seed', label: L('yeni simülasyon', 'new simulation'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir derecenin bir yıllık temerrüt sayısını 4.000 farklı yıl için simüle ediyoruz. Her yıl ekonomi Z çekilir ve borçlular bu yıla bağlı olasılıkla temerrüde düşer. Test, gözlenen temerrüt sayısı üst sınırı aşarsa modelin PD\'sini "fazla düşük" diye reddeder.', 'We simulate one year\'s number of defaults in a grade for 4,000 different years. Each year the economy Z is drawn and borrowers default with a probability that depends on that year. The test rejects the model\'s PD as "too low" if the observed number of defaults exceeds the upper bound.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const qn = p => { const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572], c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+      if (p < 0.02425) { const t = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5]) / ((((d[0] * t + d[1]) * t + d[2]) * t + d[3]) * t + 1); }
+      if (p > 0.97575) return -qn(1 - p); const t = p - 0.5, s = t * t; return (((((a[0] * s + a[1]) * s + a[2]) * s + a[3]) * s + a[4]) * s + a[5]) * t / (((((b[0] * s + b[1]) * s + b[2]) * s + b[3]) * s + b[4]) * s + 1); };
+    const binQ = (N, p, cl) => { let k = 0, lp = N * Math.log(1 - p), cdf = Math.exp(lp); while (cdf < cl && k < N) { lp += Math.log((N - k) / (k + 1)) + Math.log(p / (1 - p)); k++; cdf += Math.exp(lp); } return k; };
+    const sim = (N, pd, rho, S, r) => { const out = new Array(S), th = qn(pd), sr = Math.sqrt(rho), s1 = Math.sqrt(1 - rho);
+      for (let s = 0; s < S; s++) { const p = rho > 0 ? Phi((th - sr * nr(r)) / s1) : pd; let D = 0;
+        if (N * p * (1 - p) > 15) D = Math.max(0, Math.round(N * p + Math.sqrt(N * p * (1 - p)) * nr(r))); else for (let i = 0; i < N; i++) if (r() < p) D++; out[s] = D; }
+      return out; };
+    const draw = P => {
+      const N = +P.n, cl = +P.cl, S = 4000, ptrue = Math.min(0.5, P.pd * P.m);
+      const h0 = sim(N, P.pd, P.rho, S, mulb(P.seed * 991 + 3)).sort((a, b) => a - b), obs = sim(N, ptrue, P.rho, S, mulb(P.seed * 577 + 7));
+      const ubin = binQ(N, P.pd, cl), ucor = h0[Math.floor(cl * S)];
+      const rejB = obs.filter(d => d > ubin).length / S, rejC = obs.filter(d => d > ucor).length / S;
+      const xmax = Math.max(ucor * 1.15, ...obs.slice().sort((a, b) => a - b).slice(Math.floor(0.995 * S), Math.floor(0.995 * S) + 1), ubin * 1.3, 5);
+      const NB = 40, bw = xmax / NB, hb = new Array(NB).fill(0); obs.forEach(d => { if (d <= xmax) hb[Math.min(NB - 1, Math.floor(d / bw))]++; });
+      const dens = hb.map(c => c / S), ym = Math.max(...dens) * 1.15;
+      const svg = q('g'), F = frame(svg, { x0: 0, x1: xmax, y0: 0, y1: ym, h: 270, yt: false, tf: v => fmt(v, 0), xl: L('bir yıldaki temerrüt sayısı', 'defaults in one year'), yl: L('yılların payı', 'share of years') });
+      let s = F.ax; dens.forEach((d, k) => { const x0 = k * bw; s += `<rect x="${F.X(x0) + 0.5}" y="${F.Y(d)}" width="${Math.max(0.5, F.X(bw) - F.X(0) - 1)}" height="${F.Y(0) - F.Y(d)}" fill="#495057" opacity=".45"/>`; });
+      const vl = (x, col, dash, lab, yy) => x > xmax ? '' : `<line x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="5 4"' : ''}/><text x="${F.X(x) + 4}" y="${F.T + yy}" fill="${col}" style="font-size:12px">${lab}</text>`;
+      s += vl(N * P.pd, '#1971c2', false, L('beklenen', 'expected'), 12) + vl(ubin, '#e8590c', false, L('binom sınırı', 'binomial bound'), 28) + vl(ucor, '#7048e8', true, L('korelasyonlu sınır', 'correlated bound'), 44);
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const err = P.m === 1;
+      q('kp').innerHTML = tile('a', fmt(N * P.pd, 1), L('model PD\'sine göre beklenen temerrüt', 'expected defaults under the model PD'))
+        + tile('', ubin + ' / ' + ucor, L('üst sınır: binom / korelasyonlu', 'upper bound: binomial / correlated'))
+        + tile(err && rejB > 2 * (1 - cl) ? 'x' : '', pct(rejB, 1), err ? L('binom testinin doğru modeli reddettiği yılların payı', 'share of years the binomial test rejects the correct model') : L('binom testinin reddettiği yıllar (güç)', 'years the binomial test rejects (power)'))
+        + tile('', pct(rejC, 1), err ? L('korelasyonlu testin doğru modeli reddettiği yıllar', 'years the correlated test rejects the correct model') : L('korelasyonlu testin reddettiği yıllar (güç)', 'years the correlated test rejects (power)'))
+        + tile('', pct(1 - cl, 0), L('hedeflenen hata oranı', 'intended error rate'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri çubuklar, gerçek PD ile 4.000 yılda gözlenen temerrüt sayılarının dağılımıdır. Mavi çizgi modelin beklediği sayı, turuncu çizgi temerrütleri bağımsız sayan binom testinin üst sınırı, kesikli mor çizgi aynı PD ve korelasyonla simüle edilen dağılımdan alınan üst sınırdır. Gerçek PD model PD\'sine eşitken (×1,00) çizgilerin sağında kalan yıllar, doğru bir modelin yanlışlıkla reddedildiği yıllardır. Korelasyon arttıkça binom sınırı bu yılları çok sık reddeder; korelasyonlu sınır hedef hata oranını tutturur, ama gerçek PD\'yi model PD\'sinin üstüne çıkarınca tek bir yılda sapmayı yakalama gücünün ne kadar düşük olduğu görülür. Korelasyonu sıfır yapınca iki sınır birleşir.', 'The grey bars are the distribution of default counts observed over 4,000 years under the true PD. The blue line is the number the model expects, the orange line the upper bound of the binomial test that treats defaults as independent, and the dashed purple line the upper bound taken from the distribution simulated with the same PD and correlation. When the true PD equals the model PD (×1.00), the years to the right of the lines are years in which a correct model is wrongly rejected. As correlation rises, the binomial bound rejects these years far too often; the correlated bound keeps the intended error rate, but raising the true PD above the model PD shows how little power it has to detect a deviation in a single year. Set the correlation to zero and the two bounds coincide.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
