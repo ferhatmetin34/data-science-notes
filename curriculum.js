@@ -71,7 +71,7 @@ window.CURRICULUM = [
   { id: 'varsayim-testleri', t: ['Varsayım kontrolleri: normality ve equal variance', 'Checking assumptions: normality and equal variance'], n: [], c: true, sim: 'qqlab', k: [] },
   { id: 'nonparametrik', t: ['Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman', 'Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman'], n: [], c: true, sim: 'ranklab', k: [] },
   { id: 'ki-kare', t: ['Chi-square tests', 'Chi-square tests'], n: ['5.5'], c: true, sim: 'chilab', k: [] },
-  { id: 'anova', t: ['ANOVA ve multiple comparisons', 'ANOVA and multiple comparisons'], n: ['5.6'], k: ['Post-hoc tests', 'Bonferroni, FDR'] },
+  { id: 'anova', t: ['ANOVA ve multiple comparisons', 'ANOVA and multiple comparisons'], n: ['5.6'], c: true, sim: 'anovalab', k: [] },
   { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], k: ['Sample size', 'Peeking and early stopping', 'Practical vs statistical significance'] },
  ]},
  { p: ['Causal inference', 'Causal inference'], d: ['Correlation\'dan causation\'a: bir aksiyonun gerçek etkisini ölçmek.', 'From correlation to causation: measuring the real effect of an action.'], topics: [
@@ -112,7 +112,7 @@ window.CURRICULUM = [
   { id: 'knn', t: ['k-NN ve distance metrics', 'k-NN and distance metrics'], n: ['8.3'], k: ['Curse of dimensionality: in high dimensions all points are far apart and distances look alike', 'A simulation: the share of a cube near its edges as dimension grows', 'How to detect it and fix it: feature selection, PCA, metric learning'] },
   { id: 'svm', t: ['Support Vector Machines ve kernels', 'Support Vector Machines and kernels'], n: [], k: ['Maximum margin', 'Kernel trick'] },
   { id: 'karar-agaci', t: ['Decision trees', 'Decision trees'], n: ['8.4'], k: ['Entropy, Gini, gain ratio', 'Pruning'] },
-  { id: 'lift', t: ['Lift ve gain charts', 'Lift and gain charts'], n: ['8.5'], k: [] },
+  { id: 'lift', t: ['Lift ve cumulative gain charts', 'Lift and cumulative gain charts'], n: ['8.5'], k: ['Cumulative gain chart with a drag-the-threshold sim', 'Lift chart and decile table', 'KS statistic from the gain curves', 'Worked example: which 20% of customers to call', 'Gain vs ROC vs precision-recall'] },
  ]},
  { p: ['Ensemble methods', 'Ensemble methods'], d: ['Birçok weak learner\'ı birleştirip güçlü model kurmak.', 'Combining many weak learners into a strong model.'], topics: [
   { id: 'bagging', t: ['Bagging ve Random Forest', 'Bagging and Random Forest'], n: ['9.1', '9.2'], k: ['OOB error'] },
@@ -134,7 +134,7 @@ window.CURRICULUM = [
   { id: 'kmeans', t: ['K-Means', 'K-Means'], n: ['11.1'], k: ['k-means++'] },
   { id: 'hiyerarsik', t: ['Hierarchical clustering ve DBSCAN', 'Hierarchical clustering and DBSCAN'], n: ['11.2'], k: ['Linkage types', 'Density-based clustering'] },
   { id: 'gmm', t: ['Gaussian Mixture Models ve EM algorithm', 'Gaussian Mixture Models and the EM algorithm'], n: [], k: [] },
-  { id: 'kume-kalitesi', t: ['Number of clusters ve cluster validation', 'Number of clusters and cluster validation'], n: ['11.3'], k: ['Elbow method, silhouette score'] },
+  { id: 'kume-kalitesi', t: ['Number of clusters ve cluster validation', 'Number of clusters and cluster validation'], n: ['11.3'], k: ['Elbow method', 'Silhouette score: per-point formula a(i), b(i), worked example, silhouette plot sim', 'Davies-Bouldin and Calinski-Harabasz', 'Gap statistic', 'External validation: ARI, NMI'] },
   { id: 'pca', t: ['PCA ve dimensionality reduction', 'PCA and dimensionality reduction'], n: ['12.1', '12.2'], k: ['t-SNE and UMAP'] },
   { id: 'apriori', t: ['Association rules (Apriori)', 'Association rules (Apriori)'], n: ['13'], k: [] },
  ]},

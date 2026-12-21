@@ -4397,6 +4397,116 @@ FIGS.benford = el => {
   q('d').addEventListener('change', draw); draw();
 };
 
+const fPdf = (x, a, b) => x <= 0 ? 0 : Math.exp(0.5 * a * Math.log(a) + 0.5 * b * Math.log(b) + (a / 2 - 1) * Math.log(x) - ((a + b) / 2) * Math.log(b + a * x) - (lgamma(a / 2) + lgamma(b / 2) - lgamma((a + b) / 2)));
+
+SIMS.anovalab = {
+  get title() { return L('ANOVA laboratuvarı: gruplar arası sinyal, grup içi gürültü', 'ANOVA lab: signal between groups, noise within groups'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'k', label: L('grup sayısı', 'number of groups'), opts: [['3', '3'], ['4', '4'], ['5', '5']], val: '3' },
+      { id: 'e', label: L('gerçek ortalamalar arası fark', 'true difference between means'), min: 0, max: 12, step: 0.5, val: 6, f: x => fmt(x, 1) },
+      { id: 's', label: L('grup içi SD (gürültü)', 'within-group SD (noise)'), min: 1, max: 15, step: 0.5, val: 6, f: x => fmt(x, 1) },
+      { id: 'n', label: L('n (grup başına)', 'n (per group)'), min: 3, max: 30, step: 1, val: 6 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Farklı öğretim yöntemleriyle sınav puanları. Her grubun ortalaması kısa siyah çizgi, genel ortalama kesikli çizgi. F, "grup ortalamaları genel ortalamadan ne kadar uzak" (sinyal) bölü "noktalar kendi grup ortalamasından ne kadar uzak" (gürültü). Farkı büyüt, gürültüyü azalt, n\'yi artır: F büyür.', 'Exam scores under different teaching methods. Each group\'s mean is the short black line, the grand mean is the dashed line. F is "how far the group means are from the grand mean" (signal) divided by "how far the points are from their own group mean" (noise). Increase the difference, reduce the noise, increase n: F grows.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="new">${L('Yeni örneklem', 'New sample')}</button></div>
+<svg class="ch" data-k="g"></svg><svg class="ch" data-k="b"></svg><svg class="ch" data-k="f"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), cols = ['var(--h0)', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8'];
+    let v, G = [];
+    const sample = () => { const k = +v.k; G = Array.from({ length: k }, (_, j) => { const mu = 70 + v.e * (j - (k - 1) / 2) / Math.max(1, (k - 1) / 2); return Array.from({ length: v.n }, () => mu + v.s * randn()); }); draw(); };
+    const draw = () => {
+      const k = G.length, n = G[0].length, N = k * n, all = G.flat(), gm = all.reduce((a, b) => a + b, 0) / N, ms = G.map(g => g.reduce((a, b) => a + b, 0) / n);
+      const ssb = ms.reduce((a, m) => a + n * (m - gm) ** 2, 0), ssw = G.reduce((a, g, j) => a + g.reduce((b, x) => b + (x - ms[j]) ** 2, 0), 0), d1 = k - 1, d2 = N - k, F = (ssb / d1) / (ssw / d2), pv = fSf(F, d1, d2), eta = ssb / (ssb + ssw);
+      const s = q('g'), W = Math.max(300, s.clientWidth || 600), H = 230; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+      const lo = Math.min(...all) - 3, hi = Math.max(...all) + 3, Y = y => 200 - (y - lo) / (hi - lo) * 185, cx = j => 50 + (j + 0.5) * (W - 60) / k;
+      let g = nice(lo, hi, 5).map(t => `<line x1="40" x2="${W - 8}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" opacity=".5"/><text x="34" y="${Y(t) + 4}" text-anchor="end" font-size="10" style="fill:var(--mute)">${fmt(t, 0)}</text>`).join('');
+      g += `<line x1="40" x2="${W - 8}" y1="${Y(gm)}" y2="${Y(gm)}" stroke="var(--ink)" stroke-dasharray="6 4"/>`;
+      G.forEach((grp, j) => { grp.forEach((x, i) => { const xx = cx(j) - 18 + (i * 37 % 36); g += `<line x1="${xx}" x2="${xx}" y1="${Y(x)}" y2="${Y(ms[j])}" stroke="${cols[j]}" stroke-opacity=".25"/><circle cx="${xx}" cy="${Y(x)}" r="3.6" fill="${cols[j]}" fill-opacity=".85"/>`; });
+        g += `<line x1="${cx(j) - 26}" x2="${cx(j) + 26}" y1="${Y(ms[j])}" y2="${Y(ms[j])}" stroke="var(--ink)" stroke-width="3"/><line x1="${cx(j) + 30}" x2="${cx(j) + 30}" y1="${Y(ms[j])}" y2="${Y(gm)}" stroke="${cols[j]}" stroke-width="4"/><text x="${cx(j)}" y="${H - 8}" text-anchor="middle" font-size="12" style="fill:${cols[j]}">${L('Yöntem', 'Method')} ${'ABCDE'[j]}</text>`; });
+      s.innerHTML = g;
+      const b = q('b'), Wb = Math.max(300, b.clientWidth || 600); b.setAttribute('viewBox', `0 0 ${Wb} 54`); b.style.height = '54px';
+      const wB = (Wb - 20) * ssb / (ssb + ssw);
+      b.innerHTML = `<rect x="10" y="6" width="${wB}" height="22" fill="#e0115f" fill-opacity=".7"/><rect x="${10 + wB}" y="6" width="${Wb - 20 - wB}" height="22" fill="var(--h0)" fill-opacity=".45"/><text x="12" y="46" font-size="11" style="fill:#e0115f">SS between = ${fmt(ssb, 0)} (${pct(eta, 0)})</text><text x="${Wb - 10}" y="46" text-anchor="end" font-size="11" style="fill:var(--h0)">SS within = ${fmt(ssw, 0)}</text>`;
+      const fs = q('f'), xm = Math.max(6, Math.min(F * 1.2, 60)), F2 = frame(fs, { x0: 0, x1: xm, y0: 0, y1: Math.min(1, Math.max(...curve(x => fPdf(x, d1, d2), 0.05, xm, 100).map(p => p[1])) * 1.1), h: 170, l: 40, yf: v => fmt(v, 1), xl: `F (df = ${d1}, ${d2})` }), xs = Math.min(F, xm);
+      fs.innerHTML = F2.ax + `<path d="${area(curve(x => fPdf(x, d1, d2), xs, xm, 100), F2.X, F2.Y)}" fill="#e0115f" fill-opacity=".3"/><path d="${path(curve(x => fPdf(x, d1, d2), 0.02, xm, 200), F2.X, F2.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/><line x1="${F2.X(xs)}" x2="${F2.X(xs)}" y1="${F2.Y(0)}" y2="${F2.T}" stroke="#e0115f" stroke-width="2.5"/><text x="${F2.X(xs) - 6}" y="${F2.T + 12}" text-anchor="end" font-size="12" style="fill:#e0115f">F = ${fmt(F, 2)}${F > xm ? ' →' : ''}</text>`;
+      const tile = (c, a, l) => `<div class="${c}"><b>${a}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('', `${fmt(ssb / d1, 1)} / ${fmt(ssw / d2, 1)}`, 'MS between / MS within') + tile('a', fmt(F, 2), `F (${d1}, ${d2})`) + tile(pv < 0.05 ? 'x' : '', pv < 0.0001 ? (en() ? '< 0.0001' : '< 0,0001') : fmt(pv, 4), 'p-value') + tile('', fmt(eta, 2), 'η² (eta squared)');
+      q('t').innerHTML = L(`H0: bütün yöntemlerin gerçek ortalaması aynı (μ_A = μ_B = …). H1: en az biri farklı. ${pv < 0.05 ? 'H0 reddedilir: en az bir yöntem farklı. Hangisi olduğunu söylemek için post-hoc test (Tukey) gerekir.' : 'H0 reddedilemez: grup ortalamalarındaki dağılım, gürültünün tek başına üretebileceği kadar.'} Gerçek fark 0 iken bile F nadiren tam 0 olur: şans da ortalamaları biraz oynatır.`, `H0: all methods have the same true mean (μ_A = μ_B = …). H1: at least one differs. ${pv < 0.05 ? 'H0 is rejected: at least one method differs. To say which, you need a post-hoc test (Tukey).' : 'H0 is not rejected: the spread of the group means is what noise alone could produce.'} Even when the true difference is 0, F is rarely exactly 0: chance also moves the means a little.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, val => { v = { ...val }; sample(); });
+    el.querySelector('[data-a=new]').addEventListener('click', sample);
+  }
+};
+
+FIGS.multcomp = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Çoklu karşılaştırma: düzeltme yok, Bonferroni, Holm ve Benjamini-Hochberg', 'Multiple comparisons: no correction, Bonferroni, Holm and Benjamini-Hochberg')}</h3>
+<p class="lead">${L('Bir A/B test dashboard\'unda m tane metrik test ediliyor; bunların sadece bazılarında gerçek bir etki var. 2.000 deney simüle edildi. Her yöntem için: en az bir false positive olan deneylerin oranı (FWER), bulunan "etkilerin" ne kadarının sahte olduğu (FDR) ve gerçek etkilerin ne kadarının bulunduğu (power).', 'An A/B test dashboard tests m metrics; only some of them have a real effect. 2,000 experiments are simulated. For each method: the share of experiments with at least one false positive (FWER), the share of "findings" that are false (FDR), and the share of real effects that are found (power).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px"><label><span>${L('test sayısı m', 'number of tests m')}</span><output data-k="mo"></output><input type="range" data-k="m" min="1" max="50" step="1" value="20"></label><label><span>${L('gerçek etkisi olan test sayısı', 'tests with a real effect')}</span><output data-k="ko"></output><input type="range" data-k="k" min="0" max="50" step="1" value="4"></label></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), M = [[L('Düzeltme yok', 'No correction'), '#e0115f'], ['Bonferroni', 'var(--h0)'], ['Holm', '#7048e8'], ['Benjamini-Hochberg', '#0a9f6e']];
+  const draw = () => {
+    const m = +q('m').value; if (+q('k').value > m) q('k').value = m; const k = +q('k').value; q('mo').textContent = m; q('ko').textContent = k;
+    const R = 2000, fw = [0, 0, 0, 0], fdr = [0, 0, 0, 0], pw = [0, 0, 0, 0];
+    for (let r = 0; r < R; r++) {
+      const ps = []; for (let i = 0; i < m; i++) { const z = randn() + (i < k ? 2.8 : 0); ps.push([2 * (1 - Phi(Math.abs(z))), i < k]); }
+      const srt = ps.map((x, i) => [x[0], i]).sort((a, b) => a[0] - b[0]);
+      const rej = [ps.map(x => x[0] < 0.05), ps.map(x => x[0] < 0.05 / m), new Array(m).fill(false), new Array(m).fill(false)];
+      for (let j = 0; j < m; j++) { if (srt[j][0] <= 0.05 / (m - j)) rej[2][srt[j][1]] = true; else break; }
+      let kmax = -1; for (let j = 0; j < m; j++) if (srt[j][0] <= 0.05 * (j + 1) / m) kmax = j; for (let j = 0; j <= kmax; j++) rej[3][srt[j][1]] = true;
+      rej.forEach((rr, t) => { let fp = 0, tp = 0; rr.forEach((x, i) => { if (x) { if (ps[i][1]) tp++; else fp++; } }); if (fp) fw[t]++; if (fp + tp) fdr[t] += fp / (fp + tp); if (k) pw[t] += tp / k; });
+    }
+    const s = q('g'), W = Math.max(300, s.clientWidth || 600), groups = [['FWER', fw.map(x => x / R)], ['FDR', fdr.map(x => x / R)], ['Power', pw.map(x => k ? x / R : NaN)]], H = 250;
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const Y = v => 200 - v * 180, gw = (W - 50) / 3, bw = gw / 5;
+    let g = [0, 0.25, 0.5, 0.75, 1].map(t => `<line x1="40" x2="${W - 6}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" opacity=".5"/><text x="34" y="${Y(t) + 4}" text-anchor="end" font-size="10" style="fill:var(--mute)">${pct(t, 0)}</text>`).join('') + `<line x1="40" x2="${W - 6}" y1="${Y(0.05)}" y2="${Y(0.05)}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${W - 8}" y="${Y(0.05) - 4}" text-anchor="end" font-size="10" style="fill:var(--ink)">5%</text>`;
+    groups.forEach(([nm, vals], gi) => { const x0 = 46 + gi * gw + bw * 0.5; vals.forEach((v, t) => { if (!Number.isFinite(v)) return; g += `<rect x="${x0 + t * bw}" y="${Y(v)}" width="${bw - 3}" height="${Y(0) - Y(v)}" fill="${M[t][1]}" fill-opacity=".75"/><text x="${x0 + t * bw + bw / 2 - 1.5}" y="${Y(v) - 3}" text-anchor="middle" font-size="9" style="fill:var(--ink)">${fmt(100 * v, 0)}</text>`; }); g += `<text x="${x0 + 2 * bw}" y="${H - 30}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${nm}</text>`; });
+    let lx = 46; M.forEach(([nm0, c], ii) => { const nm = W < 520 ? [L('Yok', 'None'), 'Bonf.', 'Holm', 'BH'][ii] : nm0; g += `<rect x="${lx}" y="${H - 14}" width="10" height="10" fill="${c}"/><text x="${lx + 13}" y="${H - 5}" font-size="10" style="fill:var(--ink)">${nm}</text>`; lx += 13 + nm.length * 5.6 + 10; });
+    s.innerHTML = g;
+    q('t').innerHTML = L(`Düzeltme olmadan m = ${m} testte en az bir false positive olasılığı yaklaşık 1 − 0,95^${m} = ${pct(1 - 0.95 ** m, 0)}. Bonferroni ve Holm FWER'i %5'in altında tutar ama gerçek etkileri de kaçırır (Holm her zaman en az Bonferroni kadar güçlüdür). Benjamini-Hochberg farklı bir söz verir: bulunanların ortalama en fazla %5'i sahte olur. Çok sayıda test ve keşif amacı varsa (feature screening, gen analizi, metrik dashboard'u) genelde BH seçilir.`, `With no correction and m = ${m} tests, the chance of at least one false positive is about 1 − 0.95^${m} = ${pct(1 - 0.95 ** m, 0)}. Bonferroni and Holm keep the FWER below 5%, but they also miss real effects (Holm is always at least as powerful as Bonferroni). Benjamini-Hochberg makes a different promise: on average at most 5% of the findings are false. With many tests and an exploratory goal (feature screening, gene studies, metric dashboards), BH is usually the choice.`);
+  };
+  q('m').addEventListener('change', draw); q('k').addEventListener('change', draw); q('m').addEventListener('input', () => q('mo').textContent = q('m').value); q('k').addEventListener('input', () => q('ko').textContent = q('k').value); draw();
+};
+
+FIGS.interact = el => {
+  const S = { none: [[3.1, 3.6], [3.9, 4.4]], ours: [[3.08, 3.85], [4.30, 3.85]], cross: [[3.2, 4.3], [4.3, 3.2]] };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Interaction plot: etkiler toplanıyor mu?', 'Interaction plot: do the effects add up?')}</h3>
+<p class="lead">${L('Ödeme sayfasının iki tasarımı (A, B) ve iki cihaz (mobil, masaüstü). y: kullanıcıların sayfaya verdiği ortalama puan (1-5). Çizgiler paralelse interaction yok: B tasarımının etkisi cihazdan bağımsız. Çizgiler paralel değilse, tasarımın etkisi cihaza bağlı.', 'Two checkout page designs (A, B) and two devices (mobile, desktop). y: the average rating users give the page (1 to 5). If the lines are parallel there is no interaction: design B\'s effect doesn\'t depend on the device. If they aren\'t parallel, the design\'s effect depends on the device.')}</p>
+<div class="ctl"><label><span>${L('senaryo', 'scenario')}</span><select data-k="s"><option value="none">${L('Interaction yok (paralel)', 'No interaction (parallel)')}</option><option value="ours" selected>${L('Interaction: B sadece mobilde yardımcı (örnek 3)', 'Interaction: B only helps on mobile (example 3)')}</option><option value="cross">${L('Crossover: her tasarım bir cihazda kazanıyor', 'Crossover: each design wins on one device')}</option></select></label></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const d = S[q('s').value], s = q('g'), W = Math.max(300, s.clientWidth || 600), H = 230; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const X = i => 90 + i * (W - 180), Y = v => 200 - (v - 2.8) / 1.8 * 180;
+    let g = [3, 3.5, 4, 4.5].map(t => `<line x1="50" x2="${W - 10}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" opacity=".5"/><text x="44" y="${Y(t) + 4}" text-anchor="end" font-size="10" style="fill:var(--mute)">${fmt(t, 1)}</text>`).join('');
+    [L('Mobil', 'Mobile'), L('Masaüstü', 'Desktop')].forEach((t, i) => g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${t}</text>`);
+    [['A', 'var(--h0)'], ['B', '#e0115f']].forEach(([nm, c], r) => { g += `<line x1="${X(0)}" y1="${Y(d[r][0])}" x2="${X(1)}" y2="${Y(d[r][1])}" stroke="${c}" stroke-width="3"/>` + d[r].map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="6" fill="${c}"/><text x="${X(i) + (i ? 10 : -10)}" y="${Y(v) + (r ? -8 : 16)}" text-anchor="${i ? 'start' : 'end'}" font-size="11" style="fill:${c}">${nm}: ${fmt(v, 2)}</text>`).join(''); });
+    s.innerHTML = g;
+    q('t').innerHTML = { none: L('B her iki cihazda da aynı miktar (+0,8) daha iyi. "B daha iyi" demek yeterli.', 'B is better by the same amount (+0.8) on both devices. "B is better" says it all.'), ours: L('B mobilde +1,2 puan kazandırıyor, masaüstünde hiçbir şey değiştirmiyor. "Ortalamada B daha iyi" demek eksik olur: doğru cümle "B mobilde daha iyi".', 'B adds +1.2 points on mobile and changes nothing on desktop. "B is better on average" would be incomplete: the right sentence is "B is better on mobile".'), cross: L('Her tasarım bir cihazda kazanıyor, ortalamada ise fark sıfır. Sadece main effect\'lere bakan biri "tasarımın etkisi yok" der ve iki fırsatı birden kaçırır: mobilde B, masaüstünde A göster.', 'Each design wins on one device, and on average the difference is zero. Someone who only looks at main effects says "design has no effect" and misses two opportunities: show B on mobile and A on desktop.') }[q('s').value];
+  };
+  q('s').addEventListener('change', draw); draw();
+};
+
+FIGS.cohend = el => {
+  const EX = [[0.2, L('Küçük (0,2): yeni bir font, sayfada geçen süreyi çok az uzatıyor. Grafikte zor fark edilir, binlerce kullanıcıda ölçülebilir.', 'Small (0.2): a new font makes people stay on the page a tiny bit longer. Hard to see on a chart, measurable over thousands of users.')], [0.5, L('Orta (0,5): iyi bir özel ders programı sınav puanlarını artırıyor. Dikkatli bakan biri gözüyle fark eder.', 'Medium (0.5): a good tutoring programme raises exam scores. A careful observer can see it with the naked eye.')], [0.8, L('Büyük (0,8): yeni teslimat sistemi süreleri belirgin şekilde kısaltıyor. Herkes fark eder.', 'Large (0.8): a new delivery system clearly shortens delivery times. Everyone notices.')], [2, L('Çok büyük (2): yetişkin erkek ve kadınların boy farkı. İki grup neredeyse ayrı.', 'Very large (2): the height difference between adult men and women. The two groups barely overlap.')]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Cohen\'s d: iki grup kaç standart sapma uzakta?', 'Cohen\'s d: how many standard deviations apart are two groups?')}</h3>
+<p class="lead">${L('Mavi: eski durum, pembe: yeni durum. İkisinin de SD\'si 1. d\'yi değiştir ya da bir örnek seç: iki eğrinin ne kadar örtüştüğünü ve bunun gündelik dilde ne demek olduğunu gör.', 'Blue: the old situation, pink: the new one. Both have SD 1. Change d or pick an example: see how much the two curves overlap and what that means in everyday words.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px"><label><span>Cohen's d</span><output data-k="do"></output><input type="range" data-k="d" min="0" max="3" step="0.05" value="0.5"></label><label><span>${L('örnek', 'example')}</span><select data-k="ex"><option value="">–</option>${EX.map(([d], i) => `<option value="${i}">d = ${fmt(d, 1)}</option>`).join('')}</select></label></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const d = +q('d').value; q('do').textContent = fmt(d, 2);
+    const s = q('g'), F = frame(s, { x0: -4, x1: 6, y0: 0, y1: 0.45, h: 220, l: 14, yt: false, tf: v => fmt(v, 0), xl: L('standart sapma birimiyle', 'in units of standard deviation') });
+    const ov = curve(x => Math.min(pdf(x), pdf(x, d)), -4, 6, 200);
+    s.innerHTML = F.ax + `<path d="${area(ov, F.X, F.Y)}" fill="#7048e8" fill-opacity=".25"/><path d="${path(curve(x => pdf(x), -4, 6, 200), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/><path d="${path(curve(x => pdf(x, d), -4, 6, 200), F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/><line x1="${F.X(0)}" x2="${F.X(0)}" y1="${F.Y(0)}" y2="${F.Y(0.4)}" stroke="var(--h0)" stroke-dasharray="4 3"/><line x1="${F.X(d)}" x2="${F.X(d)}" y1="${F.Y(0)}" y2="${F.Y(0.4)}" stroke="#e0115f" stroke-dasharray="4 3"/>` + (d > 0.15 ? `<line x1="${F.X(0)}" x2="${F.X(d)}" y1="${F.Y(0.42)}" y2="${F.Y(0.42)}" stroke="var(--ink)" stroke-width="2"/><text x="${F.X(d / 2)}" y="${F.Y(0.42) - 5}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">d = ${fmt(d, 2)}</text>` : '');
+    const ovl = 2 * Phi(-d / 2), ps = Phi(d / Math.SQRT2), u3 = Phi(d), nn = d > 0.05 ? Math.ceil(2 * (2.8016 / d) ** 2 + 1) : NaN, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    q('kp').innerHTML = tile('', pct(ovl, 0), L('iki grubun örtüşmesi', 'overlap of the two groups')) + tile('a', pct(ps, 0), L('rastgele bir "yeni" > rastgele bir "eski"', 'a random "new" > a random "old"')) + tile('', pct(u3, 0), L('"yeni"lerin eski ortalamayı geçen kısmı', 'share of "new" above the old mean')) + tile('x', Number.isFinite(nn) ? fmt(nn, 0) : '–', L('%80 power için grup başına n (yaklaşık)', 'n per group for 80% power (approx.)'));
+    const sz = d < 0.2 ? L('önemsiz', 'negligible') : d < 0.5 ? L('küçük', 'small') : d < 0.8 ? L('orta', 'medium') : L('büyük', 'large'), i = q('ex').value;
+    q('t').innerHTML = (i !== '' ? EX[+i][1] + ' ' : '') + L(`Kaba kurala göre d = ${fmt(d, 2)} ${sz} bir etki. Örtüşme ${pct(ovl, 0)}: ${ovl > 0.5 ? 'iki grubun çoğu aynı değer aralığında' : 'iki grup büyük ölçüde ayrışmış'}. Bu farkı p < 0,05 ile yakalamak için grup başına yaklaşık ${Number.isFinite(nn) ? fmt(nn, 0) : '∞'} kişi gerekir.`, `By the rough rule, d = ${fmt(d, 2)} is a ${sz} effect. Overlap ${pct(ovl, 0)}: ${ovl > 0.5 ? 'most of the two groups share the same range of values' : 'the two groups are mostly separate'}. To detect it with p < 0.05 (80% of the time) you need about ${Number.isFinite(nn) ? fmt(nn, 0) : '∞'} people per group.`);
+  };
+  q('d').addEventListener('input', () => { q('ex').value = ''; draw(); }); q('ex').addEventListener('change', () => { if (q('ex').value !== '') q('d').value = EX[+q('ex').value][0]; draw(); }); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

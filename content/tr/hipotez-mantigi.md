@@ -53,6 +53,51 @@ Hepsi bu. **$H_0$ altında şaşkınlığın** bir ölçüsüdür. Küçük bir 
 
 **"Significant" bir sonuç ne sıklıkla yanlış alarmdır?** Test ettiğin fikirlerin ne kadarının gerçekten doğru olduğuna bağlıdır. Test edilen fikirlerin sadece %10'unda gerçek bir etki olsun, power %80 ve α = 0,05. 1.000 testte: 100 gerçek etki → 80 yakalanır; 900 boş fikir → 45 false positive. Yani herkes p < 0,05'i doğru kullansa bile **125 "significant" sonucun 45'i (%36) yanlıştır**.
 
+## Effect size: Cohen's d
+
+p-value, bir etkiyi gürültüden **ayırt edip edemediğini** söyler. Etkinin **ne kadar büyük** olduğunu söylemez. Bunun için bir **effect size** gerekir. İki ortalamayı karşılaştırırken en yaygın olanı **Cohen's d**'dir.
+
+**Çözdüğü problem.** "Yeni teslimat sistemi 3 dakika daha hızlı." Bu çok mu? Teslimat süreleri genelde ±1 dakika oynuyorsa 3 dakika devasa bir fark. ±30 dakika oynuyorsa kimse fark etmez. Ham bir fark ancak verinin **yayılımının** yanında anlam kazanır. Cohen's d farkı standart sapma cinsinden ifade eder:
+
+$$d = \frac{\bar x_{\text{yeni}} - \bar x_{\text{eski}}}{s_{\text{pooled}}}, \qquad s_{\text{pooled}} = \sqrt{\frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}}$$
+
+"d = 0,5" şu demek: iki grubun ortalaması yarım standart sapma uzakta. Birimi olmadığı için farklı çalışmalardaki etkileri karşılaştırabilirsin (dakika, puan, TL, kilogram).
+
+> **Gerçek hayatta:** İki dükkân da "fiyatlar 10 TL düştü" diyor. Ürünlerin 20 TL civarında olduğu bir dükkânda bu büyük bir indirim; 2.000 TL civarında olduğu bir dükkânda kimse fark etmez. Cohen's d de aynısını yapar: bir farkı kendi ölçeğine göre değerlendirir; d için bu ölçek standart sapmadır.
+
+**Çözümlü örnek.** Eski ve yeni rota sistemiyle teslimat süreleri (dakika), 5'er teslimat:
+
+- Eski: 34, 30, 38, 32, 36. Ortalama 34, SD 3,16.
+- Yeni: 31, 27, 35, 29, 33. Ortalama 31, SD 3,16.
+- Fark: 34 − 31 = 3 dakika. Pooled SD: 3,16.
+- $d = 3 / 3,16 = $ **0,95**: yeni sistem neredeyse bir standart sapma daha hızlı. Bu **büyük** bir etki.
+- Ama t-test t = 1,50, p = **0,17** veriyor: **anlamlı değil**. Grup başına sadece 5 teslimatla büyük bir etki bile gürültüden ayırt edilemiyor. Doğru sonuç "etki yok" değil, "umut verici, büyük bir etki makul, ama daha fazla veri lazım".
+
+**Ne kadarı büyük?** Kaba bir pratik kural, her biri gündelik bir örnekle:
+
+| d | Etiket | İki grubun örtüşmesi | P(rastgele "yeni" > rastgele "eski") | Gündelik örnek |
+|---|---|---|---|---|
+| 0,2 | Küçük | %92 | %56 | Yeni bir font, insanların sayfada biraz daha uzun kalmasını sağlıyor: gözle görünmez, binlerce kullanıcıda ölçülebilir |
+| 0,5 | Orta | %80 | %64 | İyi bir özel ders programı sınav puanlarını artırıyor: dikkatli bakan fark eder |
+| 0,8 | Büyük | %69 | %71 | Yeni bir teslimat sistemi süreleri belirgin şekilde kısaltıyor: herkes fark eder |
+| 2,0 | Çok büyük | %32 | %92 | Yetişkin erkek ve kadınların boyu |
+
+Bu etiketler sadece bir başlangıç noktası. **Kararı bağlam verir**: büyük bir nüfusta ölümler üzerinde d = 0,1 muazzamdır; anlamsız bir metrikte d = 0,8 ise değersiz olabilir.
+
+<!-- fig:cohend -->
+
+**Cohen's d ve p-value n üzerinden bağlıdır.** n büyüklüğünde iki eşit grup için $t \approx d\sqrt{n/2}$. Aynı d, n büyüdükçe daha büyük bir t ve daha küçük bir p verir. Dev bir çalışmanın çok küçük etkileri "anlamlı" bulması ve küçük bir çalışmanın büyük etkileri kaçırması bu yüzdendir. Her etkiyi α = 0,05'te %80 ihtimalle yakalamak için grup başına gereken kişi sayısı: **d = 0,2: yaklaşık 393**, **d = 0,5: yaklaşık 64**, **d = 0,8: yaklaşık 26**. Sonraki konu (hatalar ve power) bunun üzerine kurulu.
+
+**Karşına çıkacak çeşitleri:**
+
+| Effect size | Ne için | Örnek |
+|---|---|---|
+| **Hedges' g** | Küçük örneklem için düzeltilmiş Cohen's d (yaklaşık $1 - \frac{3}{4(n_1+n_2) - 9}$ ile çarp) | Grup başına yaklaşık 20'den az kişili çalışmalar; meta-analizler |
+| **$d_z$ (paired)** | Farkların ortalaması / farkların SD'si | Aynı kullanıcılarda önce/sonra ölçümleri |
+| **Glass's Δ** | Sadece **kontrol** grubunun SD'sine böl | Müdahale yayılımı da değiştiriyorsa |
+| **Cohen's h** | İki oran arasındaki fark | %10'a karşı %12 conversion |
+| **r, η², Cramér's V, odds ratio** | Korelasyon, ANOVA, kategorik tablolar, logistic modeller | Kendi konularında anlatılıyor |
+
 ## p-value simülatörü
 
 <!-- sim:pvalsim -->

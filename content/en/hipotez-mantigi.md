@@ -53,6 +53,51 @@ That's all. It's a measure of **surprise under $H_0$**. A small p says: "this da
 
 **How often is a "significant" result a false alarm?** It depends on how many of the ideas you test are actually true. Suppose only 10% of tested ideas have a real effect, power is 80% and α = 0.05. Among 1,000 tests: 100 real effects → 80 detected; 900 null ideas → 45 false positives. So **45 of the 125 "significant" results (36%) are false**, even though everyone used p < 0.05 correctly.
 
+## Effect size: Cohen's d
+
+A p-value says **whether** you can tell an effect from noise. It doesn't say **how big** the effect is. For that you need an **effect size**. The most common one for comparing two means is **Cohen's d**.
+
+**The problem it solves.** "The new delivery system is 3 minutes faster." Is that a lot? If delivery times usually vary by ±1 minute, 3 minutes is huge. If they vary by ±30 minutes, nobody will notice. A raw difference only makes sense next to the **spread** of the data. Cohen's d expresses the difference in units of standard deviation:
+
+$$d = \frac{\bar x_{\text{new}} - \bar x_{\text{old}}}{s_{\text{pooled}}}, \qquad s_{\text{pooled}} = \sqrt{\frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}}$$
+
+"d = 0.5" means: the two group means are half a standard deviation apart. Because it has no units, you can compare effects across studies (minutes, points, euros, kilograms).
+
+> **In real life:** Two shops both say "prices 10 units lower". In a shop where items cost about 20, that's a big cut; where items cost about 2,000, nobody notices. Cohen's d does the same thing: it judges a difference against the scale it lives on, which for d is the standard deviation.
+
+**Worked example.** Delivery times (minutes) with the old and the new routing system, 5 deliveries each:
+
+- Old: 34, 30, 38, 32, 36. Mean 34, SD 3.16.
+- New: 31, 27, 35, 29, 33. Mean 31, SD 3.16.
+- Difference: 34 − 31 = 3 minutes. Pooled SD: 3.16.
+- $d = 3 / 3.16 = $ **0.95**: the new system is almost one standard deviation faster. That's a **large** effect.
+- But the t-test gives t = 1.50, p = **0.17**: **not significant**. With only 5 deliveries per group, even a large effect can't be told apart from noise. The right conclusion is "promising, a large effect is plausible, but we need more data", not "no effect".
+
+**How big is big?** A rough rule of thumb, each with an everyday example:
+
+| d | Label | Overlap of the two groups | P(random "new" > random "old") | Everyday example |
+|---|---|---|---|---|
+| 0.2 | Small | 92% | 56% | A new font makes people stay on a page slightly longer: invisible to the eye, measurable over thousands of users |
+| 0.5 | Medium | 80% | 64% | A good tutoring programme raises exam scores: a careful observer notices |
+| 0.8 | Large | 69% | 71% | A new delivery system clearly shortens delivery times: everyone notices |
+| 2.0 | Very large | 32% | 92% | Height of adult men vs adult women |
+
+These labels are only a starting point. **Context decides**: a d of 0.1 on deaths in a large population is enormous, while a d of 0.8 on a meaningless metric can be worthless.
+
+<!-- fig:cohend -->
+
+**Cohen's d and the p-value are linked through n.** For two equal groups of size n, $t \approx d\sqrt{n/2}$. The same d gives a bigger t, and a smaller p, as n grows. That's why a huge study finds tiny effects "significant" and a tiny study misses big ones. The table shows how many people per group you need to detect each effect 80% of the time at α = 0.05: **d = 0.2: about 393**, **d = 0.5: about 64**, **d = 0.8: about 26**. The next topic (errors and power) builds on this.
+
+**Variants you'll meet:**
+
+| Effect size | Use for | Example |
+|---|---|---|
+| **Hedges' g** | Cohen's d corrected for small samples (multiply by about $1 - \frac{3}{4(n_1+n_2) - 9}$) | Studies with fewer than about 20 per group; meta-analyses |
+| **$d_z$ (paired)** | Mean of the differences / SD of the differences | Before/after measurements on the same users |
+| **Glass's Δ** | Divide by the **control** group's SD only | When the treatment also changes the spread |
+| **Cohen's h** | Difference between two proportions | Conversion 10% vs 12% |
+| **r, η², Cramér's V, odds ratio** | Correlation, ANOVA, categorical tables, logistic models | Covered in their own topics |
+
 ## The p-value simulator
 
 <!-- sim:pvalsim -->
