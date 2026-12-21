@@ -1559,6 +1559,92 @@ FIGS.cholcorr = el => {
   });
 };
 
+
+// Norms: unit balls for different p, and three distances to a point
+SIMS.norms = {
+  get title() { return L('Uzaklığı ölçmenin farklı yolları: L1, L2, L∞', 'Different ways to measure size: L1, L2, L∞'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_', C = [{ id: 'p', label: L('p (Lp norm)', 'p (Lp norm)'), min: 0.5, max: 10, step: 0.1, val: 2, f: x => x >= 9.95 ? '∞' : fmt(x, 1) }];
+    let pt = [3, 2], drag = false;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Renkli şekil "boyu 1 olan bütün noktalar", yani o norm\'un birim topu. p = 1 elmas, p = 2 çember, p büyüdükçe kare. Pembe noktayı sürükle: aynı noktanın üç norm\'a göre uzunluğu farklıdır.', 'The coloured shape is "every point of size 1", the norm\'s unit ball. p = 1 is a diamond, p = 2 a circle, and as p grows it becomes a square. Drag the pink point: the same point has a different length under each norm.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}<div class="btns"><button data-p="1">L1</button><button data-p="2">L2</button><button data-p="10">L∞</button></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr 1fr"><div><b data-k="a"></b><span>‖x‖₁</span></div><div><b data-k="b"></b><span>‖x‖₂</span></div><div><b data-k="c"></b><span>‖x‖∞</span></div></div>
+ <p class="note" data-k="t"></p></div><svg style="width:100%;max-width:400px;touch-action:none;display:block;margin:auto" role="img" aria-label="norm balls"></svg></div>`;
+    const svg = el.querySelector('svg'), P = plane(svg, 5, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const ball = (pp, r, col, op) => { let d = ''; for (let i = 0; i <= 360; i++) { const t = i / 360 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t);
+      const n = pp >= 9.95 ? Math.max(Math.abs(c), Math.abs(s)) : Math.pow(Math.pow(Math.abs(c), pp) + Math.pow(Math.abs(s), pp), 1 / pp); d += (i ? 'L' : 'M') + P.X(r * c / n).toFixed(1) + ',' + P.Y(r * s / n).toFixed(1); }
+      return `<path d="${d}Z" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2"/>`; };
+    let V;
+    const draw = v => { V = v; const pp = v.p, [x, y] = pt, ax = Math.abs(x), ay = Math.abs(y);
+      const n1 = ax + ay, n2 = Math.hypot(x, y), ni = Math.max(ax, ay), np = pp >= 9.95 ? ni : Math.pow(ax ** pp + ay ** pp, 1 / pp);
+      let g = P.grid + ball(pp, 1, 'var(--h0)', .18) + (np > 0.05 ? ball(pp, np, 'var(--h0)', 0) .replace('stroke-width="2"', 'stroke-width="1.5" stroke-dasharray="6 4"') : '');
+      // paths: taxi (L1) and straight (L2)
+      g += `<path d="M${P.X(0)},${P.Y(0)}L${P.X(x)},${P.Y(0)}L${P.X(x)},${P.Y(y)}" fill="none" stroke="#f2a900" stroke-width="3"/>`;
+      g += `<line x1="${P.X(0)}" y1="${P.Y(0)}" x2="${P.X(x)}" y2="${P.Y(y)}" stroke="var(--ink)" stroke-width="2"/>`;
+      g += `<circle cx="${P.X(x)}" cy="${P.Y(y)}" r="7" fill="var(--ha)"/><circle data-h="1" cx="${P.X(x)}" cy="${P.Y(y)}" r="18" fill="var(--ha)" fill-opacity=".15" style="cursor:grab"/>`;
+      svg.innerHTML = g;
+      q('a').textContent = fmt(n1, 2); q('b').textContent = fmt(n2, 2); q('c').textContent = fmt(ni, 2);
+      q('t').innerHTML = L(`Sarı yol: taksi gibi sadece yatay ve dikey gidersin, uzunluk ${fmt(n1, 2)} (L1, Manhattan). Siyah çizgi: kuş uçuşu ${fmt(n2, 2)} (L2, Euclidean). L∞ = ${fmt(ni, 2)}: en uzun tek kenar, satrançta şahın kaç hamlede gideceği. Her zaman ‖x‖∞ ≤ ‖x‖₂ ≤ ‖x‖₁. Kesikli şekil bu noktanın, seçili norm\'a göre kendi "çemberi".`,
+        `Yellow path: like a taxi you only move horizontally and vertically, length ${fmt(n1, 2)} (L1, Manhattan). Black line: as the crow flies, ${fmt(n2, 2)} (L2, Euclidean). L∞ = ${fmt(ni, 2)}: the longest single side, how many moves a chess king needs. Always ‖x‖∞ ≤ ‖x‖₂ ≤ ‖x‖₁. The dashed shape is this point\'s own "circle" under the chosen norm.`); };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) W.set('p', +b.dataset.p); });
+    svg.addEventListener('pointerdown', e => { if (!e.target.closest('[data-h]')) return; drag = true; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (!drag) return; pt = P.inv(e).map(t => Math.max(-4.7, Math.min(4.7, Math.round(t * 4) / 4))); draw(V); });
+    svg.addEventListener('pointerup', () => drag = false);
+  }
+};
+
+// Condition number: two nearly parallel lines
+SIMS.condnum = {
+  get title() { return L('Condition number: küçük bir ölçüm hatası, büyük bir cevap hatası', 'Condition number: a small measurement error, a big answer error'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const C = [{ id: 'ang', label: L('iki doğru arasındaki açı (°)', 'angle between the two lines (°)'), min: 1, max: 90, step: 1, val: 20, f: x => fmt(x, 0) + '°' }, { id: 'eps', label: L('b₂\'deki ölçüm hatası', 'measurement error in b₂'), min: -0.3, max: 0.3, step: 0.01, val: 0.15, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki denklem, iki doğru; çözüm kesiştikleri nokta. İkinci ölçüme küçük bir hata ekle (kesikli doğru). Doğrular dik iken kesişim az kayar; neredeyse paralelken aynı küçük hata çözümü çok uzağa fırlatır.', 'Two equations, two lines; the solution is where they cross. Add a small error to the second measurement (dashed line). When the lines are perpendicular the crossing barely moves; when they are almost parallel the same small error throws the solution far away.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="k"></b><span>${L('condition number κ', 'condition number κ')}</span></div><div><b data-k="m"></b><span>${L('çözüm ne kadar kaydı', 'how far the solution moved')}</span></div></div>
+ <p class="note" data-k="t"></p></div><svg style="width:100%;max-width:400px;display:block;margin:auto" role="img" aria-label="condition number"></svg></div>`;
+    const svg = el.querySelector('svg'), P = plane(svg, 5, 400), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const th = v.ang * Math.PI / 180, n1 = [0, 1], n2 = [-Math.sin(th), Math.cos(th)]; // line i: n_i · x = b_i; both pass through (1, 1)
+      const s = [1, 1], b1 = n1[0] * s[0] + n1[1] * s[1], b2 = n2[0] * s[0] + n2[1] * s[1], b2e = b2 + v.eps;
+      const det = n1[0] * n2[1] - n1[1] * n2[0], sol = [(b1 * n2[1] - n1[1] * b2e) / det, (n1[0] * b2e - b1 * n2[0]) / det];
+      const a11 = n1[0], a12 = n1[1], a21 = n2[0], a22 = n2[1], tA = a11 * a11 + a12 * a12 + a21 * a21 + a22 * a22, dA = Math.abs(det), r = Math.sqrt(Math.max(0, tA * tA / 4 - dA * dA)), smax = Math.sqrt(tA / 2 + r), smin = Math.sqrt(Math.max(1e-12, tA / 2 - r)), kap = smax / smin;
+      const line = (n, b, col, dash) => { const d = [n[1], -n[0]], o = [n[0] * b, n[1] * b]; return `<line x1="${P.X(o[0] - 12 * d[0])}" y1="${P.Y(o[1] - 12 * d[1])}" x2="${P.X(o[0] + 12 * d[0])}" y2="${P.Y(o[1] + 12 * d[1])}" stroke="${col}" stroke-width="2.5" ${dash ? 'stroke-dasharray="7 5"' : ''}/>`; };
+      let g = P.grid + line(n1, b1, 'var(--h0)') + line(n2, b2, 'var(--ha)') + (Math.abs(v.eps) > 1e-9 ? line(n2, b2e, 'var(--ha)', 1) : '');
+      const inR = Math.abs(sol[0]) < 4.9 && Math.abs(sol[1]) < 4.9;
+      g += `<circle cx="${P.X(1)}" cy="${P.Y(1)}" r="6" fill="var(--ink)"/>` + (inR ? `<line x1="${P.X(1)}" y1="${P.Y(1)}" x2="${P.X(sol[0])}" y2="${P.Y(sol[1])}" stroke="#f2a900" stroke-width="3"/><circle cx="${P.X(sol[0])}" cy="${P.Y(sol[1])}" r="7" fill="#f2a900" stroke="#fff" stroke-width="2"/>` : '');
+      svg.innerHTML = g;
+      const mv = Math.hypot(sol[0] - 1, sol[1] - 1);
+      q('k').textContent = fmt(kap, kap < 10 ? 2 : 0); q('m').textContent = Math.abs(v.eps) < 1e-9 ? '0' : fmt(mv, 2) + (inR ? '' : ' ↗');
+      q('t').innerHTML = (Math.abs(v.eps) < 1e-9 ? '' : L(`Ölçümdeki hata ${fmt(Math.abs(v.eps), 2)}, çözümdeki kayma ${fmt(mv, 2)}: <b>${fmt(mv / Math.abs(v.eps), 1)} kat</b> büyüdü. `, `The error in the measurement is ${fmt(Math.abs(v.eps), 2)}, the shift in the solution is ${fmt(mv, 2)}: amplified <b>${fmt(mv / Math.abs(v.eps), 1)} times</b>. `))
+        + (kap > 20 ? L('Doğrular neredeyse paralel: matrix ill-conditioned. Bu, regression\'da iki feature\'ın neredeyse aynı bilgiyi taşımasıdır (multicollinearity).', 'The lines are almost parallel: the matrix is ill-conditioned. In regression this is two features carrying almost the same information (multicollinearity).') : L('Siyah nokta gerçek çözüm (1, 1), sarı nokta hatalı ölçümle bulunan.', 'The black dot is the true solution (1, 1), the yellow one is what the noisy measurement gives.'));
+    };
+    wire(el, C, p, draw);
+  }
+};
+
+// Sparse matrix: ratings stored as CSR
+FIGS.sparse = el => {
+  const users = ['Ali', 'Ece', 'Can', 'Su', 'Ada', 'Efe'], films = 12;
+  const R = [[0, 5, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0], [0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 0], [2, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4], [0, 4, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0]];
+  const val = [], col = [], ptr = [0]; R.forEach(r => { r.forEach((v, j) => { if (v) { val.push(v); col.push(j); } }); ptr.push(val.length); });
+  const c = 30, W = 60 + films * c, H = 24 + users.length * c;
+  let g = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto">`;
+  for (let j = 0; j < films; j++) g += `<text x="${60 + j * c + c / 2}" y="16" text-anchor="middle" font-size="11" fill="var(--mute)">F${j + 1}</text>`;
+  R.forEach((r, i) => { g += `<text x="52" y="${24 + i * c + c / 2 + 4}" text-anchor="end" font-size="12" fill="var(--ink)">${users[i]}</text>`;
+    r.forEach((v, j) => { g += `<rect x="${60 + j * c}" y="${24 + i * c}" width="${c - 2}" height="${c - 2}" rx="4" fill="${v ? 'var(--ha)' : 'var(--soft)'}" fill-opacity="${v ? 0.25 + v * 0.15 : 1}"/>` + (v ? `<text x="${60 + j * c + c / 2 - 1}" y="${24 + i * c + c / 2 + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${v}</text>` : ''); }); });
+  g += '</svg>';
+  const tot = users.length * films, nz = val.length;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Bir film sitesinin puan tablosu neredeyse tamamen boş', 'A movie site\'s rating table is almost entirely empty')}</h3>
+  <p class="lead">${L(`6 kullanıcı, 12 film, ${tot} hücre ama sadece ${nz} puan var: tablonun %${fmt(100 * (1 - nz / tot), 0)}'i sıfır (sparsity). Gerçek bir sitede 10 milyon kullanıcı × 50.000 film = 500 milyar hücre olur ve dolu olanlar binde birden azdır.`, `6 users, 12 movies, ${tot} cells but only ${nz} ratings: ${fmt(100 * (1 - nz / tot), 0)}% of the table is zero (sparsity). On a real site 10 million users × 50,000 movies = 500 billion cells, and less than one in a thousand is filled.`)}</p>
+  ${g}
+  <p class="note" style="font-family:var(--mono,monospace);font-size:13px;line-height:1.7"><b>CSR</b> (Compressed Sparse Row)<br>values&nbsp;&nbsp;= [${val.join(', ')}]<br>col_idx = [${col.join(', ')}]<br>row_ptr = [${ptr.join(', ')}]</p>
+  <p class="note">${L(`Sadece sıfır olmayanları sakla: değer, sütun numarası, ve her satırın nerede başladığı. Dense: ${tot} sayı. CSR: ${nz} + ${nz} + ${ptr.length} = ${2 * nz + ptr.length} sayı. 500 milyar hücrelik gerçek tabloda dense hâli float64 ile 4 TB tutar; %0,1 doluluktaki CSR hâli yaklaşık 6 GB.`, `Store only the non-zeros: the value, its column, and where each row starts. Dense: ${tot} numbers. CSR: ${nz} + ${nz} + ${ptr.length} = ${2 * nz + ptr.length} numbers. For the real 500-billion-cell table, the dense float64 version takes 4 TB; the CSR version at 0.1% density takes about 6 GB.`)}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
