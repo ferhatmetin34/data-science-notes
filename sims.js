@@ -3506,6 +3506,49 @@ FIGS.lln = el => {
 <p class="note">${L('Solda: beş ayrı kişi 2.000\'er kez yazı-tura atıyor. Başta oran çılgınca oynuyor, sonra hepsi 0.5\'e yaklaşıyor. Ama bu "geçmişteki fazla yazıları turalar telafi eder" demek değil (gambler\'s fallacy): fark kapanmaz, sadece çok sayıda atış içinde önemsizleşir. Sağda: Cauchy dağılımının mean\'i yoktur; ortalama asla yerine oturmaz, ara sıra gelen devasa bir değer onu yeniden fırlatır. LLN ve CLT sonlu bir mean (ve CLT için sonlu bir variance) ister.', 'Left: five people each flip a coin 2,000 times. At first the share jumps around wildly, then all of them approach 0.5. But this doesn\'t mean "tails will make up for past extra heads" (gambler\'s fallacy): the gap doesn\'t close, it just becomes negligible among many flips. Right: the Cauchy distribution has no mean; the running average never settles, an occasional huge value throws it off again. The LLN and the CLT need a finite mean (and the CLT a finite variance).')}</p></div>`;
 };
 
+SIMS.sevsse = {
+  get title() { return L('Standard deviation ile standard error: biri kalır, biri küçülür', 'Standard deviation vs standard error: one stays, one shrinks'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [{ id: 'n', label: L('örneklem büyüklüğü n', 'sample size n'), min: 4, max: 400, step: 1, val: 25 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Yetişkin boyları: population mean 172 cm, SD 8 cm. Bir örneklem çek. Mavi bant ±1 SD: tek tek insanların ne kadar farklı olduğu. Pembe bant ±1 SE: örneklem ortalamasının ne kadar belirsiz olduğu. n\'i büyüt.', 'Adult heights: population mean 172 cm, SD 8 cm. Draw a sample. The blue band is ±1 SD: how different individual people are. The pink band is ±1 SE: how uncertain the sample mean is. Increase n.')}</p>
+<div class="ctl" style="max-width:480px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="new">${L('Yeni örneklem', 'New sample')}</button></div>
+<svg class="ch" data-k="g"></svg><svg class="ch" data-k="c"></svg>
+<div class="kp"><div class="a"><b data-k="sd"></b><span>${L('örneklem SD (s)', 'sample SD (s)')}</span></div><div class="x"><b data-k="se"></b><span>SE = s/√n</span></div><div><b data-k="m"></b><span>${L('örneklem ortalaması', 'sample mean')}</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const z = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    let xs = [], n = 25;
+    const draw = () => {
+      const m = xs.reduce((a, b) => a + b, 0) / n, s = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)), se = s / Math.sqrt(n);
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 600), H = 190; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const X = v => 30 + (v - 140) / 64 * (W - 50);
+      let g = `<rect x="${X(m - s)}" y="20" width="${X(m + s) - X(m - s)}" height="110" fill="var(--h0)" fill-opacity=".12"/><rect x="${X(m - se)}" y="20" width="${Math.max(2, X(m + se) - X(m - se))}" height="110" fill="#e0115f" fill-opacity=".35"/>`;
+      g += xs.map((v, i) => `<circle cx="${X(v).toFixed(1)}" cy="${(30 + ((i * 37) % 91)).toFixed(1)}" r="${n > 150 ? 2 : 3.2}" fill="var(--ink)" fill-opacity=".55"/>`).join('');
+      g += `<line x1="${X(m)}" x2="${X(m)}" y1="14" y2="136" stroke="#e0115f" stroke-width="2.5"/><line x1="${X(172)}" x2="${X(172)}" y1="14" y2="136" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${X(172) + 4}" y="12" font-size="11" style="fill:var(--ink)">μ = 172</text>`;
+      g += `<line x1="30" x2="${W - 20}" y1="150" y2="150" stroke="var(--line)"/>` + [140, 150, 160, 170, 180, 190, 200].map(t => `<text x="${X(t)}" y="166" text-anchor="middle" font-size="11" style="fill:var(--mute)">${t}</text>`).join('') + `<text x="${W - 20}" y="184" text-anchor="end" font-size="11" style="fill:var(--mute)">cm</text><text x="${X(m + s) + 4}" y="${H - 50}" font-size="11" style="fill:var(--h0)">±1 SD</text><text x="${X(m + se) + 4}" y="34" font-size="11" style="fill:#e0115f">±1 SE</text>`;
+      svg.innerHTML = g;
+      const F = frame(q('c'), { x0: 0, x1: 400, y0: 0, y1: 10, h: 170, l: 36, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: 'n', yl: 'cm' });
+      q('c').innerHTML = F.ax + `<path d="${path([[0, 8], [400, 8]], F.X, F.Y)}" stroke="var(--h0)" stroke-width="2.5" fill="none"/><path d="${path(curve(k => 8 / Math.sqrt(k), 1, 400, 200), F.X, F.Y)}" stroke="#e0115f" stroke-width="2.5" fill="none"/><circle cx="${F.X(n)}" cy="${F.Y(s)}" r="5" fill="var(--h0)"/><circle cx="${F.X(n)}" cy="${F.Y(se)}" r="5" fill="#e0115f"/><text x="${F.X(380)}" y="${F.Y(8) - 6}" text-anchor="end" font-size="11" style="fill:var(--h0)">SD ≈ σ = 8</text><text x="${F.X(60)}" y="${F.Y(8 / Math.sqrt(60)) - 8}" font-size="11" style="fill:#e0115f">SE = 8/√n</text>`;
+      q('sd').textContent = fmt(s, 2); q('se').textContent = fmt(se, 2); q('m').textContent = fmt(m, 1);
+      q('t').innerHTML = L(`n = ${n}: insanlar hâlâ ortalamadan yaklaşık ${fmt(s, 1)} cm farklı (SD n ile küçülmez, population'ın bir özelliğidir). Ama ortalamamız artık gerçek değerden tipik olarak sadece ${fmt(se, 2)} cm uzakta. n'i 4 katına çıkar, SE yarıya iner.`, `n = ${n}: people still differ from the mean by about ${fmt(s, 1)} cm (the SD doesn't shrink with n; it's a property of the population). But our mean is now typically only ${fmt(se, 2)} cm away from the true value. Multiply n by 4 and the SE halves.`);
+    };
+    const sample = () => { xs = Array.from({ length: n }, () => 172 + 8 * z()); draw(); };
+    wire(el.querySelector('.ctl'), C, p, v => { n = v.n; sample(); });
+    el.querySelector('[data-a=new]').addEventListener('click', sample);
+  }
+};
+
+FIGS.errbars = el => {
+  const G = [[L('Eski tasarım', 'Old design'), 41.2, 12.5, 60], [L('Yeni tasarım', 'New design'), 46.0, 13.0, 60]];
+  const kinds = [['SD', g => g[2]], ['SE', g => g[2] / Math.sqrt(g[3])], [L('%95 CI', '95% CI'), g => 2.0 * g[2] / Math.sqrt(g[3])]];
+  const W = 220, H = 230, Y = v => 200 - (v - 20) / 50 * 170;
+  const panel = ([nm, f]) => `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:240px"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${'Error bar'} = ${nm}</text>${[20, 30, 40, 50, 60, 70].map(t => `<text x="28" y="${Y(t) + 4}" text-anchor="end" font-size="10" style="fill:var(--mute)">${t}</text><line x1="32" x2="${W - 8}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" opacity=".5"/>`).join('')}${G.map((g, i) => { const x = 80 + i * 80, e = f(g); return `<line x1="${x}" x2="${x}" y1="${Y(g[1] - e)}" y2="${Y(g[1] + e)}" stroke="var(--ink)" stroke-width="2"/><line x1="${x - 8}" x2="${x + 8}" y1="${Y(g[1] - e)}" y2="${Y(g[1] - e)}" stroke="var(--ink)" stroke-width="2"/><line x1="${x - 8}" x2="${x + 8}" y1="${Y(g[1] + e)}" y2="${Y(g[1] + e)}" stroke="var(--ink)" stroke-width="2"/><circle cx="${x}" cy="${Y(g[1])}" r="6" fill="${i ? '#e0115f' : 'var(--h0)'}"/><text x="${x}" y="${H - 8}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${g[0]}</text>`; }).join('')}</svg>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Aynı veri, üç farklı error bar', 'The same data, three different error bars')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;justify-items:center">${kinds.map(panel).join('')}</div>
+<p class="note">${L('Bir sayfada geçirilen ortalama süre (saniye), her tasarım için 60 kullanıcı. SD bar'ları kocaman üst üste biniyor ("fark yok" gibi), SE bar'ları ayrık ("kesin fark" gibi). İkisi de aynı veri. Error bar'ın ne olduğunu yazmayan bir grafik okunamaz. Grupları karşılaştırmak için %95 CI en dürüst seçim: burada hafifçe üst üste biniyorlar, fark sınırda.', 'Mean time on a page (seconds), 60 users per design. The SD bars overlap massively ("no difference"), the SE bars are separate ("a clear difference"). Both are the same data. A chart that doesn\'t say what its error bars are can\'t be read. To compare groups, a 95% CI is the most honest choice: here they overlap slightly, the difference is borderline.')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
