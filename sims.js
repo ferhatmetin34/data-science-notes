@@ -14133,6 +14133,60 @@ SIMS.queuelab = {
   }
 };
 
+SIMS.bolab = {
+  get title() { return L('Bayesian optimization: Gaussian process ve acquisition function', 'Bayesian optimization: Gaussian process and acquisition function'); },
+  mount(el) {
+    const f = x => Math.sin(1.4 * x) + 1.8 * Math.exp(-((x - 3.9) ** 2) / 0.15);
+    const p = 'd' + (uid++) + '_', G = Array.from({ length: 401 }, (_, i) => 5 * i / 400);
+    const C = [{ id: 'acq', label: 'acquisition', opts: [['ei', 'Expected Improvement (EI)'], ['ucb', 'Upper Confidence Bound (UCB)'], ['pi', 'Probability of Improvement (PI)']], val: 'ei' },
+      { id: 'n', label: L('değerlendirme sayısı', 'number of evaluations'), min: 2, max: 15, step: 1, val: 4 },
+      { id: 'l', label: L('kernel length scale ℓ', 'kernel length scale ℓ'), min: 0.1, max: 2, step: 0.05, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'k', label: L('UCB κ (keşif ağırlığı)', 'UCB κ (exploration weight)'), min: 0.5, max: 4, step: 0.1, val: 2, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gri kesikli eğri bilinmeyen (black-box) fonksiyondur; algoritma onu yalnızca seçtiği noktalarda ölçebilir. Değerlendirme sayısını artırarak adım adım ilerle: GP ölçülen noktalardan bir tahmin ve belirsizlik bandı kurar, acquisition function bir sonraki noktayı seçer. 3,9 civarındaki dar tepeyi bulabiliyor mu?', 'The grey dashed curve is the unknown (black-box) function; the algorithm can only measure it at points it picks. Raise the number of evaluations to step forward: the GP builds an estimate and an uncertainty band from the measured points, and the acquisition function picks the next point. Does it find the narrow peak near 3.9?')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="b"></b><span>${L('bulunan en iyi f', 'best f found')}</span></div><div><b data-k="x"></b><span>${L('sıradaki nokta', 'next point')}</span></div></div>
+ <p class="note" data-k="t"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="GP posterior"></svg><svg class="ch" data-c="b" role="img" aria-label="acquisition function"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), sb = el.querySelector('[data-c=b]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const Phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3))), phi = z => Math.exp(-z * z / 2) / 2.5066282746;
+    const post = (X, Y, l) => {
+      const n = X.length, m = Y.reduce((a, b) => a + b, 0) / n, kf = (a, b) => Math.exp(-((a - b) ** 2) / (2 * l * l));
+      const K = X.map((a, i) => X.map((b, j) => kf(a, b) + (i === j ? 1e-6 : 0))), Lc = K.map(() => Array(n).fill(0));
+      for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let s = K[i][j]; for (let k = 0; k < j; k++) s -= Lc[i][k] * Lc[j][k]; Lc[i][j] = i === j ? Math.sqrt(Math.max(s, 1e-12)) : s / Lc[j][j]; }
+      const fs = b => { const z = []; for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= Lc[i][k] * z[k]; z.push(s / Lc[i][i]); } return z; };
+      const a = fs(Y.map(v => v - m));
+      return G.map(x => { const ks = X.map(b => kf(x, b)), v = fs(ks); let mu = m, vv = 1; for (let i = 0; i < n; i++) { mu += v[i] * a[i]; vv -= v[i] * v[i]; } return [mu, Math.sqrt(Math.max(vv, 1e-10))]; });
+    };
+    const draw = v => {
+      const X = [0.5, 2.5], Y = X.map(f); let P = post(X, Y, v.l), A = [], nx = 0;
+      const acq = (P, best) => P.map(([m, s]) => v.acq === 'ucb' ? m + v.k * s : v.acq === 'pi' ? Phi((m - best - 0.01) / s) : ((m - best) * Phi((m - best) / s) + s * phi((m - best) / s)));
+      for (let t = X.length; t <= v.n; t++) {
+        const best = Math.max(...Y); A = acq(P, best); let bi = 0; A.forEach((a, i) => { if (a > A[bi]) bi = i; }); nx = G[bi];
+        if (t === v.n) break;
+        X.push(nx); Y.push(f(nx)); P = post(X, Y, v.l);
+      }
+      const F = frame(sa, { x0: 0, x1: 5, y0: -2.5, y1: 3, h: 230, l: 36, xl: 'x', yl: 'f(x)' });
+      const up = G.map((x, i) => [x, Math.min(3, P[i][0] + 2 * P[i][1])]), dn = G.map((x, i) => [x, Math.max(-2.5, P[i][0] - 2 * P[i][1])]).reverse();
+      let g = F.ax + `<path d="${path(up.concat(dn), F.X, F.Y)}Z" fill="var(--h0)" opacity=".15"/>`;
+      g += `<path d="${path(G.map(x => [x, f(x)]), F.X, F.Y)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" opacity=".55"/>`;
+      g += `<path d="${path(G.map((x, i) => [x, P[i][0]]), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/>`;
+      X.forEach((x, i) => { g += `<circle cx="${F.X(x)}" cy="${F.Y(Y[i])}" r="5" fill="var(--ink)"/>`; });
+      g += `<line x1="${F.X(nx)}" x2="${F.X(nx)}" y1="${F.Y(-2.5)}" y2="${F.Y(3)}" stroke="var(--ha)" stroke-width="2" stroke-dasharray="4 3"/>`;
+      sa.innerHTML = g;
+      const amax = Math.max(...A, 1e-9), amin = Math.min(...A, 0);
+      const H = frame(sb, { x0: 0, x1: 5, y0: amin, y1: amax * 1.1, h: 140, l: 36, xl: 'x', yl: 'acquisition' });
+      sb.innerHTML = H.ax + `<path d="${path(G.map((x, i) => [x, A[i]]), H.X, H.Y)}" fill="none" stroke="var(--ha)" stroke-width="2.5"/><circle cx="${H.X(nx)}" cy="${H.Y(A[G.indexOf(nx)])}" r="6" fill="var(--ha)"/>`;
+      const best = Math.max(...Y), bx = X[Y.indexOf(best)];
+      q('b').textContent = fmt(best, 3) + ' (x = ' + fmt(bx, 2) + ')'; q('x').textContent = fmt(nx, 2);
+      q('t').innerHTML = best > 1.05 ? L('<b>Dar tepe bulundu</b> (gerçek en iyi yaklaşık 1,09, x ≈ 3,94). Belirsizlik bandının geniş olduğu yerleri keşfetmek işe yaradı.', '<b>The narrow peak was found</b> (the true best is about 1.09 at x ≈ 3.94). Exploring where the band was wide paid off.')
+        : v.l > 1.2 ? L('ℓ büyük: GP fonksiyonu çok düzgün sanıyor ve dar tepeyi göremiyor. ℓ\'yi küçült.', 'ℓ is large: the GP thinks the function is very smooth and cannot see the narrow peak. Lower ℓ.')
+        : v.acq === 'pi' ? L('PI yalnızca iyileşme olasılığına bakar ve bilinen en iyinin yanına sıkışma eğilimindedir (exploitation). EI ya da UCB ile karşılaştır.', 'PI looks only at the probability of improvement and tends to get stuck next to the best known point (exploitation). Compare with EI or UCB.')
+        : L('Henüz yalnızca geniş tepe (x ≈ 1,1) biliniyor. Değerlendirme sayısını artır ve turuncu çizginin nereye gittiğini izle.', 'So far only the broad hill (x ≈ 1.1) is known. Raise the number of evaluations and watch where the orange line goes.');
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

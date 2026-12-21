@@ -178,7 +178,7 @@ Making service time constant ($c_s = 0$) halves the wait. There are two ways to 
 
 <!-- sim -->
 
-**How to read the chart:** the top chart shows the number of people waiting in the queue over a simulated 8-hour day. The bottom curve plots the formula's waiting time against utilization $\rho$; the orange dot is the current setting. A single simulated day can differ from the formula, because the day starts with an empty branch and one day does not capture all the randomness; the long simulation in the Python section agrees with the formula. Dropping from 3 tellers to 2 pushes $\rho$ above 1 and the queue grows all day.
+**How to read the chart:** the top chart shows the number of people waiting in the queue over a simulated 8-hour day. The bottom curve plots the formula's waiting time against utilization $\rho$; the pink dot is the current setting. A single simulated day can differ from the formula, because the day starts with an empty branch and one day does not capture all the randomness; the long simulation in the Python section agrees with the formula. Dropping from 3 tellers to 2 pushes $\rho$ above 1 and the queue grows all day.
 
 ## Discrete-event simulation
 

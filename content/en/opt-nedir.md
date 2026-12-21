@@ -86,7 +86,7 @@ The hill between the two valleys is around $x = 5$; an algorithm that starts to 
 
 <!-- sim -->
 
-**How to read the chart:** the thick curve is the objective function. The grey region holds the $x$ values the constraint forbids; the white region is the feasible set. Orange dots are the steps of local search; the green star is the global minimum inside the feasible set. When you move the lower bound to the right the global minimum moves, and past a point the solution sticks to the boundary of the constraint: the constraint has become active.
+**How to read the chart:** the thick curve is the objective function. The grey region holds the $x$ values the constraint forbids; the unshaded region is the feasible set. Pink dots are the steps of local search; the green star is the global minimum inside the feasible set. When you move the lower bound to the right the global minimum moves, and past a point the solution sticks to the boundary of the constraint: the constraint has become active.
 
 ## Types of problems
 

@@ -257,7 +257,7 @@ window.CURRICULUM = [
   { id: 'convex-opt', t: ['Nonlinear yöntemler: Convex optimization ve duality', 'Nonlinear methods: Convex optimization and duality'], n: [], c: true, sim: 'cvxlab', k: [] },
   { id: 'dynamic-programming', t: ['Nonlinear yöntemler: Dynamic programming', 'Nonlinear methods: Dynamic programming'], n: [], c: true, sim: 'dplab', k: [] },
   { id: 'stochastic-or', t: ['Nonlinear yöntemler: Stochastic optimization, queueing theory ve simulation', 'Nonlinear methods: Stochastic optimization, queueing theory and simulation'], n: [], c: true, sim: 'queuelab', k: [] },
-  { id: 'bayesian-opt', t: ['Nonlinear yöntemler: Bayesian optimization ve black-box optimization', 'Nonlinear methods: Bayesian optimization and black-box optimization'], n: [], k: [] },
+  { id: 'bayesian-opt', t: ['Nonlinear yöntemler: Bayesian optimization ve black-box optimization', 'Nonlinear methods: Bayesian optimization and black-box optimization'], n: [], c: true, sim: 'bolab', k: [] },
  ]},
  { p: ['Heuristic ve metaheuristic algoritmalar', 'Heuristic and metaheuristic algorithms'], d: ['Kesin çözümün çok pahalı olduğu problemlerde "yeterince iyi" cevabı hızlı bulmak: doğadan ilham alan arama yöntemleri.', 'Finding a "good enough" answer fast when the exact solution is too expensive: search methods inspired by nature.'], topics: [
   { id: 'heuristik-temel', t: ['Heuristic search temelleri: greedy, local search, hill climbing', 'Heuristic search basics: greedy, local search, hill climbing'], n: [], c: true, sim: 'hclab', k: [] },

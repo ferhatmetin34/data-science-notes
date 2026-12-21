@@ -86,7 +86,7 @@ Ayrım önemlidir, çünkü çoğu algoritma yalnızca yakın çevreye bakarak i
 
 <!-- sim -->
 
-**Grafik nasıl okunur?** Kalın eğri amaç fonksiyonudur. Gri bölge kısıtın yasakladığı $x$ değerleridir, beyaz bölge feasible set'tir. Turuncu noktalar local search'ün adımlarıdır; yeşil yıldız feasible set içindeki global minimumdur. Alt sınırı sağa çektiğinde global minimum yer değiştirir ve bir noktadan sonra çözüm kısıtın sınırına yapışır: o zaman kısıt active olur.
+**Grafik nasıl okunur?** Kalın eğri amaç fonksiyonudur. Gri bölge kısıtın yasakladığı $x$ değerleridir, gölgesiz bölge feasible set'tir. Pembe noktalar local search'ün adımlarıdır; yeşil yıldız feasible set içindeki global minimumdur. Alt sınırı sağa çektiğinde global minimum yer değiştirir ve bir noktadan sonra çözüm kısıtın sınırına yapışır: o zaman kısıt active olur.
 
 ## Problem türleri
 

@@ -178,7 +178,7 @@ Servis süresi sabitlenirse ($c_s = 0$) bekleme yarıya iner. Kuyruğu kısaltma
 
 <!-- sim -->
 
-**Grafik nasıl okunur?** Üstteki grafik simüle edilen 8 saatlik günde kuyrukta bekleyen kişi sayısını gösterir. Alttaki eğri formülle hesaplanan bekleme süresini kullanım oranı $\rho$'ya göre çizer; turuncu nokta şu anki ayardır. Tek bir günün simülasyonu formülden sapabilir, çünkü gün boş bir şubeyle başlar ve tek bir gün rastgeleliği tam yansıtmaz; Python bölümündeki uzun simülasyon formülle uyuşur. Gişe sayısını 3'ten 2'ye indirince $\rho$ 1'i geçer ve kuyruk gün boyunca büyür.
+**Grafik nasıl okunur?** Üstteki grafik simüle edilen 8 saatlik günde kuyrukta bekleyen kişi sayısını gösterir. Alttaki eğri formülle hesaplanan bekleme süresini kullanım oranı $\rho$'ya göre çizer; pembe nokta şu anki ayardır. Tek bir günün simülasyonu formülden sapabilir, çünkü gün boş bir şubeyle başlar ve tek bir gün rastgeleliği tam yansıtmaz; Python bölümündeki uzun simülasyon formülle uyuşur. Gişe sayısını 3'ten 2'ye indirince $\rho$ 1'i geçer ve kuyruk gün boyunca büyür.
 
 ## Discrete-event simulation
 
