@@ -5630,6 +5630,68 @@ SIMS.misslab = {
   }
 };
 
+SIMS.outlierlab = {
+  get title() { return L('Hangi kural hangi noktayı işaretler?', 'Which rule flags which point?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'rule', label: L('kural', 'rule'), opts: [['z', 'z-score (|z| > t)'], ['iqr', L('IQR kuralı (Q1 − t·IQR, Q3 + t·IQR)', 'IQR rule (Q1 − t·IQR, Q3 + t·IQR)')], ['mad', L('robust z-score (median, MAD)', 'robust z-score (median, MAD)')], ['maha', L('Mahalanobis mesafesi', 'Mahalanobis distance')], ['rmaha', L('robust Mahalanobis (median + MAD ile)', 'robust Mahalanobis (median + MAD based)')]], val: 'z' },
+      { id: 'k', label: L('veri giriş hatası sayısı (gelir 10 katı yazılmış)', 'data-entry errors (income typed 10×)'), min: 0, max: 30, step: 1, val: 4, f: x => fmt(x, 0) },
+      { id: 't', label: L('eşik t (z ve MAD için; IQR için 1,5 karşılığı t/2)', 'threshold t (for z and MAD; IQR uses t/2, so 3 → 1.5)'), min: 2, max: 5, step: 0.1, val: 3, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('200 müşteri: aylık gelir ve aylık kart harcaması (bin TL), güçlü pozitif ilişkili. İçine iki tür aykırı değer kondu: sağda gelirin yanlışlıkla 10 katı yazıldığı <b>veri giriş hataları</b>, ve ortada mor halkalı tek bir <b>çok değişkenli aykırı</b> müşteri: geliri yüksek ama neredeyse hiç harcamıyor. Ayrı ayrı bakınca iki değeri de normal aralıkta. Kırmızı işaretli noktalar seçilen kuralın aykırı dediği noktalar.', '200 customers: monthly income and monthly card spending (thousand TL), strongly positively related. Two kinds of outliers were planted: on the right, <b>data-entry errors</b> where income was typed 10× by mistake, and in the middle a single <b>multivariate outlier</b> with a purple ring: high income but almost no spending. Taken one at a time, both of its values are in the normal range. Red points are the ones the chosen rule calls outliers.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni veri', 'New data')}</button><label style="display:inline-flex;gap:6px;align-items:center;margin-left:8px"><input type="checkbox" data-k="lg"> ${L('gelir eksenini log ölçekle göster', 'show income on a log scale')}</label></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 200;
+    let base = [], errs = [];
+    const gen = () => { base = []; for (let i = 0; i < N; i++) { const a = randn(), b = 0.85 * a + Math.sqrt(1 - 0.85 ** 2) * randn(); base.push([30 + 8 * a, Math.max(1, 12 + 4 * b)]); } errs = []; for (let i = 0; i < 30; i++) { const a = randn(), b = 0.85 * a + Math.sqrt(1 - 0.85 ** 2) * randn(); errs.push([10 * (30 + 8 * a), Math.max(1, 12 + 4 * b)]); } };
+    gen();
+    const med = v => { const s = v.slice().sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+    const qt = (v, p) => { const s = v.slice().sort((a, b) => a - b), h = (s.length - 1) * p, lo = Math.floor(h); return s[lo] + (h - lo) * ((s[Math.min(lo + 1, s.length - 1)]) - s[lo]); };
+    const mean = v => v.reduce((s, x) => s + x, 0) / v.length;
+    const draw = v => {
+      const P = base.concat([[44, 4.5]], errs.slice(0, v.k)), type = P.map((_, i) => i < N ? 0 : i === N ? 2 : 1); // 1 error, 2 multivariate
+      const X = P.map(z => z[0]), Y = P.map(z => z[1]);
+      let flag;
+      if (v.rule === 'z' || v.rule === 'mad' || v.rule === 'iqr') {
+        const bounds = s => { if (v.rule === 'z') { const m = mean(s), d = Math.sqrt(s.reduce((a, x) => a + (x - m) ** 2, 0) / (s.length - 1)); return [m - v.t * d, m + v.t * d]; }
+          if (v.rule === 'mad') { const m = med(s), d = 1.4826 * med(s.map(x => Math.abs(x - m))); return [m - v.t * d, m + v.t * d]; }
+          const q1 = qt(s, 0.25), q3 = qt(s, 0.75), r = q3 - q1; return [q1 - v.t / 2 * r, q3 + v.t / 2 * r]; };
+        const bx = bounds(X), by = bounds(Y); flag = P.map(z => z[0] < bx[0] || z[0] > bx[1] || z[1] < by[0] || z[1] > by[1]); var box = [bx, by];
+      } else {
+        let mx, my, sx, sy, r;
+        if (v.rule === 'maha') { mx = mean(X); my = mean(Y); sx = Math.sqrt(mean(X.map(x => (x - mx) ** 2))); sy = Math.sqrt(mean(Y.map(y => (y - my) ** 2))); r = mean(P.map(z => (z[0] - mx) * (z[1] - my))) / (sx * sy); }
+        else { mx = med(X); my = med(Y); sx = 1.4826 * med(X.map(x => Math.abs(x - mx))); sy = 1.4826 * med(Y.map(y => Math.abs(y - my))); const zx = X.map(x => (x - mx) / sx), zy = Y.map(y => (y - my) / sy), su = med(zx.map((a, i) => Math.abs(a + zy[i]))) * 1.4826, sv = med(zx.map((a, i) => Math.abs(a - zy[i]))) * 1.4826; r = (su * su - sv * sv) / (su * su + sv * sv); }
+        const c2 = v.t * v.t; // threshold on squared distance in "sd" units
+        flag = P.map(z => { const a = (z[0] - mx) / sx, b = (z[1] - my) / sy; return (a * a - 2 * r * a * b + b * b) / (1 - r * r) > c2; });
+        var ell = { mx, my, sx, sy, r };
+      }
+      const lg = q('lg').checked, fx = lg ? (x => Math.log10(x)) : (x => x);
+      const xs = P.map(z => fx(z[0])), x0 = Math.min(...xs), x1 = Math.max(...xs);
+      const g = q('g'), f = frame(g, { x0: x0 - (x1 - x0) * 0.03, x1: x1 + (x1 - x0) * 0.03, y0: 0, y1: Math.max(...Y) * 1.08, h: 330, tf: lg ? (x => fmt(10 ** x, 0)) : (x => fmt(x, 0)), xl: L('gelir (bin TL)', 'income (thousand TL)'), yl: L('harcama (bin TL)', 'spending (thousand TL)') });
+      let s = f.ax;
+      if (box) { const [bx, by] = box, cx = a => f.X(fx(Math.max(a, 0.5))); s += `<rect x="${cx(bx[0])}" y="${f.Y(Math.min(by[1], f.Y ? by[1] : 0))}" width="${Math.max(0, cx(bx[1]) - cx(bx[0]))}" height="${Math.max(0, f.Y(Math.max(by[0], 0)) - f.Y(by[1]))}" fill="#0a9f6e" fill-opacity=".06" stroke="#0a9f6e" stroke-dasharray="4 3"/>`; }
+      if (ell) { const pts = []; for (let i = 0; i <= 120; i++) { const t = i / 120 * 2 * Math.PI, u = Math.cos(t), w = Math.sin(t), a = v.t * (u * Math.sqrt((1 + ell.r) / 2) + w * Math.sqrt((1 - ell.r) / 2)), b = v.t * (u * Math.sqrt((1 + ell.r) / 2) - w * Math.sqrt((1 - ell.r) / 2)); const X_ = ell.mx + a * ell.sx; if (X_ > 0) pts.push([fx(X_), ell.my + b * ell.sy]); } s += `<path d="${path(pts, f.X, f.Y)}Z" fill="#0a9f6e" fill-opacity=".06" stroke="#0a9f6e" stroke-dasharray="4 3"/>`; }
+      P.forEach((z, i) => { const c = flag[i] ? '#e0115f' : '#868e96'; s += `<circle cx="${f.X(fx(z[0])).toFixed(1)}" cy="${f.Y(z[1]).toFixed(1)}" r="${type[i] ? 4 : 2.8}" fill="${c}" opacity="${flag[i] ? 0.95 : 0.6}"/>`; if (type[i] === 2) s += `<circle cx="${f.X(fx(z[0]))}" cy="${f.Y(z[1])}" r="9" fill="none" stroke="#7048e8" stroke-width="2"/>`; });
+      g.innerHTML = s;
+      const caughtE = P.filter((_, i) => type[i] === 1 && flag[i]).length, mv = flag[N], fa = P.filter((_, i) => type[i] === 0 && flag[i]).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(v.k && caughtE < v.k ? 'x' : 'a', `${caughtE} / ${v.k}`, L('yakalanan veri giriş hatası', 'data-entry errors caught')) + tile(mv ? 'a' : 'x', mv ? L('evet', 'yes') : L('hayır', 'no'), L('çok değişkenli aykırı yakalandı mı?', 'multivariate outlier caught?')) + tile(fa > 6 ? 'x' : '', fmt(fa, 0), L('normal müşteriye yanlış alarm', 'false alarms on normal customers'));
+      const T = {
+        z: v.k >= 12 && caughtE < v.k ? L('<b>Masking:</b> hatalar o kadar çok ki ortalamayı ve standart sapmayı şişirdiler; z-score\'un eşiği sağa kaydı ve hataların bir kısmı artık "normal" görünüyor. Robust z-score (MAD) dene.', '<b>Masking:</b> there are so many errors that they inflated the mean and standard deviation; the z-score threshold moved right and some errors now look "normal". Try the robust z-score (MAD).') : L('z-score her değişkene ayrı bakar: kesikli kutunun dışı aykırı. Mor halkalı müşteri iki eksende de kutunun içinde, yakalanmıyor. Hata sayısını 15\'in üstüne çıkar ve masking\'i gör.', 'The z-score looks at each variable separately: outside the dashed box is an outlier. The purple-ringed customer is inside the box on both axes and is missed. Push the number of errors above 15 and watch masking happen.'),
+        iqr: L('IQR kuralı çeyrekliklere dayanır, ortalamaya değil: hatalar arttıkça bile sınırlar pek kaymaz. Ama yine tek tek değişkenlere bakar; mor halkalı müşteri kaçar.', 'The IQR rule is based on quartiles, not the mean: the bounds barely move even as errors pile up. But it still looks at one variable at a time; the purple-ringed customer slips through.'),
+        mad: L('Median ve MAD, aykırı değerlerden neredeyse etkilenmez: 30 hatada bile sınır yerinde. Robust ama hâlâ tek değişkenli; mor halkalı müşteri kutunun içinde.', 'The median and MAD are barely affected by outliers: the bound stays put even with 30 errors. Robust, but still univariate; the purple-ringed customer is inside the box.'),
+        maha: !mv ? L('Mahalanobis, iki değişkenin ilişkisini hesaba katar, ama ortalama ve kovaryansı hatalar da etkiliyor: elips şişti ve mor halkalı müşteri kaçtı. Robust Mahalanobis dene ya da hata sayısını 0\'a çek.', 'Mahalanobis takes the relationship between the two variables into account, but the errors also distort the mean and covariance: the ellipse has swollen and the purple-ringed customer escapes. Try robust Mahalanobis, or set the number of errors to 0.') : L('Mahalanobis, ilişkinin yönünü biliyor: gelir yüksekse harcama da yüksek olmalı. Mor halkalı müşteri iki eksende normal ama bu ilişkiye uymuyor, elipsin dışında kalıyor. Hata sayısını artır: klasik kovaryans bozulur.', 'Mahalanobis knows the direction of the relationship: high income should come with high spending. The purple-ringed customer is normal on both axes but breaks this relationship and falls outside the ellipse. Add more errors: the classical covariance breaks down.'),
+        rmaha: L('Robust Mahalanobis: merkez ve ölçek median ve MAD\'den, ilişki de robust olarak tahmin ediliyor. Hem veri giriş hatalarını hem ilişkiyi bozan müşteriyi yakalıyor, hata sayısı artsa da elips yerinde kalıyor (sklearn\'de MinCovDet bunun daha iyi bir versiyonu).', 'Robust Mahalanobis: centre and scale come from the median and MAD, and the relationship is estimated robustly too. It catches both the data-entry errors and the customer who breaks the relationship, and the ellipse stays put as errors grow (sklearn\'s MinCovDet is a better version of this).') };
+      q('t').innerHTML = T[v.rule];
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('lg').addEventListener('change', () => draw(w.read()));
+    q('nw').addEventListener('click', () => { gen(); draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
