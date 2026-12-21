@@ -142,7 +142,7 @@ window.CURRICULUM = [
   { id: 'graph-temel', t: ['Graph temelleri: node, edge, degree', 'Graph basics: nodes, edges, degree'], n: [], c: true, sim: 'graphbuild', k: [] },
   { id: 'graph-gezinme', t: ['Walk, path, connectivity: BFS ve DFS', 'Walks, paths, connectivity: BFS and DFS'], n: [], c: true, sim: 'bfsdfs', k: [] },
   { id: 'shortest-path', t: ['Shortest path: Dijkstra, Bellman-Ford, Floyd-Warshall', 'Shortest paths: Dijkstra, Bellman-Ford, Floyd-Warshall'], n: [], c: true, sim: 'dijkstra', k: [] },
-  { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], k: ['Properties of trees (|E| = |V| − 1)', 'Kruskal and Prim step by step', 'MST for clustering'] },
+  { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], c: true, sim: 'mstlab', k: [] },
   { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], k: ['Which centrality answers which question', 'PageRank as an eigenvector'] },
   { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], k: ['Density and clustering coefficient', 'Random graphs', 'Small-world networks', 'Scale-free networks and hubs', 'Cliques and independent sets'] },
   { id: 'community', t: ['Community detection', 'Community detection'], n: [], k: ['Modularity', 'Louvain and label propagation', 'Spectral clustering'] },
