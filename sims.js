@@ -14702,6 +14702,56 @@ SIMS.loralab = {
   }
 };
 
+SIMS.genlab = {
+  get title() { return L('Diffusion model: veriyi gürültüye çevirip geri dönmek', 'Diffusion model: turning data into noise and back'); },
+  mount(el) {
+    const p = 'd' + (uid++) + '_', W = [0.7, 0.3], M = [-2, 2], S = 0.3, T = 200;
+    const beta = Array.from({ length: T }, (_, i) => 1e-4 + (0.08 - 1e-4) * i / (T - 1)), ab = []; let c = 1; beta.forEach(b => { c *= 1 - b; ab.push(c); });
+    const C = [{ id: 'mode', label: L('gösterim', 'view'), opts: [['f', L('ileri süreç: gürültü ekle', 'forward process: add noise')], ['r', L('geri süreç: gürültüden üret', 'reverse process: generate from noise')]], val: 'f' },
+      { id: 't', label: L('ileri süreç adımı t', 'forward step t'), min: 0, max: 199, step: 1, val: 60 },
+      { id: 'k', label: L('geri süreçte adım sayısı', 'reverse steps'), min: 2, max: 200, step: 1, val: 200 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Veri iki tepeli: örneklerin %70\'i −2 civarında, %30\'u +2 civarında. İleri süreç her adımda biraz gürültü ekler; sonunda veri standart normal gürültüye döner. Geri süreç saf gürültüden başlayıp her adımda score\'u (yoğunluğun yükseldiği yönü) izleyerek gürültüyü temizler. Geri süreçte adım sayısını azalt: üretilen örnekler ne kadar bozuluyor?', 'The data have two peaks: 70% of the samples are near −2, 30% near +2. The forward process adds a little noise at each step; at the end the data have turned into standard normal noise. The reverse process starts from pure noise and removes it step by step by following the score (the direction in which density rises). Lower the number of reverse steps: how much do the generated samples degrade?')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="a"></b><span data-k="al"></span></div><div><b data-k="b"></b><span data-k="bl"></span></div></div>
+ <p class="note" data-k="n"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="density and histogram"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const npdf = (x, m, v) => Math.exp(-((x - m) ** 2) / (2 * v)) / Math.sqrt(2 * Math.PI * v);
+    const dens = (x, a) => W.reduce((u, w, i) => u + w * npdf(x, Math.sqrt(a) * M[i], a * S * S + 1 - a), 0);
+    const score = (x, a) => { let num = 0, den = 0; W.forEach((w, i) => { const mt = Math.sqrt(a) * M[i], vt = a * S * S + 1 - a, d = w * npdf(x, mt, vt); num += d * (mt - x) / vt; den += d; }); return num / Math.max(den, 1e-300); };
+    const draw = v => {
+      const r = mulb(9), gs = () => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
+      const N = 1500, xs = [];
+      let truthA = 1;
+      if (v.mode === 'f') { const a = v.t === 0 ? 1 : ab[v.t]; truthA = a; for (let i = 0; i < N; i++) { const x0 = (r() < 0.7 ? -2 : 2) + S * gs(); xs.push(Math.sqrt(a) * x0 + Math.sqrt(1 - a) * gs()); } }
+      else {
+        const idx = Array.from({ length: v.k }, (_, j) => Math.round((T - 1) * (v.k - 1 - j) / Math.max(1, v.k - 1)));
+        for (let i = 0; i < N; i++) { let x = gs();
+          for (let j = 0; j < idx.length; j++) { const t = idx[j], an = ab[t], ap = j + 1 < idx.length ? ab[idx[j + 1]] : 1, bt = 1 - an / ap;
+            x = (x + bt * score(x, an)) / Math.sqrt(1 - bt); if (j + 1 < idx.length) x += Math.sqrt(bt) * gs(); }
+          xs.push(x); }
+      }
+      const F = frame(sa, { x0: -5, x1: 5, y0: 0, y1: 1.1, h: 250, l: 36, xl: 'x', yl: L('yoğunluk', 'density') });
+      const bins = 50, h = Array(bins).fill(0), bw = 10 / bins; xs.forEach(x => { const b = Math.floor((x + 5) / bw); if (b >= 0 && b < bins) h[b]++; });
+      let g = F.ax; h.forEach((cnt, b) => { const y = cnt / (N * bw); g += `<rect x="${F.X(-5 + b * bw)}" y="${F.Y(Math.min(y, 1.1))}" width="${F.X(-5 + bw) - F.X(-5) - 1}" height="${F.Y(0) - F.Y(Math.min(y, 1.1))}" fill="var(--h0)" opacity=".45"/>`; });
+      const G = Array.from({ length: 301 }, (_, i) => -5 + i / 30);
+      g += `<path d="${path(G.map(x => [x, Math.min(1.1, dens(x, truthA))]), F.X, F.Y)}" fill="none" stroke="var(--ha)" stroke-width="2.5"/>`;
+      sa.innerHTML = g;
+      if (v.mode === 'f') {
+        q('a').textContent = fmt(truthA, 3); q('al').textContent = 'ᾱ_t'; const mm = xs.reduce((u, x) => u + x, 0) / N;
+        q('b').textContent = fmt(Math.sqrt(xs.reduce((u, x) => u + (x - mm) ** 2, 0) / N), 2); q('bl').textContent = L('x_t sd', 'x_t sd');
+        q('n').innerHTML = truthA > 0.5 ? L('Gürültü az: iki tepe hâlâ belirgin. t\'yi artır.', 'Little noise: the two peaks are still clear. Increase t.') : truthA > 0.02 ? L('Tepeler birbirine karışıyor; veri yavaş yavaş tek bir çana dönüşüyor.', 'The peaks are merging; the data are slowly turning into a single bell.') : L('Veri artık neredeyse saf standart normal gürültü (ortalama 0, sd 1). Geri süreç tam buradan başlar.', 'The data are now almost pure standard normal noise (mean 0, sd 1). The reverse process starts exactly here.');
+      } else {
+        const right = xs.filter(x => x > 0).length / N, left = xs.filter(x => x <= 0), lm = left.reduce((u, x) => u + x, 0) / left.length, lsd = Math.sqrt(left.reduce((u, x) => u + (x - lm) ** 2, 0) / left.length);
+        q('a').textContent = fmt(right, 3); q('al').textContent = L('sağ tepedeki oran (hedef 0,30)', 'share in the right peak (target 0.30)');
+        q('b').textContent = fmt(lsd, 2); q('bl').textContent = L('sol tepe sd (hedef 0,30)', 'left peak sd (target 0.30)');
+        q('n').innerHTML = v.k >= 50 ? L('Pembe eğri gerçek veri dağılımı, mavi histogram üretilen örnekler. İkisi örtüşüyor: model gürültüden veriyi geri kurdu.', 'The pink curve is the true data distribution and the blue histogram the generated samples. They match: the model rebuilt the data from noise.') : L('Adım az: her adım çok büyük atlıyor ve tepeler bulanıklaşıyor. Hızlı örnekleyiciler (DDIM gibi) bu sorunu azaltmak için tasarlandı.', 'Few steps: each step jumps too far and the peaks blur. Fast samplers (such as DDIM) were designed to reduce this problem.');
+      }
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

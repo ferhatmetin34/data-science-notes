@@ -240,7 +240,7 @@ window.CURRICULUM = [
   { id: 'learning-to-rank', t: ['Learning to rank: pointwise, pairwise, listwise, LambdaMART', 'Learning to rank: pointwise, pairwise, listwise, LambdaMART'], n: [], c: true, sim: 'ltrlab', k: [] },
   { id: 'rl', t: ['Reinforcement learning', 'Reinforcement learning'], n: [], k: ['MDP, Q-learning', 'Multi-armed bandits'] },
   { id: 'bayesian-ml', t: ['Bayesian ML: MCMC, variational inference, Gaussian processes', 'Bayesian ML: MCMC, variational inference, Gaussian processes'], n: [], c: true, sim: 'bmllab', k: [] },
-  { id: 'generative', t: ['Generative models: VAE, GAN, diffusion', 'Generative models: VAE, GAN, diffusion'], n: [], k: [] },
+  { id: 'generative', t: ['Generative models: VAE, GAN, diffusion', 'Generative models: VAE, GAN, diffusion'], n: [], c: true, sim: 'genlab', k: [] },
   { id: 'bayesian-networks', t: ['Bayesian networks ve CRF: genel bakış', 'Bayesian networks and CRFs: an overview'], n: [], k: ['Directed graphical models and conditional independence', 'Inference by hand on a small network', 'Conditional random fields for sequence labelling'] },
  ]},
  { p: ['Privacy ve trustworthy ML', 'Privacy and trustworthy ML'], d: ['Data\'yı korumak, adil ve güvenilir model kurmak.', 'Protecting data and building fair, reliable models.'], topics: [
