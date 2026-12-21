@@ -70,7 +70,7 @@ Each neuron "specializes" in a specific, distinctive feature; the code becomes m
 After training the decoder can be thrown away; the encoder remains as a tool that turns each input into an **embedding**. With these vectors you can do:
 
 - **Similarity search:** the **cosine similarity** between the codes of two product images. $(1, 2, 0)$ and $(2, 4, 1)$: $\frac{2 + 8 + 0}{\sqrt 5 \cdot \sqrt{21}} = $ **0.976**, almost the same direction. $(1, 2, 0)$ and $(0, 0, 1)$: **0**, unrelated.
-- **Clustering and visualization:** k-means or t-SNE/UMAP on the codes instead of raw pixels ([t-SNE and UMAP](#tsne-umap)).
+- **Clustering and visualization:** k-means or t-SNE/UMAP on the codes instead of raw pixels ([manifold learning](#manifold)).
 - **Features for other models:** turning high-dimensional, sparse data (e.g. spending across thousands of product categories) into short dense vectors and feeding them to [gradient boosting](#boosting).
 
 Autoencoders aren't the only way to learn embeddings. Word embeddings (word2vec) are learned by predicting a word from its context; modern text embeddings and **contrastive learning** (SimCLR, CLIP) learn from the task "pull two views of the same thing together, push different things apart" ([Text and embeddings](#metin)). The shared idea is always the same: invent a task from unlabeled data and force the network to learn a meaningful representation while solving it.

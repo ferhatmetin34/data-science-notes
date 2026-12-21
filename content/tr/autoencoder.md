@@ -70,7 +70,7 @@ Her nöron belirli, ayırt edici bir özelliğe "uzmanlaşır"; kod daha **yorum
 Eğitimden sonra decoder atılabilir; encoder, her girdiyi bir **embedding**'e çeviren bir araç olarak kalır. Bu vektörlerle:
 
 - **Benzerlik araması:** iki ürün görselinin kodları arasındaki **cosine benzerliği**. $(1, 2, 0)$ ile $(2, 4, 1)$: $\frac{2 + 8 + 0}{\sqrt 5 \cdot \sqrt{21}} = $ **0,976**, neredeyse aynı yön. $(1, 2, 0)$ ile $(0, 0, 1)$: **0**, ilgisiz.
-- **Kümeleme ve görselleştirme:** ham piksel yerine kodlar üzerinde k-means ya da t-SNE/UMAP ([t-SNE ve UMAP](#tsne-umap)).
+- **Kümeleme ve görselleştirme:** ham piksel yerine kodlar üzerinde k-means ya da t-SNE/UMAP ([manifold learning](#manifold)).
 - **Başka modellere özellik:** yüksek boyutlu, seyrek veriyi (ör. binlerce ürün kategorisindeki harcama) kısa yoğun vektörlere çevirip [gradient boosting](#boosting)'e vermek.
 
 Embedding'leri öğrenmenin tek yolu autoencoder değil. Kelime embedding'leri (word2vec) bir kelimeyi bağlamından tahmin ederek, modern metin embedding'leri ve **contrastive learning** (SimCLR, CLIP) ise "aynı şeyin iki görünümünü yaklaştır, farklı şeyleri uzaklaştır" görevinden öğrenilir ([Metin ve embedding'ler](#metin)). Ortak fikir hep aynı: etiketsiz veriden bir görev uydur, ağı o görevi yaparken anlamlı bir temsil öğrenmeye zorla.
