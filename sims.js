@@ -2698,6 +2698,87 @@ SIMS.percentile = {
   }
 };
 
+SIMS.boxbuild = {
+  get title() { return L('Interaktif boxplot: noktaları sürükle, IQR ve fence\'leri izle', 'Interactive boxplot: drag points, watch the IQR and the fences'); },
+  mount(el) {
+    const p = 'x' + (uid++) + '_';
+    const PRE = { sym: [22, 30, 34, 38, 41, 44, 46, 48, 50, 52, 54, 56, 59, 62, 66, 70, 78], right: [12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 29, 33, 38, 46, 58, 79], left: [21, 42, 54, 62, 67, 71, 74, 76, 78, 80, 81, 82, 83, 84, 85, 86, 88], out: [30, 34, 36, 38, 40, 41, 42, 43, 44, 45, 46, 48, 50, 52, 55, 88, 97] };
+    let xs = PRE.out.slice(), drag = -1, W = 700;
+    const C = [{ id: 'k', label: L('fence çarpanı k (Q1 − k·IQR, Q3 + k·IQR)', 'fence multiplier k (Q1 − k·IQR, Q3 + k·IQR)'), min: 0.5, max: 3, step: 0.1, val: 1.5, f: x => fmt(x, 1) }, { id: 'pr', label: L('hazır veri', 'preset data'), opts: [['out', L('İki outlier\'lı', 'With two outliers')], ['sym', L('Simetrik', 'Symmetric')], ['right', L('Sağa çarpık (gelir gibi)', 'Right-skewed (like income)')], ['left', L('Sola çarpık (kolay sınav)', 'Left-skewed (easy exam)')]], val: 'out' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Alttaki her nokta bir gözlem. Noktaları sağa sola sürükle, boş bir yere tıklayarak yeni nokta ekle, bir noktaya çift tıklayarak sil. Üstteki boxplot anında yeniden çizilir: kutu Q1-Q3 (IQR), çizgi median, bıyıklar fence\'lerin içindeki en uç noktalara kadar, fence dışındakiler kırmızı outlier.', 'Each dot below is one observation. Drag dots left and right, click an empty spot to add a dot, double-click a dot to delete it. The boxplot above is redrawn instantly: the box is Q1–Q3 (IQR), the line is the median, the whiskers reach the most extreme points inside the fences, and points outside the fences are red outliers.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg data-k="g" style="width:100%;touch-action:none;user-select:none;display:block"></svg>
+<div class="kp"><div><b data-k="q"></b><span>Q1 · median · Q3</span></div><div class="a"><b data-k="iqr"></b><span>IQR</span></div><div><b data-k="fn"></b><span>${L('alt fence · üst fence', 'lower fence · upper fence')}</span></div><div class="x"><b data-k="no"></b><span>outlier</span></div><div><b data-k="sk"></b><span>skewness</span></div><div><b data-k="ku"></b><span>excess kurtosis</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const qt = (s, pp) => { const h = (s.length - 1) * pp, lo = Math.floor(h); return s[lo] + (h - lo) * ((s[lo + 1] ?? s[lo]) - s[lo]); };
+    const H = 250, Lm = 24, Rm = 24, X = v => Lm + v / 100 * (W - Lm - Rm), inv = px => (px - Lm) / (W - Lm - Rm) * 100;
+    let K = 1.5;
+    const draw = () => {
+      W = Math.max(300, svg.clientWidth || 700); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const s = xs.slice().sort((a, b) => a - b), n = s.length, q1 = qt(s, 0.25), md = qt(s, 0.5), q3 = qt(s, 0.75), iqr = q3 - q1, lf = q1 - K * iqr, uf = q3 + K * iqr;
+      const inside = s.filter(v => v >= lf && v <= uf), wl = inside.length ? inside[0] : q1, wh = inside.length ? inside[inside.length - 1] : q3, outs = s.filter(v => v < lf || v > uf);
+      const m = s.reduce((a, b) => a + b, 0) / n, sd2 = s.reduce((a, b) => a + (b - m) ** 2, 0) / n, sk = s.reduce((a, b) => a + (b - m) ** 3, 0) / n / sd2 ** 1.5, ku = s.reduce((a, b) => a + (b - m) ** 4, 0) / n / sd2 ** 2 - 3;
+      const by = 70;
+      let g = `<line x1="${Lm}" x2="${W - Rm}" y1="${H - 30}" y2="${H - 30}" stroke="var(--line)"/>`;
+      nice(0, 100, Math.max(4, Math.round(W / 90))).forEach(t => g += `<text x="${X(t)}" y="${H - 12}" text-anchor="middle" font-size="12" style="fill:var(--mute)">${fmt(t, 0)}</text>`);
+      [[lf, L('alt fence', 'lower fence')], [uf, L('üst fence', 'upper fence')]].forEach(([f, nm]) => { if (f >= 0 && f <= 100) g += `<line x1="${X(f)}" x2="${X(f)}" y1="20" y2="${H - 30}" stroke="#e0115f" stroke-dasharray="5 4" opacity=".6"/><text x="${X(f)}" y="14" text-anchor="middle" font-size="11" style="fill:#e0115f">${nm} ${fmt(f, 1)}</text>`; });
+      g += `<line x1="${X(wl)}" x2="${X(q1)}" y1="${by}" y2="${by}" stroke="var(--ink)" stroke-width="2"/><line x1="${X(q3)}" x2="${X(wh)}" y1="${by}" y2="${by}" stroke="var(--ink)" stroke-width="2"/><line x1="${X(wl)}" x2="${X(wl)}" y1="${by - 12}" y2="${by + 12}" stroke="var(--ink)" stroke-width="2"/><line x1="${X(wh)}" x2="${X(wh)}" y1="${by - 12}" y2="${by + 12}" stroke="var(--ink)" stroke-width="2"/>`;
+      g += `<rect x="${X(q1)}" y="${by - 24}" width="${Math.max(1, X(q3) - X(q1))}" height="48" fill="var(--h0)" fill-opacity=".18" stroke="var(--h0)" stroke-width="2"/><line x1="${X(md)}" x2="${X(md)}" y1="${by - 24}" y2="${by + 24}" stroke="var(--h0)" stroke-width="4"/>`;
+      g += `<line x1="${X(m)}" x2="${X(m)}" y1="${by + 28}" y2="${by + 38}" stroke="var(--ha)" stroke-width="3"/><text x="${X(m)}" y="${by + 50}" text-anchor="middle" font-size="11" style="fill:var(--ha)">mean</text>`;
+      g += `<text x="${X(q1)}" y="${by - 30}" text-anchor="middle" font-size="11" style="fill:var(--h0)">Q1</text><text x="${X(q3)}" y="${by - 30}" text-anchor="middle" font-size="11" style="fill:var(--h0)">Q3</text>`;
+      outs.forEach(v => g += `<circle cx="${X(v)}" cy="${by}" r="6" fill="none" stroke="#e0115f" stroke-width="2.5"/>`);
+      const cnt = {}; xs.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]).forEach(([v, i]) => { const kk = Math.round(X(v) / 13); cnt[kk] = (cnt[kk] || 0) + 1; const isO = v < lf || v > uf; g += `<circle data-i="${i}" cx="${X(v)}" cy="${H - 44 - (cnt[kk] - 1) * 13}" r="7" fill="${isO ? '#e0115f' : 'var(--ink)'}" fill-opacity=".75" stroke="#fff" stroke-width="1.5" style="cursor:ew-resize"/>`; });
+      svg.innerHTML = g;
+      q('q').textContent = [q1, md, q3].map(t => fmt(t, 1)).join(' · '); q('iqr').textContent = fmt(iqr, 1); q('fn').textContent = fmt(lf, 1) + ' · ' + fmt(uf, 1); q('no').textContent = outs.length; q('sk').textContent = fmt(sk, 2); q('ku').textContent = fmt(ku, 2);
+      const side = md - q1 < 0.75 * (q3 - md) ? L('Median kutunun sol tarafına yakın ve sağ bıyık uzun: <b>sağa çarpık</b>. Mean, median\'ın sağında.', 'The median is near the left of the box and the right whisker is long: <b>right-skewed</b>. The mean is to the right of the median.') : q3 - md < 0.75 * (md - q1) ? L('Median kutunun sağ tarafına yakın ve sol bıyık uzun: <b>sola çarpık</b>. Mean, median\'ın solunda.', 'The median is near the right of the box and the left whisker is long: <b>left-skewed</b>. The mean is to the left of the median.') : L('Median kutunun ortasına yakın, bıyıklar benzer: yaklaşık <b>simetrik</b>.', 'The median is near the middle of the box and the whiskers are similar: roughly <b>symmetric</b>.');
+      q('t').innerHTML = side + ' ' + L(`IQR = ${fmt(q3, 1)} − ${fmt(q1, 1)} = ${fmt(iqr, 1)}. Fence'ler: ${fmt(q1, 1)} − ${fmt(K, 1)}·${fmt(iqr, 1)} = ${fmt(lf, 1)} ve ${fmt(q3, 1)} + ${fmt(K, 1)}·${fmt(iqr, 1)} = ${fmt(uf, 1)}. k'yı 3'e çıkarınca sadece "aşırı" outlier'lar kalır.`, `IQR = ${fmt(q3, 1)} − ${fmt(q1, 1)} = ${fmt(iqr, 1)}. Fences: ${fmt(q1, 1)} − ${fmt(K, 1)}·${fmt(iqr, 1)} = ${fmt(lf, 1)} and ${fmt(q3, 1)} + ${fmt(K, 1)}·${fmt(iqr, 1)} = ${fmt(uf, 1)}. Raise k to 3 and only the "extreme" outliers remain.`);
+    };
+    const loc = ev => { const r = svg.getBoundingClientRect(); return [(ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height]; };
+    svg.addEventListener('pointerdown', ev => { const c = ev.target.closest('circle[data-i]'); if (c) { drag = +c.dataset.i; svg.setPointerCapture(ev.pointerId); return; } const [x, y] = loc(ev); if (y > H - 110 && y < H - 25 && xs.length < 40) { xs.push(Math.max(0, Math.min(100, Math.round(inv(x))))); draw(); } });
+    svg.addEventListener('pointermove', ev => { if (drag < 0) return; xs[drag] = Math.max(0, Math.min(100, Math.round(inv(loc(ev)[0])))); draw(); });
+    svg.addEventListener('pointerup', () => drag = -1);
+    svg.addEventListener('dblclick', ev => { const c = ev.target.closest('circle[data-i]'); if (c && xs.length > 5) { xs.splice(+c.dataset.i, 1); draw(); } });
+    let curPr = null; wire(el.querySelector('.ctl'), C, p, v => { if (v.pr !== curPr) { xs = PRE[v.pr].slice(); curPr = v.pr; } K = v.k; draw(); });
+    new ResizeObserver(() => draw()).observe(svg);
+  }
+};
+
+FIGS.boxcox = el => {
+  const p = 'r' + (uid++) + '_';
+  let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const data = Array.from({ length: 400 }, () => Math.exp(Math.log(30) + 0.7 * Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd())));
+  const C = [{ id: 'l', label: 'Box-Cox λ', min: -1, max: 1.5, step: 0.05, val: 1, f: x => fmt(x, 2) }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Çarpık veriyi düzeltmek: log ve Box-Cox', 'Fixing skewed data: log and Box-Cox')}</h3>
+<p class="lead">${L('400 kişinin geliri (sağa çarpık). λ = 1 dönüşüm yok, λ = 0.5 karekök, λ = 0 log. λ\'yı değiştir ve skewness\'in 0\'a yaklaştığı yeri bul.', 'Income of 400 people (right-skewed). λ = 1 is no transform, λ = 0.5 square root, λ = 0 log. Change λ and find where the skewness gets close to 0.')}</p>
+<div class="ctl" style="max-width:420px">${controls(C, p)}</div><svg class="ch"></svg><p class="note" data-k="t"></p></div>`;
+  const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+  wire(el, C, p, v => {
+    const tr = v.l === 0 || Math.abs(v.l) < 1e-9 ? data.map(Math.log) : data.map(x => (x ** v.l - 1) / v.l);
+    const n = tr.length, m = tr.reduce((a, b) => a + b, 0) / n, s2 = tr.reduce((a, b) => a + (b - m) ** 2, 0) / n, sk = tr.reduce((a, b) => a + (b - m) ** 3, 0) / n / s2 ** 1.5;
+    const lo = Math.min(...tr), hi = Math.max(...tr), B = 30, w = (hi - lo) / B, cnt = Array(B).fill(0); tr.forEach(x => cnt[Math.min(B - 1, Math.floor((x - lo) / w))]++);
+    const F = frame(svg, { x0: lo, x1: hi, y0: 0, y1: Math.max(...cnt) * 1.15, h: 200, l: 40, yf: t => fmt(t, 0), tf: t => fmt(t, Math.abs(hi - lo) < 10 ? 1 : 0), xl: v.l === 0 ? 'log(x)' : `(x^λ − 1)/λ` });
+    svg.innerHTML = F.ax + cnt.map((c, i) => `<rect x="${F.X(lo + i * w) + 0.5}" y="${F.Y(c)}" width="${Math.max(1, F.X(lo + (i + 1) * w) - F.X(lo + i * w) - 1)}" height="${F.Y(0) - F.Y(c)}" fill="${Math.abs(sk) < 0.15 ? 'var(--ok)' : 'var(--h0)'}" fill-opacity=".6"/>`).join('');
+    q('t').innerHTML = L(`Skewness: <b>${fmt(sk, 2)}</b>. ${Math.abs(sk) < 0.15 ? 'Neredeyse simetrik!' : sk > 0 ? 'Hâlâ sağa çarpık: λ\'yı azalt.' : 'Fazla düzelttin, artık sola çarpık: λ\'yı artır.'} Bu veri lognormal olduğu için en iyi λ ≈ 0 (log).`, `Skewness: <b>${fmt(sk, 2)}</b>. ${Math.abs(sk) < 0.15 ? 'Almost symmetric!' : sk > 0 ? 'Still right-skewed: lower λ.' : 'Over-corrected, now left-skewed: raise λ.'} This data is lognormal, so the best λ ≈ 0 (log).`);
+  });
+};
+
+FIGS.skew3 = el => {
+  const gam = x => x <= 0 ? 0 : x * Math.exp(-x);           // Gamma(2,1)
+  const D = [[L('Sola çarpık (negative skew)', 'Left-skewed (negative skew)'), x => gam(8 - x), 'mean < median < mode'], [L('Simetrik', 'Symmetric'), x => Math.exp(-((x - 4) ** 2) / 2.2), 'mean = median = mode'], [L('Sağa çarpık (positive skew)', 'Right-skewed (positive skew)'), x => gam(x), 'mode < median < mean']];
+  const cell = ([t, f, rel]) => {
+    const W = 240, H = 190, X = x => 10 + x / 8 * (W - 20), xs = Array.from({ length: 321 }, (_, i) => i / 40), ys = xs.map(f), mx = Math.max(...ys), Y = y => 150 - y / mx * 100;
+    const tot = ys.reduce((a, b) => a + b, 0), mean = xs.reduce((a, x, i) => a + x * ys[i], 0) / tot; let c = 0, med = 0; for (let i = 0; i < xs.length; i++) { c += ys[i]; if (c >= tot / 2) { med = xs[i]; break; } }
+    const mode = xs[ys.indexOf(mx)];
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:260px"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${t}</text><text x="${W / 2}" y="32" text-anchor="middle" font-size="11" style="fill:var(--mute)">${rel}</text>
+<path d="M${xs.map((x, i) => `${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join('L')}L${X(8)},150L${X(0)},150Z" fill="var(--h0)" fill-opacity=".12" stroke="var(--h0)" stroke-width="2.5"/>
+<line x1="${X(mean)}" x2="${X(mean)}" y1="150" y2="${Y(f(mean))}" stroke="var(--ha)" stroke-width="3"/><line x1="${X(med)}" x2="${X(med)}" y1="150" y2="${Y(f(med))}" stroke="var(--ok)" stroke-width="3" stroke-dasharray="5 3"/>
+<line x1="10" x2="${W - 10}" y1="150" y2="150" stroke="var(--line)"/><text x="${W / 2}" y="170" text-anchor="middle" font-size="11"><tspan style="fill:var(--ha)">━ mean</tspan>  <tspan style="fill:var(--ok)">┅ median</tspan></text></svg>`;
+  };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Üç şekil: mean kuyruğa doğru çekilir', 'Three shapes: the mean is pulled toward the tail')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;justify-items:center">${D.map(cell).join('')}</div></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
