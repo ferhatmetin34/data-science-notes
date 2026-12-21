@@ -309,7 +309,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 1. ⏳ [Data engineering nedir: data lifecycle ve roller](https://ferhatmetin34.github.io/data-science-notes/#de-nedir) / What data engineering is: the data lifecycle and roles
 2. ⏳ [Linux command line ve shell scripting](https://ferhatmetin34.github.io/data-science-notes/#linux) / The Linux command line and shell scripting
-3. ⏳ [Git ve GitHub: versiyon kontrolü](https://ferhatmetin34.github.io/data-science-notes/#git) / Git and GitHub: version control
+3. ✅ [Git ve GitHub: versiyon kontrolü](https://ferhatmetin34.github.io/data-science-notes/#git) / Git and GitHub: version control
 4. ⏳ [Python for data engineering](https://ferhatmetin34.github.io/data-science-notes/#python-de)
 5. ⏳ [Networking temelleri: client-server, HTTP, REST API](https://ferhatmetin34.github.io/data-science-notes/#network) / Networking basics: client-server, HTTP, REST APIs
 6. ⏳ [Containers: Docker ve Docker Compose](https://ferhatmetin34.github.io/data-science-notes/#docker) / Containers: Docker and Docker Compose

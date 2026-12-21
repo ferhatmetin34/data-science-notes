@@ -12997,6 +12997,78 @@ SIMS.flowlab = {
   }
 };
 
+SIMS.gitgraph = {
+  get title() { return L('Git commit grafı: commit, branch, merge, rebase, reset ve revert', 'The Git commit graph: commit, branch, merge, rebase, reset and revert'); },
+  mount(el) {
+    const pre = 'gg' + (uid++) + '_';
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her daire bir commit, oklar commit\'ten ebeveynine giden bağlantılardır; dal adları yalnızca bir commit\'i gösteren etiketlerdir. Kalın yazılan dal HEAD\'in bağlı olduğu, yani yeni commit\'lerin ekleneceği daldır. Düğmelere bastıkça grafın nasıl değiştiğini ve hangi git komutunun buna karşılık geldiğini izle. Açık gri daireler artık hiçbir dalın ulaşamadığı (sahipsiz) commit\'lerdir.', 'Each circle is a commit and the arrows are links from a commit to its parent; branch names are only labels that point to a commit. The branch in bold is the one HEAD is attached to, where new commits are added. Press the buttons and watch how the graph changes and which git command corresponds to it. Light grey circles are commits that no branch can reach any more (orphaned).')}</p>
+<div class="ctl" style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center">
+<label for="${pre}o"><span>${L('diğer dal', 'other branch')}</span><select id="${pre}o"></select></label>
+<button data-a="commit">commit</button><button data-a="branch">${L('yeni dal', 'new branch')}</button><button data-a="switch">${L('diğer dala geç', 'switch to other')}</button>
+<button data-a="merge">merge</button><button data-a="rebase">rebase</button><button data-a="reset">reset --hard HEAD~1</button><button data-a="revert">revert HEAD</button><button data-a="init">${L('baştan başla', 'start over')}</button></div>
+<div style="overflow-x:auto"><svg class="ch" data-k="g"></svg></div>
+<div class="kp" data-k="kp"></div><p data-k="log" style="font-family:ui-monospace,monospace;font-size:13px;line-height:1.55;background:var(--soft);padding:8px 10px;border-radius:8px"></p><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), sel = el.querySelector('#' + pre + 'o');
+    let C, B, head, lanes, n, log, fb;
+    const hex = i => (((i + 1) * 2654435761) >>> 0).toString(16).padStart(8, '0').slice(0, 7);
+    const mk = (parents, msg, lane) => { const c = { id: n++, parents, msg, lane }; C.push(c); return c.id; };
+    const anc = id => { const s = new Set(), st = [id]; while (st.length) { const x = st.pop(); if (s.has(x)) continue; s.add(x); C[x].parents.forEach(p => st.push(p)); } return s; };
+    const mbase = (a, b) => { const A = anc(a), Bb = anc(b); const common = [...A].filter(x => Bb.has(x)); return common.filter(x => !common.some(y => y !== x && anc(y).has(x))).sort((x, y) => y - x)[0]; };
+    const init = () => { C = []; n = 0; B = {}; lanes = { main: 0 }; log = []; fb = 0;
+      const a = mk([], L('ilk sürüm', 'first version'), 0), b = mk([a], L('veri okuma', 'read data'), 0), c = mk([b], L('model eğitimi', 'train model'), 0);
+      const d = mk([b], L('yeni özellik', 'new feature'), 1), e = mk([d], L('özellik testi', 'feature test'), 1), f = mk([c], L('hata düzeltme', 'bug fix'), 0);
+      B = { main: f, feature: e }; lanes.feature = 1; head = 'main';
+      say('git log --graph --all', L('Başlangıç: main ve feature dalları b ortak commit\'inden ayrılmış.', 'Start: main and feature diverged from the common commit b.')); };
+    const say = (cmd, txt) => { log.unshift(`<b>$ ${cmd}</b><br>${txt}`); log = log.slice(0, 4); };
+    const other = () => sel.value && sel.value !== head ? sel.value : Object.keys(B).find(k => k !== head);
+    const act = a => {
+      const o = other(), h = B[head];
+      if (a === 'init') { init(); return; }
+      if (a === 'commit') { const id = mk([h], L('değişiklik ', 'change ') + (n), lanes[head]); B[head] = id; say(`git add . && git commit -m "…"`, L(`${head} dalına yeni bir commit eklendi; ebeveyni önceki uç, dal etiketi yeni commit'e kaydı.`, `A new commit was added to ${head}; its parent is the previous tip and the branch label moved to the new commit.`)); }
+      if (a === 'branch') { fb++; const nm = 'deney-' + fb; B[nm] = h; lanes[nm] = Math.max(...Object.values(lanes)) + 1; head = nm; say(`git switch -c ${nm}`, L(`${nm} adlı yeni bir etiket şu anki commit'e kondu ve HEAD ona bağlandı. Hiçbir commit kopyalanmadı.`, `A new label ${nm} was put on the current commit and HEAD attached to it. No commit was copied.`)); }
+      if (a === 'switch' && o) { head = o; say(`git switch ${o}`, L(`HEAD artık ${o} dalına bağlı; çalışma dizini o dalın ucundaki commit'e göre güncellenir.`, `HEAD is now attached to ${o}; the working directory is updated to the commit at that branch's tip.`)); }
+      if (a === 'merge' && o) { const t = B[o];
+        if (anc(h).has(t)) say(`git merge ${o}`, L('Already up to date: diğer dalın ucu zaten bu dalın geçmişinde.', 'Already up to date: the other branch\'s tip is already in this branch\'s history.'));
+        else if (anc(t).has(h)) { B[head] = t; say(`git merge ${o}`, L(`Fast-forward: ${head} dalı ${o} dalının gerisinde kaldığı için etiket ileri kaydırıldı, yeni commit oluşmadı.`, `Fast-forward: ${head} was behind ${o}, so the label was moved forward and no new commit was made.`)); }
+        else { const mb = mbase(h, t); B[head] = mk([h, t], `Merge ${o}`, lanes[head]); say(`git merge ${o}`, L(`Üç yönlü birleştirme: ortak ata ${hex(mb)}, iki uç ${hex(h)} ve ${hex(t)}. İki ebeveynli bir merge commit'i oluştu; geçmiş olduğu gibi korundu.`, `Three-way merge: common ancestor ${hex(mb)}, two tips ${hex(h)} and ${hex(t)}. A merge commit with two parents was made; history was kept as it was.`)); } }
+      if (a === 'rebase' && o) { const t = B[o], At = anc(t), mine = [...anc(h)].filter(x => !At.has(x)).sort((x, y) => x - y);
+        if (!mine.length) { if (!anc(h).has(t)) { B[head] = t; } say(`git rebase ${o}`, L('Taşınacak commit yok; dal diğer dalın ucuna getirildi.', 'There are no commits to move; the branch was brought to the other branch\'s tip.')); }
+        else { let p = t; const map = {}; for (const id of mine) { const c = C[id]; if (c.parents.length > 1) continue; p = mk([p], c.msg + '′', lanes[head]); map[id] = p; } B[head] = p;
+          say(`git rebase ${o}`, L(`${mine.length} commit ${o} dalının ucunun üstüne yeniden uygulandı. Her biri yeni bir commit'tir (yeni hash, ′ ile işaretli); eskileri artık sahipsizdir. Geçmiş doğrusal oldu, ama paylaşılmış bir dalda bu, başkalarının geçmişini bozar.`, `${mine.length} commit(s) were replayed on top of ${o}'s tip. Each is a new commit (new hash, marked with ′); the old ones are now orphaned. History became linear, but on a shared branch this breaks other people's history.`)); } }
+      if (a === 'reset') { const p = C[h].parents[0]; if (p !== undefined) { B[head] = p; say('git reset --hard HEAD~1', L(`${head} etiketi bir önceki commit'e geri alındı. Son commit silinmedi ama hiçbir dal onu göstermediği için sahipsiz kaldı (reflog ile bir süre geri getirilebilir).`, `The ${head} label was moved back one commit. The last commit was not deleted, but no branch points to it any more, so it is orphaned (it can be recovered for a while with the reflog).`)); } }
+      if (a === 'revert') { B[head] = mk([h], 'Revert "' + C[h].msg + '"', lanes[head]); say('git revert HEAD', L('Son commit\'in değişikliklerini tersine çeviren yeni bir commit eklendi. Geçmiş değişmedi; bu yüzden paylaşılmış dallarda geri almanın güvenli yolu budur.', 'A new commit was added that reverses the changes of the last commit. History was not rewritten; that is why this is the safe way to undo on shared branches.')); }
+      render();
+    };
+    const render = () => {
+      const names = Object.keys(B), cur = sel.value;
+      sel.innerHTML = names.filter(k => k !== head).map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${k}</option>`).join('');
+      const reach = new Set(); names.forEach(k => anc(B[k]).forEach(x => reach.add(x)));
+      const o = other(), mb = o ? mbase(B[head], B[o]) : undefined;
+      const nl = Math.max(...Object.values(lanes)) + 1, dx = 46, W = Math.max(320, 30 + n * dx + 90), H = 34 + nl * 58;
+      const svg = q('g'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.width = W + 'px'; svg.style.maxWidth = 'none'; svg.style.height = H + 'px';
+      const X = c => 24 + c.id * dx, Y = c => 26 + c.lane * 58;
+      let g = '<defs><marker id="' + pre + 'ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#868e96"/></marker></defs>';
+      C.forEach(c => c.parents.forEach(pid => { const p = C[pid], live = reach.has(c.id); g += `<path d="M${X(c) - 9},${Y(c)} C${X(c) - 25},${Y(c)} ${X(p) + 25},${Y(p)} ${X(p) + 9},${Y(p)}" fill="none" stroke="${live ? '#868e96' : '#dee2e6'}" stroke-width="1.6" marker-end="url(#${pre}ar)"/>`; }));
+      C.forEach(c => { const live = reach.has(c.id), isMb = c.id === mb;
+        g += `<circle cx="${X(c)}" cy="${Y(c)}" r="9" fill="${live ? (c.parents.length > 1 ? '#7048e8' : '#1c7ed6') : '#e9ecef'}" stroke="${isMb ? '#e8590c' : 'none'}" stroke-width="3"/>`;
+        g += `<text x="${X(c)}" y="${Y(c) + 22}" text-anchor="middle" font-size="10" fill="${live ? 'var(--mute)' : '#ced4da'}">${hex(c.id)}</text>`; });
+      const tips = {}; names.forEach(k => { (tips[B[k]] = tips[B[k]] || []).push(k); });
+      Object.entries(tips).forEach(([id, ks]) => { const c = C[id]; ks.forEach((k, i) => { g += `<text x="${X(c)}" y="${Y(c) - 14 - i * 13}" text-anchor="middle" font-size="12" font-weight="${k === head ? 800 : 400}" fill="${k === head ? '#c92a2a' : '#495057'}">${k === head ? 'HEAD → ' : ''}${k}</text>`; }); });
+      svg.innerHTML = g;
+      const A = anc(B[head]), Ao = o ? anc(B[o]) : new Set();
+      const ahead = [...A].filter(x => !Ao.has(x)).length, behind = [...Ao].filter(x => !A.has(x)).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', head, L('HEAD\'in bağlı olduğu dal', 'branch HEAD is attached to')) + tile('', o ? `${ahead} / ${behind}` : '–', L(`diğer dala göre ileride / geride commit (${o || '–'})`, `commits ahead / behind the other branch (${o || '–'})`)) + tile('', mb !== undefined ? hex(mb) : '–', L('ortak ata (merge-base)', 'common ancestor (merge-base)')) + tile('x', C.length - reach.size, L('sahipsiz commit', 'orphaned commits'));
+      q('log').innerHTML = log.join('<br><br>');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Soldan sağa commit\'lerin oluşturulma sırası, her satır bir dalın açıldığı çizgidir. Mavi daire tek ebeveynli commit, mor daire iki ebeveynli merge commit\'idir; turuncu halka HEAD\'in bağlı olduğu dal ile seçili diğer dalın ortak atasını (merge-base) gösterir. Altındaki yedi karakter commit\'in kısaltılmış kimliğidir (bu simülasyonda gerçek SHA değil, temsili bir sayı). "İleride / geride" sayıları git status\'un "ahead / behind" bilgisidir: iki dal ucunun ortak atadan sonra kaçar commit taşıdığını söyler. Merge ile rebase\'i aynı başlangıç durumundan dene: merge iki ebeveynli bir commit ekler, rebase ise commit\'leri yeni kimliklerle kopyalayıp eskilerini sahipsiz bırakır.', 'From left to right is the order in which commits were made; each row is the line where a branch was opened. A blue circle is a commit with one parent, a purple circle a merge commit with two parents; the orange ring marks the common ancestor (merge-base) of the branch HEAD is attached to and the selected other branch. The seven characters below are the commit\'s short id (in this simulation a representative number, not a real SHA). The "ahead / behind" numbers are git status\'s ahead/behind information: how many commits each branch tip carries after the common ancestor. Try merge and rebase from the same starting state: merge adds a commit with two parents, rebase copies commits with new ids and leaves the old ones orphaned.');
+    };
+    el.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', () => act(b.dataset.a)));
+    sel.addEventListener('change', render);
+    init(); render();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
