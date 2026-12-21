@@ -110,18 +110,95 @@ CatBoost applies the same idea to the model itself: with **ordered boosting**, a
 
 With the default settings (level by level, at most 8 leaves, λ = 1) the tree has 7 leaves and reduces the error by 82%. Raise λ to 20: the weights of leaves with few observations are pulled towards zero and the error reduction drops to 55%. Raise γ to 2,000: splits with small gains disappear and 4 leaves remain; at 5,000 a single split remains. Switch the growth policy to "leaf by leaf": all 8 leaves are used and the deepest leaf goes down to level 4.
 
-## Hyperparameters: the same concepts in three libraries
+## Parameter guide: what each does, its default, and how to choose it
 
-| Concept | XGBoost (default) | LightGBM (default) | CatBoost (default) |
-|---|---|---|---|
-| Number of trees | `n_estimators` (100) | `n_estimators` / `num_iterations` (100) | `iterations` (1000) |
-| Learning rate | `learning_rate` / `eta` (0.3) | `learning_rate` (0.1) | `learning_rate` (chosen automatically) |
-| Tree size | `max_depth` (6) | `num_leaves` (31), `max_depth` (−1) | `depth` (6) |
-| Minimum data in a leaf | `min_child_weight` (1, sum of H) | `min_data_in_leaf` (20) | `min_data_in_leaf` (non-symmetric trees only) |
-| L2 penalty | `reg_lambda` (1) | `lambda_l2` (0) | `l2_leaf_reg` (3) |
-| Minimum split gain | `gamma` (0) | `min_split_gain` (0) | none |
-| Row sampling | `subsample` (1) | `bagging_fraction` + `bagging_freq` | `subsample` (depends on bootstrap type) |
-| Column sampling | `colsample_bytree` (1) | `feature_fraction` (1) | `rsm` (1) |
+The defaults below were read directly from the versions installed while preparing this page (XGBoost 3.4, LightGBM 4.7, CatBoost 1.2); they can change between versions. In each table, the "raising it" column says what a larger value does to the model: ↑ complexity means the model learns more detailed patterns and the risk of overfitting grows; ↓ complexity means the model gets simpler and the risk of underfitting grows.
+
+### 1. Number of trees and learning rate: how much and how fast to learn
+
+| Concept | XGBoost | LightGBM | CatBoost | Raising it | How to choose |
+|---|---|---|---|---|---|
+| Number of trees | `n_estimators` = 100 | `n_estimators` = 100 | `iterations` = 1000 | ↑ complexity | Don't pick by hand; set a large upper bound and leave it to early stopping |
+| Learning rate | `learning_rate` = 0.3 | `learning_rate` = 0.1 | `learning_rate` automatic | ↑ effect of each tree, ↓ trees needed | Between 0.03 and 0.1; shrink it for the final model |
+
+These two are thought of together: the learning rate is the step length on a walk, the number of trees the number of steps. Small steps reach the goal more carefully but need more steps. XGBoost's default of 0.3 is quite large; with 100 trees it gives a quick first result, but a good model usually needs around 0.05 and more trees. CatBoost chooses the learning rate itself from the data size and number of trees: in a test for this page it chose 0.034 for 300 rows and 0.066 for 20,000 rows. All three libraries have early stopping (`early_stopping_rounds`, `lgb.early_stopping`, `od_type`/`od_wait` or `early_stopping_rounds`); a patience of 50 to 200 rounds is typical.
+
+### 2. Tree size: how detailed each tree is
+
+| Concept | XGBoost | LightGBM | CatBoost | Raising it | Typical range |
+|---|---|---|---|---|---|
+| Depth | `max_depth` = 6 | `max_depth` = −1 (no limit) | `depth` = 6 | ↑ complexity, ↑ order of interactions | 3 to 10 (CatBoost 4 to 10) |
+| Number of leaves | `max_leaves` = 0 (no limit) | `num_leaves` = 31 | `max_leaves` (Lossguide only) | ↑ complexity | 15 to 255 in LightGBM |
+| Growth policy | `grow_policy` = depthwise | always leaf-wise | `grow_policy` = SymmetricTree | | Depth-wise or symmetric is safer on small data |
+
+A tree of depth $d$ can learn interactions among at most $d$ features; depth 1 captures only individual effects, depth 3 three-way interactions. In LightGBM the main setting is `num_leaves`: without a depth limit, a 31-leaf tree can grow one very deep branch. The note's advice matters here: keep `num_leaves` below $2^{max\_depth}$ (for example, below 127 if `max_depth=7`). In CatBoost's symmetric trees depth 6 means 64 leaves, and since each level is split by a single question, these trees are simpler than other trees of the same depth; that's why depths of 8 to 10 can also be reasonable in CatBoost.
+
+### 3. How much data a leaf must have at least
+
+| Concept | XGBoost | LightGBM | CatBoost | Raising it | Typical range |
+|---|---|---|---|---|---|
+| Minimum hessian sum in a leaf | `min_child_weight` = 1 | `min_child_weight` = 0.001 | none | ↓ complexity | 1 to 20 |
+| Minimum observations in a leaf | none | `min_child_samples` (`min_data_in_leaf`) = 20 | `min_data_in_leaf` = 1 (Depthwise/Lossguide only) | ↓ complexity | 20 to 200; larger on big data |
+
+This setting stops the model from fitting special rules to groups of a few observations. If a leaf has 3 customers and all three left, the model says "everyone with this profile leaves"; that's usually noise. We saw above that in XGBoost this limit is a sum of hessians, so in classification very confidently predicted observations count for little. On noisy data and on small data this value should be raised.
+
+### 4. Regularisation: limiting leaf values and splits
+
+| Concept | XGBoost | LightGBM | CatBoost | Raising it | Typical range |
+|---|---|---|---|---|---|
+| L2 penalty | `reg_lambda` = 1 | `reg_lambda` (`lambda_l2`) = 0 | `l2_leaf_reg` = 3 | ↓ complexity; leaf values shrink | 0 to 10; search on a log scale (0.01 to 100) |
+| L1 penalty | `reg_alpha` = 0 | `reg_alpha` (`lambda_l1`) = 0 | none | ↓ complexity; small leaf values become zero | 0 to 10, log scale |
+| Minimum split gain | `gamma` = 0 | `min_split_gain` = 0 | none | ↓ complexity; low-gain splits are pruned | 0 to 5 (depends on the target's scale) |
+| Randomness strength | none | none | `random_strength` = 1 | adds noise to split selection, reduces overfitting | 0 to 10 |
+
+Since `gamma` and `min_split_gain` are measured in loss units, their values depend on the target's scale: 1 is tiny for a model predicting large amounts in TL and can be large for a model predicting probabilities. So it's best to tune these two last and with care. When searching λ and α, use a log scale: values like 0.01, 0.1, 1, 10 are far more informative than 1, 2, 3, 4.
+
+### 5. Sampling: each tree sees part of the data
+
+| Concept | XGBoost | LightGBM | CatBoost | Raising it | Typical range |
+|---|---|---|---|---|---|
+| Row sampling | `subsample` = 1 | `subsample` = 1 and `subsample_freq` = 0 | `subsample` = 0.8 (with MVS bootstrap) | ↑ complexity (sampling stops as it approaches 1) | 0.5 to 1 |
+| Column sampling | `colsample_bytree` = 1 | `colsample_bytree` (`feature_fraction`) = 1 | `rsm` = 1 | ↑ complexity | 0.5 to 1 |
+| Columns per level/node | `colsample_bylevel`, `colsample_bynode` = 1 | `feature_fraction_bynode` = 1 | none | | usually left at 1 |
+
+Sampling brings the idea of [bagging](#bagging) into boosting: since each tree sees a different subset, the trees are more varied, variance falls and training speeds up. Careful: in LightGBM `subsample` alone does nothing; `subsample_freq` (or `bagging_freq`) must be above 0. That's what the note's "must be set together" warning is about. CatBoost, on the other hand, samples by default on CPU (80% with the MVS method).
+
+### 6. Binning, categories, imbalance and constraints
+
+| Concept | XGBoost | LightGBM | CatBoost | Note |
+|---|---|---|---|---|
+| Number of bins | `max_bin` = 256 | `max_bin` = 255 | `border_count` = 254 | The default is almost always enough; shrinking it speeds up big data |
+| Categorical features | `enable_categorical=True`, `max_cat_to_onehot` | `categorical_feature`, `cat_smooth`, `max_cat_threshold` | `cat_features`, `one_hot_max_size` | The pandas `category` type is recognised automatically by XGBoost and LightGBM; CatBoost is given column names |
+| Class imbalance | `scale_pos_weight` | `scale_pos_weight` or `is_unbalance` | `auto_class_weights`, `scale_pos_weight` | Shifts probabilities; calibrate if needed |
+| Monotonic constraint | `monotone_constraints` | `monotone_constraints` | `monotone_constraints` | To enforce business logic (price ↑ demand ↓) |
+| Interaction constraint | `interaction_constraints` | `interaction_constraints` | none | Which features may be split together |
+| Missing values | automatic, learned direction | automatic, learned direction | `nan_mode` = Min | CatBoost treats missing values like the smallest value |
+| Hardware | `n_jobs`, `device="cuda"` | `n_jobs`, `device_type="gpu"` | `thread_count`, `task_type="GPU"` | GPUs make a difference on big data (millions of rows) |
+
+### In what order, and how, to tune
+
+Searching all parameters at once is both expensive and makes the result hard to interpret. An order that works well in practice:
+
+1. **Set up a fixed evaluation scheme.** By time for data that involves time, otherwise stratified [cross-validation](#capraz-dogrulama) or a separate validation set. Never touch the test set during tuning.
+2. **Fix the learning rate between 0.05 and 0.1 and leave the number of trees to early stopping.**
+3. **Tune tree size and minimum data per leaf** (`max_depth`/`num_leaves`/`depth` with `min_child_weight`/`min_child_samples`). This is usually where the biggest effect is.
+4. **Tune sampling** (`subsample`, `colsample_bytree`).
+5. **Tune regularisation** (`reg_lambda`, `reg_alpha`, `gamma`), on a log scale.
+6. **Finally shrink the learning rate** (say by half) and again set the number of trees with early stopping; this usually brings a small extra improvement.
+
+**Search method.** For a few parameters, **grid search** is enough. With four or more parameters, **random search** usually beats a grid with the same budget, because it tries more distinct values of the important parameters (Bergstra and Bengio, 2012). **Bayesian search** (for example Optuna's TPE method) learns from earlier trials, focuses on promising regions, and can stop badly going trials early (pruning). 50 to 200 trials are enough for most tabular data; early stopping should be used inside every trial. Details and code are on the [hyperparameter optimization and Optuna](#hiperparametre) page.
+
+**The final model.** After tuning, the model is usually retrained on all the training data. The number of trees found by early stopping was found while part of the data was held out for validation; when training on all the data it's common practice to raise this number a little (for example by the share held out).
+
+**Starting points by data size.** These aren't strict rules, just reasonable starts for first experiments:
+
+| Data size | Suggested start |
+|---|---|
+| Fewer than 10,000 rows | learning rate 0.03 to 0.05; `max_depth` 3 to 4 or `num_leaves` 8 to 15; `min_child_samples` 20 to 50; `subsample` and `colsample_bytree` 0.8; `reg_lambda` 1 to 10. CatBoost's defaults are often a strong start. |
+| 10,000 to 1 million rows | learning rate 0.05 to 0.1; `max_depth` 6 or `num_leaves` 31 to 127; `min_child_samples` 20 to 100; `subsample` 0.7 to 0.9. |
+| More than 1 million rows | learning rate 0.1; `num_leaves` 63 to 255; `min_child_samples` 100 and above; `subsample` 0.5 to 0.8 or GOSS in LightGBM; a GPU if needed. |
+
+**In short:** the most important parameters are the number of trees with the learning rate (via early stopping), tree size and minimum data per leaf; sampling and regularisation come next. Searching step by step, on a log scale, with a fixed validation scheme, and preferring random or Bayesian search, is good practice.
 
 The LightGBM settings table from the notes:
 
@@ -140,9 +217,46 @@ The LightGBM settings table from the notes:
 - **`categorical_feature`:** Splits categories after sorting them by gradient statistics (Fisher's method). Usually better than one-hot.
 - **Imbalanced data:** `is_unbalance=True` **or** `scale_pos_weight = negative / positive`. Don't use both together. These settings shift the probabilities; calibrate if you need the probabilities themselves.
 
-A practical tuning order is similar in all three libraries: fix the learning rate between 0.05 and 0.1 and leave the number of trees to early stopping; then tune tree size (`max_depth`, `num_leaves`, `depth`) and minimum data per leaf; then row and column sampling; finally the L1 and L2 penalties. When done, shrinking the learning rate and raising the number of trees usually brings one last small improvement ([hyperparameter tuning](#hiperparametre)).
+## Comparing XGBoost, LightGBM and CatBoost
 
-**In short:** the three libraries give the same concepts different names and different defaults; comparisons need equivalent settings and early stopping.
+| Criterion | XGBoost | LightGBM | CatBoost |
+|---|---|---|---|
+| Training speed (CPU) | Fast (histogram method by default) | Usually the fastest | Noticeably slower |
+| Prediction speed | Good | Good | Very fast (symmetric trees) |
+| Memory | Medium | Low (histograms, EFB) | Medium to high (category statistics) |
+| Categorical variables | Supported (`enable_categorical`), relatively new | Supported (Fisher's method), can overfit rare categories | Strongest: ordered target statistics, category combinations |
+| Missing values | Learned direction at each split | Learned direction at each split | By default treated as the smallest value (`nan_mode`) |
+| Small data | Good (level-wise growth, λ = 1) | Prone to overfitting, needs tuning | Usually the best defaults |
+| Big data | Very good, strong GPU support | Very good, with GOSS and EFB | Slow; good with a GPU |
+| Performance with defaults | Good, but learning rate 0.3 is high | Good | Often the best |
+| Tuning difficulty | Medium | Medium to high (interplay of `num_leaves` and depth) | Low |
+| GPU | `device="cuda"` | `device_type="gpu"` (needs a GPU-enabled build) | `task_type="GPU"` |
+| Distributed training | Spark, Dask, Ray | Dask, Spark (SynapseML) | Spark |
+| Licence | Apache 2.0 | MIT | Apache 2.0 |
+
+**A benchmark on the same datasets.** The three libraries were run on the machine I prepared this page on, with the same data splits, on three datasets. The "default" rows use each library's own defaults on all the training data; the "lr 0.05 + ES" rows use a learning rate of 0.05 with early stopping, holding out 15% of the training data for validation. For regression the measure is test RMSE (lower is better); for classification, the mean ROC-AUC and log-loss of 5-fold cross-validation.
+
+| Dataset | Setting | XGBoost | LightGBM | CatBoost |
+|---|---|---|---|---|
+| A: marketplace, 60k rows, 5,000-level category (RMSE, floor 15) | Default | 16.65 (0.3 s) | 16.82 (0.1 s) | **16.40** (4.2 s) |
+| | lr 0.05 + ES | **16.35** (0.7 s) | 16.92 (0.3 s) | 16.44 (2.6 s) |
+| B: numeric only, 200k rows (RMSE, floor 1) | Default | 1.098 (0.3 s) | 1.061 (0.4 s) | **1.012** (5.2 s) |
+| | lr 0.05 + ES | 1.035 (1.7 s) | 1.034 (1.8 s) | **1.010** (4.5 s) |
+| C: breast tumour diagnosis, 569 rows (5-fold CV) | Default, ROC-AUC | 0.9932 | 0.9933 | **0.9939** |
+| | Default, log-loss | 0.0868 | 0.1095 | **0.0828** |
+| | Mean training time | 0.03 s | 0.04 s | 1.46 s |
+
+The lessons from this table are these. With defaults, CatBoost gave the best or very nearly the best result on all three datasets, but trained 10 to 50 times more slowly; part of that comes from its default of 1000 trees. XGBoost's defaults (learning rate 0.3, 100 trees) were clearly weaker on the large numeric data; with a lower learning rate and early stopping it reached the level of LightGBM, and it was the best on the categorical data. On small data the three ROC-AUCs are almost the same; the real difference is in probability quality (log-loss), where LightGBM's is weaker with defaults. Most differences are small and come from single runs; the ranking can easily change on other data. That's why a small benchmark on your own data, with the same evaluation scheme, is always the most reliable route.
+
+**Which to choose?**
+
+- **If there are many high-cardinality categorical variables, or you want a strong result quickly with little tuning:** CatBoost.
+- **If the data is very large and training time matters:** LightGBM; with a GPU, XGBoost is also a very good choice.
+- **For small or medium data, a robust and well-documented ecosystem, or Spark/Dask integration:** XGBoost.
+- **If only scikit-learn can be used:** [histogram-based boosting](#hist-boosting) gives results close to LightGBM in most cases.
+- **If unsure:** put all three through a short search with the same validation scheme; if the differences are small, pick the one that is easiest to maintain and deploy.
+
+**In short:** all three libraries are strong and accuracy differences between them are usually small; CatBoost stands out for categories and defaults, LightGBM for speed, XGBoost for balance and ecosystem. The choice should come from a small benchmark on your own data and ease of maintenance.
 
 ## Common problems and how to solve them
 

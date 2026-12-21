@@ -133,7 +133,8 @@ window.CURRICULUM = [
   { id: 'ranking-metrics', t: ['Ranking ve recommendation metrics: MRR, NDCG, MAP', 'Ranking and recommendation metrics: MRR, NDCG, MAP'], n: [], k: ['Why order matters: a search page and a Netflix row', 'Precision@k, Recall@k and Hit rate', 'MRR: where is the first right answer?', 'MAP: average precision over all right answers', 'DCG and NDCG with graded relevance', 'An interactive list: drag items and watch MRR, MAP and NDCG change', 'Offline vs online metrics, coverage, diversity and novelty', 'Worked example by hand plus Python'] },
   { id: 'kalibrasyon', t: ['Calibration ve Brier score', 'Calibration and the Brier score'], n: ['10.5'], k: [] },
   { id: 'cost-sensitive', t: ['Cost-sensitive learning', 'Cost-sensitive learning'], n: ['10.6'], k: [] },
-  { id: 'hiperparametre', t: ['Hyperparameter optimization', 'Hyperparameter optimization'], n: ['10.7'], k: ['Grid, random, Bayesian search'] },
+  { id: 'hiperparametre', t: ['Hiperparametre optimizasyonu ve Optuna', 'Hyperparameter optimization and Optuna'], n: ['10.7'], k: ['Grid, random, Bayesian search', 'Optuna: TPE sampler, pruning, study and trial', 'Tuning XGBoost/LightGBM/CatBoost with Optuna and early stopping', 'Nested cross-validation and overfitting the validation set'] },
+  { id: 'automl', t: ['AutoML: H2O, FLAML, AutoGluon', 'AutoML: H2O, FLAML, AutoGluon'], n: [], k: ['What AutoML automates: preprocessing, model search, tuning, ensembling', 'H2O AutoML and the leaderboard', 'FLAML (cost-aware search) and AutoGluon (multi-layer stacking)', 'When AutoML helps, its limits and how to check its output'] },
   { id: 'model-karsilastirma', t: ['İki modeli istatistiksel olarak kıyaslamak: McNemar test', 'Comparing two models statistically: McNemar test'], n: ['10.8'], k: [] },
  ]},
  { p: ['Unsupervised learning', 'Unsupervised learning'], d: ['Label\'sız data\'da yapı bulmak.', 'Finding structure in unlabelled data.'], topics: [

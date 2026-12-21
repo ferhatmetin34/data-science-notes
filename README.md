@@ -153,8 +153,9 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 3. ⏳ [Ranking ve recommendation metrics: MRR, NDCG, MAP](https://ferhatmetin34.github.io/data-science-notes/#ranking-metrics) / Ranking and recommendation metrics: MRR, NDCG, MAP
 4. ⏳ [Calibration ve Brier score](https://ferhatmetin34.github.io/data-science-notes/#kalibrasyon) / Calibration and the Brier score
 5. ⏳ [Cost-sensitive learning](https://ferhatmetin34.github.io/data-science-notes/#cost-sensitive)
-6. ⏳ [Hyperparameter optimization](https://ferhatmetin34.github.io/data-science-notes/#hiperparametre)
-7. ⏳ [İki modeli istatistiksel olarak kıyaslamak: McNemar test](https://ferhatmetin34.github.io/data-science-notes/#model-karsilastirma) / Comparing two models statistically: McNemar test
+6. ⏳ [Hiperparametre optimizasyonu ve Optuna](https://ferhatmetin34.github.io/data-science-notes/#hiperparametre) / Hyperparameter optimization and Optuna
+7. ⏳ [AutoML: H2O, FLAML, AutoGluon](https://ferhatmetin34.github.io/data-science-notes/#automl) / AutoML: H2O, FLAML, AutoGluon
+8. ⏳ [İki modeli istatistiksel olarak kıyaslamak: McNemar test](https://ferhatmetin34.github.io/data-science-notes/#model-karsilastirma) / Comparing two models statistically: McNemar test
 
 ### 15. Unsupervised learning
 

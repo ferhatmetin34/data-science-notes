@@ -110,18 +110,95 @@ CatBoost aynı fikri modelin kendisine de uygular: **sıralı boosting** (ordere
 
 Varsayılan ayarlarda (seviye seviye, en fazla 8 yaprak, λ = 1) ağaç 7 yapraklıdır ve hatayı %82 azaltır. λ'yı 20'ye çıkar: az gözlemli yaprakların ağırlığı sıfıra doğru çekilir ve hata azalması %55'e iner. γ'yı 2.000'e çıkar: küçük kazançlı bölmeler kaybolur ve 4 yaprak kalır; 5.000'de tek bölme kalır. Büyütme biçimini "yaprak yaprak" yapınca 8 yaprağın hepsi kullanılır ve en derin yaprak 4. seviyeye iner.
 
-## Hiperparametreler: üç kütüphanede aynı kavramlar
+## Parametre rehberi: ne işe yarar, varsayılanı ne, nasıl seçilir?
 
-| Kavram | XGBoost (varsayılan) | LightGBM (varsayılan) | CatBoost (varsayılan) |
-|---|---|---|---|
-| Ağaç sayısı | `n_estimators` (100) | `n_estimators` / `num_iterations` (100) | `iterations` (1000) |
-| Learning rate | `learning_rate` / `eta` (0,3) | `learning_rate` (0,1) | `learning_rate` (otomatik seçilir) |
-| Ağaç boyutu | `max_depth` (6) | `num_leaves` (31), `max_depth` (−1) | `depth` (6) |
-| Yapraktaki en az veri | `min_child_weight` (1, H toplamı) | `min_data_in_leaf` (20) | `min_data_in_leaf` (sadece simetrik olmayan ağaçlarda) |
-| L2 cezası | `reg_lambda` (1) | `lambda_l2` (0) | `l2_leaf_reg` (3) |
-| En az bölme kazancı | `gamma` (0) | `min_split_gain` (0) | yok |
-| Satır örnekleme | `subsample` (1) | `bagging_fraction` + `bagging_freq` | `subsample` (bootstrap türüne bağlı) |
-| Sütun örnekleme | `colsample_bytree` (1) | `feature_fraction` (1) | `rsm` (1) |
+Aşağıdaki varsayılanlar bu sayfayı hazırlarken kurulu olan sürümlerden (XGBoost 3.4, LightGBM 4.7, CatBoost 1.2) doğrudan okundu; sürümler arasında değişebilir. Her tabloda "artırınca" sütunu, değeri büyütmenin modele ne yaptığını söyler: ↑ karmaşıklık, modelin daha ayrıntılı desenler öğrenmesi ve aşırı uyum riskinin artması; ↓ karmaşıklık, modelin sadeleşmesi ve yetersiz uyum riskinin artması demektir.
+
+### 1. Ağaç sayısı ve learning rate: ne kadar ve ne hızlı öğrenilecek
+
+| Kavram | XGBoost | LightGBM | CatBoost | Artırınca | Nasıl seçilir |
+|---|---|---|---|---|---|
+| Ağaç sayısı | `n_estimators` = 100 | `n_estimators` = 100 | `iterations` = 1000 | ↑ karmaşıklık | Elle seçme; büyük bir üst sınır koyup early stopping'e bırak |
+| Learning rate | `learning_rate` = 0,3 | `learning_rate` = 0,1 | `learning_rate` otomatik | ↑ her ağacın etkisi, ↓ gereken ağaç sayısı | 0,03 ile 0,1 arası; son modelde küçült |
+
+Bu ikisi birlikte düşünülür: learning rate bir yürüyüşteki adım boyu, ağaç sayısı adım sayısıdır. Küçük adımlarla hedefe daha dikkatli varılır ama daha çok adım gerekir. XGBoost'un 0,3'lük varsayılanı oldukça büyüktür; 100 ağaçla hızlı bir ilk sonuç verir ama iyi bir model için genellikle 0,05 civarı ve daha fazla ağaç gerekir. CatBoost learning rate'i veri büyüklüğüne ve ağaç sayısına göre kendisi seçer: bu sayfadaki denemede 300 satırlık bir veride 0,034, 20.000 satırlık bir veride 0,066 seçti. Early stopping her üç kütüphanede de vardır (`early_stopping_rounds`, `lgb.early_stopping`, `od_type`/`od_wait` veya `early_stopping_rounds`); 50 ile 200 tur arası sabır tipiktir.
+
+### 2. Ağaç boyutu: her ağaç ne kadar ayrıntılı olacak
+
+| Kavram | XGBoost | LightGBM | CatBoost | Artırınca | Tipik aralık |
+|---|---|---|---|---|---|
+| Derinlik | `max_depth` = 6 | `max_depth` = −1 (sınırsız) | `depth` = 6 | ↑ karmaşıklık, ↑ etkileşim derecesi | 3 ile 10 (CatBoost 4 ile 10) |
+| Yaprak sayısı | `max_leaves` = 0 (sınırsız) | `num_leaves` = 31 | `max_leaves` (sadece Lossguide) | ↑ karmaşıklık | LightGBM'de 15 ile 255 |
+| Büyütme biçimi | `grow_policy` = depthwise | her zaman leaf-wise | `grow_policy` = SymmetricTree | | Küçük veride depthwise veya simetrik daha güvenli |
+
+Derinliği $d$ olan bir ağaç en fazla $d$ özellik arasındaki etkileşimi öğrenebilir; derinlik 1 sadece tek tek etkileri, derinlik 3 üçlü etkileşimleri yakalar. LightGBM'de asıl ayar `num_leaves`'tir: derinlik sınırı yoksa 31 yapraklı bir ağaç çok derin bir dal geliştirebilir. Notlardaki öneri burada önemlidir: `num_leaves` değerini $2^{max\_depth}$'ten küçük tut (örneğin `max_depth=7` ise `num_leaves` 127'nin altında). CatBoost'un simetrik ağaçlarında derinlik 6, 64 yaprak demektir ve her seviye tek bir soruyla bölündüğü için bu ağaçlar aynı derinlikteki diğer ağaçlardan daha basittir; bu yüzden CatBoost'ta 8 ile 10 derinlik de makul olabilir.
+
+### 3. Yaprakta en az ne kadar veri olmalı
+
+| Kavram | XGBoost | LightGBM | CatBoost | Artırınca | Tipik aralık |
+|---|---|---|---|---|---|
+| Yapraktaki en az hessian toplamı | `min_child_weight` = 1 | `min_child_weight` = 0,001 | yok | ↓ karmaşıklık | 1 ile 20 |
+| Yapraktaki en az gözlem | yok | `min_child_samples` (`min_data_in_leaf`) = 20 | `min_data_in_leaf` = 1 (sadece Depthwise/Lossguide) | ↓ karmaşıklık | 20 ile 200; büyük veride daha büyük |
+
+Bu ayar, modelin birkaç gözlemlik gruplara özel kurallar uydurmasını engeller. Bir yaprakta 3 müşteri varsa ve üçü de ayrılmışsa, model "bu profildeki herkes ayrılır" der; bu genellikle gürültüdür. XGBoost'ta bu sınırın hessian toplamı olduğunu, bu yüzden sınıflandırmada çok kesin tahmin edilen gözlemlerin az sayıldığını yukarıda gördük. Gürültülü veride ve küçük veride bu değer artırılmalıdır.
+
+### 4. Düzenlileştirme: yaprak değerlerini ve bölmeleri sınırlamak
+
+| Kavram | XGBoost | LightGBM | CatBoost | Artırınca | Tipik aralık |
+|---|---|---|---|---|---|
+| L2 cezası | `reg_lambda` = 1 | `reg_lambda` (`lambda_l2`) = 0 | `l2_leaf_reg` = 3 | ↓ karmaşıklık; yaprak değerleri küçülür | 0 ile 10; log ölçekte ara (0,01 ile 100) |
+| L1 cezası | `reg_alpha` = 0 | `reg_alpha` (`lambda_l1`) = 0 | yok | ↓ karmaşıklık; küçük yaprak değerleri sıfırlanır | 0 ile 10, log ölçek |
+| En az bölme kazancı | `gamma` = 0 | `min_split_gain` = 0 | yok | ↓ karmaşıklık; küçük kazançlı bölmeler budanır | 0 ile 5 (hedefin ölçeğine bağlı) |
+| Rastgelelik gücü | yok | yok | `random_strength` = 1 | bölme seçimine gürültü ekler, aşırı uyumu azaltır | 0 ile 10 |
+
+`gamma` ve `min_split_gain` kayıp birimiyle ölçüldüğü için değerleri hedefin ölçeğine bağlıdır: TL cinsinden büyük tutarlar tahmin eden bir modelde 1 çok küçük, olasılık tahmin eden bir modelde büyük olabilir. Bu yüzden bu ikisini en son ve dikkatle ayarlamak iyi olur. λ ve α'yı ararken logaritmik ölçek kullan: 0,01, 0,1, 1, 10 gibi değerler, 1, 2, 3, 4'ten çok daha bilgilendiricidir.
+
+### 5. Örnekleme: her ağaç verinin bir kısmını görsün
+
+| Kavram | XGBoost | LightGBM | CatBoost | Artırınca | Tipik aralık |
+|---|---|---|---|---|---|
+| Satır örnekleme | `subsample` = 1 | `subsample` = 1 ve `subsample_freq` = 0 | `subsample` = 0,8 (MVS bootstrap ile) | ↑ karmaşıklık (1'e yaklaştıkça örnekleme biter) | 0,5 ile 1 |
+| Sütun örnekleme | `colsample_bytree` = 1 | `colsample_bytree` (`feature_fraction`) = 1 | `rsm` = 1 | ↑ karmaşıklık | 0,5 ile 1 |
+| Seviye/düğüm başına sütun | `colsample_bylevel`, `colsample_bynode` = 1 | `feature_fraction_bynode` = 1 | yok | | genellikle 1 bırakılır |
+
+Örnekleme, [bagging](#bagging)'teki fikri boosting'e taşır: her ağaç farklı bir alt kümeyi gördüğü için ağaçlar daha çeşitli olur, varyans azalır ve eğitim hızlanır. Dikkat: LightGBM'de `subsample` tek başına hiçbir şey yapmaz; `subsample_freq` (veya `bagging_freq`) 0'dan büyük olmalıdır. Notlardaki "ikisi birlikte ayarlanmalı" uyarısı bunun içindir. CatBoost ise CPU'da varsayılan olarak örnekleme yapar (MVS yöntemiyle %80).
+
+### 6. Kutulama, kategoriler, dengesizlik ve kısıtlar
+
+| Kavram | XGBoost | LightGBM | CatBoost | Not |
+|---|---|---|---|---|
+| Kutu sayısı | `max_bin` = 256 | `max_bin` = 255 | `border_count` = 254 | Varsayılan neredeyse her zaman yeterli; büyük veride küçültmek hızlandırır |
+| Kategorik özellik | `enable_categorical=True`, `max_cat_to_onehot` | `categorical_feature`, `cat_smooth`, `max_cat_threshold` | `cat_features`, `one_hot_max_size` | Pandas `category` türü XGBoost ve LightGBM'de otomatik tanınır; CatBoost'a sütun adları verilir |
+| Sınıf dengesizliği | `scale_pos_weight` | `scale_pos_weight` veya `is_unbalance` | `auto_class_weights`, `scale_pos_weight` | Olasılıkları kaydırır; gerekirse kalibre et |
+| Monoton kısıt | `monotone_constraints` | `monotone_constraints` | `monotone_constraints` | İş mantığını zorlamak için (fiyat ↑ talep ↓) |
+| Etkileşim kısıtı | `interaction_constraints` | `interaction_constraints` | yok | Hangi özellikler birlikte bölünebilir |
+| Eksik değer | otomatik, öğrenilen yön | otomatik, öğrenilen yön | `nan_mode` = Min | CatBoost eksikleri en küçük değer gibi ele alır |
+| Donanım | `n_jobs`, `device="cuda"` | `n_jobs`, `device_type="gpu"` | `thread_count`, `task_type="GPU"` | GPU büyük veride (milyonlarca satır) fark yaratır |
+
+### Hangi sırayla ve nasıl ayarlanır?
+
+Parametrelerin hepsini aynı anda aramak hem pahalıdır hem de sonucu yorumlamayı zorlaştırır. Pratikte iyi çalışan bir sıra şudur:
+
+1. **Sabit bir değerlendirme düzeni kur.** Zaman içeren veride zamana göre, diğerlerinde katmanlı [çapraz doğrulama](#capraz-dogrulama) veya ayrı bir doğrulama kümesi. Test kümesine ayar sırasında hiç dokunma.
+2. **Learning rate'i 0,05 ile 0,1 arasında sabitle, ağaç sayısını early stopping'e bırak.**
+3. **Ağaç boyutunu ve yapraktaki en az veriyi ayarla** (`max_depth`/`num_leaves`/`depth` ile `min_child_weight`/`min_child_samples`). En büyük etki genellikle buradadır.
+4. **Örneklemeyi ayarla** (`subsample`, `colsample_bytree`).
+5. **Düzenlileştirmeyi ayarla** (`reg_lambda`, `reg_alpha`, `gamma`), log ölçekte.
+6. **Son olarak learning rate'i küçült** (örneğin yarıya) ve ağaç sayısını yine early stopping'le belirle; bu genellikle küçük bir ek iyileşme sağlar.
+
+**Arama yöntemi.** Birkaç parametre için **grid search** yeterlidir. Dört ve daha fazla parametrede **rastgele arama**, aynı bütçeyle grid'den genellikle daha iyidir, çünkü önemli parametrelerin daha çok farklı değerini dener (Bergstra ve Bengio, 2012). **Bayesçi arama** (örneğin Optuna'nın TPE yöntemi) önceki denemelerin sonuçlarından öğrenip umut verici bölgelere odaklanır ve kötü giden denemeleri erken durdurabilir (pruning). 50 ile 200 deneme çoğu tablo verisi için yeterlidir; her denemenin içinde early stopping kullanılmalıdır. Ayrıntılar ve kod [hiperparametre optimizasyonu ve Optuna](#hiperparametre) sayfasındadır.
+
+**Son model.** Ayar bittikten sonra model genellikle bütün eğitim verisiyle yeniden eğitilir. Early stopping'in bulduğu ağaç sayısı, verinin bir kısmı doğrulamaya ayrılmışken bulunmuştur; bütün veriyle eğitirken bu sayıyı biraz (örneğin doğrulamaya ayrılan pay kadar) artırmak yaygın bir pratiktir.
+
+**Veri boyutuna göre başlangıç noktaları.** Bunlar kesin kurallar değil, ilk denemeler için makul başlangıçlardır:
+
+| Veri boyutu | Önerilen başlangıç |
+|---|---|
+| 10.000 satırdan az | learning rate 0,03 ile 0,05; `max_depth` 3 ile 4 veya `num_leaves` 8 ile 15; `min_child_samples` 20 ile 50; `subsample` ve `colsample_bytree` 0,8; `reg_lambda` 1 ile 10. CatBoost varsayılanları çoğu zaman güçlü bir başlangıçtır. |
+| 10.000 ile 1 milyon satır | learning rate 0,05 ile 0,1; `max_depth` 6 veya `num_leaves` 31 ile 127; `min_child_samples` 20 ile 100; `subsample` 0,7 ile 0,9. |
+| 1 milyondan fazla satır | learning rate 0,1; `num_leaves` 63 ile 255; `min_child_samples` 100 ve üstü; `subsample` 0,5 ile 0,8 veya LightGBM'de GOSS; gerekirse GPU. |
+
+**Kısaca:** en önemli parametreler ağaç sayısı ile learning rate (early stopping ile), ağaç boyutu ve yapraktaki en az veridir; sonra örnekleme ve düzenlileştirme gelir. Sabit bir doğrulama düzeninde, adım adım ve log ölçekte arama yapmak, rastgele veya Bayesçi aramayı tercih etmek iyi bir pratiktir.
 
 Notlardaki LightGBM ayar tablosu:
 
@@ -140,9 +217,46 @@ Notlardaki LightGBM ayar tablosu:
 - **`categorical_feature`:** Kategorileri gradyan istatistiğine göre sıralayıp böler (Fisher yöntemi). Çoğu zaman one-hot'tan iyidir.
 - **Dengesiz veri:** `is_unbalance=True` **veya** `scale_pos_weight = negatif / pozitif`. İkisini birlikte kullanma. Bu ayarlar olasılıkları kaydırır; olasılığın kendisi lazımsa kalibre et.
 
-Pratik bir ayar sırası üç kütüphanede de benzerdir: learning rate'i 0,05 ile 0,1 arasında sabitleyip ağaç sayısını early stopping'e bırak; sonra ağaç boyutunu (`max_depth`, `num_leaves`, `depth`) ve yapraktaki en az veriyi ayarla; sonra satır ve sütun örneklemeyi; en son L1 ve L2 cezalarını. Bittiğinde learning rate'i küçültüp ağaç sayısını artırmak genellikle son bir küçük iyileşme sağlar ([hiperparametre ayarı](#hiperparametre)).
+## XGBoost, LightGBM ve CatBoost karşılaştırması
 
-**Kısaca:** üç kütüphane aynı kavramlara farklı adlar ve farklı varsayılanlar verir; karşılaştırma yaparken eşdeğer ayarları ve early stopping'i kullanmak gerekir.
+| Ölçüt | XGBoost | LightGBM | CatBoost |
+|---|---|---|---|
+| Eğitim hızı (CPU) | Hızlı (histogram yöntemi varsayılan) | Genellikle en hızlı | Belirgin biçimde daha yavaş |
+| Tahmin hızı | İyi | İyi | Çok hızlı (simetrik ağaçlar) |
+| Bellek | Orta | Düşük (histogram, EFB) | Orta ile yüksek (kategori istatistikleri) |
+| Kategorik değişkenler | Destekli (`enable_categorical`), görece yeni | Destekli (Fisher yöntemi), seyrek kategorilerde aşırı uyabilir | En güçlü: sıralı hedef istatistikleri, kategori kombinasyonları |
+| Eksik değerler | Her bölmede öğrenilen yön | Her bölmede öğrenilen yön | Varsayılan olarak en küçük değer gibi (`nan_mode`) |
+| Küçük veri | İyi (seviye seviye büyüme, λ = 1) | Aşırı uyuma yatkın, ayar gerekir | Genellikle en iyi varsayılanlar |
+| Büyük veri | Çok iyi, güçlü GPU desteği | Çok iyi, GOSS ve EFB ile | Yavaş; GPU ile iyi |
+| Varsayılanlarla performans | İyi, ama learning rate 0,3 yüksek | İyi | Çoğu zaman en iyi |
+| Ayar zorluğu | Orta | Orta ile yüksek (`num_leaves` ve derinlik etkileşimi) | Düşük |
+| GPU | `device="cuda"` | `device_type="gpu"` (GPU destekli kurulum gerekir) | `task_type="GPU"` |
+| Dağıtık eğitim | Spark, Dask, Ray | Dask, Spark (SynapseML) | Spark |
+| Lisans | Apache 2.0 | MIT | Apache 2.0 |
+
+**Aynı veri setlerinde kıyas.** Üç kütüphane bu sayfayı hazırladığım makinede, aynı veri bölünmeleriyle üç veri setinde çalıştırıldı. "Varsayılan" satırları her kütüphanenin kendi varsayılanlarıyla bütün eğitim verisinde; "lr 0,05 + ES" satırları learning rate 0,05 ile ve eğitim verisinin %15'i doğrulama için ayrılarak early stopping'le eğitildi. Regresyonda ölçü test RMSE'si (küçük daha iyi), sınıflandırmada 5 katlı çapraz doğrulamanın ortalama ROC-AUC ve log-loss değerleri.
+
+| Veri seti | Ayar | XGBoost | LightGBM | CatBoost |
+|---|---|---|---|---|
+| A: pazaryeri, 60 bin satır, 5.000 değerli kategori (RMSE, taban 15) | Varsayılan | 16,65 (0,3 s) | 16,82 (0,1 s) | **16,40** (4,2 s) |
+| | lr 0,05 + ES | **16,35** (0,7 s) | 16,92 (0,3 s) | 16,44 (2,6 s) |
+| B: sadece sayısal, 200 bin satır (RMSE, taban 1) | Varsayılan | 1,098 (0,3 s) | 1,061 (0,4 s) | **1,012** (5,2 s) |
+| | lr 0,05 + ES | 1,035 (1,7 s) | 1,034 (1,8 s) | **1,010** (4,5 s) |
+| C: meme tümörü teşhisi, 569 satır (5 katlı CV) | Varsayılan, ROC-AUC | 0,9932 | 0,9933 | **0,9939** |
+| | Varsayılan, log-loss | 0,0868 | 0,1095 | **0,0828** |
+| | Ortalama eğitim süresi | 0,03 s | 0,04 s | 1,46 s |
+
+Bu tablodan çıkan dersler şunlardır. Varsayılanlarla CatBoost üç veri setinde de en iyi ya da en iyiye çok yakın sonucu verdi, ama 10 ile 50 kat daha yavaş eğitildi; bunun bir kısmı varsayılan 1000 ağacından gelir. XGBoost'un varsayılanları (learning rate 0,3, 100 ağaç) büyük sayısal veride belirgin biçimde zayıf kaldı; learning rate'i düşürüp early stopping ekleyince LightGBM ile aynı düzeye geldi ve kategorik veride en iyisi oldu. Küçük veride üçünün ROC-AUC değerleri neredeyse aynı; asıl fark olasılık kalitesinde (log-loss), LightGBM'inki varsayılanlarla daha zayıf. Farkların çoğu küçüktür ve tek bir çalıştırmadan gelmektedir; başka bir veride sıralama kolayca değişebilir. Bu yüzden kendi verinde, aynı değerlendirme düzeniyle küçük bir kıyas yapmak her zaman en güvenilir yoldur.
+
+**Hangisini seçmeli?**
+
+- **Çok sayıda ve yüksek kardinaliteli kategorik değişken varsa, ya da hızlı ve az ayarla güçlü bir sonuç istiyorsan:** CatBoost.
+- **Veri çok büyükse ve eğitim süresi önemliyse:** LightGBM; GPU varsa XGBoost da çok iyi bir seçimdir.
+- **Küçük veya orta veri, sağlam ve iyi belgelenmiş bir ekosistem, Spark/Dask entegrasyonu gerekiyorsa:** XGBoost.
+- **Sadece scikit-learn kullanılabiliyorsa:** [histogram tabanlı boosting](#hist-boosting) çoğu durumda LightGBM'e yakın sonuç verir.
+- **Emin değilsen:** üçünü aynı doğrulama düzeniyle kısa bir aramadan geçir; farklar küçükse bakımı ve canlıya alması en kolay olanı seç.
+
+**Kısaca:** üç kütüphane de güçlüdür ve aradaki doğruluk farkları genellikle küçüktür; CatBoost kategoriler ve varsayılanlarla, LightGBM hızla, XGBoost denge ve ekosistemle öne çıkar. Seçimi kendi verinde yapılan küçük bir kıyas ve bakım kolaylığı belirlemelidir.
 
 ## Sık görülen sorunlar ve nasıl çözülür?
 
