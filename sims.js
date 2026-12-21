@@ -6728,6 +6728,47 @@ SIMS.bvlab = {
   }
 };
 
+SIMS.vclab = {
+  get title() { return L('VC boyutu: bir model ailesi kaç noktayı "parçalayabilir"?', 'VC dimension: how many points can a model family "shatter"?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'h', label: L('model ailesi', 'model family'), opts: [['thr', L('eşik: x ≥ t ise +', 'threshold: + if x ≥ t')], ['int', L('aralık: a ≤ x ≤ b ise +', 'interval: + if a ≤ x ≤ b')], ['lin', L('doğru (yarı düzlem)', 'line (half-plane)')], ['rect', L('eksenlere paralel dikdörtgen', 'axis-aligned rectangle')]], val: 'lin' },
+      { id: 'pts', label: L('noktalar', 'points'), opts: [['p2', L('2 nokta', '2 points')], ['p3t', L('3 nokta, üçgen', '3 points, triangle')], ['p3l', L('3 nokta, bir doğru üzerinde', '3 points, on a line')], ['p4s', L('4 nokta, kare', '4 points, square')], ['p4d', L('4 nokta, elmas', '4 points, diamond')], ['p5', L('5 nokta', '5 points')]], val: 'p3t' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('m noktayı + (kırmızı) ve − (mavi) olarak etiketlemenin 2<sup>m</sup> yolu var. Her küçük kutu bir etiketleme. Yeşil çerçeve: seçilen model ailesinden bir model bu etiketlemeyi hatasız ayırabiliyor. Kırmızı çarpı: hiçbir model ayıramıyor. Bütün etiketlemeler yeşilse aile bu noktaları <b>parçalıyor</b> (shatter). Ailenin parçalayabildiği en büyük nokta kümesinin büyüklüğü, onun <b>VC boyutu</b>dur.', 'There are 2<sup>m</sup> ways to label m points as + (red) and − (blue). Each small box is one labeling. Green frame: some model in the chosen family separates this labeling with no errors. Red cross: no model can. If every labeling is green, the family <b>shatters</b> these points. The size of the largest set of points the family can shatter is its <b>VC dimension</b>.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="g" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const P = { p2: [[-0.6, 0.1], [0.6, -0.1]], p3t: [[-0.7, -0.5], [0.7, -0.4], [0.05, 0.7]], p3l: [[-0.7, -0.6], [0, 0], [0.7, 0.6]], p4s: [[-0.6, -0.6], [0.6, -0.55], [0.55, 0.6], [-0.55, 0.55]], p4d: [[0.08, 0.75], [0.75, 0.02], [-0.06, -0.75], [-0.75, -0.04]], p5: [[0.08, 0.75], [0.75, 0.02], [-0.06, -0.75], [-0.75, -0.04], [0.15, 0.1]] };
+    const VC = { thr: 1, int: 2, lin: 3, rect: 4 };
+    const ok = (h, pts, lab) => { const pos = pts.filter((_, i) => lab[i]), neg = pts.filter((_, i) => !lab[i]); if (!pos.length || !neg.length) return h === 'thr' || h === 'int' || h === 'rect' || h === 'lin' ? true : true;
+      if (h === 'thr') return Math.min(...pos.map(p => p[0])) > Math.max(...neg.map(p => p[0]));
+      if (h === 'int') { const lo = Math.min(...pos.map(p => p[0])), hi = Math.max(...pos.map(p => p[0])); return !neg.some(p => p[0] >= lo && p[0] <= hi); }
+      if (h === 'rect') { const x0 = Math.min(...pos.map(p => p[0])), x1 = Math.max(...pos.map(p => p[0])), y0 = Math.min(...pos.map(p => p[1])), y1 = Math.max(...pos.map(p => p[1])); return !neg.some(p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1); }
+      for (let k = 0; k < 1440; k++) { const a = Math.PI * k / 720, w = [Math.cos(a), Math.sin(a)], sp = pos.map(p => p[0] * w[0] + p[1] * w[1]), sn = neg.map(p => p[0] * w[0] + p[1] * w[1]); if (Math.min(...sp) > Math.max(...sn) + 1e-9) return true; } return false; };
+    const draw = v => {
+      const pts = P[v.pts], m = pts.length, N = 1 << m, oneD = v.h === 'thr' || v.h === 'int'; let good = 0, html = '';
+      for (let k = 0; k < N; k++) { const lab = pts.map((_, i) => (k >> i) & 1), r = ok(v.h, pts, lab); if (r) good++;
+        let s = `<rect x="1" y="1" width="68" height="68" rx="6" fill="none" stroke="${r ? '#0a9f6e' : '#e0115f'}" stroke-width="${r ? 2.5 : 1.5}" ${r ? '' : 'stroke-dasharray="4 3"'}/>`;
+        if (oneD) s += `<line x1="6" x2="64" y1="35" y2="35" stroke="var(--ink)" opacity=".3"/>`;
+        pts.forEach((pt, i) => { const cx = 35 + pt[0] * 28, cy = oneD ? 35 : 35 - pt[1] * 28; s += lab[i] ? `<circle cx="${cx}" cy="${cy}" r="5" fill="#e0115f"/>` : `<circle cx="${cx}" cy="${cy}" r="4.5" fill="none" stroke="#1c7ed6" stroke-width="2"/>`; });
+        if (!r) s += `<text x="60" y="16" text-anchor="middle" font-size="13" style="fill:#e0115f">✗</text>`;
+        html += `<svg viewBox="0 0 70 70" style="width:70px;height:70px">${s}</svg>`; }
+      q('g').innerHTML = html;
+      const sh = good === N, tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile(sh ? 'a' : 'x', `${good} / ${N}`, L('ayrılabilen etiketleme', 'labelings that can be separated')) + tile(sh ? 'a' : 'x', sh ? L('evet', 'yes') : L('hayır', 'no'), L('bu noktalar parçalanıyor mu?', 'are these points shattered?')) + tile('', String(VC[v.h]), L('ailenin VC boyutu', 'VC dimension of the family'));
+      const T = { thr: L('Eşik ailesi tek bir noktayı parçalar (+ ya da −), ama iki noktayı parçalayamaz: soldakini +, sağdakini − yapamaz. VC boyutu 1.', 'The threshold family shatters one point (+ or −) but can\'t shatter two: it can\'t make the left one + and the right one −. VC dimension 1.'),
+        int: L('Aralık ailesi iki noktayı parçalar, ama üç noktada "+ − +" etiketlemesini yapamaz: ortadaki − iki + arasında kalır. VC boyutu 2.', 'The interval family shatters two points but can\'t do "+ − +" on three: the middle − sits between two +. VC dimension 2.'),
+        lin: L('Düzlemdeki doğrular, bir doğru üzerinde olmayan 3 noktayı parçalar, ama hiçbir 4 noktayı parçalayamaz: karede çaprazlama etiketleme (XOR) tek bir doğruyla ayrılamaz. VC boyutu 3; d boyutta doğrusal sınıflandırıcılar için d + 1. "3 nokta, bir doğru üzerinde"yi seç: VC boyutu 3 olsa da her 3 noktalık küme parçalanmak zorunda değil, en az birinin parçalanması yeter.', 'Lines in the plane shatter 3 points not on one line, but no set of 4 points: on the square, the diagonal labeling (XOR) can\'t be split by one line. VC dimension 3; d + 1 for linear classifiers in d dimensions. Pick "3 points, on a line": the VC dimension is 3, yet not every set of 3 points has to be shattered; it\'s enough that one set is.'),
+        rect: L('Eksenlere paralel dikdörtgenler elmas biçimindeki 4 noktayı parçalar ama karedeki 4 noktayı parçalayamaz (çapraz iki köşeyi kapsayan dikdörtgen diğer ikisini de kapsar). Hiçbir 5 noktayı parçalayamaz: en sol, en sağ, en üst, en alt noktayı + yapıp kalanı − yapan etiketleme imkânsız. VC boyutu 4.', 'Axis-aligned rectangles shatter 4 points in a diamond but not 4 points on a square (a rectangle covering two diagonal corners covers the other two as well). They shatter no set of 5 points: labeling the leftmost, rightmost, top and bottom points + and the rest − is impossible. VC dimension 4.') };
+      q('t').innerHTML = T[v.h];
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
