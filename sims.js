@@ -9888,6 +9888,53 @@ SIMS.costlab = {
   }
 };
 
+SIMS.mcnemarlab = {
+  get title() { return L('Aynı test kümesi, iki model: eşleştirilmiş test neden daha güçlü?', 'One test set, two models: why is a paired test more powerful?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'pa', label: L('A modelinin gerçek doğruluğu', 'model A\'s true accuracy'), min: 0.6, max: 0.98, step: 0.005, val: 0.85, f: x => pct(x, 1) },
+      { id: 'pb', label: L('B modelinin gerçek doğruluğu', 'model B\'s true accuracy'), min: 0.6, max: 0.98, step: 0.005, val: 0.87, f: x => pct(x, 1) },
+      { id: 'rho', label: L('iki modelin aynı örneklerde yanılma eğilimi (korelasyon)', 'tendency to fail on the same examples (correlation)'), min: 0, max: 0.9, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 'n', label: L('test kümesindeki örnek sayısı', 'examples in the test set'), min: 100, max: 10000, step: 100, val: 1000, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki modelin gerçek doğrulukları biraz farklı. Aynı test kümesinde ölçüp farkın şans olup olmadığını soruyoruz. Grafik, test kümesi büyüdükçe iki testin bu farkı yakalama olasılığını (gücünü) gösteriyor: eşleştirilmiş McNemar testi ve iki modeli ayrı örneklemler gibi gören eşleştirilmemiş oran testi. Altındaki tablo, seçtiğin test kümesi büyüklüğünde beklenen 2×2 tabloyu gösterir.', 'Two models have slightly different true accuracies. We measure them on the same test set and ask whether the difference is luck. The chart shows, as the test set grows, the chance that each of two tests detects the difference (its power): the paired McNemar test, and an unpaired proportion test that treats the two models as separate samples. The table below gives the expected 2×2 table at your chosen test set size.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div data-k="m" style="margin:10px 0"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash, w = 3) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+    const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), Z = 1.959964;
+    const draw = v => {
+      const sa = Math.sqrt(v.pa * (1 - v.pa)), sb = Math.sqrt(v.pb * (1 - v.pb));
+      let p11 = v.pa * v.pb + v.rho * sa * sb; p11 = Math.min(p11, Math.min(v.pa, v.pb)); p11 = Math.max(p11, v.pa + v.pb - 1, 0);
+      const b = v.pa - p11, c = v.pb - p11, p00 = 1 - p11 - b - c, dd = Math.abs(b - c), s = b + c;
+      const powM = n => s <= 0 ? 0 : Phi((dd * Math.sqrt(n) - Z * Math.sqrt(s)) / Math.sqrt(Math.max(1e-12, s - dd * dd)));
+      const powU = n => { const pbar = (v.pa + v.pb) / 2; return Phi((Math.abs(v.pa - v.pb) * Math.sqrt(n) - Z * Math.sqrt(2 * pbar * (1 - pbar))) / Math.sqrt(v.pa * (1 - v.pa) + v.pb * (1 - v.pb))); };
+      const ns = Array.from({ length: 100 }, (_, i) => 100 + i * 100);
+      const fa = frame(q('a'), { x0: 100, x1: 10000, y0: 0, y1: 1, h: 300, l: 44, tf: t => fmt(t, 0), yf: t => pct(t, 0), xl: L('test kümesindeki örnek sayısı', 'examples in the test set'), yl: L('farkı yakalama olasılığı (güç)', 'chance of detecting the difference (power)') });
+      let sv = fa.ax + `<line x1="${fa.X(100)}" x2="${fa.X(10000)}" y1="${fa.Y(0.8)}" y2="${fa.Y(0.8)}" stroke="#868e96" stroke-dasharray="3 3"/>`;
+      sv += `<path d="${path(ns.map(n => [n, powU(n)]), fa.X, fa.Y)}" fill="none" stroke="#fab005" stroke-width="2.6" stroke-dasharray="6 3"/>`;
+      sv += `<path d="${path(ns.map(n => [n, powM(n)]), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>`;
+      sv += `<line x1="${fa.X(v.n)}" x2="${fa.X(v.n)}" y1="${fa.Y(0)}" y2="${fa.Y(1)}" stroke="#e8590c" stroke-width="1.8" stroke-dasharray="5 3"/>`;
+      q('a').innerHTML = sv;
+      q('lg').innerHTML = sw('#1c7ed6', L('McNemar (eşleştirilmiş)', 'McNemar (paired)')) + sw('#fab005', L('iki oranın eşleştirilmemiş z testi', 'unpaired two-proportion z test'), true) + sw('#868e96', L('%80 güç çizgisi', '80% power line'), true, 1.4) + sw('#e8590c', L('seçili test kümesi', 'chosen test set'), true, 1.8);
+      const r = x => fmt(Math.round(x * v.n), 0);
+      const cell = (bg, val, lab) => `<td style="background:${bg};padding:7px 10px;border:1px solid #fff;text-align:center"><b>${val}</b><br><span style="font-size:11px">${lab}</span></td>`;
+      q('m').innerHTML = `<table style="border-collapse:collapse;margin:auto;font-size:13px;color:#1c1c1c"><tr><td></td><th style="padding:4px 10px">${L('B doğru', 'B right')}</th><th style="padding:4px 10px">${L('B yanlış', 'B wrong')}</th></tr><tr><th style="padding:4px 10px;text-align:right">${L('A doğru', 'A right')}</th>${cell('#e9ecef', r(p11), L('ikisi de doğru', 'both right'))}${cell('#ffd8a8', r(b), 'b')}</tr><tr><th style="padding:4px 10px;text-align:right">${L('A yanlış', 'A wrong')}</th>${cell('#a5d8ff', r(c), 'c')}${cell('#e9ecef', r(p00), L('ikisi de yanlış', 'both wrong'))}</tr></table>`;
+      const need = f => { for (const n of [...Array(2000).keys()].map(i => 50 + i * 50)) if (f(n) >= 0.8) return fmt(n, 0); return '> 100.000'; };
+      q('kp').innerHTML = tile('a', pct(powM(v.n), 0) + ' · ' + pct(powU(v.n), 0), L('güç: McNemar · eşleştirilmemiş', 'power: McNemar · unpaired')) + tile('', need(powM) + ' · ' + need(powU), L('%80 güç için gereken örnek: McNemar · eşleştirilmemiş', 'examples needed for 80% power: McNemar · unpaired')) + tile('', r(b) + ' · ' + r(c), L('sadece A doğru (b) · sadece B doğru (c)', 'only A right (b) · only B right (c)'));
+      q('t').innerHTML = L(`McNemar sadece iki modelin <b>ayrıştığı</b> örneklere (b ve c) bakar; ikisinin de doğru ya da yanlış bildiği örnekler farkı hiç değiştirmez ama eşleştirilmemiş testin varyansını şişirir. Varsayılan ayarlarda (doğruluklar %85 ve %87, yanılma korelasyonu 0,6) 1.000 örnekle McNemar'ın gücü eşleştirilmemiş testin yaklaşık iki katıdır. Korelasyonu 0'a indir: iki test birbirine yaklaşır. 0,9'a çıkar: ayrışan örnekler azalır ve McNemar çok daha az örnekle aynı farkı yakalar. İki doğruluğu eşitle: güç %2,5'e (yanlış alarm oranının yarısına) iner; fark olmadığında testin "anlamlı" demesi bu kadar nadir olmalıdır.`, `McNemar looks only at the examples where the two models <b>disagree</b> (b and c); examples both get right or both get wrong don't change the difference at all, but they inflate the unpaired test's variance. With the defaults (accuracies 85% and 87%, error correlation 0.6), with 1,000 examples McNemar has about twice the power of the unpaired test. Lower the correlation to 0: the two tests get closer. Raise it to 0.9: disagreeing examples become rarer and McNemar detects the same difference with far fewer examples. Make the two accuracies equal: power drops to 2.5% (half the false alarm rate); when there is no difference, the test should say "significant" that rarely.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

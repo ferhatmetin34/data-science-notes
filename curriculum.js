@@ -135,7 +135,7 @@ window.CURRICULUM = [
   { id: 'cost-sensitive', t: ['Cost-sensitive learning', 'Cost-sensitive learning'], n: ['10.6'], c: true, sim: 'costlab', k: [] },
   { id: 'hiperparametre', t: ['Hiperparametre optimizasyonu ve Optuna', 'Hyperparameter optimization and Optuna'], n: ['10.7'], c: true, sim: 'optlab', k: [] },
   { id: 'automl', t: ['AutoML: H2O, FLAML, AutoGluon', 'AutoML: H2O, FLAML, AutoGluon'], n: [], c: true, sim: 'lblab', k: [] },
-  { id: 'model-karsilastirma', t: ['İki modeli istatistiksel olarak kıyaslamak: McNemar test', 'Comparing two models statistically: McNemar test'], n: ['10.8'], k: [] },
+  { id: 'model-karsilastirma', t: ['İki modeli istatistiksel olarak kıyaslamak: McNemar test', 'Comparing two models statistically: McNemar test'], n: ['10.8'], c: true, sim: 'mcnemarlab', k: [] },
  ]},
  { p: ['Unsupervised learning', 'Unsupervised learning'], d: ['Label\'sız data\'da yapı bulmak.', 'Finding structure in unlabelled data.'], topics: [
   { id: 'kmeans', t: ['K-Means', 'K-Means'], n: ['11.1'], k: ['k-means++'] },
