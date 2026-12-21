@@ -52,7 +52,7 @@ window.CURRICULUM = [
   { id: 'kategorik-ozet', t: ['Categorical data\'yı özetlemek: crosstab ve pivot', 'Summarising categorical data: crosstabs and pivots'], n: [], c: true, sim: 'crosstab', k: [] },
   { id: 'korelasyon', t: ['Covariance ve correlation', 'Covariance and correlation'], n: ['2.4'], c: true, sim: 'corrlab', k: [] },
   { id: 'gorsellestirme', t: ['Data visualization: doğru grafik, dürüst grafik', 'Data visualization: the right chart, the honest chart'], n: [], c: true, sim: 'honestchart', k: [] },
-  { id: 'eda', t: ['Exploratory data analysis (EDA)', 'Exploratory data analysis (EDA)'], n: ['1.4'], k: ['An EDA checklist from first look to questions', 'Univariate, bivariate and multivariate analysis', 'Missing value patterns, duplicates, data types, cardinality', 'Target analysis and leakage hints', 'Automated profiling reports and their limits', 'A full worked EDA on a real-looking dataset'] },
+  { id: 'eda', t: ['Exploratory data analysis (EDA)', 'Exploratory data analysis (EDA)'], n: ['1.4'], c: true, sim: 'edatour', k: [] },
   { id: 'veri-tuzaklari', t: ['Data\'dan gelen tuzaklar: bias ve paradoxes', 'Data pitfalls: biases and paradoxes'], n: ['1.5'], k: ['Simpson\'s paradox (a simulation)', 'Survivorship bias (planes returning from war)', 'Berkson\'s paradox, regression to the mean, ecological fallacy', 'Base rate neglect', 'Each with how to detect it and how to fix it'] },
  ]},
  { p: ['Inferential statistics', 'Inferential statistics'], d: ['Sample\'dan population hakkında konuşmak.', 'Saying something about a population from a sample.'], topics: [

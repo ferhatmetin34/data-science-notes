@@ -3191,6 +3191,113 @@ FIGS.colorblind = el => {
 <p class="note">${L('Erkeklerin yaklaşık %8\'i kırmızı ile yeşili ayırt etmekte zorlanır. Soldaki "kırmızı = kötü, yeşil = iyi" paleti onlar için iki benzer kahverengiye dönüşür. Sağdaki palet (mavi, turuncu, yeşil-mavi, pembe) iki durumda da ayırt edilir.', 'About 8% of men have trouble telling red from green. The "red = bad, green = good" palette on the left turns into two similar browns for them. The palette on the right (blue, orange, bluish green, pink) stays distinguishable in both cases.')}</p></div>`;
 };
 
+SIMS.edatour = {
+  get title() { return L('Bir EDA turu: dağınık bir veri setinde 8 sorunu bul', 'An EDA tour: find 8 problems in a messy dataset'); },
+  mount(el) {
+    const p = 'e' + (uid++) + '_';
+    let sd = 41; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    const cities = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya'];
+    const rows = [];
+    for (let i = 0; i < 300; i++) {
+      const age = Math.round(Math.max(18, Math.min(75, 38 + 12 * z()))), contract = rnd() < 0.55 ? 'monthly' : 'yearly', tenure = Math.max(1, Math.round(contract === 'monthly' ? 14 * -Math.log(rnd()) : 30 * -Math.log(rnd()) + 6));
+      const calls = Math.max(0, Math.round(1.2 + 1.3 * z() + (rnd() < 0.15 ? 3 : 0)));
+      const bill = Math.round(Math.exp(Math.log(260) + 0.45 * z()));
+      const pc = 1 / (1 + Math.exp(-(-2.2 + (contract === 'monthly' ? 1.3 : 0) + 0.45 * (calls - 1.5) - 0.03 * (tenure - 12))));
+      const churn = rnd() < pc ? 1 : 0;
+      let city = cities[Math.floor(rnd() ** 1.6 * 5)];
+      if (city === 'İstanbul' && rnd() < 0.12) city = rnd() < 0.5 ? 'istanbul' : 'IST';
+      const income = rnd() < (age < 30 ? 0.55 : 0.12) ? null : Math.round(Math.exp(Math.log(26000) + 0.5 * z() + 0.01 * (age - 38)) / 100) * 100;
+      rows.push({ customer_id: 'C' + (10000 + i), age, city, contract, tenure, calls, bill, income, country: 'TR', cancel_reason: churn ? ['price', 'service', 'moved', 'competitor'][Math.floor(rnd() * 4)] : null, churn });
+    }
+    rows[17].age = 250; rows[88].age = -1; rows[203].age = 999;
+    [5, 40, 77, 150, 151, 260].forEach(k => rows.push({ ...rows[k] }));
+    const N = rows.length, COLS = Object.keys(rows[0]);
+    const num = ['age', 'tenure', 'calls', 'bill', 'income', 'churn'];
+    const C = [{ id: 's', label: L('EDA adımı', 'EDA step'), opts: [['ov', L('1. İlk bakış: boyut, tipler, unique', '1. First look: shape, types, unique')], ['mi', L('2. Missing value deseni', '2. Missing value pattern')], ['un', L('3. Univariate: tek sütun', '3. Univariate: one column')], ['tg', L('4. Target analizi: churn oranı', '4. Target analysis: churn rate')], ['co', L('5. Correlation matrix', '5. Correlation matrix')]], val: 'ov' },
+      { id: 'c', label: L('sütun (adım 3 ve 4)', 'column (steps 3 and 4)'), opts: COLS.filter(c => c !== 'customer_id' && c !== 'churn').map(c => [c, c]), val: 'age' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir telekom şirketinin müşteri tablosu: 306 satır, 11 sütun, hedef <code>churn</code>. İçine 8 tipik sorun gizlendi. Adımları sırayla gez; her adım bulduklarını altta listeler.', 'A telecom company\'s customer table: 306 rows, 11 columns, target <code>churn</code>. Eight typical problems are hidden in it. Go through the steps in order; each step lists what it found below.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="o" style="overflow-x:auto"></div><svg class="ch" data-k="g"></svg>
+<div data-k="f"></div>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const td = 'padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap', th = td + ';border-bottom:2px solid var(--line);text-align:left';
+    const found = new Set();
+    const FINDS = {
+      dup: L('<b>Duplicate satırlar:</b> 6 satır birebir tekrar ediyor (aynı customer_id). → <code>drop_duplicates()</code>; neden tekrar ettiğini (join hatası?) araştır.', '<b>Duplicate rows:</b> 6 rows are exact copies (same customer_id). → <code>drop_duplicates()</code>; find out why they repeat (a bad join?).'),
+      id: L('<b>ID sütunu:</b> customer_id her satırda farklı (unique = satır sayısı). Feature olarak kullanılmaz, model ezberler. → çıkar.', '<b>ID column:</b> customer_id is different in every row (unique = number of rows). Not a feature; a model would memorise it. → drop it.'),
+      const: L('<b>Sabit sütun:</b> country hep "TR" (1 unique). Bilgi taşımaz. → çıkar.', '<b>Constant column:</b> country is always "TR" (1 unique). It carries no information. → drop it.'),
+      mar: L('<b>Rastgele olmayan missing:</b> income\'un %' + Math.round(100 * rows.filter(r => r.income === null).length / N) + '\'i boş, ama 30 yaş altında boş olma oranı çok daha yüksek. Satırları silmek gençleri veri setinden atar. → bir "income_missing" flag\'i ekle, dikkatli impute et.', '<b>Non-random missingness:</b> ' + Math.round(100 * rows.filter(r => r.income === null).length / N) + '% of income is empty, but much more often under age 30. Dropping those rows removes young customers. → add an "income_missing" flag, impute carefully.'),
+      leak: L('<b>LEAKAGE:</b> cancel_reason sadece ayrılan müşterilerde dolu. "Boş mu?" sorusu churn\'ü %100 tahmin eder, ama tahmin anında bu bilgi yok. → modelden kesinlikle çıkar.', '<b>LEAKAGE:</b> cancel_reason is filled only for customers who left. "Is it empty?" predicts churn 100%, but this information doesn\'t exist at prediction time. → definitely drop it from the model.'),
+      imp: L('<b>İmkânsız değerler:</b> age\'de 250, 999 ve −1 var (girdi hatası / missing kodu). → NaN yap, kaynağını sor.', '<b>Impossible values:</b> age contains 250, 999 and −1 (entry errors / missing codes). → set to NaN, ask about the source.'),
+      typo: L('<b>Tutarsız kategoriler:</b> city\'de "İstanbul", "istanbul" ve "IST" aynı şehir. → normalize et (küçük harf, eşleme tablosu).', '<b>Inconsistent categories:</b> city has "İstanbul", "istanbul" and "IST" for the same city. → normalise (lower-case, a mapping table).'),
+      imb: L('<b>Dengesiz target:</b> churn oranı yaklaşık %' + Math.round(100 * rows.reduce((a, r) => a + r.churn, 0) / N) + '. Accuracy yanıltıcı olur. → stratified split, precision/recall/PR-AUC.', '<b>Imbalanced target:</b> the churn rate is about ' + Math.round(100 * rows.reduce((a, r) => a + r.churn, 0) / N) + '%. Accuracy will mislead. → stratified split, precision/recall/PR-AUC.')
+    };
+    const hist = (vals, lo, hi, B, F, col) => { const w = (hi - lo) / B, c = Array(B).fill(0); vals.forEach(v => c[Math.max(0, Math.min(B - 1, Math.floor((v - lo) / w)))]++); return c; };
+    wire(el, C, p, v => {
+      let o = '', g = '', H = 0;
+      el.querySelector('#' + p + 'c').closest('label').style.opacity = (v.s === 'un' || v.s === 'tg') ? 1 : 0.4;
+      if (v.s === 'ov') {
+        found.add('dup'); found.add('id'); found.add('const'); found.add('imb');
+        const keys = new Set(rows.map(r => JSON.stringify(r))), dups = N - keys.size;
+        o = `<div style="font-size:13px;margin:4px 0">${L('Boyut', 'Shape')}: <b>${N} × ${COLS.length}</b> · duplicate: <b style="color:#e0115f">${dups}</b></div><table style="border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums"><tr>${['column', 'dtype', 'missing %', 'unique', L('örnek değerler', 'sample values')].map(h => `<th style="${th}">${h}</th>`).join('')}</tr>` + COLS.map(c => { const vals = rows.map(r => r[c]), miss = vals.filter(x => x === null).length, u = new Set(vals.filter(x => x !== null)).size, isN = typeof vals.find(x => x !== null) === 'number'; const flag = u === 1 || u >= N - 6 ? '#e0115f' : ''; return `<tr><td style="${td};font-weight:600">${c}</td><td style="${td}">${isN ? 'int/float' : 'object'}</td><td style="${td};${miss ? 'color:#e0115f;font-weight:700' : ''}">${pct(miss / N, 0)}</td><td style="${td};${flag ? 'color:#e0115f;font-weight:700' : ''}">${u}</td><td style="${td};color:var(--mute)">${[...new Set(vals.slice(0, 40).filter(x => x !== null))].slice(0, 4).join(', ')}</td></tr>`; }).join('') + '</table>';
+        svg.style.display = 'none';
+      } else if (v.s === 'mi') {
+        found.add('mar'); found.add('leak');
+        svg.style.display = '';
+        const W = Math.max(300, svg.clientWidth || 600); H = 300; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        const srt = rows.slice().sort((a, b) => a.churn - b.churn || a.age - b.age), cw = (W - 110) / COLS.length, rh = (H - 70) / N;
+        COLS.forEach((c, j) => { g += `<text transform="translate(${100 + j * cw + cw / 2},${H - 62}) rotate(35)" font-size="11" style="fill:var(--ink)">${c}</text>`; let run = null; srt.forEach((r, i) => { if (r[c] === null) g += `<rect x="${100 + j * cw + 1}" y="${(10 + i * rh).toFixed(2)}" width="${cw - 2}" height="${Math.max(0.8, rh).toFixed(2)}" fill="#e0115f"/>`; }); });
+        g = `<rect x="100" y="10" width="${COLS.length * cw}" height="${N * rh}" fill="var(--soft, #eef2f7)"/>` + g;
+        const cut = srt.findIndex(r => r.churn === 1);
+        g += `<line x1="96" x2="${100 + COLS.length * cw}" y1="${10 + cut * rh}" y2="${10 + cut * rh}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="92" y="${10 + cut * rh / 2}" text-anchor="end" font-size="11" style="fill:var(--ink)">churn = 0</text><text x="92" y="${10 + (cut + N) * rh / 2}" text-anchor="end" font-size="11" style="fill:var(--ink)">churn = 1</text><text x="92" y="${10 + cut * rh / 2 + 14}" text-anchor="end" font-size="10" style="fill:var(--mute)">${L('(yaşa göre sıralı)', '(sorted by age)')}</text>`;
+        svg.innerHTML = g;
+        const young = rows.filter(r => r.age < 30), old = rows.filter(r => r.age >= 30);
+        o = `<p class="note" style="margin:4px 0">${L(`Her satır bir müşteri, pembe = boş hücre. <b>cancel_reason</b>: churn = 0 olanlarda tamamen boş, churn = 1 olanlarda tamamen dolu. <b>income</b>: boşluklar üst kısımda (gençler) yoğun. 30 yaş altı: ${pct(young.filter(r => r.income === null).length / young.length, 0)} boş, 30 ve üstü: ${pct(old.filter(r => r.income === null).length / old.length, 0)} boş.`, `Each row is a customer, pink = empty cell. <b>cancel_reason</b>: completely empty when churn = 0, completely filled when churn = 1. <b>income</b>: the gaps cluster at the top of each block (young customers). Under 30: ${pct(young.filter(r => r.income === null).length / young.length, 0)} empty, 30 and over: ${pct(old.filter(r => r.income === null).length / old.length, 0)} empty.`)}</p>`;
+      } else if (v.s === 'un' || v.s === 'tg') {
+        svg.style.display = '';
+        const c = v.c, vals = rows.map(r => r[c]).filter(x => x !== null), isN = typeof vals[0] === 'number';
+        if (c === 'age') found.add('imp'); if (c === 'city') found.add('typo'); if (c === 'country') found.add('const'); if (c === 'cancel_reason' && v.s === 'tg') found.add('leak');
+        if (v.s === 'un') {
+          if (isN) {
+            const lo = Math.min(...vals), hi = Math.max(...vals), B = 30, cnt = hist(vals, lo, hi, B), w = (hi - lo) / B || 1;
+            const F = frame(svg, { x0: lo, x1: hi + w, y0: 0, y1: Math.max(...cnt) * 1.15, h: 240, l: 40, yf: t => fmt(t, 0), tf: t => fmt(t, 0), xl: c, yl: L('sayı', 'count') });
+            svg.innerHTML = F.ax + cnt.map((k, i) => `<rect x="${F.X(lo + i * w) + 0.5}" y="${F.Y(k)}" width="${Math.max(1, F.X(lo + (i + 1) * w) - F.X(lo + i * w) - 1)}" height="${F.Y(0) - F.Y(k)}" fill="${(c === 'age' && (lo + i * w > 100 || lo + (i + 1) * w <= 0)) ? '#e0115f' : 'var(--h0)'}" fill-opacity=".65"/>`).join('');
+            const s = vals.slice().sort((a, b) => a - b), md = s[Math.floor(s.length / 2)], mean = s.reduce((a, b) => a + b, 0) / s.length;
+            o = `<p class="note" style="margin:4px 0">n = ${vals.length} · min ${fmt(s[0], 0)} · median ${fmt(md, 0)} · mean ${fmt(mean, 1)} · max ${fmt(s.at(-1), 0)}${c === 'age' ? L(' · <b style="color:#e0115f">max 999 ve min −1: imkânsız değerler, histogramı ezip sola sıkıştırıyorlar!</b>', ' · <b style="color:#e0115f">max 999 and min −1: impossible values that squash the histogram to the left!</b>') : c === 'bill' || c === 'income' ? L(' · sağa çarpık: mean > median, log dönüşümü düşün.', ' · right-skewed: mean > median, consider a log transform.') : ''}</p>`;
+          } else {
+            const cnt = {}; rows.forEach(r => { const k = r[c] === null ? '(missing)' : r[c]; cnt[k] = (cnt[k] || 0) + 1; });
+            const ent = Object.entries(cnt).sort((a, b) => b[1] - a[1]), W = Math.max(300, svg.clientWidth || 600), H2 = 30 + ent.length * 26, mx = ent[0][1];
+            svg.setAttribute('viewBox', `0 0 ${W} ${H2}`); svg.style.height = H2 + 'px';
+            svg.innerHTML = ent.map(([k, n], i) => { const bad = ['istanbul', 'IST', '(missing)'].includes(k); return `<text x="110" y="${24 + i * 26}" text-anchor="end" font-size="12" style="fill:${bad ? '#e0115f' : 'var(--ink)'}">${k}</text><rect x="118" y="${11 + i * 26}" width="${(W - 180) * n / mx}" height="18" fill="${bad ? '#e0115f' : 'var(--h0)'}" fill-opacity=".65"/><text x="${124 + (W - 180) * n / mx}" y="${24 + i * 26}" font-size="12" style="fill:var(--mute)">${n}</text>`; }).join('');
+            o = `<p class="note" style="margin:4px 0">${c === 'city' ? L('"istanbul" ve "IST" aslında İstanbul: tutarsız yazım.', '"istanbul" and "IST" are really İstanbul: inconsistent spelling.') : c === 'country' ? L('Tek bir değer: sabit sütun.', 'A single value: a constant column.') : c === 'cancel_reason' ? L('Çoğu boş. Adım 4\'te target\'la birlikte bak.', 'Mostly empty. Look at it together with the target in step 4.') : ''}</p>`;
+          }
+        } else {
+          let groups;
+          if (isN) { const s = vals.filter(x => c !== 'age' || (x > 0 && x < 120)).sort((a, b) => a - b), qs = [0.2, 0.4, 0.6, 0.8].map(pp => s[Math.floor(pp * (s.length - 1))]), edges = [-Infinity, ...qs, Infinity]; groups = edges.slice(0, -1).map((e, i) => { const rr = rows.filter(r => r[c] !== null && r[c] > e && r[c] <= edges[i + 1] && (c !== 'age' || (r.age > 0 && r.age < 120))); return [i === 0 ? '≤ ' + fmt(qs[0], 0) : i === 4 ? '> ' + fmt(qs[3], 0) : fmt(e, 0) + '–' + fmt(edges[i + 1], 0), rr]; }); if (rows.some(r => r[c] === null)) groups.push(['(missing)', rows.filter(r => r[c] === null)]); }
+          else { const ks = [...new Set(rows.map(r => r[c] === null ? '(missing)' : r[c]))]; groups = ks.map(k => [k, rows.filter(r => (r[c] === null ? '(missing)' : r[c]) === k)]); }
+          groups = groups.filter(gg => gg[1].length);
+          const W = Math.max(300, svg.clientWidth || 600), H2 = 30 + groups.length * 28, base = rows.reduce((a, r) => a + r.churn, 0) / N, X = t => 120 + t * (W - 190);
+          svg.setAttribute('viewBox', `0 0 ${W} ${H2}`); svg.style.height = H2 + 'px';
+          svg.innerHTML = `<line x1="${X(base)}" x2="${X(base)}" y1="4" y2="${H2 - 6}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${X(base) + 4}" y="${H2 - 8}" font-size="11" style="fill:var(--mute)">${L('genel', 'overall')} ${pct(base, 0)}</text>` + groups.map(([k, rr], i) => { const rt = rr.reduce((a, r) => a + r.churn, 0) / rr.length; return `<text x="112" y="${24 + i * 28}" text-anchor="end" font-size="12" style="fill:var(--ink)">${k}</text><rect x="120" y="${11 + i * 28}" width="${Math.max(1, X(rt) - 120)}" height="18" fill="${rt > base * 1.4 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".65"/><text x="${X(rt) + 6}" y="${24 + i * 28}" font-size="12" style="fill:var(--mute)">${pct(rt, 0)} (n=${rr.length})</text>`; }).join('');
+          o = `<p class="note" style="margin:4px 0">${L('Her grup için churn oranı (satır %) ve n. Kesikli çizgi genel oran.', 'Churn rate (row %) and n for each group. The dashed line is the overall rate.')} ${c === 'cancel_reason' ? L('<b style="color:#e0115f">(missing) grubunda churn %0, diğerlerinde %100: bu bir leakage.</b>', '<b style="color:#e0115f">The (missing) group has 0% churn, all others 100%: this is leakage.</b>') : c === 'contract' ? L('Aylık sözleşmede churn belirgin yüksek: güçlü bir feature.', 'Churn is clearly higher on monthly contracts: a strong feature.') : c === 'calls' ? L('Çok arayanlar daha çok ayrılıyor.', 'Customers who call a lot leave more often.') : c === 'tenure' ? L('Yeni müşteriler daha çok ayrılıyor.', 'New customers leave more often.') : c === 'income' ? L('Missing\'in kendisi bir grup olarak görünüyor; "missing" bilgi taşıyabilir.', 'Missing shows up as a group of its own; "missing" can carry information.') : ''}</p>`;
+        }
+      } else {
+        svg.style.display = '';
+        const ok = rows.filter(r => r.income !== null && r.age > 0 && r.age < 120), k = num.length;
+        const cor = (a, b) => { const n = a.length, ma = a.reduce((s, x) => s + x, 0) / n, mb = b.reduce((s, x) => s + x, 0) / n; let sab = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return sab / Math.sqrt(sa * sb); };
+        const cs = 50, L0 = 70, W = L0 + k * cs + 10, H2 = k * cs + 30; svg.setAttribute('viewBox', `0 0 ${W} ${H2}`); svg.style.height = Math.min(H2, 360) + 'px';
+        num.forEach((a, i) => { g += `<text x="${L0 - 6}" y="${i * cs + cs / 2 + 4}" text-anchor="end" font-size="11" style="fill:var(--ink)">${a}</text><text x="${L0 + i * cs + cs / 2}" y="${k * cs + 16}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${a}</text>`; num.forEach((b, j) => { const r = cor(ok.map(x => x[a]), ok.map(x => x[b])); g += `<rect x="${L0 + j * cs}" y="${i * cs}" width="${cs - 2}" height="${cs - 2}" rx="3" fill="${r >= 0 ? `rgba(37,99,235,${Math.abs(r).toFixed(2)})` : `rgba(224,17,95,${Math.abs(r).toFixed(2)})`}"/><text x="${L0 + j * cs + cs / 2 - 1}" y="${i * cs + cs / 2 + 4}" text-anchor="middle" font-size="11" style="fill:${Math.abs(r) > 0.55 ? '#fff' : 'var(--ink)'}">${fmt(r, 2)}</text>`; }); });
+        svg.innerHTML = g;
+        o = `<p class="note" style="margin:4px 0">${L(`İmkânsız yaşlar ve boş income çıkarıldıktan sonra (${ok.length} satır), sayısal sütunların Pearson correlation'ları. churn satırına bak: calls pozitif, tenure negatif. Hiçbiri tek başına çok güçlü değil, ve bu normaldir. Feature'lar arasında çok yüksek bir correlation yok, yani ciddi bir multicollinearity görünmüyor.`, `Pearson correlations of the numeric columns after removing impossible ages and empty income (${ok.length} rows). Look at the churn row: calls is positive, tenure negative. None is very strong on its own, and that's normal. There's no very high correlation between features, so no serious multicollinearity.`)}</p>`;
+      }
+      q('o').innerHTML = o;
+      const all = Object.keys(FINDS);
+      q('f').innerHTML = `<div style="margin-top:8px;font-weight:700">${L('Bulunan sorunlar', 'Problems found')}: ${found.size} / ${all.length}</div><ul style="margin:4px 0 0 18px;font-size:14px">${all.filter(k => found.has(k)).map(k => `<li>${FINDS[k]}</li>`).join('')}</ul>${found.size < all.length ? `<p class="note" style="margin:2px 0">${L('İpucu: adım 3\'te age ve city sütunlarına, adım 4\'te cancel_reason\'a bak.', 'Hint: look at the age and city columns in step 3, and cancel_reason in step 4.')}</p>` : ''}`;
+    });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
