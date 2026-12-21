@@ -100,14 +100,129 @@ Here "%good" is the share of all goods that fall in this group.
 - **Embedding:** in neural networks each category maps to a learned dense vector (say 16 dimensions). Similar merchants get similar vectors. See [Text preprocessing and embeddings](#metin).
 - **Native categorical support:** LightGBM, CatBoost and sklearn's HistGradientBoosting accept categorical columns directly; they order the categories by the target and find the best split themselves.
 
-| Method | Columns | High cardinality | Leakage risk | Good for |
-|---|---|---|---|---|
-| Ordinal | 1 | Yes | None | Ordinal variables, trees |
-| One-hot | $k$ | Poor | None | Linear models, few categories |
-| Frequency | 1 | Yes | None | When size carries information |
-| Target / WoE | 1 | Yes | **Yes** (OOF needed) | High cardinality, logistic regression |
-| Hashing | fixed | Yes | None | Very large scale, streaming data |
-| Embedding | fixed | Yes | None | Neural networks |
+## More encoding methods: all on the same small data
+
+The methods above are the most commonly used. But in practice, especially in libraries' option lists (for example `category_encoders`), you'll come across many more: binary, leave-one-out, M-estimate, James-Stein, sum, Helmert, polynomial... In this section we'll compute all of them by hand on the same two small datasets. That way you can see side by side what each one does, how they differ and when each is useful.
+
+**Data 1: city and churn.** Ten customers, four cities. Target: did the customer leave (churn = 1) or not (0).
+
+| City | Customers $n_c$ | Churn values | Mean $\bar y_c$ |
+|---|---|---|---|
+| Istanbul | 4 | 1, 0, 0, 0 | 0.25 |
+| Ankara | 3 | 0, 0, 1 | 0.33 |
+| Izmir | 2 | 1, 1 | 1.00 |
+| Bursa | 1 | 0 | 0.00 |
+| **Total** | 10 | 4 churned | **global mean 0.40** |
+
+One problem with this table stands out at once: Izmir's and Bursa's rates are 100% and 0%, but both rest on one or two customers. Several of the methods below are different ways of dealing with exactly this problem, categories that rest on little data.
+
+**Data 2: card type and spending.** An ordered variable: Classic < Gold < Platinum. Each group's average monthly spending (thousand TL): Classic **2**, Gold **4**, Platinum **9**. We'll use this data for contrast codings, which decide what the coefficients measure in a linear regression.
+
+### Binary and base-N encoding: a compressed one-hot
+
+One-hot encoding opens 5 columns for 5 cities, and 1,000 columns for 1,000 categories. Binary encoding cuts this number considerably. First each category gets a sequence number, then that number is written in base two (with 0s and 1s), and each digit becomes a separate column. Let's add Antalya to Data 1 as a fifth city:
+
+| City | Number | Binary | col_1 | col_2 | col_3 |
+|---|---|---|---|---|---|
+| Istanbul | 1 | 001 | 0 | 0 | 1 |
+| Ankara | 2 | 010 | 0 | 1 | 0 |
+| Izmir | 3 | 011 | 0 | 1 | 1 |
+| Bursa | 4 | 100 | 1 | 0 | 0 |
+| Antalya | 5 | 101 | 1 | 0 | 1 |
+
+For 5 categories, 3 columns are enough instead of one-hot's 5. In general $k$ categories need about $\log_2 k$ columns: only 10 columns for 1,000 categories. **Base-N encoding** generalises the same idea; if you pick base 3 instead of 2, the digits are 0, 1, 2 and the number of columns drops further ($\log_3 1000 \approx 7$). The two extremes are instructive: base 1 gives one-hot encoding itself, and a base as large as the number of categories gives single-column ordinal encoding. Binary and base-N sit somewhere between the two.
+
+The price is that the digits create **fake similarities** between categories. Istanbul (001) and Izmir (011) share the last column, Ankara (010) and Izmir share the middle one; but these cities have nothing genuinely in common in that sense, the numbers were assigned completely arbitrarily. Tree models can get past this confusion with a few extra splits; in linear models it can be misleading. Binary encoding is used when there are many categories and one-hot causes memory or speed problems, especially with tree models.
+
+### Leave-one-out (LOO) target encoding
+
+Recall the leakage problem in target encoding: when computing a row's encoding, the row's own label also enters the mean. Leave-one-out encoding tries to solve this in the most direct way: for each row, the category mean is computed **excluding that row**.
+
+$$\text{enc}_i = \frac{\left(\sum_{j \in c} y_j\right) - y_i}{n_c - 1}$$
+
+**Terms:**
+- $i$: the row being encoded; $c$: this row's category (for example Istanbul).
+- $\sum_{j \in c} y_j$: the sum of all target values in the category (1 for Istanbul).
+- $y_i$: the row's own target value; it's subtracted from the sum.
+- $n_c - 1$: the number of rows in the category excluding the row itself.
+
+Let's compute Istanbul. The total churn is 1 and there are 4 customers in the category. The churned customer's encoding is $(1 - 1)/3 = 0$, and each of the three customers who didn't churn gets $(1 - 0)/3 = 0.33$. In Ankara, the churned customer's encoding is $(1 - 1)/2 = 0$ and the other two get $(1 - 0)/2 = 0.5$. Both Izmir customers get $(2 - 1)/1 = 1$. In Bursa there's a single customer, so removing it leaves no data at all; in such cases the global mean (0.40) is used.
+
+Now look carefully: within Istanbul, the churned customer's encoding is 0 and the others' is 0.33. In other words, **within the same city, the customer with the low encoding is the one who churned**. A tree model notices this immediately and learns a rule like "in Istanbul, if the encoding is below 0.1, churn". This rule works perfectly on the training data but is completely fake: the leakage didn't disappear, it just came back from the opposite direction. That's why LOO encoding isn't used on its own; either a little random noise is added to the encoding, or (safer) the out-of-fold encoding described above is preferred. On test and live data LOO isn't needed; the category's mean over all the training data is used.
+
+### M-estimate encoding
+
+We actually already used the M-estimate above, when solving target encoding's "small categories are noisy" problem. In libraries it goes by this name:
+
+$$\text{enc}(c) = \frac{n_c\,\bar y_c + m\,\bar y_{\text{global}}}{n_c + m}$$
+
+**Terms:**
+- $n_c$: the number of rows in the category; $\bar y_c$: the category's target mean.
+- $\bar y_{\text{global}}$: the target mean of all the data (0.40 here). The "default guess" (prior) we fall back on when information is scarce.
+- $m$: how many "virtual observations" of weight we give the global mean. $m = 0$ gives the raw mean; a very large $m$ gives every category the global mean.
+
+With $m = 2$ on Data 1: Istanbul $(4 \cdot 0.25 + 2 \cdot 0.4)/(4 + 2) = 1.8/6 = $ **0.30**; Ankara $(1 + 0.8)/5 = $ **0.36**; Izmir $(2 + 0.8)/4 = $ **0.70**; Bursa $(0 + 0.8)/3 = $ **0.27**. Izmir's 100% was pulled to 0.70 and Bursa's 0% to 0.27, while Istanbul, with more customers, stayed close to its raw value (0.25). You can think of it as adding two "average customers" to every category's result: for Izmir with two customers this addition changes the result a lot, for a city with a hundred customers it hardly changes anything. $m$ is a hyperparameter chosen by cross-validation.
+
+### James-Stein encoding
+
+In the M-estimate we choose $m$ ourselves, and it's the same for every category. James-Stein encoding answers "how much should we trust a category's mean?" from the data. Its logic is to compare two uncertainties. On one side there's the **noise** in the category's own mean: a rate computed from two customers is very unstable. On the other side there's the **size of the real differences** between categories: if the cities really are very different from each other, the category's own mean is valuable even when noisy. The larger its noise, the more the category mean is pulled towards the global mean:
+
+$$\text{enc}(c) = (1 - B_c)\,\bar y_c + B_c\,\bar y_{\text{global}}, \qquad B_c = \frac{\sigma^2 / n_c}{\sigma^2 / n_c + \tau^2}$$
+
+**Terms:**
+- $B_c$: how much the category is pulled towards the global mean (the shrinkage factor), between 0 and 1. 0: use its own mean; 1: use the global mean entirely.
+- $\sigma^2$: the variance of a single observation. For a 0/1 target, $\bar y_{\text{global}}(1 - \bar y_{\text{global}}) = 0.4 \cdot 0.6 = 0.24$.
+- $\sigma^2 / n_c$: the variance of the noise in the category mean. It shrinks as the number of customers grows.
+- $\tau^2$ (tau squared): a measure of how different the categories' **true** means are from each other (the between-category variance).
+
+We estimate $\tau^2$ from the data like this. The variance between the four cities' observed means (0.25, 0.33, 1.00, 0.00) is 0.182. But part of this variance is noise, not real difference; the average noise is $0.24 \times$ (the mean of the $1/n_c$ values $= 0.52$) $= 0.125$. Subtracting the noise from the observed differences leaves $\tau^2 \approx 0.182 - 0.125 = 0.057$ for the real differences.
+
+Now let's compute Izmir: noise $0.24/2 = 0.12$, $B = 0.12/(0.12 + 0.057) = 0.68$, encoding $0.32 \cdot 1 + 0.68 \cdot 0.40 = $ **0.59**. The same steps give Istanbul $B = 0.51$ and **0.33**; Ankara $B = 0.58$ and **0.37**; and Bursa, with a single customer, $B = 0.81$ and **0.32**. Notice that Bursa's single observation is trusted very little and pulled almost to the global mean, while Istanbul, with four customers, keeps about half of its own value. This idea is the same as "partial pooling" on the [mixed models](#mixed-models) page. The warning is the same too: James-Stein is also a kind of target encoding, and out-of-fold must be used in training.
+
+### Rare label grouping
+
+Sometimes the best solution is the simplest: gathering very rarely seen categories into a single **"Other"** category. You choose a threshold, for example "categories seen fewer than 3 times in the training data"; in Data 1, Izmir (2 customers) and Bursa (1 customer) merge under "Other". The churn rate of "Other" becomes $(2 + 0)/3 = 0.67$; it now rests on three customers rather than one.
+
+This has three benefits. First, noisy small categories merge into a more reliable group. Second, the number of columns in one-hot encoding drops. Third, it's clear what to do when a new city never seen in training arrives in the live system: it goes to "Other" too. To avoid leakage, the threshold must be set **by looking at the training data only**; it's also a good habit to check whether the categories you merge really behave alike. In sklearn, `OneHotEncoder(min_frequency=...)` does this directly.
+
+### Contrast codings: what should a coefficient measure in a linear model?
+
+The methods so far were about **how to fit** the category into the model. Contrast codings answer a different question: in a linear regression, **what should the category's coefficients compare?** The model's predictions are the same whichever contrast you choose; only the meaning of the coefficients changes. That's why a contrast is chosen for **interpretation**, not for predictive performance. We'll use Data 2: Classic 2, Gold 4, Platinum 9.
+
+**Treatment (dummy) coding.** This means dropping one column from one-hot (the `drop="first"` above). The dropped category becomes the reference. If Classic is the reference, the intercept $= 2$ (Classic's mean), the Gold coefficient $= 4 - 2 = $ **2** and the Platinum coefficient $= 9 - 2 = $ **7**. Reading: "Gold spends 2 thousand TL more than Classic". It's the most natural choice in experiments compared against a control group.
+
+**Sum (deviation) coding.** Instead of a single category, **the mean of all the categories** is used as the reference. In the coding matrix, the last category (Platinum) gets $-1$ in every column:
+
+| Card | col_1 | col_2 |
+|---|---|---|
+| Classic | 1 | 0 |
+| Gold | 0 | 1 |
+| Platinum | −1 | −1 |
+
+In this case the intercept becomes the mean of the group means: $(2 + 4 + 9)/3 = $ **5**. The coefficients are each group's deviation from this overall mean: Classic $2 - 5 = $ **−3**, Gold $4 - 5 = $ **−1**. Platinum's deviation doesn't appear directly as a coefficient but follows from the others: since the deviations sum to 0, $9 - 5 = +4$. It's used when you say "I don't want to make any group a privileged reference, I want to compare each group with the average", for example in ANOVA-style analyses.
+
+**Helmert coding.** Each category is compared with **the mean of the categories before it**. For ordered variables it answers "how much difference does moving up one level make compared with the levels so far?". The comparisons: Gold differs from Classic by $4 - 2 = 2$; Platinum differs from the mean of Classic and Gold by $9 - 3 = 6$. With the common coding matrix (Classic $[-1, -1]$, Gold $[1, -1]$, Platinum $[0, 2]$), the coefficients come out as scaled versions of these differences: $2/2 = $ **1** and $6/3 = $ **2**; the intercept is again the mean of the group means, **5**. The scale depends on the coding matrix, but the signs of the coefficients and what they compare don't change.
+
+**Polynomial coding.** It only makes sense for ordered variables whose levels are considered equally spaced. The coefficients measure a **trend** across the levels: the linear component answers "does spending rise steadily as the level goes up?", and the quadratic component answers "is this rise speeding up or slowing down?". For three levels, the standard (orthogonal) coding uses $(-0.71,\ 0,\ 0.71)$ in the linear column and $(0.41,\ -0.82,\ 0.41)$ in the quadratic column. (These are the rounded versions of $\pm 1/\sqrt 2$ and $1/\sqrt 6$, $-2/\sqrt 6$.) For Data 2 the linear coefficient is $(9 - 2)/\sqrt 2 = $ **4.95** (a strong rise) and the quadratic coefficient is $(2 - 2 \cdot 4 + 9)/\sqrt 6 = 3/2.45 = $ **1.22**. A positive quadratic coefficient says the rise is **speeding up**: there's a 2 thousand TL increase from Classic to Gold and a 5 thousand TL increase from Gold to Platinum. This coding lets you test, with a single model, questions such as "is the effect linear, or does it jump after some point?" for variables like education level or age group.
+
+### All together: a comparison
+
+| Method | Columns ($k$ categories) | Leakage risk | When to use |
+|---|---|---|---|
+| Ordinal | 1 | None | Genuinely ordered variables; tree models |
+| One-hot | $k$ (or $k - 1$) | None | Linear models, few categories |
+| Binary / base-N | $\approx \log_2 k$ | None | Many categories, memory problems; tree models |
+| Frequency | 1 | None | When the size of the category carries information |
+| Target (smoothed) / M-estimate | 1 | **Yes**, out-of-fold required | High cardinality; $m$ chosen by CV |
+| Leave-one-out | 1 | **Yes**, leaks on its own | With added noise or OOF; not recommended alone |
+| James-Stein | 1 | **Yes**, out-of-fold required | Category sizes vary a lot; the data sets the shrinkage |
+| WoE | 1 | **Yes**, out-of-fold required | Binary target, logistic regression, credit scoring |
+| Rare label grouping | Reduces | None (threshold from train only) | Before any method; preparing for new categories in production |
+| Hashing | Fixed | None | Very large scale, constantly arriving new categories |
+| Embedding | Fixed | None | Neural networks |
+| Treatment / sum / Helmert / polynomial | $k - 1$ | None | Interpreting coefficients in a linear model; doesn't change predictive performance |
+
+**In short:** binary encoding compresses one-hot; LOO, M-estimate and James-Stein are different answers to target encoding's small-category and leakage problems; rare label grouping handles noise and new categories; and contrast codings change not the predictions but the meaning of the coefficients.
 
 ## Feature engineering
 
@@ -229,6 +344,20 @@ rfm = w.groupby("customer_id").agg(
     frequency=("amount", "size"),
     monetary=("amount", "sum"),
 )
+
+# category_encoders: binary, LOO, M-estimate, James-Stein, contrast codings
+import category_encoders as ce
+ce.BinaryEncoder(cols=["city"]).fit_transform(X_train)              # ~log2(k) columns
+ce.MEstimateEncoder(cols=["city"], m=2.0).fit_transform(X_train, y_train)
+ce.JamesSteinEncoder(cols=["city"]).fit_transform(X_train, y_train)
+ce.LeaveOneOutEncoder(cols=["city"], sigma=0.05).fit_transform(X_train, y_train)  # sigma: added noise
+ce.SumEncoder(cols=["card"]).fit_transform(X_train)                  # sum (deviation) coding
+ce.HelmertEncoder(cols=["card"]).fit_transform(X_train)
+ce.PolynomialEncoder(cols=["card"]).fit_transform(X_train)
+
+# Rare label grouping: those seen fewer than 3 times in train, and new ones, go to the "infrequent" column
+from sklearn.preprocessing import OneHotEncoder
+OneHotEncoder(min_frequency=3, handle_unknown="infrequent_if_exist")
 ```
 
 ## Common mistakes
@@ -265,4 +394,19 @@ WoE $= \ln(0.10/0.25) = \ln(0.4) = $ **−0.92**. IV contribution $(0.10 - 0.25)
 <details><summary><b>5. Day of week is coded from 0 (Monday) to 6 (Sunday) and fed to a kNN model. What is the distance between Sunday and Monday? How do you fix it?</b></summary>
 
 The numeric gap is **6**, yet the two days are consecutive. Encode cyclically: $\sin(2\pi d/7)$, $\cos(2\pi d/7)$. Monday (0): (0, 1). Sunday (6): $(\sin(12\pi/7), \cos(12\pi/7)) = (-0.78, 0.62)$. Distance $\sqrt{0.78^2 + 0.38^2} \approx $ **0.87**: the same as between any two neighbouring days. Alternative: one-hot for day of week plus a separate 0/1 "weekend" column.
+</details>
+
+<details><summary><b>6. There are 2,000 different product codes. How many columns do one-hot and binary encoding open?</b></summary>
+
+One-hot opens **2,000** columns. With binary encoding, since $2^{10} = 1{,}024 < 2{,}000 \le 2^{11} = 2{,}048$, **11** columns are enough.
+</details>
+
+<details><summary><b>7. A category has 5 customers, 2 of whom churned. What is the leave-one-out encoding of a churned customer and of one who didn't churn? Explain why this is a problem.</b></summary>
+
+Churned: $(2 - 1)/4 = $ **0.25**. Not churned: $(2 - 0)/4 = $ **0.50**. Within the same category, those with the lower encoding are the ones who churned; by memorising this reversed relationship the model knows the label almost perfectly in training, but this information doesn't exist in new data. It's the leakage coming back from the opposite direction.
+</details>
+
+<details><summary><b>8. The global churn rate is 0.40, and in one category all 3 of 3 customers churned. What is the M-estimate encoding with m = 3?</b></summary>
+
+$(3 \cdot 1 + 3 \cdot 0.4)/(3 + 3) = 4.2/6 = $ **0.70**.
 </details>

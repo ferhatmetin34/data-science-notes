@@ -100,14 +100,129 @@ Burada "%iyi", bütün iyilerin yüzde kaçının bu grupta olduğu.
 - **Embedding:** sinir ağlarında her kategori öğrenilen yoğun bir vektöre (örneğin 16 boyut) eşlenir. Benzer işyerleri benzer vektörler alır. Bkz. [Text preprocessing ve embeddings](#metin).
 - **Native kategorik destek:** LightGBM, CatBoost ve sklearn'in HistGradientBoosting'i kategorik kolonları doğrudan alabilir; kategorileri hedefe göre sıralayıp en iyi bölmeyi kendileri bulur.
 
-| Yöntem | Kolon sayısı | Yüksek kardinalite | Sızıntı riski | İyi olduğu yer |
-|---|---|---|---|---|
-| Ordinal | 1 | Evet | Yok | Ordinal değişkenler, ağaçlar |
-| One-hot | $k$ | Kötü | Yok | Lineer modeller, az kategori |
-| Frequency | 1 | Evet | Yok | Büyüklüğün bilgi taşıdığı yerler |
-| Target / WoE | 1 | Evet | **Var** (OOF şart) | Yüksek kardinalite, lojistik regression |
-| Hashing | sabit | Evet | Yok | Çok büyük ölçek, akan veri |
-| Embedding | sabit | Evet | Yok | Sinir ağları |
+## Daha fazla kodlama yöntemi: hepsi aynı küçük veriyle
+
+Yukarıdaki yöntemler en sık kullanılanlar. Ama pratikte, özellikle kütüphanelerin (örneğin `category_encoders`) seçenek listesinde, karşına çok daha fazlası çıkar: binary, leave-one-out, M-estimate, James-Stein, sum, Helmert, polynomial... Bu bölümde hepsini aynı iki küçük veri üzerinde elle hesaplayacağız. Böylece her birinin ne yaptığını, birbirinden nasıl ayrıldığını ve ne zaman işe yaradığını yan yana görebileceksin.
+
+**Veri 1: şehir ve churn.** On müşteri, dört şehir. Hedef: müşteri ayrıldı mı (churn = 1) ayrılmadı mı (0).
+
+| Şehir | Müşteri sayısı $n_c$ | Churn değerleri | Ortalama $\bar y_c$ |
+|---|---|---|---|
+| İstanbul | 4 | 1, 0, 0, 0 | 0,25 |
+| Ankara | 3 | 0, 0, 1 | 0,33 |
+| İzmir | 2 | 1, 1 | 1,00 |
+| Bursa | 1 | 0 | 0,00 |
+| **Toplam** | 10 | 4 churn | **global ortalama 0,40** |
+
+Bu tablonun bir sorunu hemen göze çarpıyor: İzmir ve Bursa'nın oranları %100 ve %0, ama ikisi de bir ya da iki müşteriye dayanıyor. Aşağıdaki yöntemlerin bir kısmı tam olarak bu sorunla, yani az veriye dayanan kategorilerle başa çıkmanın farklı yollarıdır.
+
+**Veri 2: kart tipi ve harcama.** Sıralı bir değişken: Classic < Gold < Platinum. Her grubun ortalama aylık harcaması (bin TL): Classic **2**, Gold **4**, Platinum **9**. Bu veriyi, lineer regresyonda katsayıların neyi ölçeceğini belirleyen contrast kodlamaları için kullanacağız.
+
+### Binary ve base-N encoding: one-hot'un sıkıştırılmış hali
+
+One-hot encoding 5 şehir için 5 kolon açar; 1.000 kategori için 1.000 kolon. Binary encoding bu sayıyı ciddi biçimde azaltır. Önce her kategoriye bir sıra numarası verilir, sonra bu numara ikilik tabanda (0 ve 1'lerle) yazılır ve her basamak ayrı bir kolon olur. Veri 1'e beşinci şehir olarak Antalya'yı da ekleyelim:
+
+| Şehir | Sıra no | İkilik | kol_1 | kol_2 | kol_3 |
+|---|---|---|---|---|---|
+| İstanbul | 1 | 001 | 0 | 0 | 1 |
+| Ankara | 2 | 010 | 0 | 1 | 0 |
+| İzmir | 3 | 011 | 0 | 1 | 1 |
+| Bursa | 4 | 100 | 1 | 0 | 0 |
+| Antalya | 5 | 101 | 1 | 0 | 1 |
+
+5 kategori için one-hot'un 5 kolonu yerine 3 kolon yetiyor. Genel olarak $k$ kategori için yaklaşık $\log_2 k$ kolon gerekir: 1.000 kategori için yalnızca 10 kolon. **Base-N encoding** aynı fikrin genellemesidir; taban 2 yerine örneğin 3 seçilirse basamaklar 0, 1, 2 olur ve kolon sayısı daha da azalır ($\log_3 1000 \approx 7$). İki uç durum da öğreticidir: taban 1 seçilirse one-hot encoding'in kendisi, taban kategori sayısı kadar büyük seçilirse tek kolonlu ordinal encoding elde edilir. Binary ve base-N, bu ikisinin arasında bir yerde durur.
+
+Bedeli şudur: basamaklar kategoriler arasında **sahte benzerlikler** yaratır. İstanbul (001) ile İzmir (011) son kolonu, Ankara (010) ile İzmir ortadaki kolonu paylaşıyor; ama bu şehirlerin bu anlamda gerçekten ortak bir yanı yok, numaralar tamamen rastgele verildi. Ağaç modelleri bu karışıklığı birkaç ek bölmeyle aşabilir; lineer modellerde ise yanıltıcı olabilir. Binary encoding, çok sayıda kategori olduğu ve one-hot'un bellek ya da hız sorununa yol açtığı durumlarda, özellikle ağaç modelleriyle kullanılır.
+
+### Leave-one-out (LOO) target encoding
+
+Target encoding'deki sızıntı sorununu hatırla: bir satırın encoding'ini hesaplarken o satırın kendi etiketi de ortalamaya giriyor. Leave-one-out encoding bunu en doğrudan yoldan çözmeye çalışır: her satır için, kategorinin ortalaması **o satır hariç** hesaplanır.
+
+$$\text{enc}_i = \frac{\left(\sum_{j \in c} y_j\right) - y_i}{n_c - 1}$$
+
+**Terimler:**
+- $i$: kodladığımız satır; $c$: bu satırın kategorisi (örneğin İstanbul).
+- $\sum_{j \in c} y_j$: kategorideki bütün hedef değerlerinin toplamı (İstanbul için 1).
+- $y_i$: satırın kendi hedef değeri; toplamdan çıkarılıyor.
+- $n_c - 1$: kendisi hariç kategorideki satır sayısı.
+
+İstanbul için hesaplayalım. Toplam churn 1 ve kategoride 4 müşteri var. Churn etmiş müşterinin encoding'i $(1 - 1)/3 = 0$, churn etmemiş üç müşterinin her birinin encoding'i $(1 - 0)/3 = 0{,}33$. Ankara'da churn etmiş müşterinin encoding'i $(1 - 1)/2 = 0$, diğer ikisininki $(1 - 0)/2 = 0{,}5$. İzmir'in iki müşterisi de $(2 - 1)/1 = 1$ alır. Bursa'da tek müşteri olduğu için kendisi çıkarılınca hiç veri kalmaz; böyle durumlarda global ortalama (0,40) kullanılır.
+
+Şimdi dikkatli bak: İstanbul'un içinde churn eden müşterinin encoding'i 0, churn etmeyenlerinki 0,33. Yani **aynı şehrin içinde, encoding değeri düşük olan müşteri churn etmiş**. Bir ağaç modeli bunu hemen fark eder ve "İstanbul'da encoding 0,1'den küçükse churn" gibi bir kural öğrenir. Bu kural eğitim verisinde kusursuz çalışır ama tamamen sahtedir: sızıntı kaybolmadı, sadece ters yönden geri geldi. Bu yüzden LOO encoding tek başına kullanılmaz; ya encoding'e küçük bir rastgele gürültü eklenir ya da (daha güvenli olan) yukarıda anlatılan out-of-fold encoding tercih edilir. Test ve canlı veride ise LOO'ya gerek yoktur; kategorinin bütün eğitim verisindeki ortalaması kullanılır.
+
+### M-estimate encoding
+
+Aslında M-estimate'i yukarıda, target encoding'in "küçük kategoriler gürültülü" sorununu çözerken zaten kullandık. Kütüphanelerde bu adla geçer:
+
+$$\text{enc}(c) = \frac{n_c\,\bar y_c + m\,\bar y_{\text{global}}}{n_c + m}$$
+
+**Terimler:**
+- $n_c$: kategorideki satır sayısı; $\bar y_c$: kategorinin hedef ortalaması.
+- $\bar y_{\text{global}}$: bütün verinin hedef ortalaması (burada 0,40). Bilgi az olduğunda başvurulan "varsayılan tahmin" (prior).
+- $m$: global ortalamaya kaç "sanal gözlem" kadar ağırlık verdiğimiz. $m = 0$ ham ortalamayı, çok büyük $m$ ise her kategoriye global ortalamayı verir.
+
+$m = 2$ ile Veri 1: İstanbul $(4 \cdot 0{,}25 + 2 \cdot 0{,}4)/(4 + 2) = 1{,}8/6 = $ **0,30**; Ankara $(1 + 0{,}8)/5 = $ **0,36**; İzmir $(2 + 0{,}8)/4 = $ **0,70**; Bursa $(0 + 0{,}8)/3 = $ **0,27**. İzmir'in %100'ü 0,70'e, Bursa'nın %0'ı 0,27'ye çekildi; çok müşterili İstanbul ise ham değerine (0,25) yakın kaldı. Bunu, her kategorinin sonucuna iki tane "ortalama müşteri" eklemek gibi düşünebilirsin: iki müşterili İzmir için bu ekleme sonucu çok değiştirir, yüz müşterili bir şehir için neredeyse hiç değiştirmez. $m$, cross-validation ile seçilen bir hiperparametredir.
+
+### James-Stein encoding
+
+M-estimate'te $m$'yi biz seçiyoruz ve her kategori için aynı. James-Stein encoding ise "bir kategorinin ortalamasına ne kadar güvenmeli?" sorusunu veriden cevaplar. Mantığı iki belirsizliği karşılaştırmaktır. Bir yanda kategorinin kendi ortalamasındaki **gürültü** vardır: iki müşteriden hesaplanan bir oran çok oynaktır. Öbür yanda kategoriler arasındaki **gerçek farkların büyüklüğü** vardır: şehirler gerçekten birbirinden çok farklıysa, gürültülü olsa bile kategorinin kendi ortalaması değerlidir. Kategori ortalaması, gürültüsü ne kadar büyükse global ortalamaya o kadar çok çekilir:
+
+$$\text{enc}(c) = (1 - B_c)\,\bar y_c + B_c\,\bar y_{\text{global}}, \qquad B_c = \frac{\sigma^2 / n_c}{\sigma^2 / n_c + \tau^2}$$
+
+**Terimler:**
+- $B_c$: kategorinin global ortalamaya ne kadar çekileceği (shrinkage oranı), 0 ile 1 arasında. 0: kendi ortalamasını kullan; 1: tamamen global ortalamayı kullan.
+- $\sigma^2$: tek bir gözlemin varyansı. 0/1 hedefte $\bar y_{\text{global}}(1 - \bar y_{\text{global}}) = 0{,}4 \cdot 0{,}6 = 0{,}24$.
+- $\sigma^2 / n_c$: kategori ortalamasındaki gürültünün varyansı. Müşteri sayısı arttıkça küçülür.
+- $\tau^2$ (tau kare): kategorilerin **gerçek** ortalamalarının birbirinden ne kadar farklı olduğunun ölçüsü (kategoriler arası varyans).
+
+$\tau^2$'yi veriden şöyle tahmin ederiz. Dört şehrin gözlenen ortalamaları (0,25; 0,33; 1,00; 0,00) arasındaki varyans 0,182. Ama bu varyansın bir kısmı gerçek fark değil, gürültüdür; ortalama gürültü $0{,}24 \times$ ($1/n_c$'lerin ortalaması $= 0{,}52$) $= 0{,}125$. Gözlenen farklardan gürültüyü çıkarınca gerçek farklar için $\tau^2 \approx 0{,}182 - 0{,}125 = 0{,}057$ kalır.
+
+Şimdi İzmir'i hesaplayalım: gürültü $0{,}24/2 = 0{,}12$, $B = 0{,}12/(0{,}12 + 0{,}057) = 0{,}68$, encoding $0{,}32 \cdot 1 + 0{,}68 \cdot 0{,}40 = $ **0,59**. Aynı işlemle İstanbul $B = 0{,}51$ ve **0,33**; Ankara $B = 0{,}58$ ve **0,37**; tek müşterili Bursa $B = 0{,}81$ ve **0,32**. Bursa'nın tek gözlemine çok az güvenilip neredeyse global ortalamaya çekildiğine, dört müşterili İstanbul'un ise yarı yarıya kendi değerini koruduğuna dikkat et. Bu fikir, [mixed models](#mixed-models) sayfasındaki "partial pooling" ile aynıdır. Uyarı da aynı: James-Stein de bir target encoding türüdür, eğitimde out-of-fold kullanılmalıdır.
+
+### Rare label gruplama
+
+Bazen en iyi çözüm en basitidir: çok az görülen kategorileri tek bir **"Diğer"** kategorisinde toplamak. Bir eşik seçersin, örneğin "eğitim verisinde 3'ten az görülen kategoriler"; Veri 1'de İzmir (2 müşteri) ve Bursa (1 müşteri) "Diğer" altında birleşir. "Diğer"in churn oranı $(2 + 0)/3 = 0{,}67$ olur; artık tek bir müşteriye değil, üç müşteriye dayanıyor.
+
+Bunun üç faydası var. Birincisi, gürültülü küçük kategoriler daha güvenilir bir grupta birleşir. İkincisi, one-hot encoding'de kolon sayısı azalır. Üçüncüsü, canlı sistemde eğitimde hiç görülmemiş yeni bir şehir geldiğinde ne yapılacağı bellidir: o da "Diğer"e gider. Eşik, sızıntı olmaması için **yalnızca eğitim verisine bakılarak** belirlenmelidir; ayrıca birleştirdiğin kategorilerin gerçekten benzer davranıp davranmadığını kontrol etmek iyi bir alışkanlıktır. Sklearn'de `OneHotEncoder(min_frequency=...)` bunu doğrudan yapar.
+
+### Contrast kodlamaları: lineer modelde katsayı neyi ölçsün?
+
+Şimdiye kadarki yöntemler kategoriyi modele **nasıl sığdıracağımızla** ilgiliydi. Contrast kodlamaları ise başka bir soruyu cevaplar: lineer regresyonda kategorinin katsayıları **neyi karşılaştırsın?** Modelin tahminleri hangi contrast'ı seçersen seç aynıdır; değişen yalnızca katsayıların anlamıdır. Bu yüzden contrast seçimi tahmin başarısı için değil, **yorum** için yapılır. Veri 2'yi kullanacağız: Classic 2, Gold 4, Platinum 9.
+
+**Treatment (dummy) coding.** One-hot'tan bir kolonu düşürmek demektir (yukarıdaki `drop="first"`). Düşen kategori referans olur. Classic referans seçilirse intercept $= 2$ (Classic'in ortalaması), Gold katsayısı $= 4 - 2 = $ **2**, Platinum katsayısı $= 9 - 2 = $ **7** olur. Okunuşu: "Gold, Classic'ten 2 bin TL fazla harcıyor". Bir kontrol grubuyla karşılaştırma yapılan deneylerde en doğal seçimdir.
+
+**Sum (deviation) coding.** Referans olarak tek bir kategori yerine **bütün kategorilerin ortalaması** kullanılır. Kodlama matrisinde son kategori (Platinum) bütün kolonlarda $-1$ alır:
+
+| Kart | kol_1 | kol_2 |
+|---|---|---|
+| Classic | 1 | 0 |
+| Gold | 0 | 1 |
+| Platinum | −1 | −1 |
+
+Bu durumda intercept, grup ortalamalarının ortalaması olur: $(2 + 4 + 9)/3 = $ **5**. Katsayılar her grubun bu genel ortalamadan sapmasıdır: Classic $2 - 5 = $ **−3**, Gold $4 - 5 = $ **−1**. Platinum'un sapması doğrudan katsayı olarak görünmez ama diğerlerinden çıkar: sapmaların toplamı 0 olduğu için $9 - 5 = +4$. "Hiçbir grubu ayrıcalıklı referans yapmak istemiyorum, her grubu ortalamayla karşılaştırmak istiyorum" dediğinde, örneğin ANOVA tarzı analizlerde kullanılır.
+
+**Helmert coding.** Her kategori, **kendinden önceki kategorilerin ortalamasıyla** karşılaştırılır. Sıralı değişkenlerde "bir üst seviyeye çıkmak, şimdiye kadarkilere göre ne kadar fark yaratıyor?" sorusunu cevaplar. Karşılaştırmalar: Gold, Classic'e göre $4 - 2 = 2$ fark ediyor; Platinum, Classic ile Gold'un ortalamasına göre $9 - 3 = 6$ fark ediyor. Yaygın kodlama matrisinde (Classic $[-1, -1]$, Gold $[1, -1]$, Platinum $[0, 2]$) katsayılar bu farkların ölçeklenmiş hali çıkar: $2/2 = $ **1** ve $6/3 = $ **2**; intercept yine grup ortalamalarının ortalaması, **5**. Ölçek kodlama matrisine bağlıdır, ama katsayıların işaretleri ve neyi karşılaştırdıkları değişmez.
+
+**Polynomial coding.** Yalnızca eşit aralıklı olduğu düşünülen sıralı değişkenler için anlamlıdır. Katsayılar, seviyeler boyunca bir **eğilimi** ölçer: lineer bileşen "seviye arttıkça harcama düzenli olarak artıyor mu?", kuadratik bileşen "bu artış hızlanıyor mu, yavaşlıyor mu?" sorusunu cevaplar. Üç seviye için standart (ortogonal) kodlama lineer kolonda $(-0{,}71;\ 0;\ 0{,}71)$, kuadratik kolonda $(0{,}41;\ -0{,}82;\ 0{,}41)$ değerlerini kullanır. (Bu sayılar $\pm 1/\sqrt 2$ ve $1/\sqrt 6$, $-2/\sqrt 6$'nın yuvarlanmış halleridir.) Veri 2 için lineer katsayı $(9 - 2)/\sqrt 2 = $ **4,95** (güçlü bir artış), kuadratik katsayı $(2 - 2 \cdot 4 + 9)/\sqrt 6 = 3/2{,}45 = $ **1,22** çıkar. Kuadratik katsayının pozitif olması artışın **hızlandığını** söyler: Classic'ten Gold'a 2 bin, Gold'dan Platinum'a 5 bin TL artış var. Bu kodlama, eğitim seviyesi ya da yaş grubu gibi değişkenlerde "etki doğrusal mı, yoksa bir yerden sonra mı sıçrıyor?" sorusunu tek bir modelle test etmeye yarar.
+
+### Hepsi bir arada: karşılaştırma
+
+| Yöntem | Kolon sayısı ($k$ kategori) | Sızıntı riski | Ne zaman kullanılır |
+|---|---|---|---|
+| Ordinal | 1 | Yok | Gerçekten sıralı değişkenler; ağaç modelleri |
+| One-hot | $k$ (ya da $k - 1$) | Yok | Lineer modeller, az kategori |
+| Binary / base-N | $\approx \log_2 k$ | Yok | Çok kategori, bellek sorunu; ağaç modelleri |
+| Frequency | 1 | Yok | Kategorinin büyüklüğü bilgi taşıyorsa |
+| Target (smoothing'li) / M-estimate | 1 | **Var**, out-of-fold şart | Yüksek kardinalite; $m$ CV ile seçilir |
+| Leave-one-out | 1 | **Var**, kendi başına sızdırır | Gürültü eklenerek ya da OOF ile; tek başına önerilmez |
+| James-Stein | 1 | **Var**, out-of-fold şart | Kategori büyüklükleri çok farklıysa; shrinkage'ı veri belirler |
+| WoE | 1 | **Var**, out-of-fold şart | İkili hedef, lojistik regresyon, kredi skorlama |
+| Rare label gruplama | Azaltır | Yok (eşik yalnızca train'den) | Her yöntemden önce; canlıda yeni kategorilere hazırlık |
+| Hashing | Sabit | Yok | Çok büyük ölçek, sürekli gelen yeni kategoriler |
+| Embedding | Sabit | Yok | Sinir ağları |
+| Treatment / sum / Helmert / polynomial | $k - 1$ | Yok | Lineer modelde katsayı yorumu; tahmin başarısını değiştirmez |
+
+**Kısaca:** binary encoding one-hot'u sıkıştırır; LOO, M-estimate ve James-Stein, target encoding'in küçük kategori ve sızıntı sorunlarına farklı cevaplardır; rare label gruplama gürültüyü ve yeni kategorileri yönetir; contrast kodlamaları ise tahmini değil, katsayıların anlamını değiştirir.
 
 ## Feature engineering
 
@@ -229,6 +344,20 @@ rfm = w.groupby("musteri_id").agg(
     frequency=("tutar", "size"),
     monetary=("tutar", "sum"),
 )
+
+# category_encoders: binary, LOO, M-estimate, James-Stein, contrast kodlamaları
+import category_encoders as ce
+ce.BinaryEncoder(cols=["sehir"]).fit_transform(X_train)              # ~log2(k) kolon
+ce.MEstimateEncoder(cols=["sehir"], m=2.0).fit_transform(X_train, y_train)
+ce.JamesSteinEncoder(cols=["sehir"]).fit_transform(X_train, y_train)
+ce.LeaveOneOutEncoder(cols=["sehir"], sigma=0.05).fit_transform(X_train, y_train)  # sigma: eklenen gürültü
+ce.SumEncoder(cols=["kart"]).fit_transform(X_train)                  # sum (deviation) coding
+ce.HelmertEncoder(cols=["kart"]).fit_transform(X_train)
+ce.PolynomialEncoder(cols=["kart"]).fit_transform(X_train)
+
+# Rare label gruplama: train'de 3'ten az görülenler ve yeni gelenler "infrequent" kolonunda
+from sklearn.preprocessing import OneHotEncoder
+OneHotEncoder(min_frequency=3, handle_unknown="infrequent_if_exist")
 ```
 
 ## Sık yapılan hatalar
@@ -265,4 +394,19 @@ WoE $= \ln(0{,}10/0{,}25) = \ln(0{,}4) = $ **−0,92**. IV katkısı $(0{,}10 - 
 <details><summary><b>5. Haftanın günü 0 (Pazartesi) ile 6 (Pazar) arasında kodlanmış ve bir kNN modeline verilmiş. Pazar ile Pazartesi arasındaki mesafe ne kadar? Nasıl düzeltirsin?</b></summary>
 
 Sayısal fark **6**, ama iki gün art arda. Döngüsel kodla: $\sin(2\pi d/7)$, $\cos(2\pi d/7)$. Pazartesi (0): (0, 1). Pazar (6): $(\sin(12\pi/7), \cos(12\pi/7)) = (-0{,}78, 0{,}62)$. Mesafe $\sqrt{0{,}78^2 + 0{,}38^2} \approx $ **0,87**: komşu günler arası mesafeyle aynı. Alternatif: haftanın günü için one-hot ve ayrıca "hafta sonu" 0/1 kolonu.
+</details>
+
+<details><summary><b>6. 2.000 farklı ürün kodu var. One-hot ve binary encoding kaç kolon açar?</b></summary>
+
+One-hot **2.000** kolon. Binary encoding'de $2^{10} = 1.024 < 2.000 \le 2^{11} = 2.048$ olduğu için **11** kolon yeter.
+</details>
+
+<details><summary><b>7. Bir kategoride 5 müşteri var ve 2'si churn etmiş. Churn etmiş bir müşterinin ve etmemiş bir müşterinin leave-one-out encoding'i kaç? Bunun neden sorun olduğunu açıkla.</b></summary>
+
+Churn etmiş: $(2 - 1)/4 = $ **0,25**. Etmemiş: $(2 - 0)/4 = $ **0,50**. Aynı kategori içinde encoding'i düşük olanlar churn etmiş; model bu ters ilişkiyi ezberleyerek eğitimde etiketi neredeyse kusursuz bilir ama bu bilgi yeni veride yoktur. Bu, sızıntının ters yönden geri gelmesidir.
+</details>
+
+<details><summary><b>8. Global churn oranı 0,40, bir kategoride 3 müşterinin 3'ü de churn etmiş. M-estimate encoding m = 3 ile kaç?</b></summary>
+
+$(3 \cdot 1 + 3 \cdot 0{,}4)/(3 + 3) = 4{,}2/6 = $ **0,70**.
 </details>
