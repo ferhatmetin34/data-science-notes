@@ -5472,6 +5472,60 @@ SIMS.dmllab = {
   }
 };
 
+SIMS.upliftlab = {
+  get title() { return L('Uplift: kime kampanya göndermeli?', 'Uplift: who should get the campaign?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 's', label: L('sleeping dog etkisi: çok aktif müşteriler kampanyadan rahatsız oluyor', 'sleeping-dog effect: very active customers are annoyed by the campaign'), min: 0, max: 0.2, step: 0.01, val: 0.08, f: x => pct(x, 0) },
+      { id: 'n', label: L('deneydeki müşteri sayısı (train)', 'customers in the experiment (train)'), min: 1000, max: 20000, step: 1000, val: 8000, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Rastgele bir deney: müşterilerin yarısına kampanya gitti, yarısına gitmedi. Her müşterinin iki özelliği var: <b>aktivite</b> (uygulamayı ne kadar kullanıyor) ve <b>fiyat hassasiyeti</b>. Aktif müşteriler kampanyasız da çok alıyor (sure thing); fiyata hassas ve az aktif olanlar kampanyayla ikna oluyor (persuadable); çok aktif olanların bir kısmı kampanyadan rahatsız olup daha az alıyor (sleeping dog). Solda T-learner\'ın her hücre için tahmin ettiği uplift. Sağda, müşterileri üç farklı skora göre sıralayıp en üstteki kısmına kampanya gönderirsek 10.000 müşteride kaç <b>ek</b> satış elde ettiğimiz (ayrı bir test setinde).', 'A randomized experiment: half the customers got the campaign, half did not. Each customer has two features: <b>activity</b> (how much they use the app) and <b>price sensitivity</b>. Active customers buy a lot without the campaign (sure things); price-sensitive, less active ones are persuaded by it (persuadables); some very active ones are annoyed and buy less (sleeping dogs). Left: the uplift the T-learner estimates in each cell. Right: rank customers by three different scores, send the campaign to the top share, and count the <b>extra</b> purchases per 10,000 customers (on a separate test set).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni deney', 'New experiment')}</button></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="m"></svg><svg class="ch" data-k="g"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), B = 5;
+    const gen = (n, s) => { const a = []; for (let i = 0; i < n; i++) { const x1 = Math.random(), x2 = Math.random(), p0 = 0.04 + 0.30 * x1, tau = 0.20 * x2 * (1 - x1) - s * x1 * x1, p1 = Math.min(1, Math.max(0, p0 + tau)), t = Math.random() < 0.5 ? 1 : 0; a.push({ x1, x2, tau, t, y: Math.random() < (t ? p1 : p0) ? 1 : 0, c: Math.min(B - 1, Math.floor(x1 * B)) * B + Math.min(B - 1, Math.floor(x2 * B)) }); } return a; };
+    let tr = null, te = null, last = '';
+    const draw = v => {
+      const key = v.s + '_' + v.n;
+      if (key !== last || !tr) { tr = gen(v.n, v.s); te = gen(10000, v.s); last = key; }
+      // T-learner on a 5x5 grid
+      const s1 = new Array(B * B).fill(0), n1 = s1.slice(), s0 = s1.slice(), n0 = s1.slice();
+      tr.forEach(d => { if (d.t) { s1[d.c] += d.y; n1[d.c]++; } else { s0[d.c] += d.y; n0[d.c]++; } });
+      const p1 = s1.map((s, i) => n1[i] ? s / n1[i] : 0), p0 = s0.map((s, i) => n0[i] ? s / n0[i] : 0), up = p1.map((a, i) => a - p0[i]);
+      // map
+      const m = q('m'), W = Math.max(280, m.clientWidth || 360), H = 300, Lm = 40, Bm = 36, cw = (W - Lm - 10) / B, ch = (H - Bm - 10) / B;
+      m.setAttribute('viewBox', `0 0 ${W} ${H}`); m.style.height = H + 'px';
+      let s = '';
+      for (let a = 0; a < B; a++) for (let b = 0; b < B; b++) { const u = up[a * B + b], c = u >= 0 ? `rgba(10,159,110,${Math.min(1, Math.abs(u) / 0.15) * 0.85 + 0.05})` : `rgba(224,17,95,${Math.min(1, Math.abs(u) / 0.15) * 0.85 + 0.05})`, x = Lm + a * cw, y = 10 + (B - 1 - b) * ch;
+        s += `<rect x="${x}" y="${y}" width="${cw - 2}" height="${ch - 2}" fill="${c}" rx="3"/><text x="${x + cw / 2 - 1}" y="${y + ch / 2 + 4}" text-anchor="middle" font-size="12" style="fill:var(--ink);font-weight:600">${(u >= 0 ? '+' : '') + fmt(100 * u, 0)}</text>`; }
+      s += `<text x="${Lm + (W - Lm - 10) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" style="fill:var(--mute)">${L('aktivite →', 'activity →')}</text><text x="14" y="${10 + (H - Bm - 10) / 2}" text-anchor="middle" font-size="12" style="fill:var(--mute)" transform="rotate(-90 14 ${10 + (H - Bm - 10) / 2})">${L('fiyat hassasiyeti →', 'price sensitivity →')}</text><text x="${Lm}" y="${H - 22}" font-size="11" style="fill:var(--mute)">${L('hücredeki sayı: tahmini uplift (puan)', 'number in cell: estimated uplift (points)')}</text>`;
+      m.innerHTML = s;
+      // uplift curves on test
+      const curveOf = score => { const idx = te.map((d, i) => i).sort((a, b) => score(te[b]) - score(te[a])), out = [[0, 0]]; let yt = 0, nt = 0, yc = 0, nc = 0;
+        idx.forEach((i, k) => { const d = te[i]; if (d.t) { yt += d.y; nt++; } else { yc += d.y; nc++; } if ((k + 1) % 200 === 0 || k === idx.length - 1) out.push([(k + 1) / idx.length, nt && nc ? (yt / nt - yc / nc) * (k + 1) : 0]); });
+        return out; };
+      const cR = curveOf(d => p1[d.c] + 1e-6 * d.x1), cU = curveOf(d => up[d.c] + 1e-6 * d.x2), cO = curveOf(d => d.tau);
+      const all = cR.concat(cU, cO).map(z => z[1]), y0 = Math.min(0, ...all), y1 = Math.max(10, ...all) * 1.08, ate = cO.at(-1)[1];
+      const g = q('g'), f = frame(g, { x0: 0, x1: 1, y0, y1, h: 300, tf: x => pct(x, 0), yf: y => fmt(y, 0), xl: L('kampanya gönderilen pay', 'share targeted'), yl: L('ek satış', 'extra purchases') });
+      const col = [['#868e96', [[0, 0], [1, ate]], L('rastgele', 'random')], ['#f08c00', cR, L('response model: P(alır | kampanya)', 'response model: P(buy | campaign)')], ['#0a9f6e', cU, L('uplift (T-learner)', 'uplift (T-learner)')], ['#7048e8', cO, L('gerçek uplift (bilinemez)', 'true uplift (unknowable)')]];
+      let gs = f.ax; col.forEach(([c, pts, n], i) => { gs += `<path d="${path(pts, f.X, f.Y)}" fill="none" stroke="${c}" stroke-width="${i === 2 ? 3 : 2}" ${i === 3 ? 'stroke-dasharray="5 4"' : i === 0 ? 'stroke-dasharray="2 3"' : ''}/>`; gs += `<rect x="${f.L + 8}" y="${f.T + 4 + i * 16}" width="12" height="3" fill="${c}"/><text x="${f.L + 24}" y="${f.T + 9 + i * 16}" font-size="11" style="fill:var(--ink)">${n}</text>`; });
+      g.innerHTML = gs;
+      const at = (c, x) => c.reduce((b, z) => Math.abs(z[0] - x) < Math.abs(b[0] - x) ? z : b)[1], best = cU.reduce((b, z) => z[1] > b[1] ? z : b);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(ate, 0), L('herkese gönderince ek satış', 'extra purchases if everyone gets it')) + tile('x', fmt(at(cR, 0.3), 0), L('response model, en iyi %30', 'response model, top 30%')) + tile('a', fmt(at(cU, 0.3), 0), L('uplift model, en iyi %30', 'uplift model, top 30%')) + tile('', `${pct(best[0], 0)} → ${fmt(best[1], 0)}`, L('uplift modelinde en iyi pay', 'best share with the uplift model'));
+      const r30 = at(cR, 0.3), u30 = at(cU, 0.3);
+      q('t').innerHTML = (v.n <= 2000 ? L('Deney küçük: hücre başına ~80 müşteri var, uplift tahminleri gürültülü (iki oranın farkı, iki kat varyans). Uplift modelleri response modellerinden çok daha fazla veri ister. ', 'The experiment is small: about 80 customers per cell, so the uplift estimates are noisy (a difference of two rates has double the variance). Uplift models need far more data than response models. ') : '')
+        + (v.s >= 0.05 ? L(`Response model en çok alacak müşterileri seçiyor: bunlar çoğunlukla aktif müşteriler, yani sure thing ve sleeping dog'lar. En iyi %30'a göndermek ${fmt(r30, 0)} ek satış getiriyor; uplift modeli aynı bütçeyle ${fmt(u30, 0)}. Herkese göndermek (${fmt(ate, 0)}) en iyi paydan (${pct(best[0], 0)}) daha kötü: sleeping dog'lara gönderilen kampanya satış kaybettiriyor.`, `The response model picks the customers most likely to buy: mostly active customers, that is sure things and sleeping dogs. Targeting its top 30% brings ${fmt(r30, 0)} extra purchases; the uplift model brings ${fmt(u30, 0)} with the same budget. Sending to everyone (${fmt(ate, 0)}) is worse than the best share (${pct(best[0], 0)}): campaigns sent to sleeping dogs lose sales.`)
+        : L(`Sleeping dog yokken herkese göndermek zarar vermiyor, ama bütçe sınırlıysa yine uplift modeli kazanıyor: en iyi %30'da ${fmt(u30, 0)} ek satış, response modelde ${fmt(r30, 0)}. Sleeping dog etkisini artır.`, `With no sleeping dogs, sending to everyone does no harm, but with a limited budget the uplift model still wins: ${fmt(u30, 0)} extra purchases in its top 30% vs ${fmt(r30, 0)} for the response model. Turn up the sleeping-dog effect.`));
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { last = ''; draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

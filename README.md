@@ -94,7 +94,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 3. ✅ [Difference-in-differences ve synthetic control](https://ferhatmetin34.github.io/data-science-notes/#did) / Difference-in-differences and synthetic control
 4. ✅ [Instrumental variables ve regression discontinuity](https://ferhatmetin34.github.io/data-science-notes/#iv-rdd) / Instrumental variables and regression discontinuity
 5. ✅ [Double/Debiased Machine Learning (DML)](https://ferhatmetin34.github.io/data-science-notes/#double-ml)
-6. ⏳ [Uplift modeling, meta-learners ve causal forests](https://ferhatmetin34.github.io/data-science-notes/#uplift) / Uplift modeling, meta-learners and causal forests
+6. ✅ [Uplift modeling, meta-learners ve causal forests](https://ferhatmetin34.github.io/data-science-notes/#uplift) / Uplift modeling, meta-learners and causal forests
 
 ### 9. Data preprocessing ve feature engineering / Data preprocessing and feature engineering
 

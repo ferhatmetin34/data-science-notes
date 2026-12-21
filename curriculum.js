@@ -82,7 +82,7 @@ window.CURRICULUM = [
   { id: 'did', t: ['Difference-in-differences ve synthetic control', 'Difference-in-differences and synthetic control'], n: [], c: true, sim: 'didlab', k: [] },
   { id: 'iv-rdd', t: ['Instrumental variables ve regression discontinuity', 'Instrumental variables and regression discontinuity'], n: [], c: true, sim: 'rddlab', k: [] },
   { id: 'double-ml', t: ['Double/Debiased Machine Learning (DML)', 'Double/Debiased Machine Learning (DML)'], n: [], c: true, sim: 'dmllab', k: [] },
-  { id: 'uplift', t: ['Uplift modeling, meta-learners ve causal forests', 'Uplift modeling, meta-learners and causal forests'], n: [], k: ['S-, T-, X-learner', 'Heterogeneous treatment effects'] },
+  { id: 'uplift', t: ['Uplift modeling, meta-learners ve causal forests', 'Uplift modeling, meta-learners and causal forests'], n: [], c: true, sim: 'upliftlab', k: [] },
  ]},
  { p: ['Data preprocessing ve feature engineering', 'Data preprocessing and feature engineering'], d: ['Modelin kalitesini çoğu zaman burası belirler.', 'This is where model quality is usually decided.'], topics: [
   { id: 'eksik-veri', t: ['Missing data: mechanisms ve imputation', 'Missing data: mechanisms and imputation'], n: ['6.1', '6.2'], k: ['MCAR, MAR, MNAR', 'Simple and model-based imputation'] },
