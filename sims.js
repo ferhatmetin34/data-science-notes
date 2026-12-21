@@ -13218,6 +13218,56 @@ SIMS.ellab = {
   }
 };
 
+SIMS.dplab = {
+  get title() { return L('Dinamik programlama: stok yönetiminde değer iterasyonu', 'Dynamic programming: value iteration for inventory control'); },
+  mount(el) {
+    const pre = 'dp' + (uid++) + '_';
+    const C = [
+      { id: 'mu', label: L('günlük ortalama talep (Poisson)', 'mean daily demand (Poisson)'), min: 1, max: 10, step: 0.5, val: 5, f: v => fmt(v, 1) },
+      { id: 'K', label: L('sipariş başına sabit maliyet K', 'fixed cost per order K'), min: 0, max: 60, step: 2, val: 20 },
+      { id: 'h', label: L('elde kalan birim başına stok maliyeti h', 'holding cost per unit left h'), min: 0.5, max: 5, step: 0.5, val: 1, f: v => fmt(v, 1) },
+      { id: 'p', label: L('karşılanamayan birim başına kayıp p', 'lost-sale cost per unit p'), min: 2, max: 30, step: 1, val: 12 },
+      { id: 'g', label: L('iskonto katsayısı γ', 'discount factor γ'), min: 0.5, max: 0.99, step: 0.01, val: 0.9, f: v => fmt(v, 2) },
+      { id: 'k', label: L('değer iterasyonu adım sayısı', 'value iteration steps'), min: 1, max: 80, step: 1, val: 80 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir eczane her sabah stoğuna bakıp bir ilaçtan sipariş verir; sipariş hemen gelir, gün içindeki talep rastgeledir. Sipariş vermenin sabit maliyeti K ve birim maliyeti 2 TL, akşam elde kalan her kutunun maliyeti h, karşılanamayan her talebin kaybı p\'dir; depo en fazla 20 kutu alır. Bellman denklemi her stok düzeyi için en iyi kararı yarının değerine bağlar; değer iterasyonu bu denklemi tekrar tekrar uygulayarak çözer.', 'A pharmacy checks its stock of a drug every morning and places an order; the order arrives at once, and demand during the day is random. An order has a fixed cost K and a unit cost of 2 TL, every box left in the evening costs h, and every unmet demand loses p; the store holds at most 20 boxes. The Bellman equation ties the best decision at each stock level to tomorrow\'s value; value iteration solves it by applying the equation again and again.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="c" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const SM = 20, DM = 35, c = 2;
+    const draw = P => {
+      const pd = []; let t = Math.exp(-P.mu); for (let d = 0; d <= DM; d++) { pd.push(t); t *= P.mu / (d + 1); }
+      const tail = 1 - pd.reduce((a, b) => a + b, 0); pd[DM] += Math.max(0, tail);
+      const Lc = []; for (let y = 0; y <= SM; y++) { let s = 0; for (let d = 0; d <= DM; d++) s += pd[d] * (P.h * Math.max(y - d, 0) + P.p * Math.max(d - y, 0)); Lc.push(s); }
+      let V = new Array(SM + 1).fill(0), pol = new Array(SM + 1).fill(0); const res = [];
+      for (let it = 0; it < P.k; it++) {
+        const G = []; for (let y = 0; y <= SM; y++) { let e = 0; for (let d = 0; d <= DM; d++) e += pd[d] * V[Math.max(y - d, 0)]; G.push(c * y + Lc[y] + P.g * e); }
+        const NV = [], NP = [];
+        for (let s = 0; s <= SM; s++) { let best = G[s] - c * s, by = s; for (let y = s + 1; y <= SM; y++) { const v = P.K + G[y] - c * s; if (v < best - 1e-12) { best = v; by = y; } } NV.push(best); NP.push(by); }
+        res.push(Math.max(...NV.map((v, i) => Math.abs(v - V[i])))); V = NV; pol = NP; }
+      // (s, S) okuma
+      const ord = pol.map((y, s) => y > s); let sLev = -1; ord.forEach((o, s) => { if (o) sLev = s; }); const Slev = sLev >= 0 ? pol[0] : null;
+      const svg = q('g'), F = frame(svg, { x0: -0.5, x1: SM + 0.5, y0: 0, y1: SM + 1, h: 240, xl: L('sabahki stok (kutu)', 'morning stock (boxes)'), yl: L('siparişten sonraki stok', 'stock after ordering'), tf: v => fmt(v, 0) });
+      let s = F.ax; const bw = (F.X(1) - F.X(0)) * 0.7;
+      for (let i = 0; i <= SM; i++) { s += `<rect x="${F.X(i) - bw / 2}" y="${F.Y(i)}" width="${bw}" height="${F.Y(0) - F.Y(i)}" fill="#adb5bd" opacity=".7"/>`;
+        if (pol[i] > i) s += `<rect x="${F.X(i) - bw / 2}" y="${F.Y(pol[i])}" width="${bw}" height="${F.Y(i) - F.Y(pol[i])}" fill="#1c7ed6"/>`; }
+      if (sLev >= 0) s += `<line x1="${F.X(sLev + 0.5)}" x2="${F.X(sLev + 0.5)}" y1="${F.Y(0)}" y2="${F.Y(SM + 1)}" stroke="#e8590c" stroke-dasharray="5,4" stroke-width="2"/><text x="${F.X(sLev + 0.5) + 5}" y="${F.Y(SM) + 4}" class="lb" style="fill:#d9480f">s = ${sLev}</text>`;
+      svg.innerHTML = s;
+      const sc = q('c'), lr = res.map(r => Math.log10(Math.max(r, 1e-12))), lo = Math.min(-6, Math.floor(Math.min(...lr))), hi = Math.max(1, Math.ceil(Math.max(...lr)));
+      const G2 = frame(sc, { x0: 1, x1: Math.max(2, P.k), y0: lo, y1: hi, h: 190, xl: L('iterasyon', 'iteration'), yl: L('log₁₀ ‖Vₖ − Vₖ₋₁‖', 'log₁₀ ‖Vₖ − Vₖ₋₁‖'), tf: v => fmt(v, 0), yf: v => fmt(v, 0) });
+      const bound = res.length ? res.map((_, i) => [i + 1, Math.log10(Math.max(res[0] * P.g ** i, 1e-12))]) : [];
+      sc.innerHTML = G2.ax + `<path d="${path(bound.filter(p => p[1] >= lo), G2.X, G2.Y)}" fill="none" stroke="#e8590c" stroke-dasharray="6,4" stroke-width="1.6"/><path d="${path(lr.map((v, i) => [i + 1, v]), G2.X, G2.Y)}" fill="none" stroke="#5f3dc4" stroke-width="2.4"/>`;
+      q('kp').innerHTML = tile('a', sLev >= 0 ? sLev : '–', L('yeniden sipariş noktası s', 'reorder point s')) + tile('a', Slev ?? '–', L('hedef stok S', 'order-up-to level S')) + tile('', fmt(V[0], 1), L('stok 0 iken beklenen toplam maliyet V(0)', 'expected total cost from stock 0, V(0)')) + tile(res.at(-1) > 1e-3 ? 'x' : '', res.length ? res.at(-1).toExponential(1) : '–', L('son adımdaki değişim', 'change in the last step')) + tile('', fmt(1 / (1 - P.g), 1), L('etkin ufuk 1/(1−γ) gün', 'effective horizon 1/(1−γ) days'));
+      const msg = P.K === 0 ? L('Sabit sipariş maliyeti sıfırken her gün hedef düzeye tamamlamak en iyisidir: politika "s = S − 1" biçimindedir ve küçük siparişler sık verilir.', 'With zero fixed cost it is best to top up to the target every day: the policy has s = S − 1 and small orders are placed often.') : L(`Sabit maliyet sipariş vermeyi pahalılaştırdığı için politika iki eşikli bir (s, S) politikasıdır: stok ${sLev} veya altına düşünce ${Slev}'e tamamla, yoksa hiç sipariş verme.`, `Because the fixed cost makes ordering expensive, the policy is a two-threshold (s, S) policy: when stock falls to ${sLev} or below, order up to ${Slev}; otherwise do not order.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üst grafikte her sütun bir sabah stok düzeyidir: gri kısım eldeki stok, mavi kısım verilen siparişin miktarıdır; mavi yoksa o gün sipariş verilmez. Turuncu kesikli çizgi yeniden sipariş noktasıdır. Alt grafik değer fonksiyonunun iki iterasyon arasındaki en büyük değişimini logaritmik ölçekte gösterir; turuncu kesikli çizgi γᵏ hızında azalan teorik sınırdır. Değişim bu sınıra paralel düşer, çünkü Bellman operatörü γ oranında bir büzülmedir. Adım sayısını azaltınca politika henüz oturmamış olabilir. ', 'In the upper chart each column is a morning stock level: the grey part is the stock on hand, the blue part the amount ordered; no blue means no order that day. The orange dashed line is the reorder point. The lower chart shows, on a log scale, the largest change of the value function between two iterations; the orange dashed line is the theoretical bound shrinking like γᵏ. The change falls parallel to this bound because the Bellman operator is a contraction with rate γ. With few steps the policy may not have settled yet. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

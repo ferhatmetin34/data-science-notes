@@ -289,7 +289,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ✅ [Linear programming ve simplex method](https://ferhatmetin34.github.io/data-science-notes/#linear-programming) / Linear programming and the simplex method
 3. ✅ [Integer ve mixed-integer programming](https://ferhatmetin34.github.io/data-science-notes/#integer-programming) / Integer and mixed-integer programming
 4. ✅ [Network optimization: transportation, assignment, shortest path](https://ferhatmetin34.github.io/data-science-notes/#network-opt)
-5. ⏳ [Dynamic programming](https://ferhatmetin34.github.io/data-science-notes/#dynamic-programming)
+5. ✅ [Dynamic programming](https://ferhatmetin34.github.io/data-science-notes/#dynamic-programming)
 6. ⏳ [Stochastic optimization, queueing theory ve simulation](https://ferhatmetin34.github.io/data-science-notes/#stochastic-or) / Stochastic optimization, queueing theory and simulation
 7. ⏳ [Bayesian optimization ve black-box optimization](https://ferhatmetin34.github.io/data-science-notes/#bayesian-opt) / Bayesian optimization and black-box optimization
 

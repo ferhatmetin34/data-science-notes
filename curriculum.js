@@ -254,7 +254,7 @@ window.CURRICULUM = [
   { id: 'linear-programming', t: ['Linear programming ve simplex method', 'Linear programming and the simplex method'], n: [], c: true, sim: 'lplab', k: [] },
   { id: 'integer-programming', t: ['Integer ve mixed-integer programming', 'Integer and mixed-integer programming'], n: [], c: true, sim: 'iplab', k: [] },
   { id: 'network-opt', t: ['Network optimization: transportation, assignment, shortest path', 'Network optimization: transportation, assignment, shortest path'], n: [], c: true, sim: 'flowlab', k: [] },
-  { id: 'dynamic-programming', t: ['Dynamic programming', 'Dynamic programming'], n: [], k: [] },
+  { id: 'dynamic-programming', t: ['Dynamic programming', 'Dynamic programming'], n: [], c: true, sim: 'dplab', k: [] },
   { id: 'stochastic-or', t: ['Stochastic optimization, queueing theory ve simulation', 'Stochastic optimization, queueing theory and simulation'], n: [], k: [] },
   { id: 'bayesian-opt', t: ['Bayesian optimization ve black-box optimization', 'Bayesian optimization and black-box optimization'], n: [], k: [] },
  ]},
