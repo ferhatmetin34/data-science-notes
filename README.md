@@ -271,7 +271,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 4. ⏳ [Recommender systems](https://ferhatmetin34.github.io/data-science-notes/#recsys)
 5. ✅ [Learning to rank: pointwise, pairwise, listwise, LambdaMART](https://ferhatmetin34.github.io/data-science-notes/#learning-to-rank)
 6. ⏳ [Reinforcement learning](https://ferhatmetin34.github.io/data-science-notes/#rl)
-7. ⏳ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)
+7. ✅ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)
 8. ⏳ [Generative models: VAE, GAN, diffusion](https://ferhatmetin34.github.io/data-science-notes/#generative)
 9. ⏳ [Bayesian networks ve CRF: genel bakış](https://ferhatmetin34.github.io/data-science-notes/#bayesian-networks) / Bayesian networks and CRFs: an overview
 

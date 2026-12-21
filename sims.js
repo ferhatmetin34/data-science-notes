@@ -14482,6 +14482,54 @@ SIMS.ltrlab = {
   }
 };
 
+SIMS.bmllab = {
+  get title() { return L('Bayesian linear regression: prior, veri ve belirsizlik', 'Bayesian linear regression: prior, data and uncertainty'); },
+  mount(el) {
+    const p = 'd' + (uid++) + '_';
+    const C = [{ id: 'n', label: L('gözlem sayısı n', 'number of observations n'), min: 1, max: 40, step: 1, val: 5 },
+      { id: 's', label: L('gürültü σ', 'noise σ'), min: 1, max: 12, step: 0.5, val: 4, f: x => fmt(x, 1) },
+      { id: 't', label: L('prior sd τ (küçük = güçlü prior)', 'prior sd τ (small = strong prior)'), min: 1, max: 100, step: 1, val: 100 },
+      { id: 'r', label: L('veri aralığı: x en fazla', 'data range: x at most'), min: 5, max: 30, step: 1, val: 30 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek ilişki y = 50 − 1,2x (kesikli çizgi). Model her parametre için N(0, τ²) prior ile başlıyor ve gözlemlerle posterior\'a güncelleniyor. İnce çizgiler posterior\'dan çekilen 25 doğru, gölge bant %95 predictive aralık. Veri azken ve verinin dışında belirsizlik nasıl büyüyor?', 'The true relation is y = 50 − 1.2x (dashed). The model starts from an N(0, τ²) prior on each parameter and updates to the posterior with the data. Thin lines are 25 lines drawn from the posterior; the shaded band is the 95% predictive interval. How does uncertainty grow with little data and outside the data?')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="b"></b><span>${L('eğim: posterior ort. ± sd', 'slope: posterior mean ± sd')}</span></div><div><b data-k="o"></b><span>${L('OLS eğim', 'OLS slope')}</span></div></div>
+ <p class="note" data-k="t"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="posterior lines and predictive band"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const gauss = r => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
+    const draw = v => {
+      const r = mulb(11 + Math.round(v.s * 10)), xs = [], ys = [];
+      for (let i = 0; i < 40; i++) { const x = r() * 30, e = gauss(r); if (xs.length < v.n && x <= v.r) { xs.push(x); ys.push(50 - 1.2 * x + v.s * e); } }
+      while (xs.length < v.n) { const x = r() * v.r; xs.push(x); ys.push(50 - 1.2 * x + v.s * gauss(r)); }
+      const a = 1 / (v.t * v.t), b = 1 / (v.s * v.s);
+      let s00 = a, s01 = 0, s11 = a, t0 = 0, t1 = 0;
+      xs.forEach((x, i) => { s00 += b; s01 += b * x; s11 += b * x * x; t0 += b * ys[i]; t1 += b * x * ys[i]; });
+      const det = s00 * s11 - s01 * s01, S = [[s11 / det, -s01 / det], [-s01 / det, s00 / det]];
+      const m = [S[0][0] * t0 + S[0][1] * t1, S[1][0] * t0 + S[1][1] * t1];
+      const F = frame(sa, { x0: 0, x1: 45, y0: -30, y1: 80, h: 260, l: 36, xl: 'x', yl: 'y' });
+      const pr = x => { const v2 = S[0][0] + 2 * x * S[0][1] + x * x * S[1][1]; return [m[0] + m[1] * x, 1.96 * Math.sqrt(v2 + v.s * v.s)]; };
+      const G = Array.from({ length: 91 }, (_, i) => i / 2);
+      const up = G.map(x => [x, Math.min(80, pr(x)[0] + pr(x)[1])]), dn = G.map(x => [x, Math.max(-30, pr(x)[0] - pr(x)[1])]).reverse();
+      let g = F.ax + `<rect x="${F.X(0)}" y="${F.Y(80)}" width="${F.X(v.r) - F.X(0)}" height="${F.Y(-30) - F.Y(80)}" fill="var(--h0)" opacity=".05"/>`;
+      g += `<path d="${path(up.concat(dn), F.X, F.Y)}Z" fill="var(--h0)" opacity=".14"/>`;
+      const l00 = Math.sqrt(S[0][0]), l10 = S[1][0] / l00, l11 = Math.sqrt(Math.max(S[1][1] - l10 * l10, 1e-12)), r2 = mulb(5);
+      for (let k = 0; k < 25; k++) { const z1 = gauss(r2), z2 = gauss(r2), w0 = m[0] + l00 * z1, w1 = m[1] + l10 * z1 + l11 * z2;
+        g += `<path d="${path(G.map(x => [x, Math.max(-30, Math.min(80, w0 + w1 * x))]), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="1" opacity=".35"/>`; }
+      g += `<path d="${path([[0, 50], [45, -4]], F.X, F.Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      xs.forEach((x, i) => { g += `<circle cx="${F.X(x)}" cy="${F.Y(Math.max(-30, Math.min(80, ys[i])))}" r="4.5" fill="var(--ha)"/>`; });
+      sa.innerHTML = g;
+      let ols = '—';
+      if (xs.length >= 2) { const mx = xs.reduce((u, w) => u + w, 0) / xs.length, my = ys.reduce((u, w) => u + w, 0) / ys.length; let sxy = 0, sxx = 0; xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; }); ols = fmt(sxy / sxx, 2); }
+      q('b').textContent = fmt(m[1], 2) + ' ± ' + fmt(Math.sqrt(S[1][1]), 2); q('o').textContent = ols;
+      q('t').innerHTML = v.t <= 10 ? L('Prior güçlü: parametreler sıfıra doğru çekiliyor (shrinkage). Kesişim 50 civarında olmalıyken prior onu aşağı çekiyor; veriyi artırınca veri prior\'ı yener.', 'The prior is strong: the parameters are pulled towards zero (shrinkage). The intercept should be near 50 but the prior drags it down; with more data the data beat the prior.')
+        : v.n <= 3 ? L('Çok az veri: posterior doğruları geniş bir yelpaze çiziyor. Bu belirsizlik OLS\'nin tek doğrusunda görünmez.', 'Very little data: the posterior lines fan out widely. OLS\'s single line hides this uncertainty.')
+        : v.r < 20 ? L('Veri yalnızca açık mavi bölgede. Bölgenin dışında bant hızla genişliyor: model orayı bilmediğini söylüyor (extrapolation).', 'The data sit only in the light blue region. Outside it the band widens fast: the model says it does not know that region (extrapolation).')
+        : L('Zayıf prior ve yeterli veri: posterior ortalama OLS\'ye çok yakın; fark, belirsizliğin de ölçülmesidir.', 'A weak prior and enough data: the posterior mean is very close to OLS; the difference is that the uncertainty is measured too.');
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
