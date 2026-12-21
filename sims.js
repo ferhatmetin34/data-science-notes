@@ -12275,6 +12275,72 @@ SIMS.cvxlab = {
   }
 };
 
+SIMS.overlab = {
+  get title() { return L('Oversampling: sentetik örnekler nereye düşüyor?', 'Oversampling: where do the synthetic examples land?'); },
+  mount(el) {
+    const pre = 'ov' + (uid++) + '_';
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['isl', L('azınlık iki ayrı adada', 'minority on two separate islands')], ['bnd', L('sınırda iç içe geçen sınıflar', 'classes overlapping at the border')], ['nz', L('sıkı azınlık + çoğunluğun içinde gürültü', 'compact minority + noise inside the majority')]], val: 'isl' },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['none', L('yok (orijinal veri)', 'none (original data)')], ['ros', L('ROS (kopyalama)', 'ROS (duplication)')], ['smote', 'SMOTE'], ['b1', 'Borderline-SMOTE 1'], ['b2', 'Borderline-SMOTE 2'], ['ada', 'ADASYN']], val: 'smote' },
+      { id: 'pr', label: L('azınlık oranı', 'minority share'), min: 0.02, max: 0.2, step: 0.01, val: 0.06, f: v => pct(v, 0) },
+      { id: 'k', label: L('komşu sayısı k (sentetik üretim)', 'neighbours k (synthesis)'), min: 2, max: 10, step: 1, val: 5 },
+      { id: 'seed', label: L('yeni örneklem', 'new sample'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gri noktalar çoğunluk (sağlam parça), turuncu noktalar azınlık (kusurlu parça), mor halkalar seçilen yöntemin ürettiği sentetik azınlık örnekleridir. Arka plandaki açık turuncu bölge, yeniden örneklenmiş veriyle eğitilen bir kNN sınıflandırıcısının (k = 15) "kusurlu" dediği bölgedir. Metrikler, gerçek azınlık oranını koruyan 5.000 noktalık ayrı bir test örnekleminde ölçülür.', 'Grey points are the majority (sound parts), orange points the minority (defective parts) and purple rings the synthetic minority examples produced by the chosen method. The light orange area in the background is where a kNN classifier (k = 15) trained on the resampled data says "defective". The metrics are measured on a separate test sample of 5,000 points that keeps the true minority share.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gen = (ds, n, pr, r) => { const X = [], y = [];
+      for (let i = 0; i < n; i++) { const pos = r() < pr;
+        if (!pos) { const c = r() < 0.5 ? [5.2, 3.6] : [4.0, 6.6]; X.push([c[0] + 1.4 * nr(r), c[1] + 1.2 * nr(r)]); y.push(0); continue; }
+        if (ds === 'isl') { const c = r() < 0.78 ? [1.6, 1.8] : [8.4, 1.6]; X.push([c[0] + 0.55 * nr(r), c[1] + 0.55 * nr(r)]); }
+        else if (ds === 'bnd') X.push([3.0 + 1.1 * nr(r), 3.0 + 1.1 * nr(r)]);
+        else { if (r() < 0.15) X.push([4.8 + 1.4 * nr(r), 4.8 + 1.3 * nr(r)]); else X.push([1.4 + 0.6 * nr(r), 1.3 + 0.6 * nr(r)]); }
+        y.push(1); }
+      return { X, y }; };
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const knnIdx = (P, X, k, skipSelf) => X.map((x, i) => i).filter(i => !skipSelf || X[i] !== P).sort((a, b) => d2(P, X[a]) - d2(P, X[b])).slice(0, k);
+    const resample = (X, y, m, k, r) => {
+      const mi = y.map((v, i) => v ? i : -1).filter(i => i >= 0), nMin = mi.length, nMaj = y.length - nMin, need = nMaj - nMin, syn = [], seedsUsed = new Set();
+      if (m === 'none' || nMin < 2) return { syn, from: [] };
+      const Xmin = mi.map(i => X[i]), kk = Math.min(k, nMin - 1);
+      const minNb = Xmin.map(p => knnIdx(p, Xmin, kk + 1, false).slice(1));
+      if (m === 'ros') { for (let t = 0; t < need; t++) { const j = Math.floor(r() * nMin); syn.push([Xmin[j][0] + (r() - 0.5) * 0.02, Xmin[j][1] + (r() - 0.5) * 0.02]); } return { syn, ros: true }; }
+      const allNb = Xmin.map(p => knnIdx(p, X, 11, true).slice(0, 10)), nmaj = allNb.map(nb => nb.filter(j => !y[j]).length);
+      let w = Xmin.map(() => 1);
+      if (m === 'b1' || m === 'b2') w = nmaj.map(c => (c >= 5 && c < 10) ? 1 : 0);
+      if (m === 'ada') w = nmaj.map(c => c / 10);
+      const tw = w.reduce((a, b) => a + b, 0); if (!tw) return { syn, empty: true };
+      const cum = []; w.reduce((a, b, i) => (cum[i] = a + b), 0);
+      for (let t = 0; t < need; t++) { const u0 = r() * tw; let i = cum.findIndex(c => c >= u0); if (i < 0) i = nMin - 1; seedsUsed.add(i); const p = Xmin[i];
+        if (m === 'b2' && r() < 0.5) { const q = X[allNb[i][Math.floor(r() * allNb[i].length)]], u = r() * 0.5; syn.push([p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])]); }
+        else { const q = Xmin[minNb[i][Math.floor(r() * minNb[i].length)]], u = r(); syn.push([p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])]); } }
+      return { syn, seeds: seedsUsed.size, danger: nmaj.filter(c => c >= 5 && c < 10).length, noise: nmaj.filter(c => c === 10).length }; };
+    const prob = (P, TX, Ty) => { const bd = new Float64Array(15).fill(Infinity), by = new Uint8Array(15); for (let i = 0; i < TX.length; i++) { const d = (P[0] - TX[i][0]) ** 2 + (P[1] - TX[i][1]) ** 2; if (d < bd[14]) { let j = 14; while (j > 0 && bd[j - 1] > d) { bd[j] = bd[j - 1]; by[j] = by[j - 1]; j--; } bd[j] = d; by[j] = Ty[i]; } } let s = 0; for (let i = 0; i < 15; i++) s += by[i]; return s / 15; };
+    const ap = (p, y) => { const o = p.map((v, i) => [v, y[i]]).sort((a, b) => b[0] - a[0]), P = y.reduce((a, b) => a + b, 0); let tp = 0, fp = 0, res = 0, prevR = 0, i = 0;
+      while (i < o.length) { let j = i; while (j < o.length && o[j][0] === o[i][0]) { if (o[j][1]) tp++; else fp++; j++; } const R = tp / P; res += (R - prevR) * (tp / (tp + fp)); prevR = R; i = j; } return res; };
+    const draw = P => {
+      const r = mulb(P.seed * 7717 + { isl: 1, bnd: 2, nz: 3 }[P.ds]), tr = gen(P.ds, 600, P.pr, r), te = gen(P.ds, 5000, P.pr, mulb(P.seed * 31 + 555));
+      const res = resample(tr.X, tr.y, P.m, P.k, mulb(P.seed * 97 + 13)), TX = tr.X.concat(res.syn), Ty = tr.y.concat(res.syn.map(() => 1));
+      const svg = q('g'), F = frame(svg, { x0: -1, x1: 11, y0: -1, y1: 10, h: Math.max(280, Math.min(440, (svg.clientWidth || 520) * 0.85)), xl: L('titreşim (ölçeklenmiş)', 'vibration (scaled)'), yl: L('sıcaklık (ölçeklenmiş)', 'temperature (scaled)'), tf: v => fmt(v, 0) });
+      let s = F.ax; const G = 30, cw = 12 / G, ch = 11 / G;
+      for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) { const cx = -1 + (a + 0.5) * cw, cy = -1 + (b + 0.5) * ch; if (prob([cx, cy], TX, Ty) >= 0.5) s += `<rect x="${F.X(cx - cw / 2)}" y="${F.Y(cy + ch / 2)}" width="${F.X(cw) - F.X(0) + 0.5}" height="${F.Y(0) - F.Y(ch) + 0.5}" fill="#e8590c" opacity=".16"/>`; }
+      tr.X.forEach((x, i) => { if (!tr.y[i]) s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="2.6" fill="#868e96" opacity=".55"/>`; });
+      res.syn.forEach(x => { s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="3.2" fill="none" stroke="#7048e8" stroke-width="1.2" opacity=".75"/>`; });
+      tr.X.forEach((x, i) => { if (tr.y[i]) s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="4" fill="#e8590c" stroke="#fff" stroke-width="1"/>`; });
+      svg.innerHTML = s;
+      const pt = te.X.map(x => prob(x, TX, Ty)), pos = te.y.reduce((a, b) => a + b, 0); let tp = 0, fp = 0; pt.forEach((p, i) => { if (p >= 0.5) { if (te.y[i]) tp++; else fp++; } });
+      const inMaj = res.ros ? 0 : res.syn.filter(x => knnIdx(x, tr.X, 5, false).filter(j => !tr.y[j]).length >= 4).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, mp = pt.reduce((a, b) => a + b, 0) / pt.length;
+      q('kp').innerHTML = tile('', res.syn.length, L('sentetik örnek', 'synthetic examples')) + tile(inMaj / Math.max(1, res.syn.length) > 0.2 ? 'x' : '', res.syn.length && !res.ros ? pct(inMaj / res.syn.length, 0) : '–', L('çoğunluk bölgesine düşen sentetik', 'synthetic in majority territory')) + tile('', pct(tp / Math.max(1, pos), 0), L('recall (eşik 0,5)', 'recall (threshold 0.5)')) + tile('', tp + fp ? pct(tp / (tp + fp), 0) : '–', L('precision (eşik 0,5)', 'precision (threshold 0.5)')) + tile('a', fmt(ap(pt, te.y), 3), 'PR-AUC') + tile('', pct(mp, 1) + ' / ' + pct(pos / te.y.length, 1), L('ort. tahmin / gerçek oran', 'mean prediction / true rate'));
+      const extra = res.empty ? L(' Bu veride tehlikede olan azınlık noktası olmadığı için Borderline-SMOTE hiç örnek üretmedi.', ' Borderline-SMOTE produced no examples because no minority point is in danger on this data.') : (res.danger !== undefined && (P.m === 'b1' || P.m === 'b2' || P.m === 'ada') ? L(` Azınlık noktalarından ${res.danger} tanesi tehlikede, ${res.noise} tanesi gürültü (10 komşusunun hepsi çoğunluk).`, ` ${res.danger} minority points are in danger and ${res.noise} are noise (all 10 neighbours are majority).`) : '');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Mor halkaların turuncu noktaların arasında, azınlığın kendi bölgesinde kalması istenir. "Çoğunluk bölgesine düşen sentetik", en yakın 5 gerçek noktasının en az 4\'ü çoğunluk olan sentetik örneklerin oranıdır; bu oran yüksekse yöntem azınlığı çoğunluğun içine taşımaktadır. Son kutucuk, modelin test örneklemindeki ortalama tahmini ile gerçek azınlık oranını karşılaştırır: yeniden örnekleme ortalama tahmini şişirir ve olasılıklar kalibre olmaz. PR-AUC eşikten bağımsızdır; recall ve precision ise 0,5 eşiğindedir.', 'The purple rings should stay among the orange points, inside the minority\'s own region. "Synthetic in majority territory" is the share of synthetic examples for which at least 4 of the 5 nearest real points are majority; if it is high, the method is pushing the minority into the majority. The last tile compares the model\'s mean prediction on the test sample with the true minority share: resampling inflates the mean prediction and the probabilities are no longer calibrated. PR-AUC does not depend on a threshold; recall and precision are at threshold 0.5.') + extra;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

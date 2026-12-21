@@ -108,7 +108,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 6. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
 7. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
 8. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
-9. ⏳ [Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE](https://ferhatmetin34.github.io/data-science-notes/#oversampling)
+9. ✅ [Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE](https://ferhatmetin34.github.io/data-science-notes/#oversampling)
 10. ⏳ [Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN ve hibrit yöntemler](https://ferhatmetin34.github.io/data-science-notes/#undersampling) / Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN and hybrid methods
 11. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
 

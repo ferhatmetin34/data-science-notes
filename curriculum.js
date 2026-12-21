@@ -93,7 +93,7 @@ window.CURRICULUM = [
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
   { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },
   { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], c: true, sim: 'imblab', k: [] },
-  { id: 'oversampling', t: ['Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE', 'Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE'], n: [], k: ['Each method: definition, algorithm/formula, small hand example', 'Resampling breaks calibration; resample inside CV only'] },
+  { id: 'oversampling', t: ['Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE', 'Oversampling: ROS, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SVM-SMOTE'], n: [], c: true, sim: 'overlab', k: [] },
   { id: 'undersampling', t: ['Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN ve hibrit yöntemler', 'Undersampling: Tomek links, ENN, NearMiss, cluster centroids, OSS, CNN and hybrid methods'], n: [], k: ['Random undersampling', 'Tomek links', 'ENN, RENN, AllKNN', 'NearMiss 1-2-3', 'Cluster centroids', 'One-sided selection, condensed nearest neighbour', 'Hybrids: SMOTE+Tomek, SMOTE+ENN', 'Comparison on the same data'] },
   { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], c: true, sim: 'leaklab', k: [] },
  ]},
