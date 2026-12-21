@@ -179,7 +179,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Interpretable ML', 'Interpretable ML'], d: ['Model neden bu kararı verdi?', 'Why did the model make this decision?'], topics: [
   { id: 'yorumlanabilirlik', t: ['Interpretability nedir', 'What interpretability means'], n: [], k: ['Global vs local explanations', 'Intrinsically interpretable models'] },
-  { id: 'feature-importance', t: ['Permutation importance, PDP, ICE, ALE', 'Permutation importance, PDP, ICE, ALE'], n: [], k: [] },
+  { id: 'feature-importance', t: ['Permutation importance, PDP, ICE, ALE', 'Permutation importance, PDP, ICE, ALE'], n: [], c: true, sim: 'pdplab', k: [] },
   { id: 'shap-lime', t: ['SHAP ve LIME', 'SHAP and LIME'], n: [], k: ['Shapley values', 'Local surrogate models'] },
   { id: 'counterfactual', t: ['Counterfactual explanations', 'Counterfactual explanations'], n: [], k: [] },
  ]},

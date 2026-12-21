@@ -8522,6 +8522,92 @@ SIMS.gainlab = {
   }
 };
 
+SIMS.pdplab = {
+  get title() { return L('PDP, ICE, ALE: dondurma büfesinde sıcaklığın etkisi', 'PDP, ICE, ALE: the effect of temperature at an ice-cream kiosk'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('sağdaki grafik', 'right-hand chart'), opts: [['all', L('PDP, ALE ve M-plot birlikte', 'PDP, ALE and M-plot together')], ['ice', L('PDP ve ICE çizgileri', 'PDP and ICE lines')], ['ale', L('ALE ve aralık katkıları', 'ALE and interval contributions')]], val: 'all' },
+      { id: 'feat', label: L('incelenen özellik', 'feature examined'), opts: [['T', L('sıcaklık (°C)', 'temperature (°C)')], ['V', L('ziyaretçi sayısı', 'number of visitors')]], val: 'T' },
+      { id: 'k', label: L('sıcaklık ile ziyaretçi arasındaki korelasyon', 'correlation between temperature and visitors'), min: 0, max: 0.95, step: 0.05, val: 0.9, f: x => fmt(x, 2) },
+      { id: 'v', label: L('PDP\'nin değerlendirdiği değer (soldaki grafik)', 'value at which the PDP is evaluated (left chart)'), min: 0, max: 100, step: 1, val: 85, f: x => pct(x / 100, 0) + L(' konumda', ' along the range') }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir parktaki dondurma büfesinin 300 günlük verisi var. Satışı belirleyen kural basit: satış = 0,01 × sıcaklık × ziyaretçi. Burada "model" olarak bu gerçek kuralın kendisini kullanıyoruz; böylece eğriler arasındaki farklar modelin hatalarından değil, yöntemlerin kendisinden geliyor. Sol grafik günleri, sağ grafik seçilen özelliğin tahmin edilen satışa etkisini gösteriyor.', 'An ice-cream kiosk in a park has 300 days of data. The rule behind sales is simple: sales = 0.01 × temperature × visitors. Here the "model" is that true rule itself, so the differences between the curves come from the methods, not from model errors. The left chart shows the days; the right chart shows the effect of the chosen feature on predicted sales.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+<div><div data-k="la" style="font-size:13px;margin:6px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px"></div><svg class="ch" data-k="a"></svg></div>
+<div><div data-k="lb" style="font-size:13px;margin:6px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px"></div><svg class="ch" data-k="b"></svg></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const COL = { pdp: '#1c1c1c', ale: '#e0115f', m: '#1c7ed6', ice: '#868e96', ok: '#2f9e44', bad: '#e8590c', dot: '#adb5bd' };
+    const sw = (c, dash, t, w = 3) => `<span style="display:inline-flex;align-items:center;gap:6px"><svg width="26" height="12" style="flex:none"><line x1="1" x2="25" y1="6" y2="6" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${t}</span>`;
+    const dot = (c, t, hollow) => `<span style="display:inline-flex;align-items:center;gap:6px"><svg width="12" height="12" style="flex:none"><circle cx="6" cy="6" r="4.5" fill="${hollow ? 'none' : c}" stroke="${c}" stroke-width="2"/></svg>${t}</span>`;
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const f = (T, V) => 0.01 * T * V;
+    let cache = {};
+    const data = k => { if (cache.k === k) return cache.d; const r = mk(11), d = [];
+      for (let i = 0; i < 300; i++) { const T = 35 * r(); let u = r(), w = r(); const z = Math.sqrt(-2 * Math.log(u || 1e-9)) * Math.cos(2 * Math.PI * w);
+        const V = Math.max(50, 900 + k * 40 * (T - 17.5) + Math.sqrt(1 - k * k) * 404 * z); d.push([T, V]); }
+      cache = { k, d }; return d; };
+    const draw = v => {
+      const d = data(v.k), isT = v.feat === 'T', j = isT ? 0 : 1, o = 1 - j;
+      const lo = isT ? 0 : 0, hi = isT ? 35 : 1900, xv = lo + (hi - lo) * v.v / 100;
+      const at = (x, row) => isT ? f(x, row[1]) : f(row[0], x);
+      // PDP and ICE
+      const G = 70, gx = Array.from({ length: G + 1 }, (_, i) => lo + (hi - lo) * i / G);
+      const pdpRaw = gx.map(x => d.reduce((s, r) => s + at(x, r), 0) / d.length), pdp = pdpRaw.map(y => y - pdpRaw[0]);
+      // ALE
+      const NB = 14, bw = (hi - lo) / NB, ale = [0], inc = [], cnt = [];
+      for (let b = 0; b < NB; b++) { const a = lo + b * bw, c = a + bw, pts = d.filter(r => r[j] > a && r[j] <= c);
+        const m = pts.length ? pts.reduce((s, r) => s + at(c, r) - at(a, r), 0) / pts.length : 0; inc.push(m); cnt.push(pts.length); ale.push(ale[b] + m); }
+      const aleAt = x => { const t = Math.min(NB, Math.max(0, (x - lo) / bw)), b = Math.min(NB - 1, Math.floor(t)); return ale[b] + (ale[b + 1] - ale[b]) * (t - b); };
+      // M-plot
+      const mp = []; for (let b = 0; b < NB; b++) { const a = lo + b * bw, c = a + bw, pts = d.filter(r => r[j] > a && r[j] <= c); if (pts.length >= 3) mp.push([(a + c) / 2, pts.reduce((s, r) => s + f(r[0], r[1]), 0) / pts.length]); }
+      if (mp.length) { const sh = aleAt(mp[0][0]) - mp[0][1]; mp.forEach(t => t[1] += sh); }
+      // left: data + PDP evaluation points
+      const fa = frame(q('a'), { x0: 0, x1: 35, y0: 0, y1: 2000, h: 300, l: 52, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('sıcaklık (°C)', 'temperature (°C)'), yl: L('ziyaretçi sayısı', 'visitors') });
+      const near = (T, V) => d.some(r => Math.abs(r[0] - T) < 2.5 && Math.abs(r[1] - V) < 150);
+      let bad = 0; const ev = d.map(r => { const T = isT ? xv : r[0], V = isT ? r[1] : xv, ok = near(T, V); if (!ok) bad++; return [T, V, ok]; });
+      q('a').innerHTML = fa.ax + d.map(r => `<circle cx="${fa.X(r[0]).toFixed(1)}" cy="${fa.Y(Math.min(r[1], 2000)).toFixed(1)}" r="2.6" fill="${COL.dot}"/>`).join('') +
+        (isT ? `<line x1="${fa.X(xv)}" x2="${fa.X(xv)}" y1="${fa.Y(0)}" y2="${fa.Y(2000)}" stroke="var(--ink)" stroke-dasharray="3 3"/>` : `<line x1="${fa.X(0)}" x2="${fa.X(35)}" y1="${fa.Y(xv)}" y2="${fa.Y(xv)}" stroke="var(--ink)" stroke-dasharray="3 3"/>`) +
+        ev.map(e => `<circle cx="${fa.X(e[0]).toFixed(1)}" cy="${fa.Y(Math.min(e[1], 2000)).toFixed(1)}" r="3.4" fill="none" stroke="${e[2] ? COL.ok : COL.bad}" stroke-width="1.6"/>`).join('');
+      q('la').innerHTML = dot(COL.dot, L('gerçek günler', 'real days')) + dot(COL.ok, L('PDP\'nin kullandığı, gerçekçi', 'used by PDP, realistic'), 1) + dot(COL.bad, L('PDP\'nin kullandığı, hiç görülmemiş', 'used by PDP, never seen'), 1);
+      // right: effects
+      let lines = [], ymin = 0, ymax = 1;
+      const all = [...pdp, ...ale]; ymin = Math.min(0, ...all); ymax = Math.max(...all, ...mp.map(t => t[1]));
+      let ice = [];
+      if (v.view === 'ice') { const r = mk(5); const idx = []; while (idx.length < 40) { const i = Math.floor(r() * d.length); if (!idx.includes(i)) idx.push(i); }
+        ice = idx.map(i => gx.map(x => at(x, d[i]) - at(lo, d[i]))); ymax = Math.max(ymax, ...ice.flat()); }
+      const fb = frame(q('b'), { x0: lo, x1: hi, y0: ymin, y1: ymax * 1.05, h: 300, l: 52, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: isT ? L('sıcaklık (°C)', 'temperature (°C)') : L('ziyaretçi sayısı', 'visitors'), yl: L('tahmini satıştaki değişim (adet)', 'change in predicted sales (units)') });
+      const pt = arr => arr.map((y, i) => [gx[i], y]);
+      let body = '';
+      if (v.view === 'ice') body += ice.map(l => `<path d="${path(pt(l), fb.X, fb.Y)}" fill="none" stroke="${COL.ice}" stroke-width="1" opacity=".55"/>`).join('');
+      if (v.view === 'ale') { for (let b = 0; b < NB; b++) { const a = lo + b * bw, x0 = fb.X(a) + 1, x1 = fb.X(a + bw) - 1, y0 = fb.Y(0), y1 = fb.Y(inc[b]);
+          body += `<rect x="${x0}" y="${Math.min(y0, y1)}" width="${x1 - x0}" height="${Math.abs(y0 - y1)}" fill="${COL.ale}" opacity=".22"/>`; } }
+      if (v.view !== 'ale') body += `<path d="${path(pt(pdp), fb.X, fb.Y)}" fill="none" stroke="${COL.pdp}" stroke-width="3"/>`;
+      if (v.view !== 'ice') body += `<path d="${path(gx.map(x => [x, aleAt(x)]), fb.X, fb.Y)}" fill="none" stroke="${COL.ale}" stroke-width="3"/>`;
+      if (v.view === 'all' && mp.length) body += `<path d="${path(mp, fb.X, fb.Y)}" fill="none" stroke="${COL.m}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+      body += `<line x1="${fb.X(xv)}" x2="${fb.X(xv)}" y1="${fb.Y(ymin)}" y2="${fb.Y(ymax * 1.05)}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/>`;
+      q('b').innerHTML = fb.ax + body;
+      q('lb').innerHTML = v.view === 'all' ? sw(COL.pdp, 0, 'PDP') + sw(COL.ale, 0, 'ALE') + sw(COL.m, 1, L('M-plot (koşullu ortalama)', 'M-plot (conditional average)')) : v.view === 'ice' ? sw(COL.pdp, 0, L('PDP (ICE çizgilerinin ortalaması)', 'PDP (average of the ICE lines)')) + sw(COL.ice, 0, L('ICE: tek bir gün', 'ICE: a single day'), 1.5) : sw(COL.ale, 0, L('ALE (birikimli toplam)', 'ALE (running total)')) + `<span style="display:inline-flex;align-items:center;gap:6px"><svg width="20" height="12"><rect x="2" y="1" width="16" height="10" fill="${COL.ale}" opacity=".3"/></svg>${L('her aralığın kendi katkısı', 'each interval\'s own contribution')}</span>`;
+      // KPIs: unit effect at low and high end
+      const u = isT ? 1 : 100, aL = isT ? 5 : 300, aH = isT ? 30 : 1600;
+      const pdpS = a => (d.reduce((s, r) => s + at(a + u, r) - at(a, r), 0) / d.length), aleS = a => aleAt(a + u) - aleAt(a);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const lowL = isT ? L('soğuk günde +1°C (5→6)', 'one more °C on a cold day (5→6)') : L('sakin günde +100 ziyaretçi', '+100 visitors on a quiet day'), highL = isT ? L('sıcak günde +1°C (30→31)', 'one more °C on a hot day (30→31)') : L('kalabalık günde +100 ziyaretçi', '+100 visitors on a busy day');
+      q('kp').innerHTML = tile('', '+' + fmt(pdpS(aL), 1), 'PDP: ' + lowL) + tile('a', '+' + fmt(aleS(aL), 1), 'ALE: ' + lowL) + tile('', '+' + fmt(pdpS(aH), 1), 'PDP: ' + highL) + tile('a', '+' + fmt(aleS(aH), 1), 'ALE: ' + highL) + tile(bad / d.length > 0.3 ? 'x' : '', pct(bad / d.length, 0), L('PDP noktalarından hiç görülmemiş olanlar', 'PDP points that were never seen'));
+      let T;
+      if (v.k < 0.25) T = L('Korelasyon düşükken her sıcaklıkta her ziyaretçi sayısı görülebiliyor; PDP\'nin oluşturduğu yapay günler de gerçekçi kalıyor. Bu yüzden PDP ile ALE neredeyse aynı eğriyi çiziyor. Korelasyonu artır ve iki eğrinin nasıl ayrıştığını izle.', 'With low correlation every visitor count occurs at every temperature, so the artificial days the PDP builds stay realistic. That\'s why PDP and ALE draw almost the same curve. Raise the correlation and watch the two curves separate.');
+      else if (v.view === 'ice') T = L(`Her gri çizgi tek bir günün hikâyesi: "o günün ${isT ? 'ziyaretçi sayısı' : 'sıcaklığı'} aynı kalsa, yalnızca ${isT ? 'sıcaklık' : 'ziyaretçi sayısı'} değişseydi tahmin nasıl değişirdi?" Çizgilerin eğimleri birbirinden çok farklı; çünkü sıcaklığın etkisi o günkü ziyaretçi sayısına bağlı (etkileşim). Siyah PDP bu çizgilerin ortalaması; bu farklılığı tek bir çizgiye ezdiği için ICE\'ye bakmadan göremezsin.`, `Each grey line tells one day's story: "if that day's ${isT ? 'visitor count' : 'temperature'} stayed the same and only the ${isT ? 'temperature' : 'visitor count'} changed, how would the prediction change?" The slopes differ a lot, because the effect of temperature depends on that day's visitor count (an interaction). The black PDP is their average; it squashes this variety into one line, so you can't see it without ICE.`);
+      else if (v.view === 'ale') T = L('Her pembe çubuk, yalnızca o aralığa gerçekten düşen günler kullanılarak hesaplanmış bir farktır: bu günlerin özelliğini aralığın sonuna ve başına taşıyıp tahmin farkının ortalamasını alırız. Kırmızı ALE eğrisi bu çubukların soldan sağa birikimli toplamıdır. Çubuklar sağa doğru büyüyor, çünkü sıcak günler kalabalık günlerdir ve kalabalık bir günde bir derecenin etkisi daha büyüktür.', 'Each pink bar is a difference computed only from the days that actually fall into that interval: we move their feature to the interval\'s end and start, and average the change in prediction. The red ALE curve is the running total of these bars from left to right. The bars grow to the right, because hot days are crowded days, and on a crowded day one degree matters more.');
+      else T = L(`Soldaki grafikte PDP\'nin ${isT ? fmt(xv, 0) + ' °C' : fmt(xv, 0) + ' ziyaretçi'} için kullandığı noktaların ${pct(bad / d.length, 0)} kadarı (turuncu halkalar) gerçekte hiç görülmemiş günler: örneğin kışın bir gün 30 dereceymiş gibi davranılıyor. PDP (siyah) bu yapay günlerin ortalamasını aldığı için eğimi her yerde aynı. ALE (kırmızı) yalnızca gerçek günlere bakar ve etkinin sıcak günlerde büyüdüğünü gösterir. M-plot (mavi) ise gerçek günlerin ortalamasıdır ama ziyaretçi artışının etkisini de sıcaklığa yazar, bu yüzden en dik eğridir.`, `In the left chart, ${pct(bad / d.length, 0)} of the points the PDP uses for ${isT ? fmt(xv, 0) + ' °C' : fmt(xv, 0) + ' visitors'} (orange rings) are days that never happened: for instance a winter day treated as if it were 30 degrees. Because the PDP (black) averages these artificial days, its slope is the same everywhere. ALE (red) only looks at real days and shows that the effect grows on hot days. The M-plot (blue) is the average of real days, but it also credits temperature with the effect of rising visitor numbers, so it is the steepest curve.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
