@@ -88,7 +88,7 @@ window.CURRICULUM = [
   { id: 'eksik-veri', t: ['Missing data: mechanisms ve imputation', 'Missing data: mechanisms and imputation'], n: ['6.1', '6.2'], c: true, sim: 'misslab', k: [] },
   { id: 'aykiri-deger', t: ['Outlier handling', 'Outlier handling'], n: [], c: true, sim: 'outlierlab', k: [] },
   { id: 'olcekleme', t: ['Feature scaling ve transformations', 'Feature scaling and transformations'], n: ['6.3'], c: true, sim: 'scaleknn', k: [] },
-  { id: 'discretization', t: ['Discretization (binning)', 'Discretization (binning)'], n: [], k: ['Unsupervised: equal width, equal frequency, k-means binning', 'Supervised: MDLP, ChiMerge, tree-based binning', 'Monotonic binning for WoE (link to the scorecard page)'] },
+  { id: 'discretization', t: ['Discretization (binning)', 'Discretization (binning)'], n: [], c: true, sim: 'binlab', k: [] },
   { id: 'seyrek-veri', t: ['Seyrek veriyle çalışmak (sparsity)', 'Working with sparse data (sparsity)'], n: [], k: ['Types of sparsity: structural zeros vs missing values, one-hot, TF-IDF, transactions, user-item matrices', 'Storage: CSR/CSC/COO and memory arithmetic', 'Preprocessing that keeps sparsity: why centring breaks it, MaxAbsScaler, with_mean=False, rare columns', 'Which models work on sparse data and why: linear + L1/L2, Naive Bayes, trees and LightGBM EFB, kNN and cosine', 'Dimensionality reduction: TruncatedSVD/LSA, feature hashing, random projection, sparse PCA', 'Sparse matrices and cold start in recommender systems'] },
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
   { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },

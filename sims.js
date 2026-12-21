@@ -11509,6 +11509,94 @@ SIMS.aprlab = {
   }
 };
 
+SIMS.binlab = {
+  get title() { return L('Discretization: aynı veri, yedi farklı kutulama', 'Discretization: one dataset, seven ways to bin it'); },
+  mount(el) {
+    const pre = 'bn' + (uid++) + '_';
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['u', L('sürücü yaşı ve hasar (U biçimli risk)', 'driver age and claims (U-shaped risk)')], ['mono', L('bankayla çalışma süresi ve temerrüt (azalan risk)', 'time with the bank and default (falling risk)')], ['step', L('bekleme süresi ve iptal (30 dakikada sıçrama)', 'waiting time and cancellation (jump at 30 minutes)')], ['skew', L('gelir ve gecikme (çarpık dağılım)', 'income and late payment (skewed distribution)')]], val: 'u' },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['ew', L('equal width (eşit genişlik)', 'equal width')], ['ef', L('equal frequency (eşit frekans)', 'equal frequency')], ['km', 'k-means'], ['tree', L('karar ağacı (entropi)', 'decision tree (entropy)')], ['chi', 'ChiMerge (α = 0,05)'], ['mdlp', L('MDLP (k kullanılmaz)', 'MDLP (ignores k)')], ['mono', L('monoton (WoE için)', 'monotonic (for WoE)')]], val: 'ef' },
+      { id: 'k', label: L('en fazla kutu sayısı k', 'maximum number of bins k'), min: 2, max: 20, step: 1, val: 5 },
+      { id: 'n', label: L('eğitim örneği sayısı', 'training sample size'), min: 200, max: 6000, step: 200, val: 2000 },
+      { id: 'seed', label: L('yeni örneklem', 'new sample'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir sürekli değişken ve bir evet/hayır sonucu var (hasar, temerrüt, iptal, gecikme). Seçtiğin yöntem değişkeni kutulara böler; her kutunun olay oranı eğitim verisinden hesaplanır ve bu oranlar ayrı bir test örnekleminde tahmin olarak kullanılır. Kesikli çizgi gerçek riski, renkli basamaklar kutuların tahminini gösterir.', 'There is one continuous variable and a yes/no outcome (claim, default, cancellation, late payment). The chosen method splits the variable into bins; each bin\'s event rate is computed on the training data and used as the prediction on a separate test sample. The dashed line is the true risk; the coloured steps are the bins\' predictions.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><div data-k="tb" style="overflow-x:auto"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gam = (r, a) => { if (a < 1) return gam(r, a + 1) * Math.pow(r(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { x = nr(r); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = r(); if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } };
+    const DS = {
+      u: { x: r => Math.min(85, 18 + gam(r, 2.2) * 11), p: a => 0.04 + 0.22 * Math.exp(-(a - 18) / 6) + 0.12 * Math.max(0, (a - 62) / 20) ** 2, lo: 18, hi: 85, xl: L('sürücü yaşı', 'driver age'), yl: L('hasar oranı', 'claim rate'), d: 0 },
+      mono: { x: r => Math.min(200, gam(r, 1.3) * 30), p: t => 0.02 + 0.14 * Math.exp(-t / 24), lo: 0, hi: 200, xl: L('bankayla çalışma süresi (ay)', 'months with the bank'), yl: L('temerrüt oranı', 'default rate'), d: 0 },
+      step: { x: r => Math.min(60, gam(r, 3) * 7), p: m => 0.07 + 0.25 / (1 + Math.exp(-(m - 30) * 2.5)), lo: 0, hi: 60, xl: L('bekleme süresi (dakika)', 'waiting time (minutes)'), yl: L('iptal oranı', 'cancellation rate'), d: 0 },
+      skew: { x: r => Math.min(250, 25 * Math.exp(0.7 * nr(r))), p: v => 1 / (1 + Math.exp(1.6 + 1.1 * Math.log(v / 25))), lo: 0, hi: 250, xl: L('aylık gelir (bin TL)', 'monthly income (thousand TL)'), yl: L('gecikme oranı', 'late-payment rate'), d: 0 } };
+    const sample = (D, n, r) => { const x = new Float64Array(n), y = new Uint8Array(n); for (let i = 0; i < n; i++) { x[i] = D.x(r); y[i] = r() < D.p(x[i]) ? 1 : 0; } return { x, y }; };
+    const quant = (s, p) => { const h = (s.length - 1) * p, i = Math.floor(h); return s[i] + (h - i) * ((s[i + 1] ?? s[i]) - s[i]); };
+    const uniq = a => a.filter((v, i) => i === 0 || v > a[i - 1] + 1e-9);
+    const H2 = p => p <= 0 || p >= 1 ? 0 : -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p));
+    const counts = (x, y, cuts) => { const K = cuts.length + 1, n = new Array(K).fill(0), s = new Array(K).fill(0); for (let i = 0; i < x.length; i++) { let j = 0; while (j < cuts.length && x[i] > cuts[j]) j++; n[j]++; s[j] += y[i]; } return { n, s }; };
+    const preBins = (xs, m) => uniq(Array.from({ length: m - 1 }, (_, i) => quant(xs, (i + 1) / m)));
+    // sıralı veri üzerinde [lo,hi) aralığındaki en iyi entropi kesimi
+    const bestCut = (sx, sy, lo, hi, minLeaf) => { const N = hi - lo; let tot = 0; for (let i = lo; i < hi; i++) tot += sy[i]; let c = 0, best = null;
+      for (let i = lo + 1; i < hi; i++) { c += sy[i - 1]; const nl = i - lo; if (nl < minLeaf || N - nl < minLeaf || sx[i] === sx[i - 1]) continue; const e = (nl * H2(c / nl) + (N - nl) * H2((tot - c) / (N - nl))) / N; if (!best || e < best.e) best = { e, i, cl: c, tot }; }
+      return best ? { ...best, g: H2(tot / N) - best.e, N } : null; };
+    const methods = {
+      ew: (sx, sy, k, D) => { const a = sx[0], b = sx[sx.length - 1]; return Array.from({ length: k - 1 }, (_, i) => a + (b - a) * (i + 1) / k); },
+      ef: (sx, sy, k) => preBins(sx, k),
+      km: (sx, sy, k) => { let c = Array.from({ length: k }, (_, i) => quant(sx, (i + 0.5) / k)); for (let it = 0; it < 60; it++) { const cuts = c.slice(1).map((v, i) => (v + c[i]) / 2), sm = new Array(k).fill(0), cn = new Array(k).fill(0); let j = 0; for (const v of sx) { while (j < cuts.length && v > cuts[j]) j++; sm[j] += v; cn[j]++; } c = c.map((v, i) => cn[i] ? sm[i] / cn[i] : v).sort((a, b) => a - b); } return uniq(c.slice(1).map((v, i) => (v + c[i]) / 2)); },
+      tree: (sx, sy, k) => { const minLeaf = Math.max(50, Math.floor(sx.length / 40)); let leaves = [[0, sx.length]], cuts = [];
+        while (leaves.length < k) { let best = null, bi = -1; leaves.forEach(([a, b], i) => { const c = bestCut(sx, sy, a, b, minLeaf); if (c && (!best || c.g * c.N > best.g * best.N)) { best = c; bi = i; } }); if (!best || best.g <= 1e-9) break; const [a, b] = leaves[bi]; leaves.splice(bi, 1, [a, best.i], [best.i, b]); cuts.push((sx[best.i - 1] + sx[best.i]) / 2); }
+        return cuts.sort((a, b) => a - b); },
+      chi: (sx, sy, k) => { let cuts = preBins(sx, 30); let { n, s } = counts(sx, sy, cuts); let t = n.map((v, i) => [v - s[i], s[i]]);
+        const chi = (a, b) => { const T = a[0] + a[1] + b[0] + b[1], R = [a[0] + a[1], b[0] + b[1]], Cc = [a[0] + b[0], a[1] + b[1]]; let v = 0; [a, b].forEach((row, i) => row.forEach((o, j) => { let e = R[i] * Cc[j] / T; if (e === 0) e = 0.1; v += (o - e) ** 2 / e; })); return v; };
+        while (t.length > 1) { const cs = t.slice(1).map((v, i) => chi(t[i], v)); let j = 0; cs.forEach((v, i) => { if (v < cs[j]) j = i; }); if (cs[j] > 3.841 && t.length <= k) break; t[j] = [t[j][0] + t[j + 1][0], t[j][1] + t[j + 1][1]]; t.splice(j + 1, 1); cuts.splice(j, 1); }
+        return cuts; },
+      mdlp: (sx, sy) => { const cuts = []; const rec = (a, b, depth) => { if (b - a < 8 || depth > 12) return; const c = bestCut(sx, sy, a, b, 1); if (!c) return; const N = b - a, p = c.tot / N, pl = c.cl / (c.i - a), pr = (c.tot - c.cl) / (b - c.i);
+          const kk = (v) => v <= 0 || v >= 1 ? 1 : 2, d = Math.log2(7) - (2 * H2(p) - kk(pl) * H2(pl) - kk(pr) * H2(pr)); if (c.g > Math.log2(N - 1) / N + d / N) { cuts.push((sx[c.i - 1] + sx[c.i]) / 2); rec(a, c.i, depth + 1); rec(c.i, b, depth + 1); } };
+        rec(0, sx.length, 0); return cuts.sort((a, b) => a - b); },
+      mono: (sx, sy, k) => { let cuts = preBins(sx, 20); let { n, s } = counts(sx, sy, cuts); const N = sx.length; let mx = 0, my = 0, sxy = 0, sxx = 0; for (let i = 0; i < N; i++) { mx += sx[i]; my += sy[i]; } mx /= N; my /= N; for (let i = 0; i < N; i++) { sxy += (sx[i] - mx) * (sy[i] - my); } const sg = sxy < 0 ? -1 : 1;
+        const merge = j => { n[j] += n[j + 1]; s[j] += s[j + 1]; n.splice(j + 1, 1); s.splice(j + 1, 1); cuts.splice(j, 1); };
+        for (let ch = true; ch;) { ch = false; for (let j = 0; j < n.length - 1; j++) if (sg * (s[j + 1] / n[j + 1] - s[j] / n[j]) < 0) { merge(j); ch = true; break; } }
+        while (n.length > k) { let j = 0, bd = Infinity; for (let i = 0; i < n.length - 1; i++) { const d = Math.abs(s[i + 1] / n[i + 1] - s[i] / n[i]); if (d < bd) { bd = d; j = i; } } merge(j); }
+        return cuts; } };
+    const draw = P => {
+      const D = DS[P.ds], r = mulb(P.seed * 7919 + { u: 1, mono: 2, step: 3, skew: 4 }[P.ds]), tr = sample(D, P.n, r), te = sample(D, 20000, mulb(P.seed * 31 + 999));
+      const o = Array.from(tr.x.keys()).sort((a, b) => tr.x[a] - tr.x[b]), sx = Float64Array.from(o, i => tr.x[i]), sy = Uint8Array.from(o, i => tr.y[i]);
+      const cuts = methods[P.m](sx, sy, P.k, D), { n, s } = counts(sx, sy, cuts), base = s.reduce((a, b) => a + b, 0) / sx.length;
+      const rate = n.map((v, i) => (s[i] + 10 * base) / (v + 10)), K = n.length, G = sx.length - s.reduce((a, b) => a + b, 0), B = s.reduce((a, b) => a + b, 0);
+      const woe = n.map((v, i) => Math.log(((v - s[i] + 0.5) / G) / ((s[i] + 0.5) / B))), iv = n.reduce((a, v, i) => a + ((v - s[i] + 0.5) / G - (s[i] + 0.5) / B) * woe[i], 0);
+      const ll = (pf, X, Y) => { let v = 0; for (let i = 0; i < X.length; i++) { const p = Math.min(1 - 1e-9, Math.max(1e-9, pf(X[i]))); v -= Y[i] ? Math.log(p) : Math.log(1 - p); } return v / X.length; };
+      const binOf = v => { let j = 0; while (j < cuts.length && v > cuts[j]) j++; return j; };
+      const llb = ll(v => rate[binOf(v)], te.x, te.y), llt = ll(D.p, te.x, te.y), ll0 = ll(() => base, te.x, te.y);
+      const raw = n.map((v, i) => s[i] / v), mono = raw.every((v, i) => i === 0 || v <= raw[i - 1] + 1e-12) || raw.every((v, i) => i === 0 || v >= raw[i - 1] - 1e-12);
+      const lo = D.lo, hi = Math.max(D.lo + 1, Math.min(D.hi, quant(sx, 0.995) * 1.05)), ymax = Math.max(...rate, ...Array.from({ length: 50 }, (_, i) => D.p(lo + (hi - lo) * i / 49))) * 1.15;
+      const svg = q('g'), F = frame(svg, { x0: lo, x1: hi, y0: 0, y1: ymax, h: 300, xl: D.xl, yl: D.yl, yf: v => pct(v, 0) });
+      const nb = 40, hist = new Array(nb).fill(0); for (const v of sx) { const j = Math.min(nb - 1, Math.floor((v - lo) / (hi - lo) * nb)); if (j >= 0) hist[j]++; } const hm = Math.max(...hist);
+      let g = F.ax + hist.map((c, j) => `<rect x="${F.X(lo + (hi - lo) * j / nb)}" y="${F.Y(ymax * 0.35 * c / hm)}" width="${Math.max(0, F.X(lo + (hi - lo) / nb) - F.X(lo) - 1)}" height="${F.Y(0) - F.Y(ymax * 0.35 * c / hm)}" fill="var(--line)" opacity=".55"/>`).join('');
+      const ed = [lo, ...cuts.filter(c => c > lo && c < hi), hi];
+      ed.slice(1, -1).forEach(c => { g += `<line x1="${F.X(c)}" x2="${F.X(c)}" y1="${F.Y(0)}" y2="${F.Y(ymax)}" stroke="var(--acc)" stroke-dasharray="3,3" opacity=".7"/>`; });
+      for (let j = 0; j < ed.length - 1; j++) { const b = binOf((ed[j] + ed[j + 1]) / 2 + 1e-9); g += `<line x1="${F.X(ed[j])}" x2="${F.X(ed[j + 1])}" y1="${F.Y(rate[b])}" y2="${F.Y(rate[b])}" stroke="#e8590c" stroke-width="3.5"/>`; }
+      g += `<path d="${path(Array.from({ length: 121 }, (_, i) => { const v = lo + (hi - lo) * i / 120; return [v, D.p(v)]; }), F.X, F.Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6,4"/>`;
+      g += `<g transform="translate(${F.L + 10},${F.T + 8})" style="font-size:12.5px"><line x1="0" x2="22" y1="0" y2="0" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6,4"/><text x="28" y="4">${L('gerçek risk', 'true risk')}</text><line x1="0" x2="22" y1="18" y2="18" stroke="#e8590c" stroke-width="3.5"/><text x="28" y="22">${L('kutunun tahmini (eğitim oranı)', 'bin prediction (training rate)')}</text><rect x="0" y="30" width="22" height="10" fill="var(--line)"/><text x="28" y="40">${L('değişkenin dağılımı (histogram)', 'distribution of the variable (histogram)')}</text></g>`;
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', K, L('kutu sayısı', 'bins')) + tile('', Math.min(...n), L('en küçük kutudaki örnek', 'smallest bin size')) + tile('', fmt(iv, 3), 'IV') + tile(mono ? 'a' : 'x', mono ? L('evet', 'yes') : L('hayır', 'no'), L('oranlar monoton mu?', 'rates monotonic?')) + tile('a', fmt(llb, 4), L('test log-loss (kutular)', 'test log-loss (bins)')) + tile('', fmt(llt, 4) + ' / ' + fmt(ll0, 4), L('gerçek risk / tek oran', 'true risk / one rate'));
+      const f1 = v => fmt(v, D.hi > 100 ? 0 : 1);
+      q('tb').innerHTML = `<table><thead><tr><th>${L('kutu', 'bin')}</th><th>${L('aralık', 'range')}</th><th>n</th><th>${L('olay', 'events')}</th><th>${L('oran', 'rate')}</th><th>WoE</th></tr></thead><tbody>${n.map((v, i) => `<tr><td>${i + 1}</td><td>${i === 0 ? '≤ ' + f1(cuts[0] ?? hi) : i === K - 1 ? '> ' + f1(cuts[i - 1]) : f1(cuts[i - 1]) + ' – ' + f1(cuts[i])}</td><td>${v}</td><td>${s[i]}</td><td>${pct(s[i] / v, 1)}</td><td>${fmt(woe[i], 2)}</td></tr>`).join('')}</tbody></table>`;
+      const tip = { ew: L('Eşit genişlik aralığı min–max arasında eşit parçalara böler. Çarpık veride (gelir) kutuların çoğu neredeyse boş kalır, verinin büyük kısmı tek kutuya düşer.', 'Equal width cuts the min–max range into equal pieces. On skewed data (income) most bins are nearly empty and the bulk of the data falls into one bin.'),
+        ef: L('Eşit frekans her kutuya yaklaşık aynı sayıda örnek koyar; çarpıklığa dayanıklıdır, ama sınırları sonucu (olay oranını) hiç görmeden seçer.', 'Equal frequency puts roughly the same number of examples in every bin; it copes with skew, but it chooses the edges without ever looking at the outcome (the event rate).'),
+        km: L('k-means kutuları değerlerin yoğunlaştığı yerlere göre seçer; sonucu yine görmez.', 'k-means places the bins where values cluster; it still does not look at the outcome.'),
+        tree: L('Ağaç, entropiyi en çok düşüren kesimleri sırayla seçer; sınırlar riskin değiştiği yerlere yerleşir. Basamaklı veride 30 dakikadaki sıçramayı ilk kesimde bulur.', 'The tree picks, one after another, the cuts that reduce entropy most; the edges land where the risk changes. On the step data it finds the jump at 30 minutes with its first cut.'),
+        chi: L('ChiMerge 30 ince kutuyla başlar ve olay oranları istatistiksel olarak ayırt edilemeyen komşu kutuları birleştirir; kutu sayısı hem α hem k ile sınırlanır.', 'ChiMerge starts with 30 fine bins and merges neighbours whose event rates cannot be told apart statistically; the number of bins is limited both by α and by k.'),
+        mdlp: L('MDLP bir kesimi ancak bilgi kazancı, kesimi tarif etmenin "maliyetini" aşarsa kabul eder. Az veride hiç kesim yapmaz; örnek sayısını artırınca kesimler belirir.', 'MDLP accepts a cut only if its information gain exceeds the "cost" of describing the cut. With little data it makes no cut at all; as the sample grows, cuts appear.'),
+        mono: L('Monoton yöntem oranları tek yönde (artan ya da azalan) olmaya zorlar. Azalan riskte (çalışma süresi) bu iyi bir kısıttır; U biçimli riskte (yaş) gençlerle yaşlıları aynı kutuda birleştirmek zorunda kalır ve log-loss kötüleşir.', 'The monotonic method forces the rates to move in one direction. With falling risk (tenure) this is a good constraint; with U-shaped risk (age) it has to merge the young and the old into the same bin and log-loss gets worse.') };
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri çubuklar değişkenin eğitim verisindeki dağılımı, dikey kesikli çizgiler kutu sınırları, turuncu basamaklar her kutunun eğitim verisindeki olay oranıdır (tahmin). Siyah kesikli eğri gerçek risktir; basamaklar eğriye ne kadar yakınsa kutulama o kadar az bilgi kaybetmiştir. Test log-loss, bu basamakların 20.000 yeni örnekte ne kadar iyi tahmin ettiğini ölçer: "gerçek risk" değeri ulaşılabilecek en iyi skor, "tek oran" hiç kutulamamanın skorudur. Çok kutu küçük kutularda gürültü (varyans), az kutu basamakların eğriyi kaba izlemesi (yanlılık) demektir. ', 'The grey bars are the distribution of the variable in the training data, the vertical dashed lines are bin edges and the orange steps are each bin\'s event rate in the training data (the prediction). The black dashed curve is the true risk; the closer the steps stay to it, the less information the binning lost. Test log-loss measures how well these steps predict 20,000 new examples: "true risk" is the best achievable score and "one rate" is the score with no binning at all. Many bins mean noise in small bins (variance); few bins mean steps that follow the curve coarsely (bias). ') + tip[P.m];
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
