@@ -1824,6 +1824,69 @@ SIMS.framing = {
   }
 };
 
+
+// ML map: which method for which problem
+SIMS.mlmap = {
+  get title() { return L('Hangi problem için hangi yöntem? Soruları cevapla', 'Which method for which problem? Answer the questions'); },
+  mount(el) {
+    const Q = {
+      s: { q: L('Ne yapmak istiyorsun?', 'What do you want to do?'), o: [[L('Bir cevabı tahmin etmek (geçmiş örneklerde cevap belli)', 'Predict an answer (past examples have the answer)'), 'sup'], [L('Cevap yok; verideki yapıyı keşfetmek', 'No answer; discover structure in the data'), 'uns'], [L('Bir eylemin etkisini ölçmek', 'Measure the effect of an action'), 'L_causal'], [L('Deneme yanılmayla en iyi kararları öğrenmek', 'Learn the best decisions by trial and error'), 'L_rl'], [L('Yeni metin, görüntü ya da ses üretmek', 'Generate new text, images or sound'), 'L_gen'], [L('Kısıtlar altında en iyi planı bulmak', 'Find the best plan under constraints'), 'L_or']] },
+      sup: { q: L('Tahmin edeceğin cevap ne tür?', 'What kind of answer will you predict?'), o: [[L('Bir sayı (fiyat, süre, miktar)', 'A number (price, duration, amount)'), 'L_reg'], [L('Bir kategori (evet/hayır, tür)', 'A category (yes/no, type)'), 'L_cls'], [L('Bir sıralama (hangisi önce)', 'An ordering (which first)'), 'L_rank'], [L('Zaman içinde gelecek değerler', 'Future values over time'), 'L_ts']] },
+      uns: { q: L('Ne arıyorsun?', 'What are you looking for?'), o: [[L('Benzer olanların grupları', 'Groups of similar things'), 'L_clu'], [L('Daha az sütunla aynı bilgi', 'The same information in fewer columns'), 'L_dim'], [L('Olağandışı, tuhaf kayıtlar', 'Unusual, odd records'), 'L_ano'], [L('Birlikte görülen şeyler', 'Things that appear together'), 'L_ass'], [L('Kim kiminle bağlantılı', 'Who is connected to whom'), 'L_graph']] }
+    };
+    const F = {
+      L_reg: ['Regression', L('Bir evin fiyatını metrekaresinden, konumundan, yaşından tahmin etmek.', 'Predicting a house\'s price from its size, location and age.'), 'Linear regression, Ridge/Lasso, Random Forest, XGBoost', [['dogrusal-regresyon', 'Linear regression'], ['regularization', 'Regularization'], ['regresyon-metrik', 'Regression metrics']]],
+      L_cls: ['Classification', L('Bir e-postanın spam olup olmadığını, bir kredi başvurusunun riskli olup olmadığını tahmin etmek.', 'Predicting whether an e-mail is spam, or whether a loan application is risky.'), 'Logistic regression, Naive Bayes, Decision tree, Random Forest, XGBoost, neural network', [['lojistik', 'Logistic regression'], ['karar-agaci', 'Decision trees'], ['confusion', 'Confusion matrix']]],
+      L_rank: ['Ranking', L('Bir arama sorgusunda hangi sonucun en üstte gösterileceği; bir kullanıcıya hangi filmin önerileceği.', 'Which result goes on top for a search query; which movie to recommend to a user.'), 'Learning to rank, collaborative filtering, matrix factorization', [['recsys', 'Recommender systems'], ['ranking-metrics', 'Ranking metrics']]],
+      L_ts: ['Time series forecasting', L('Bir marketin önümüzdeki haftaki ekmek satışını, elektrik şirketinin yarınki tüketimi tahmin etmesi.', 'A supermarket forecasting next week\'s bread sales; a power company forecasting tomorrow\'s demand.'), 'Exponential smoothing, ARIMA, gradient boosting with lag features, LSTM', [['ts-bilesenler', 'Time series components'], ['arima', 'ARIMA'], ['ts-ml', 'ML for time series']]],
+      L_clu: ['Clustering', L('Müşterileri alışveriş alışkanlıklarına göre "indirim avcıları", "sadık müşteriler" gibi segmentlere ayırmak.', 'Splitting customers into segments such as "bargain hunters" and "loyal customers" by their shopping habits.'), 'K-Means, hierarchical clustering, DBSCAN, Gaussian Mixture', [['kmeans', 'K-Means'], ['hiyerarsik', 'Hierarchical clustering'], ['gmm', 'GMM']]],
+      L_dim: ['Dimensionality reduction', L('100 soruluk bir anketi 5 temel kişilik boyutuna indirgemek; yüksek boyutlu veriyi 2 boyutta çizmek.', 'Reducing a 100-question survey to 5 core personality dimensions; drawing high-dimensional data in 2D.'), 'PCA, SVD, t-SNE, UMAP, autoencoder', [['pca', 'PCA'], ['matris-ayristirma', 'Eigenvalues and SVD']]],
+      L_ano: ['Anomaly detection', L('Kredi kartında alışılmadık bir harcama, bir fabrika makinesinde arızadan önceki tuhaf titreşim.', 'An unusual credit card purchase; an odd vibration in a factory machine before it fails.'), 'Z-score/IQR, Isolation Forest, LOF, one-class SVM, autoencoder', [['anomali-istatistik', 'Statistical methods'], ['anomali-yakinlik', 'LOF'], ['anomali-yuksek-boyut', 'Isolation Forest']]],
+      L_ass: ['Association rules', L('"Bebek bezi alan ekmek de alıyor": marketin rafları ve kampanyaları için.', '"People who buy diapers also buy bread": for a supermarket\'s shelves and promotions.'), 'Apriori, FP-Growth', [['apriori', 'Apriori']]],
+      L_graph: ['Graph / network analysis', L('Bir sosyal ağda en etkili kişileri, bir dolandırıcılık halkasını, şehir içinde en kısa yolu bulmak.', 'Finding the most influential people in a social network, a fraud ring, or the shortest route in a city.'), 'Centrality, community detection, shortest path, GNN', [['centrality', 'Centrality'], ['community', 'Community detection'], ['graph-ml', 'Graph ML']]],
+      L_causal: ['Causal inference / A/B testing', L('Yeni ödeme sayfası satışı gerçekten artırdı mı? Bir ilaç gerçekten işe yarıyor mu?', 'Did the new checkout page really raise sales? Does a drug really work?'), 'A/B test, regression with controls, matching, difference-in-differences, Double ML, uplift', [['ab-testi', 'A/B testing'], ['double-ml', 'Double ML'], ['uplift', 'Uplift modeling']]],
+      L_rl: ['Reinforcement learning', L('Bir robotun yürümeyi, bir programın satranç oynamayı, bir sistemin dinamik fiyatlamayı deneyerek öğrenmesi.', 'A robot learning to walk, a program learning chess, a system learning dynamic pricing by trying.'), 'Multi-armed bandits, Q-learning, policy gradient', [['rl', 'Reinforcement learning']]],
+      L_gen: ['Generative AI', L('Bir sohbet asistanı, metinden görüntü üreten bir model, bir müşteri hizmetleri botu.', 'A chat assistant, a text-to-image model, a customer service bot.'), 'LLM (transformer), RAG, fine-tuning, VAE, GAN, diffusion', [['llm', 'How an LLM works'], ['rag', 'RAG'], ['generative', 'Generative models']]],
+      L_or: ['Optimization / Operations research', L('Kargo araçlarının rotası, hemşirelerin vardiya planı, bir fabrikanın üretim karışımı.', 'Delivery truck routes, nurse shift schedules, a factory\'s production mix.'), 'Linear/integer programming, heuristics, metaheuristics (genetic algorithm, simulated annealing)', [['linear-programming', 'Linear programming'], ['integer-programming', 'Integer programming'], ['heuristik-temel', 'Heuristics']]]
+    };
+    let path = ['s'];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir problemin hangi aileye girdiğini bulmak, doğru araca ulaşmanın yarısıdır. Soruları cevapla; sonunda problemin adı, gerçek hayattan bir örnek, tipik algoritmalar ve bu sitedeki ilgili konular çıkacak.', 'Finding which family a problem belongs to is half the way to the right tool. Answer the questions; at the end you get the problem\'s name, a real-life example, typical algorithms and the related topics on this site.')}</p>
+<div data-k="crumb" class="note" style="margin-bottom:8px"></div><div data-k="body"></div>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = () => {
+      const cur = path.at(-1);
+      q('crumb').innerHTML = path.length > 1 ? `<button data-back="1">← ${L('Geri', 'Back')}</button> <button data-reset="1">${L('Baştan', 'Start over')}</button>` : '';
+      if (Q[cur]) { q('body').innerHTML = `<p style="font-size:17px;font-weight:700;margin:6px 0 10px">${Q[cur].q}</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px">${Q[cur].o.map(([t, k]) => `<button data-go="${k}" style="text-align:left;padding:12px 14px;line-height:1.35">${t}</button>`).join('')}</div>`; return; }
+      const [n, ex, alg, links] = F[cur];
+      q('body').innerHTML = `<div style="border:2px solid var(--h0);border-radius:14px;padding:16px"><div style="font-size:22px;font-weight:800;color:var(--h0)">${n}</div>
+        <p style="margin:10px 0"><b>${L('Gerçek hayatta:', 'In real life:')}</b> ${ex}</p><p style="margin:10px 0"><b>${L('Tipik algoritmalar:', 'Typical algorithms:')}</b> ${alg}</p>
+        <p style="margin:10px 0 0"><b>${L('Bu sitede:', 'On this site:')}</b> ${links.map(([id, t]) => `<a href="#${id}">${t}</a>`).join(' · ')}</p></div>`;
+    };
+    el.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { path.push(g.dataset.go); draw(); return; }
+      if (e.target.closest('[data-back]')) { path.pop(); draw(); } if (e.target.closest('[data-reset]')) { path = ['s']; draw(); } });
+    draw();
+  }
+};
+
+// AI / ML / DL / GenAI nested map with statistics
+FIGS.aimap = el => {
+  const W = 700, H = 430;
+  let g = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="AI map">`;
+  g += `<rect x="12" y="10" width="${W - 24}" height="${H - 20}" rx="18" fill="none" stroke="var(--mute)" stroke-dasharray="7 5"/><text x="28" y="36" font-weight="700" style="fill:var(--mute)">Data science</text>`;
+  const E = (cx, cy, rx, ry, c, op) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}" fill-opacity="${op}" stroke="${c}" stroke-width="2"/>`;
+  const T = (x, y, t, c, o = {}) => t.split('\n').map((l, k) => `<text x="${x}" y="${y + k * (o.lh || 15)}" text-anchor="${o.a || 'middle'}" font-size="${o.fs || 12}" ${o.b ? 'font-weight="700"' : ''} style="fill:${c}">${l}</text>`).join('');
+  g += E(250, 225, 215, 180, '#2457c5', .05) + E(270, 255, 160, 135, '#2457c5', .08) + E(285, 290, 100, 85, '#e0115f', .08) + E(295, 312, 55, 45, '#e0115f', .14);
+  g += E(530, 250, 150, 125, '#f2a900', .1);
+  g += T(250, 70, 'Artificial Intelligence', '#2457c5', { fs: 15, b: 1 }) + T(250, 92, L('kural tabanlı sistemler, arama, planlama', 'rule-based systems, search, planning'), 'var(--ink)');
+  g += T(250, 145, 'Machine Learning', '#2457c5', { fs: 15, b: 1 }) + T(285, 230, 'Deep Learning', '#e0115f', { fs: 14, b: 1 }) + T(295, 308, 'Generative AI\nLLM', '#e0115f', { fs: 11.5, b: 1, lh: 14 });
+  g += T(575, 170, 'Statistics', '#b37d00', { fs: 15, b: 1 }) + T(400, 250, L('regression\nBayesian\nyöntemler', 'regression\nBayesian\nmethods'), 'var(--ink)', { fs: 11 }) + T(580, 250, L('hypothesis testing\ninference\ndeney tasarımı', 'hypothesis testing\ninference\nexperiment design'), 'var(--ink)');
+  g += T(W - 28, H - 24, L('SQL, EDA, visualization, data engineering, iletişim', 'SQL, EDA, visualization, data engineering, communication'), 'var(--ink)', { a: 'end' });
+  g += '</svg>';
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Harita', 'Map')}</span><h3>${L('AI, ML, deep learning, statistics ve data science nerede kesişir?', 'Where do AI, ML, deep learning, statistics and data science meet?')}</h3>${g}
+  <p class="note">${L('İç içe halkalar: her deep learning modeli bir ML modelidir, her ML modeli bir AI yöntemidir; tersi doğru değil. Statistics ML ile büyük ölçüde örtüşür (regression ikisinde de var). Data science hepsini ve fazlasını kapsayan bir meslektir.', 'Nested rings: every deep learning model is an ML model, every ML model is an AI method; not the other way round. Statistics overlaps heavily with ML (regression lives in both). Data science is a profession that spans all of them and more.')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
