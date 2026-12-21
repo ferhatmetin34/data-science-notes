@@ -9441,6 +9441,77 @@ SIMS.xgblab = {
   }
 };
 
+SIMS.optlab = {
+  get title() { return L('Hiperparametre araması: grid, rastgele arama ve TPE aynı bütçeyle', 'Hyperparameter search: grid, random search and TPE on the same budget'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'meth', label: L('haritada gösterilen yöntem', 'method shown on the map'), opts: [['grid', L('grid search', 'grid search')], ['rand', L('rastgele arama', 'random search')], ['tpe', L('TPE (Bayesçi, Optuna\'nın varsayılanı)', 'TPE (Bayesian, Optuna\'s default)')]], val: 'tpe' },
+      { id: 'B', label: L('deneme bütçesi (kaç model eğitilecek)', 'trial budget (how many models to train)'), min: 9, max: 100, step: 1, val: 36, f: x => fmt(x, 0) },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 9, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir boosting modelinin iki hiperparametresini arıyoruz: learning rate ve yaprak sayısı. Arka plandaki renkler her ayar için (bilinmeyen) doğrulama hatasıdır; koyu mavi bölge en iyi ayarlardır. Learning rate hatayı yaprak sayısından çok daha fazla etkiliyor. Her yöntem aynı sayıda deneme yapıyor; noktalar denenen ayarlardır.', 'We search two hyperparameters of a boosting model: learning rate and number of leaves. The background colours show the (unknown) validation error for each setting; the dark blue region holds the best settings. Learning rate affects the error much more than the number of leaves. Each method makes the same number of trials; the dots are the settings tried.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const sw = (c, txt, dash) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const U0 = -2.3, U1 = -0.5, V0 = 2, V1 = 8;           // log10(learning rate), log2(leaves)
+    const f = (u, v) => { const us = -1.45 + 0.08 * (v - 5); return 1.05 + 0.09 * (u - us) ** 2 / 0.25 + 0.012 * (v - 4.6) ** 2 + 0.02 * Math.max(0, u + 0.9) ** 2 * 10; };
+    const heat = t => { const a = [8, 48, 107], b = [239, 246, 255]; t = Math.max(0, Math.min(1, t)); return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * Math.sqrt(t))).join(',')})`; };
+    const run = (meth, B, seed) => {
+      const R = mk(100 * seed + (meth === 'grid' ? 1 : meth === 'rand' ? 2 : 3)), nrm = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+      const T = [], ev = (u, v) => { T.push({ u, v, y: f(u, v) + 0.004 * nrm() }); };
+      if (meth === 'grid') { const k = Math.max(2, Math.floor(Math.sqrt(B))); for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) ev(U0 + (U1 - U0) * (i + 0.5) / k, V0 + (V1 - V0) * (j + 0.5) / k); }
+      else if (meth === 'rand') { for (let i = 0; i < B; i++) ev(U0 + (U1 - U0) * R(), V0 + (V1 - V0) * R()); }
+      else {
+        for (let i = 0; i < B; i++) {
+          if (i < 10) { ev(U0 + (U1 - U0) * R(), V0 + (V1 - V0) * R()); continue; }
+          const s = T.slice().sort((a, b) => a.y - b.y), ng = Math.max(1, Math.ceil(0.25 * s.length)), G = s.slice(0, ng), Bd = s.slice(ng);
+          const bu = 0.25, bv = 0.8, dens = (set, u, v) => set.reduce((acc, t) => acc + Math.exp(-0.5 * (((u - t.u) / bu) ** 2 + ((v - t.v) / bv) ** 2)), 0) / set.length + 1e-6;
+          let best = null;
+          for (let c = 0; c < 24; c++) { const g = G[Math.floor(R() * G.length)]; const u = Math.min(U1, Math.max(U0, g.u + bu * nrm())), v = Math.min(V1, Math.max(V0, g.v + bv * nrm())); const sc = dens(G, u, v) / dens(Bd, u, v); if (!best || sc > best.sc) best = { u, v, sc }; }
+          ev(best.u, best.v);
+        }
+      }
+      let b = Infinity; T.forEach(t => { b = Math.min(b, t.y); t.best = b; });
+      return T;
+    };
+    const draw = v => {
+      const runs = { grid: run('grid', v.B, v.seed), rand: run('rand', v.B, v.seed), tpe: run('tpe', v.B, v.seed) };
+      const T = runs[v.meth];
+      const fa = frame(q('a'), { x0: U0, x1: U1, y0: V0, y1: V1, h: 300, l: 44, tf: t => fmt(10 ** t, t < -1.5 ? 3 : 2), yf: t => fmt(2 ** t, 0), xl: L('learning rate (log ölçek)', 'learning rate (log scale)'), yl: L('yaprak sayısı (log ölçek)', 'number of leaves (log scale)') });
+      let s = '', N = 40, fmin = Infinity, fmax = -Infinity; const vals = [];
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = U0 + (U1 - U0) * (i + 0.5) / N, vv = V0 + (V1 - V0) * (j + 0.5) / N, z = f(u, vv); vals.push([u, vv, z]); fmin = Math.min(fmin, z); fmax = Math.max(fmax, z); }
+      const cw = (fa.X(U1) - fa.X(U0)) / N + 0.6, ch = (fa.Y(V0) - fa.Y(V1)) / N + 0.6;
+      vals.forEach(([u, vv, z]) => { s += `<rect x="${(fa.X(u) - cw / 2).toFixed(1)}" y="${(fa.Y(vv) - ch / 2).toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${heat((z - fmin) / Math.min(0.6, fmax - fmin))}"/>`; });
+      s += fa.ax;
+      T.forEach((t, i) => { const late = i / Math.max(1, T.length - 1); s += `<circle cx="${fa.X(t.u).toFixed(1)}" cy="${fa.Y(t.v).toFixed(1)}" r="4" fill="rgb(${Math.round(255 - 15 * late)},${Math.round(212 - 120 * late)},${Math.round(59 - 59 * late)})" stroke="#1c1c1c" stroke-width=".8"/>`; });
+      const bt = T.reduce((a, t) => t.y < a.y ? t : a);
+      s += `<circle cx="${fa.X(bt.u)}" cy="${fa.Y(bt.v)}" r="8" fill="none" stroke="#e0115f" stroke-width="2.5"/>`;
+      q('a').innerHTML = s;
+      const all = [].concat(...Object.values(runs).map(r => r.map(t => t.best))), lo = Math.min(...all), hi = Math.min(Math.max(...all), lo + 0.15);
+      const fb = frame(q('b'), { x0: 1, x1: v.B, y0: lo - 0.005, y1: hi, h: 300, l: 50, tf: t => fmt(t, 0), yf: t => fmt(t, 3), xl: L('deneme sayısı', 'number of trials'), yl: L('şimdiye kadarki en iyi doğrulama hatası', 'best validation error so far') });
+      let s2 = fb.ax;
+      [['grid', '#adb5bd', true], ['rand', '#f08c00', false], ['tpe', '#1c7ed6', false]].forEach(([k, c, d]) => { s2 += `<path d="${path(runs[k].map((t, i) => [i + 1, Math.min(hi, t.best)]), fb.X, fb.Y)}" fill="none" stroke="${c}" stroke-width="2.6" ${d ? 'stroke-dasharray="5 4"' : ''}/>`; });
+      s2 += `<line x1="${fb.X(1)}" x2="${fb.X(v.B)}" y1="${fb.Y(fmin)}" y2="${fb.Y(fmin)}" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+      q('b').innerHTML = s2;
+      q('lg').innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="40" height="10"><defs><linearGradient id="${p}h"><stop offset="0" stop-color="rgb(8,48,107)"/><stop offset="1" stop-color="rgb(239,246,255)"/></linearGradient></defs><rect width="40" height="10" fill="url(#${p}h)"/></svg>${L('sol: koyu = düşük hata', 'left: dark = low error')}</span><span style="display:inline-flex;align-items:center;gap:5px"><svg width="40" height="10"><defs><linearGradient id="${p}o"><stop offset="0" stop-color="rgb(255,212,59)"/><stop offset="1" stop-color="rgb(240,92,0)"/></linearGradient></defs><rect width="40" height="10" fill="url(#${p}o)"/></svg>${L('denemeler (sarı = erken, turuncu = geç)', 'trials (yellow = early, orange = late)')}</span><span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="none" stroke="#e0115f" stroke-width="2"/></svg>${L('bulunan en iyi ayar', 'best setting found')}</span>` +
+        sw('#adb5bd', 'grid', true) + sw('#f08c00', L('rastgele', 'random')) + sw('#1c7ed6', 'TPE') + sw('#2f9e44', L('gerçek en iyi değer', 'true optimum'), true);
+      const gap = r => fmt((r[r.length - 1].best - fmin) * 1000, 1);
+      q('kp').innerHTML = tile('a', gap(runs.tpe) + ' / ' + gap(runs.rand) + ' / ' + gap(runs.grid), L('en iyiye uzaklık (×1000): TPE / rastgele / grid', 'distance to the optimum (×1000): TPE / random / grid')) +
+        tile('', fmt(new Set(runs.grid.map(t => t.u.toFixed(4))).size, 0) + ' / ' + fmt(runs.rand.length, 0), L('denenen farklı learning rate sayısı: grid / rastgele', 'distinct learning rates tried: grid / random')) +
+        tile('', `${fmt(10 ** bt.u, 3)} · ${fmt(2 ** bt.v, 0)}`, L('seçilen yöntemin en iyi ayarı: learning rate · yaprak', 'best setting of the chosen method: learning rate · leaves'));
+      q('t').innerHTML = L(`Grid search aynı bütçeyle her parametreden sadece birkaç değer dener (burada ${new Set(runs.grid.map(t => t.u.toFixed(4))).size} farklı learning rate); önemli parametre learning rate olduğu için bu kayıptır. Rastgele arama her denemede farklı bir learning rate dener. TPE ilk 10 denemeyi rastgele yapar, sonra iyi sonuç veren denemelerin çevresinden yeni adaylar üretir ve "iyi" denemelere benzeyip "kötü" denemelere benzemeyen adayı seçer; bu yüzden turuncu (geç) noktalar koyu mavi bölgede toplanır. Sağdaki grafik şimdiye kadarki en iyi hatayı gösterir; yeşil kesikli çizgi gerçek en iyi değerdir. Tohumu değiştirerek sonuçların şansa ne kadar bağlı olduğunu gör: küçük bütçede rastgele arama bazen TPE'yi geçer.`, `With the same budget, grid search tries only a few values of each parameter (here ${new Set(runs.grid.map(t => t.u.toFixed(4))).size} distinct learning rates); since learning rate is the important parameter, that's a loss. Random search tries a different learning rate in every trial. TPE makes its first 10 trials at random, then generates new candidates around the trials that did well and picks the candidate that resembles the "good" trials and not the "bad" ones; that's why the orange (late) dots gather in the dark blue region. The right chart shows the best error so far; the dashed green line is the true optimum. Change the seed to see how much results depend on luck: with a small budget, random search sometimes beats TPE.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
