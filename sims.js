@@ -7634,6 +7634,55 @@ SIMS.kmlab = {
   }
 };
 
+SIMS.logitlab = {
+  get title() { return L('Lojistik regresyon: olasılık yüzeyi ve karar sınırı', 'Logistic regression: probability surface and decision boundary'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sep', label: L('sınıfların ayrışması', 'class separation'), opts: [['0.8', L('zayıf', 'weak')], ['1.6', L('orta', 'medium')], ['3', L('güçlü', 'strong')], ['6', L('kusursuz', 'perfect')]], val: '1.6' },
+      { id: 'th', label: L('karar eşiği', 'decision threshold'), min: 0.05, max: 0.95, step: 0.05, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'c', label: L('regularization C (küçük = güçlü ceza)', 'regularization C (small = strong penalty)'), opts: [['1000000', L('1.000.000 (neredeyse cezasız)', '1,000,000 (almost no penalty)')], ['1', '1'], ['0.05', en() ? '0.05' : '0,05']], val: '1000000' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki değişkenli 120 müşteri: mavi satın almadı (0), kırmızı satın aldı (1). Arka plan modelin verdiği olasılık (koyu kırmızı ≈ 1, koyu mavi ≈ 0), ince çizgiler %10, %50 ve %90 olasılık eşyükseltileri, kalın çizgi seçtiğin eşikteki karar sınırı. Sağda aynı müşteriler doğrusal skor z = β₀ + β₁x₁ + β₂x₂\'ye göre sigmoid eğrisinin üstünde.', '120 customers with two features: blue did not buy (0), red bought (1). The background is the model\'s probability (dark red ≈ 1, dark blue ≈ 0); thin lines are the 10%, 50% and 90% probability contours; the thick line is the decision boundary at your threshold. On the right, the same customers on the sigmoid curve by their linear score z = β₀ + β₁x₁ + β₂x₂.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const sg = z => 1 / (1 + Math.exp(-z));
+    const draw = v => {
+      const sep = +v.sep, R = mk(v.seed * 17 + 5), X = [], Y = [];
+      for (let i = 0; i < 120; i++) { const y = i < 60 ? 0 : 1, s = (y ? 1 : -1) * sep / 2; let x1 = s * 0.8 + R.g(), x2 = s * 0.6 + R.g(); if (sep >= 6) { x1 = s * 0.8 + 0.6 * R.g(); x2 = s * 0.6 + 0.6 * R.g(); } X.push([x1, x2]); Y.push(y); }
+      const lam = 1 / +v.c; let b = [0, 0, 0];
+      for (let it = 0; it < 100; it++) { const g = [0, 0, 0], H = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; X.forEach((x, i) => { const r = [1, x[0], x[1]], pp = sg(r[0] * b[0] + r[1] * b[1] + r[2] * b[2]), w = Math.max(pp * (1 - pp), 1e-9); for (let a = 0; a < 3; a++) { g[a] += (Y[i] - pp) * r[a]; for (let c = 0; c < 3; c++) H[a][c] += w * r[a] * r[c]; } }); for (let a = 1; a < 3; a++) { g[a] -= lam * b[a]; H[a][a] += lam; } H[0][0] += 1e-9;
+        const M = H.map((r, i) => [...r, g[i]]); for (let c = 0; c < 3; c++) { let pv = c; for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[pv][c])) pv = r; [M[c], M[pv]] = [M[pv], M[c]]; for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let j = c; j <= 3; j++) M[r][j] -= f * M[c][j]; } }
+        const d = M.map((r, i) => r[3] / M[i][i]); let step = 1; const nrm = Math.hypot(...d); if (nrm > 5) step = 5 / nrm; b = b.map((x, i) => x + step * d[i]); if (nrm < 1e-7) break; }
+      const P = X.map(x => sg(b[0] + b[1] * x[0] + b[2] * x[1])), th = +v.th;
+      let tp = 0, fp = 0, fn = 0, tn = 0, ll = 0; P.forEach((pp, i) => { const pr = pp >= th; if (pr && Y[i]) tp++; else if (pr) fp++; else if (Y[i]) fn++; else tn++; const pc = Math.min(1 - 1e-12, Math.max(1e-12, pp)); ll -= Y[i] ? Math.log(pc) : Math.log(1 - pc); });
+      ll /= 120;
+      const E = 4.5, fa = frame(q('a'), { x0: -E, x1: E, y0: -E, y1: E, h: 300, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: 'x₁', yl: 'x₂' });
+      let bg = ''; const G = 30; for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const x1 = -E + (i + 0.5) * 2 * E / G, x2 = -E + (j + 0.5) * 2 * E / G, pp = sg(b[0] + b[1] * x1 + b[2] * x2), w = fa.X(-E + 2 * E / G) - fa.X(-E), h2 = fa.Y(-E) - fa.Y(-E + 2 * E / G); bg += `<rect x="${fa.X(x1 - E / G)}" y="${fa.Y(x2 + E / G)}" width="${w + 0.5}" height="${h2 + 0.5}" fill="${pp > 0.5 ? '#e0115f' : '#1c7ed6'}" opacity="${Math.abs(pp - 0.5) * 0.5}"/>`; }
+      const line = (pl, wid, dash) => { const z = Math.log(pl / (1 - pl)); if (Math.abs(b[2]) < 1e-9) return ''; const y1 = (z - b[0] - b[1] * -E) / b[2], y2 = (z - b[0] - b[1] * E) / b[2]; return `<line x1="${fa.X(-E)}" y1="${fa.Y(y1)}" x2="${fa.X(E)}" y2="${fa.Y(y2)}" stroke="var(--ink)" stroke-width="${wid}" ${dash ? 'stroke-dasharray="4 3"' : ''} opacity="${dash ? 0.5 : 0.9}"/>`; };
+      q('a').innerHTML = fa.ax + `<defs><clipPath id="${p}c"><rect x="${fa.L}" y="${fa.T}" width="${fa.R - fa.L}" height="${fa.B - fa.T}"/></clipPath></defs><g clip-path="url(#${p}c)">` + bg + line(0.1, 1, true) + line(0.5, 1, true) + line(0.9, 1, true) + line(th, 2.6, false) +
+        X.map((x, i) => `<circle cx="${fa.X(x[0])}" cy="${fa.Y(x[1])}" r="3.6" fill="${Y[i] ? '#e0115f' : '#1c7ed6'}" stroke="#fff" stroke-width=".8" opacity="${(P[i] >= th) === !!Y[i] ? 0.9 : 0.9}"/>${(P[i] >= th) !== !!Y[i] ? `<circle cx="${fa.X(x[0])}" cy="${fa.Y(x[1])}" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.2"/>` : ''}`).join('') + '</g>';
+      const Z = X.map(x => b[0] + b[1] * x[0] + b[2] * x[1]), zm = Math.min(12, Math.max(6, ...Z.map(Math.abs)));
+      const fb = frame(q('b'), { x0: -zm, x1: zm, y0: -0.08, y1: 1.08, h: 300, tf: x => fmt(x, 0), yf: y => fmt(y, 1), xl: L('doğrusal skor z (log-odds)', 'linear score z (log-odds)'), yl: L('olasılık p', 'probability p') });
+      let cur = ''; for (let i = 0; i <= 120; i++) { const z = -zm + 2 * zm * i / 120; cur += (i ? 'L' : 'M') + fb.X(z) + ' ' + fb.Y(sg(z)); }
+      const zt = Math.log(th / (1 - th)), R2 = mk(3);
+      q('b').innerHTML = fb.ax + `<path d="${cur}" fill="none" stroke="#7048e8" stroke-width="2.4"/><line x1="${fb.X(-zm)}" x2="${fb.X(zm)}" y1="${fb.Y(th)}" y2="${fb.Y(th)}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".5"/><line x1="${fb.X(Math.max(-zm, Math.min(zm, zt)))}" x2="${fb.X(Math.max(-zm, Math.min(zm, zt)))}" y1="${fb.Y(0)}" y2="${fb.Y(1)}" stroke="var(--ink)" stroke-width="1.6"/>` +
+        Z.map((z, i) => `<circle cx="${fb.X(Math.max(-zm, Math.min(zm, z)))}" cy="${fb.Y(Y[i] + (R2.u() - 0.5) * 0.06)}" r="3" fill="${Y[i] ? '#e0115f' : '#1c7ed6'}" opacity=".6"/>`).join('');
+      const tile = (c, a, bb) => `<div class="${c}"><b>${a}</b><span>${bb}</span></div>`, acc = (tp + tn) / 120, prec = tp + fp ? tp / (tp + fp) : 0, rec = tp / (tp + fn);
+      q('kp').innerHTML = tile('', `${fmt(b[1], 2)} / ${fmt(b[2], 2)}`, 'β₁ / β₂') + tile('', `× ${fmt(Math.exp(b[1]), Math.exp(b[1]) > 100 ? 0 : 2)}`, L('x₁ +1 birim: odds çarpanı', 'x₁ +1 unit: odds multiplier')) + tile(ll < 0.3 ? 'a' : ll > 0.6 ? 'x' : '', fmt(ll, 3), L('log-loss (rastgele tahmin 0,693)', 'log-loss (coin flip 0.693)')) + tile('', pct(acc), L('doğruluk (accuracy)', 'accuracy')) + tile('', `${pct(prec)} / ${pct(rec)}`, L('precision / recall (eşikte)', 'precision / recall (at threshold)')) + tile('', `${fp} / ${fn}`, L('yanlış pozitif / yanlış negatif (halkalı noktalar)', 'false positives / false negatives (ringed points)'));
+      let T = L(`Eşik ${fmt(th, 2)}: z = ln(${fmt(th, 2)}/${fmt(1 - th, 2)}) = ${fmt(zt, 2)} doğrusunun ötesi "satın alır" diye sınıflanıyor. Eşiği düşürmek sınırı maviye doğru kaydırır: recall artar, precision düşer. Model ve olasılıklar değişmez, yalnızca karar değişir.`, `Threshold ${fmt(th, 2)}: everything beyond the line z = ln(${fmt(th, 2)}/${fmt(1 - th, 2)}) = ${fmt(zt, 2)} is classified as "buys". Lowering the threshold moves the boundary toward the blue side: recall rises and precision falls. The model and its probabilities don't change, only the decision.`);
+      if (sep >= 6) T += ' ' + L(+v.c >= 1e5 ? `Sınıflar kusursuz ayrılıyor: ceza neredeyse yokken katsayılar şişiyor (β₁ = ${fmt(b[1], 1)}) ve sigmoid bir basamağa dönüyor, olasılıklar 0 ya da 1. Gerçek modelde katsayılar sonsuza giderdi; burada adım sınırı durduruyor. C'yi küçült: katsayılar makul büyüklüğe iner.` : `Sınıflar kusursuz ayrılıyor ama regularization katsayıları dizginliyor (β₁ = ${fmt(b[1], 1)}): olasılıklar yumuşak kalıyor.`, +v.c >= 1e5 ? `The classes separate perfectly: with almost no penalty the coefficients blow up (β₁ = ${fmt(b[1], 1)}) and the sigmoid turns into a step, with probabilities of 0 or 1. In a real fit the coefficients would go to infinity; here a step limit stops them. Lower C: the coefficients come back to a reasonable size.` : `The classes separate perfectly, but regularization reins in the coefficients (β₁ = ${fmt(b[1], 1)}): probabilities stay soft.`);
+      else if (+v.c < 1) T += ' ' + L('Güçlü ceza (C = 0,05) katsayıları küçültüyor: sigmoid yatıklaşıyor, olasılıklar 0,5\'e doğru toplanıyor. Sıralama pek değişmiyor ama olasılıklar artık gerçeğe göre fazla temkinli.', 'A strong penalty (C = 0.05) shrinks the coefficients: the sigmoid flattens and probabilities bunch toward 0.5. The ranking barely changes, but the probabilities are now too cautious.');
+      q('t').innerHTML = T;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

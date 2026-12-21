@@ -112,7 +112,7 @@ window.CURRICULUM = [
   { id: 'survival', t: ['Survival analysis: Kaplan-Meier, Cox modeli ve censoring', 'Survival analysis: Kaplan-Meier, the Cox model and censoring'], n: [], c: true, sim: 'kmlab', k: [] },
  ]},
  { p: ['Classification', 'Classification'], d: ['Categorical bir target\'ı tahmin etmek.', 'Predicting a categorical target.'], topics: [
-  { id: 'lojistik', t: ['Logistic regression', 'Logistic regression'], n: ['8.1'], k: ['Sigmoid and log-odds', 'Decision boundary'] },
+  { id: 'lojistik', t: ['Logistic regression', 'Logistic regression'], n: ['8.1'], c: true, sim: 'logitlab', k: [] },
   { id: 'multiclass', t: ['Multiclass classification: softmax, one-vs-rest', 'Multiclass classification: softmax, one-vs-rest'], n: [], k: ['Multiclass metrics: macro, micro, weighted', 'Multi-label problems'] },
   { id: 'naive-bayes', t: ['Naive Bayes', 'Naive Bayes'], n: ['8.2'], k: [] },
   { id: 'knn', t: ['k-NN ve distance metrics', 'k-NN and distance metrics'], n: ['8.3'], k: ['Curse of dimensionality: in high dimensions all points are far apart and distances look alike', 'A simulation: the share of a cube near its edges as dimension grows', 'How to detect it and fix it: feature selection, PCA, metric learning'] },
