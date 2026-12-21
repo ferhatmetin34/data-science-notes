@@ -124,7 +124,7 @@ window.CURRICULUM = [
   { id: 'bagging', t: ['Bagging ve Random Forest', 'Bagging and Random Forest'], n: ['9.1', '9.2'], c: true, sim: 'baglab', k: [] },
   { id: 'boosting', t: ['Boosting: AdaBoost ve Gradient Boosting', 'Boosting: AdaBoost and Gradient Boosting'], n: ['9.3'], c: true, sim: 'boostlab', k: [] },
   { id: 'hist-boosting', t: ['Histogram-based gradient boosting', 'Histogram-based gradient boosting'], n: [], c: true, sim: 'histlab', k: [] },
-  { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], k: ['Second-order (Newton) boosting and regularization', 'Leaf-wise vs level-wise growth, GOSS, EFB', 'Ordered boosting and target statistics for categoricals', 'Key hyperparameters'] },
+  { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], c: true, sim: 'xgblab', k: [] },
   { id: 'stacking', t: ['Voting, stacking ve blending', 'Voting, stacking and blending'], n: [], k: ['Hard and soft voting', 'VotingClassifier and VotingRegressor'] },
  ]},
  { p: ['Model evaluation', 'Model evaluation'], d: ['Modelin gerçekten işe yarayıp yaramadığını ölçmek.', 'Measuring whether a model really works.'], topics: [

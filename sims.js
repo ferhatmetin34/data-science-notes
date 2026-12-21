@@ -9381,6 +9381,66 @@ SIMS.histlab = {
   }
 };
 
+SIMS.xgblab = {
+  get title() { return L('XGBoost tarzı bir ağaç: λ, γ, min_child_weight ve büyütme biçimi', 'An XGBoost-style tree: λ, γ, min_child_weight and growth policy'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'grow', label: L('büyütme biçimi', 'growth policy'), opts: [['depth', L('seviye seviye (depth-wise, XGBoost varsayılanı)', 'level by level (depth-wise, XGBoost default)')], ['leaf', L('yaprak yaprak (leaf-wise, LightGBM)', 'leaf by leaf (leaf-wise, LightGBM)')]], val: 'depth' },
+      { id: 'L', label: L('en fazla yaprak sayısı', 'maximum number of leaves'), opts: [['4', '4'], ['8', '8'], ['16', '16']], val: '8' },
+      { id: 'lam', label: L('λ (reg_lambda): yaprak ağırlıklarını küçültür', 'λ (reg_lambda): shrinks leaf weights'), min: 0, max: 40, step: 1, val: 1, f: x => fmt(x, 0) },
+      { id: 'gam', label: L('γ (gamma): bölme için gereken en az kazanç', 'γ (gamma): minimum gain needed to split'), min: 0, max: 80000, step: 1000, val: 0, f: x => fmt(x, 0) },
+      { id: 'mcw', label: L('min_child_weight: çocuktaki en az H', 'min_child_weight: minimum H in a child'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir pazaryerinde sepet tutarının artığını (gerçek − ortalama, TL) müşterinin sepetteki ürün çeşidi sayısına göre açıklayan tek bir ağaç kuruyoruz. Karesel hatada her gözlemin gradyanı g = tahmin − gerçek, hessian\'ı h = 1. Her bölmenin kazancı ve her yaprağın ağırlığı XGBoost\'un ikinci dereceden formülleriyle hesaplanıyor. Düzenlileştirme ayarlarını ve büyütme biçimini değiştirip ağacın nasıl değiştiğini izle.', 'At a marketplace, we build a single tree that explains the residual of the basket amount (actual − mean, TL) by the number of different products in the basket. With squared error each observation\'s gradient is g = prediction − actual and its hessian h = 1. Each split\'s gain and each leaf\'s weight are computed with XGBoost\'s second-order formulas. Change the regularisation settings and the growth policy, and watch how the tree changes.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const sw = (c, txt, dash) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const R = mk(29), nrm = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+    const D = [];
+    for (let i = 0; i < 70; i++) { const x = 0.2 + 9.6 * R(); const y = 150 + 60 * (x > 3) + 45 * (x > 6.5) - 30 * (x > 8.6) + 25 * Math.sin(1.7 * x) + 22 * nrm(); D.push({ x, y }); }
+    D.sort((a, b) => a.x - b.x);
+    const F0 = D.reduce((s, d) => s + d.y, 0) / D.length; D.forEach(d => { d.r = d.y - F0; d.g = -d.r; });
+    const draw = v => {
+      const lam = v.lam, gam = v.gam, mcw = v.mcw, maxL = +v.L;
+      const node = (i0, i1, depth) => { let G = 0; for (let i = i0; i < i1; i++) G += D[i].g; return { i0, i1, depth, G, H: i1 - i0 }; };
+      const bestSplit = nd => { let best = null, GL = 0; for (let i = nd.i0; i < nd.i1 - 1; i++) { GL += D[i].g; const HL = i - nd.i0 + 1, HR = nd.H - HL, GR = nd.G - GL; if (HL < mcw || HR < mcw) continue; if (D[i + 1].x - D[i].x < 1e-9) continue;
+          const gain = 0.5 * (GL * GL / (HL + lam) + GR * GR / (HR + lam) - nd.G * nd.G / (nd.H + lam)) - gam; if (!best || gain > best.gain) best = { gain, at: i + 1, th: (D[i].x + D[i + 1].x) / 2 }; } return best && best.gain > 0 ? best : null; };
+      let leaves = [node(0, D.length, 0)], splits = [];
+      if (v.grow === 'depth') {
+        const maxD = Math.round(Math.log2(maxL));
+        for (let d = 0; d < maxD; d++) { const nxt = []; leaves.forEach(nd => { if (nd.depth !== d) { nxt.push(nd); return; } const b = bestSplit(nd); if (b) { splits.push({ th: b.th, gain: b.gain + gam, depth: d }); nxt.push(node(nd.i0, b.at, d + 1), node(b.at, nd.i1, d + 1)); } else nxt.push(nd); }); leaves = nxt; }
+      } else {
+        while (leaves.length < maxL) { let bi = -1, bb = null; leaves.forEach((nd, k) => { const b = bestSplit(nd); if (b && (!bb || b.gain > bb.gain)) { bb = b; bi = k; } }); if (!bb) break; const nd = leaves[bi]; splits.push({ th: bb.th, gain: bb.gain + gam, depth: nd.depth }); leaves.splice(bi, 1, node(nd.i0, bb.at, nd.depth + 1), node(bb.at, nd.i1, nd.depth + 1)); }
+      }
+      leaves.sort((a, b) => a.i0 - b.i0);
+      leaves.forEach(nd => { nd.w = -nd.G / (nd.H + lam); nd.w0 = -nd.G / nd.H; nd.x0 = nd.i0 === 0 ? 0 : (D[nd.i0 - 1].x + D[nd.i0].x) / 2; nd.x1 = nd.i1 === D.length ? 10 : (D[nd.i1 - 1].x + D[nd.i1].x) / 2; });
+      const sse0 = D.reduce((s, d) => s + d.r * d.r, 0); let sse1 = 0; leaves.forEach(nd => { for (let i = nd.i0; i < nd.i1; i++) sse1 += (D[i].r - nd.w) ** 2; });
+      const ys = D.map(d => d.r), ymin = Math.min(...ys) - 10, ymax = Math.max(...ys) + 10;
+      const f = frame(q('a'), { x0: 0, x1: 10, y0: ymin, y1: ymax, h: 330, l: 50, tf: t => fmt(t, 0), xl: L('sepetteki ürün çeşidi sayısı', 'number of different products in the basket'), yl: L('artık: sepet tutarı − ortalama (TL)', 'residual: basket amount − mean (TL)') });
+      let s = f.ax + `<line x1="${f.X(0)}" x2="${f.X(10)}" y1="${f.Y(0)}" y2="${f.Y(0)}" stroke="#495057" stroke-width="1"/>`;
+      splits.forEach(sp => { s += `<line x1="${f.X(sp.th).toFixed(1)}" x2="${f.X(sp.th).toFixed(1)}" y1="${f.Y(ymax)}" y2="${f.Y(ymin)}" stroke="#adb5bd" stroke-width="${Math.max(1, 3 - sp.depth)}" stroke-dasharray="3 3"/>`; });
+      D.forEach(d => { s += `<circle cx="${f.X(d.x).toFixed(1)}" cy="${f.Y(d.r).toFixed(1)}" r="3" fill="#868e96" opacity=".6"/>`; });
+      leaves.forEach(nd => { s += `<line x1="${f.X(nd.x0).toFixed(1)}" x2="${f.X(nd.x1).toFixed(1)}" y1="${f.Y(nd.w0).toFixed(1)}" y2="${f.Y(nd.w0).toFixed(1)}" stroke="#f08c00" stroke-width="2" stroke-dasharray="5 4"/>`;
+        s += `<line x1="${f.X(nd.x0).toFixed(1)}" x2="${f.X(nd.x1).toFixed(1)}" y1="${f.Y(nd.w).toFixed(1)}" y2="${f.Y(nd.w).toFixed(1)}" stroke="#1c7ed6" stroke-width="3.5"/>`;
+        if (f.X(nd.x1) - f.X(nd.x0) > 34) s += `<text x="${((f.X(nd.x0) + f.X(nd.x1)) / 2).toFixed(1)}" y="${(f.Y(nd.w) - 7).toFixed(1)}" text-anchor="middle" style="font-size:10.5px">H=${nd.H}</text>`; });
+      q('a').innerHTML = s;
+      q('lg').innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="#868e96"/></svg>${L('sepetler (artık)', 'baskets (residual)')}</span>` + sw('#1c7ed6', L('yaprak ağırlığı w = −G/(H+λ)', 'leaf weight w = −G/(H+λ)')) + sw('#f08c00', L('λ = 0 olsaydı (yapraktaki ortalama)', 'if λ = 0 (the leaf mean)'), true) + sw('#adb5bd', L('bölme sınırları (kalın = üst seviye)', 'split boundaries (thicker = higher level)'), true);
+      const shrink = leaves.reduce((m, nd) => Math.max(m, nd.w0 ? 1 - Math.abs(nd.w / nd.w0) : 0), 0);
+      const maxDepth = leaves.reduce((m, nd) => Math.max(m, nd.depth), 0);
+      q('kp').innerHTML = tile('a', fmt(leaves.length, 0) + ' / ' + fmt(maxDepth, 0), L('yaprak sayısı / en derin yaprak', 'number of leaves / deepest leaf')) + tile('', pct(1 - sse1 / sse0, 0), L('ağacın karesel hatada sağladığı azalma', 'reduction in squared error from the tree')) + tile('', pct(shrink, 0), L('λ\'nın en çok küçülttüğü yaprakta küçülme', 'shrinkage in the leaf most shrunk by λ'));
+      q('t').innerHTML = L(`Mavi çizgiler ağacın her yaprak için verdiği tahmindir, w = −G/(H+λ). Turuncu kesikli çizgiler λ = 0 olsaydı verilecek değerdir (yapraktaki artıkların ortalaması); az gözlemli yapraklarda λ tahmini sıfıra doğru çok daha fazla çeker, çünkü H küçüktür. γ, bir bölmenin yapılması için gereken en az kazançtır: γ'yı artırınca küçük kazançlı bölmeler kaybolur ve ağaç sadeleşir. min_child_weight bir çocuktaki hessian toplamının (karesel hatada gözlem sayısının) alt sınırıdır. Büyütme biçimini "yaprak yaprak" yapınca, aynı yaprak sayısıyla ağacın en çok kazandıran bölgeye doğru derinleştiğini ve bazı bölgeleri hiç bölmediğini gör; seviye seviye büyütmede ise her seviyedeki bütün düğümler bölünmeye çalışılır.`, `The blue lines are the tree's prediction for each leaf, w = −G/(H+λ). The dashed orange lines are what it would give if λ = 0 (the mean of the residuals in the leaf); in leaves with few observations λ pulls the prediction towards zero much more, because H is small. γ is the minimum gain needed to make a split: raise γ and splits with small gains disappear, simplifying the tree. min_child_weight is the lower bound on the sum of hessians in a child (with squared error, the number of observations). Switch the growth policy to "leaf by leaf" and see the tree go deeper towards the region that gains the most, with the same number of leaves, leaving some regions unsplit; in level-by-level growth, every node at each level is tried for a split.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
