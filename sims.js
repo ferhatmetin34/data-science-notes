@@ -5264,6 +5264,60 @@ SIMS.msgpass = {
   }
 };
 
+// ================= 3.2 Gradient descent on a contour map =================
+SIMS.gdcontour = {
+  get title() { return L('Gradient descent adım adım: kontur haritasında iniş', 'Gradient descent step by step: descending a contour map'); },
+  mount(el) {
+    const FN = {
+      bowl: { n: L('Yuvarlak kase: ½(w₁² + w₂²)', 'Round bowl: ½(w₁² + w₂²)'), f: (x, y) => 0.5 * (x * x + y * y), g: (x, y) => [x, y], b: [-3, 3, -3, 3], s: [-2.5, 2.2], Lc: 1 },
+      ell: { n: L('Basık kase: ½(w₁² + 10·w₂²)', 'Elongated bowl: ½(w₁² + 10·w₂²)'), f: (x, y) => 0.5 * (x * x + 10 * y * y), g: (x, y) => [x, 10 * y], b: [-3, 3, -3, 3], s: [-2.8, 1.5], Lc: 10 },
+      ban: { n: L('Muz vadisi (Rosenbrock): (1 − w₁)² + 5(w₂ − w₁²)²', 'Banana valley (Rosenbrock): (1 − w₁)² + 5(w₂ − w₁²)²'), f: (x, y) => (1 - x) ** 2 + 5 * (y - x * x) ** 2, g: (x, y) => [-2 * (1 - x) - 20 * x * (y - x * x), 10 * (y - x * x)], b: [-2, 2, -1, 3], s: [-1.5, 2.5], Lc: null },
+      two: { n: L('İki çukur (non-convex): (w₁² − 1)² + 0,3·w₁ + ½w₂²', 'Two pits (non-convex): (w₁² − 1)² + 0.3·w₁ + ½w₂²'), f: (x, y) => (x * x - 1) ** 2 + 0.3 * x + 0.5 * y * y, g: (x, y) => [4 * x * (x * x - 1) + 0.3, y], b: [-2, 2, -2, 2], s: [0.6, 1.6], Lc: null },
+      sad: { n: L('Saddle point: ½w₁² − ½w₂² + 0,05·w₂⁴', 'Saddle point: ½w₁² − ½w₂² + 0.05·w₂⁴'), f: (x, y) => 0.5 * x * x - 0.5 * y * y + 0.05 * y ** 4, g: (x, y) => [x, -y + 0.2 * y ** 3], b: [-3, 3, -3.5, 3.5], s: [-2.8, 0.02], Lc: null } };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Renkli bantlar loss\'un kontur çizgileri: aynı banttaki her nokta aynı loss\'a sahip, koyu renk düşük loss. Haritaya tıklayarak başlangıç noktasını seç, sonra "1 adım" ile ilerle. Her adım gradient\'in tersine, learning rate kadar uzun bir adım. Alttaki tablo son adımların sayılarını gösteriyor: konum, gradient ve loss.', 'The coloured bands are the loss contours: every point in one band has the same loss, darker means lower. Click the map to choose a starting point, then press "1 step". Each step goes against the gradient, scaled by the learning rate. The table below shows the numbers for the last steps: position, gradient and loss.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px"><label><span>${L('fonksiyon', 'function')}</span><select data-k="fn">${Object.entries(FN).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join('')}</select></label><label><span>${L('learning rate η', 'learning rate η')}: <b data-k="ev"></b></span><input type="range" min="-3" max="0.4" step="0.05" value="-1" data-k="e"></label></div>
+<div class="btns"><button class="p" data-k="s1">${L('1 adım', '1 step')}</button><button data-k="s10">${L('10 adım', '10 steps')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<svg class="ch" data-k="g" style="cursor:crosshair"></svg><div class="kp" data-k="kp"></div><div data-k="tb"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    let F, path, start;
+    const reset = () => { F = FN[q('fn').value]; path = [start || F.s.slice()]; draw(); };
+    const step = () => { const eta = 10 ** +q('e').value, [x, y] = path[path.length - 1], gr = F.g(x, y), nx = x - eta * gr[0], ny = y - eta * gr[1]; if (Number.isFinite(nx) && Math.abs(nx) < 1e6 && Math.abs(ny) < 1e6) path.push([nx, ny]); else path.push([NaN, NaN]); };
+    const draw = () => {
+      const eta = 10 ** +q('e').value; q('ev').textContent = fmt(eta, eta < 0.01 ? 4 : 3);
+      const [x0, x1, y0, y1] = F.b, W = Math.max(300, svg.clientWidth || 600), H = Math.min(420, Math.round(W * 0.75)), X = x => (x - x0) / (x1 - x0) * W, Y = y => H - (y - y0) / (y1 - y0) * H;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const NX = 48, NY = 36, ck = q('fn').value + W; let bg = this._bg && this._bg[0] === ck ? this._bg[1] : null; const vals = []; let lo = Infinity, hi = -Infinity;
+      if (!bg) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const v = F.f(x0 + (i + .5) / NX * (x1 - x0), y0 + (j + .5) / NY * (y1 - y0)); vals.push(v); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      const band = v => Math.floor(10 * Math.sqrt(Math.max(0, (v - lo) / (hi - lo)))), shades = ['#0b1f4b', '#15306b', '#22468e', '#3a62ad', '#5a80c4', '#7f9fd6', '#a5bde4', '#c7d6ef', '#e2eaf7', '#f3f6fc', '#fbfcfe'];
+      let s = ''; const cw = W / NX + .6, ch = H / NY + .6;
+      if (!bg) { bg = ''; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) bg += `<rect x="${(i * W / NX).toFixed(1)}" y="${(H - (j + 1) * H / NY).toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${shades[band(vals[j * NX + i])]}"/>`; this._bg = [ck, bg]; }
+      s += bg;
+      const ok = path.filter(p => Number.isFinite(p[0]));
+      const cl = (v, a, b) => Math.max(a - 1, Math.min(b + 1, v));
+      s += `<polyline points="${ok.map(p => X(cl(p[0], x0, x1)).toFixed(1) + ',' + Y(cl(p[1], y0, y1)).toFixed(1)).join(' ')}" fill="none" stroke="#e0115f" stroke-width="2.5"/>`;
+      ok.forEach((p, i) => s += `<circle cx="${X(cl(p[0], x0, x1))}" cy="${Y(cl(p[1], y0, y1))}" r="${i === ok.length - 1 ? 6 : 3.5}" fill="${i ? '#e0115f' : '#fff'}" stroke="#e0115f" stroke-width="2"/>`);
+      svg.innerHTML = s;
+      const last = path[path.length - 1], div = !Number.isFinite(last[0]) || Math.abs(last[0]) > 50 || Math.abs(last[1]) > 50, gr = div ? [NaN, NaN] : F.g(...last), gn = Math.hypot(...gr), lv = div ? NaN : F.f(...last);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', path.length - 1, L('adım', 'steps')) + tile('a', div ? L('patladı', 'diverged') : fmt(lv, 4), 'loss') + tile('', div ? '–' : fmt(gn, 4), L('gradient\'in boyu ‖∇L‖', 'gradient norm ‖∇L‖')) + (F.Lc ? tile(eta >= 2 / F.Lc ? 'x' : '', `${fmt(eta, 3)} / ${fmt(2 / F.Lc, 2)}`, L('η / sınır 2/L', 'η / limit 2/L')) : '');
+      const rows = path.map((p, k) => [k, p]).slice(-5).map(([k, p]) => { const g = Number.isFinite(p[0]) ? F.g(...p) : [NaN, NaN]; return `<tr><td>${k}</td><td>${fmt(p[0], 3)}</td><td>${fmt(p[1], 3)}</td><td>${fmt(g[0], 3)}</td><td>${fmt(g[1], 3)}</td><td>${Number.isFinite(p[0]) ? fmt(F.f(...p), 4) : '–'}</td></tr>`; }).join('');
+      q('tb').innerHTML = `<div class="tbl"><table><thead><tr><th>${L('adım', 'step')}</th><th>w₁</th><th>w₂</th><th>∂L/∂w₁</th><th>∂L/∂w₂</th><th>loss</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      const fk = q('fn').value;
+      q('t').innerHTML = div ? L('Adımlar her seferinde daha uzağa fırlıyor: learning rate, eğimin en dik olduğu yöne göre çok büyük. Basık kasede sınır 2/L = 0,2; η\'yi bunun altına indir.', 'Each step overshoots further: the learning rate is too big for the steepest direction. On the elongated bowl the limit is 2/L = 0.2; bring η below it.')
+        : fk === 'bowl' ? L('Yuvarlak kasede gradient doğrudan merkeze bakar; yol düz bir çizgi. η = 1 tek adımda dibe indirir (burada L = 1, en iyi adım 1/L); η 2\'yi geçerse patlar.', 'In a round bowl the gradient points straight at the centre; the path is a straight line. η = 1 lands in one step (here L = 1, the best step is 1/L); above 2 it diverges.')
+        : fk === 'ell' ? L('Basık kasede gradient merkeze değil, kontur çizgilerine dik bakar: dik yönde (w₂) zikzak, düz yönde (w₁) yavaş ilerleme. η\'yi 0,19 civarına getir: w₂ yönünde zikzak, w₁ yönünde sürünme. Sınır 2/L = 2/10 = 0,2.', 'In an elongated bowl the gradient points perpendicular to the contours, not at the centre: a zigzag in the steep direction (w₂), slow progress in the flat one (w₁). Set η near 0.19: zigzag along w₂, crawling along w₁. The limit is 2/L = 2/10 = 0.2.')
+        : fk === 'ban' ? L('Rosenbrock\'ta minimum (1, 1)\'de, uzun ve kıvrık bir vadinin dibinde. Gradient descent vadiye hızla iner, sonra vadinin içinde çok yavaş ilerler. η büyükse vadinin duvarlarına çarpıp kaçar. Optimizer\'ları test etmek için klasik bir zorluk.', 'Rosenbrock\'s minimum is at (1, 1), at the bottom of a long, curved valley. Gradient descent drops into the valley fast, then crawls along it. With a big η it bounces off the valley walls and escapes. A classic test for optimizers.')
+        : fk === 'two' ? L('İki çukur var: soldaki (w₁ ≈ −1) daha derin. Başlangıç noktası w₁ > 0 ise sağdaki sığ çukura (local minimum) düşersin; sola tıklarsan global minimum\'a. Gradient descent sadece yakındaki çukuru bulur.', 'There are two pits; the left one (w₁ ≈ −1) is deeper. Start with w₁ > 0 and you land in the shallow right pit (a local minimum); click on the left and you reach the global minimum. Gradient descent only finds the nearest pit.')
+        : L('Başlangıç w₂ ≈ 0 çizgisine çok yakın. Gradient\'in w₂ bileşeni neredeyse sıfır, bu yüzden yol önce saddle point\'e (0, 0) doğru gidiyor ve orada uzun süre oyalanıyor; sonra yavaş yavaş aşağı yönlerden birine kayıp kaçıyor. Neural network\'lerde asıl yavaşlatan şey çoğu zaman local minimum değil, bu düz saddle bölgeleridir.', 'The start is very close to the w₂ ≈ 0 line. The w₂ part of the gradient is almost zero, so the path first heads for the saddle point (0, 0) and lingers there, then slowly slides off in one of the downhill directions. In neural networks the real slowdown is often not local minima but flat saddle regions like this.');
+    };
+    svg.addEventListener('click', e => { const r = svg.getBoundingClientRect(), [x0, x1, y0, y1] = F.b; start = [x0 + (e.clientX - r.left) / r.width * (x1 - x0), y1 - (e.clientY - r.top) / r.height * (y1 - y0)]; path = [start]; draw(); });
+    q('s1').addEventListener('click', () => { step(); draw(); }); q('s10').addEventListener('click', () => { for (let i = 0; i < 10; i++) step(); draw(); });
+    q('rs').addEventListener('click', () => { start = null; reset(); }); q('fn').addEventListener('change', () => { start = null; const d = { bowl: -0.3, ell: -1.2, ban: -1.7, two: -1.3, sad: -0.7 }; q('e').value = d[q('fn').value]; reset(); }); q('e').addEventListener('input', draw);
+    new ResizeObserver(() => F && draw()).observe(el); q('e').value = -0.3; reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

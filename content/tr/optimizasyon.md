@@ -46,6 +46,44 @@ Okuması kolay: tahminler ortalamada yüksekse ($\hat{y} > y$) $b_0$'ı azalt; b
 
 > **Gerçek hayatta:** Bir okçu düşün. Her atıştan sonra okun hedefin ne kadar sağına ya da üstüne gittiğine bakar ve nişanını o hatayla orantılı biraz düzeltir. Kimse ona doğru açıyı söylemez; her atış bir gradient adımıdır. Bir öneri sisteminin, bir spam filtresinin ya da bir dil modelinin "öğrenmesi" de milyonlarca kez tekrarlanan bu küçük düzeltmelerden ibarettir.
 
+## Elle 4 adım: iki parametreli bir örnek
+
+Formül soyut görünüyor; birkaç adımı sayılarla atalım. 3 noktalık küçük bir data:
+
+| $x$ | −1 | 0 | 1 |
+|---|---|---|---|
+| $y$ | 1 | 2 | 4 |
+
+Model $\hat y = b_0 + b_1 x$, loss MSE. Başlangıç $b_0 = b_1 = 0$, learning rate $\eta = 0{,}25$.
+
+**Adım 1, her şeyi açık açık:**
+- Tahminler: hepsi 0. Residual'lar $r = \hat y - y = (-1, -2, -4)$.
+- Loss: $(1 + 4 + 16) / 3 = 7$.
+- Gradient: $\dfrac{\partial L}{\partial b_0} = \dfrac{2}{3}(-1 - 2 - 4) = -4{,}667$ ve $\dfrac{\partial L}{\partial b_1} = \dfrac{2}{3}\big((-1)(-1) + (-2)(0) + (-4)(1)\big) = -2$.
+- Güncelleme: $b_0 = 0 - 0{,}25 \times (-4{,}667) = 1{,}167$ ve $b_1 = 0 - 0{,}25 \times (-2) = 0{,}5$.
+- Yeni loss: **2,083**. Tek adımda 7'den 2,08'e.
+
+Gradient'in iki bileşeni de **negatif**: "parametreyi artırırsan loss azalır" diyor. Biz de ikisini de artırdık.
+
+**İlk 4 adım tablo halinde:**
+
+| Adım | $b_0$ | $b_1$ | $\partial L / \partial b_0$ | $\partial L / \partial b_1$ | Loss |
+|---|---|---|---|---|---|
+| 0 | 0 | 0 | −4,667 | −2,000 | 7,000 |
+| 1 | 1,167 | 0,500 | −2,333 | −1,333 | 2,083 |
+| 2 | 1,750 | 0,833 | −1,167 | −0,889 | 0,692 |
+| 3 | 2,042 | 1,056 | −0,583 | −0,593 | 0,272 |
+| 4 | 2,188 | 1,204 | −0,292 | −0,395 | 0,135 |
+| ... | | | | | |
+| ∞ | **2,333** | **1,500** | 0 | 0 | 0,056 |
+
+Üç şeye dikkat et:
+- **Gradient küçüldükçe adımlar da küçülüyor**, çünkü adım = η × gradient. Dibe yaklaşırken otomatik olarak yavaşlıyoruz.
+- **$b_0$'ın hedefe uzaklığı her adımda yarıya iniyor:** 2,333 → 1,167 → 0,583 → 0,292. Bu tesadüf değil; aşağıda, "η'nin üst sınırı" bölümünde nedenini göreceğiz.
+- Loss hiçbir zaman 0'a inmiyor: üç nokta tam bir doğru üzerinde değil. En iyi doğru $\hat y = 2{,}333 + 1{,}5x$, loss'u 0,056.
+
+<!-- sim:gdcontour -->
+
 ## Feature scaling: kaseyi yuvarlak yapmak
 
 Feature'ların ölçekleri çok farklıysa (biri m² ile yüzlerce, biri oda sayısı ile birkaç birim) loss yüzeyi basık bir ellipse olur. Güvenli learning rate dik yöne göre seçilmek zorunda; bu da düz yönde adımların çok küçük kalması demek.
@@ -57,6 +95,78 @@ Feature'ların ölçekleri çok farklıysa (biri m² ile yüzlerce, biri oda say
 Teknik adıyla bu basıklığın ölçüsü **condition number**: Hessian'ın en büyük eigenvalue'sunun en küçüğüne oranı. Simulation'daki "ölçek farkı" tam olarak bu sayı. Eigenvalue'lar ne kadar farklıysa iniş o kadar zordur.
 
 > **Gerçek hayatta:** Bir ürün tablosunda fiyat TL ile (binler), ağırlık kg ile (ondalıklar) ölçülüyorsa model, fiyattaki 1 TL'lik değişimle ağırlıktaki 1 kg'lık değişimi aynı adım boyuyla düzeltmeye çalışır. Bu, yaya ile otomobili aynı hız limitine tabi tutmaya benzer. Standardization ikisini de "kendi tipik değişiminin kaç katı" birimine çevirir.
+
+## Learning rate'in üst sınırı: η < 2/L
+
+"Çok büyük η patlar" dedik; sınır tam olarak nerede? Önce tek boyutta: $L(w) = \frac{a}{2} w^2$ (dibi 0'da, eğriliği $a$). Gradient $a w$, güncelleme:
+
+$$w \leftarrow w - \eta a w = (1 - \eta a)\, w$$
+
+Her adımda $w$, $(1 - \eta a)$ ile çarpılıyor. Bu çarpanın mutlak değeri:
+- **1'den küçükse** ($0 < \eta < 2/a$) $w$ sıfıra yaklaşır: yakınsar.
+- $\eta = 1/a$ ise çarpan 0: **tek adımda** dibe.
+- $1/a < \eta < 2/a$ ise çarpan negatif: işaret değiştirerek, **zikzak** çizerek yakınsar.
+- $\eta > 2/a$ ise $|1 - \eta a| > 1$: her adımda hata büyür, **patlar**.
+
+Çok boyutta her yönün kendi eğriliği vardır (Hessian'ın eigenvalue'ları). Güvenli olmak için η, **en dik** yöne göre seçilmelidir: en büyük eigenvalue'ya $L$ dersek (gradient'in **Lipschitz sabiti**), koşul
+
+$$\eta < \frac{2}{L}$$
+
+**Örnekte:** yukarıdaki 3 noktalık regression'da loss'un Hessian'ı $\begin{pmatrix} 2 & 0 \\ 0 & 4/3 \end{pmatrix}$ (x'ler ortalanmış olduğu için köşegen). $L = 2$, yani η 1'in altında kalmalı. Biz 0,25 seçtik: $b_0$ yönündeki çarpan $1 - 0{,}25 \times 2 = 0{,}5$. $b_0$'ın hatasının her adımda **yarıya inmesinin** sebebi bu. $b_1$ yönünde çarpan $1 - 0{,}25 \times 4/3 = 0{,}667$: biraz daha yavaş.
+
+**Basık kasenin bedeli:** en düz yönün eğriliğine $\mu$ dersek, o yöndeki çarpan en iyi ihtimalle $1 - 2\mu / (L + \mu)$ civarında kalır. $L / \mu$ (condition number) büyüdükçe bu 1'e yaklaşır ve düz yönde ilerleme sürünmeye döner. Feature scaling bölümündeki zikzağın matematiksel açıklaması bu.
+
+## Convex, non-convex ve saddle point
+
+- **Convex** loss (bir kase): her local minimum aynı zamanda global minimum'dur. Uygun bir η ile gradient descent **her** başlangıç noktasından en iyi çözüme ulaşır. Örnekler: linear regression (MSE), logistic regression (cross-entropy), Ridge, Lasso, SVM.
+- **Non-convex** loss: birden çok çukur olabilir; hangisine düşeceğin başlangıç noktasına bağlıdır. Örnek: neural network'ler, k-means, matrix factorization. Simulation'daki "iki çukur" fonksiyonunda $w_1 = 0{,}6$'dan başlarsan sağdaki sığ çukura (loss ≈ 0,29), $w_1 = -0{,}6$'dan başlarsan soldaki derin çukura (loss ≈ −0,30) inersin.
+- **Saddle point:** gradient'in sıfır olduğu ama minimum olmayan nokta: bir yönde çukur, diğer yönde tepe (at eyeri gibi). $L = \frac12 w_1^2 - \frac12 w_2^2$'de (0, 0): $w_1$ yönünde minimum, $w_2$ yönünde maksimum. Gradient sıfır olduğu için gradient descent burada **yavaşlar**; tam üstüne başlarsan hiç kıpırdamaz. Yüksek boyutlu modellerde gradient'i sıfır olan noktaların büyük çoğunluğu local minimum değil saddle point'tir. Gürültülü gradient'ler (SGD) ve momentum, saddle'dan kaçmaya yardım eder (sonraki konu).
+
+Bir noktanın ne olduğunu Hessian'ın eigenvalue'ları söyler: hepsi pozitifse minimum, hepsi negatifse maksimum, karışıksa saddle (second-order methods konusu).
+
+## Logistic regression için gradient descent
+
+Linear regression'ın kapalı formu vardı; **logistic regression'ın yoktur**. Gradient descent (ya da Newton gibi iteratif bir yöntem) burada bir zorunluluk.
+
+Model: $p = \sigma(w x + b) = \dfrac{1}{1 + e^{-(wx + b)}}$, yani $y = 1$ olma olasılığı. Loss **binary cross-entropy** (log loss):
+
+$$L(w, b) = -\frac{1}{n} \sum_{i=1}^{n} \Big[ y_i \log p_i + (1 - y_i) \log (1 - p_i) \Big]$$
+
+Chain rule ile gradient şaşırtıcı derecede sade çıkar ($\sigma'(z) = \sigma(z)(1 - \sigma(z))$ olduğu için terimler sadeleşir):
+
+$$\frac{\partial L}{\partial w} = \frac{1}{n} \sum_i (p_i - y_i)\, x_i \qquad \frac{\partial L}{\partial b} = \frac{1}{n} \sum_i (p_i - y_i)$$
+
+Linear regression'daki formülle **aynı şekil**: "tahmin − gerçek" çarpı input. Fark, tahminin bir olasılık olması.
+
+**Elle bir adım.** 4 müşteri: $x$ = kampanya e-postasını açma sayısı, $y$ = ürünü aldı mı?
+
+| $x$ | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| $y$ | 0 | 0 | 1 | 1 |
+
+Başlangıç $w = b = 0$, $\eta = 0{,}5$.
+- $z = 0$, yani herkes için $p = \sigma(0) = 0{,}5$. Loss $= -\log 0{,}5 = \ln 2 =$ **0,693** ("yazı-tura" modeli).
+- $p - y = (0{,}5;\ 0{,}5;\ -0{,}5;\ -0{,}5)$.
+- $\partial L / \partial w = \frac14 (0{,}5 \cdot 1 + 0{,}5 \cdot 2 - 0{,}5 \cdot 3 - 0{,}5 \cdot 4) = -0{,}5$. $\partial L / \partial b = \frac14 (0{,}5 + 0{,}5 - 0{,}5 - 0{,}5) = 0$.
+- Güncelleme: $w = 0 - 0{,}5 \times (-0{,}5) = 0{,}25$, $b = 0$.
+- Yeni olasılıklar: $\sigma(0{,}25) = 0{,}56$, $\sigma(0{,}5) = 0{,}62$, $\sigma(0{,}75) = 0{,}68$, $\sigma(1) = 0{,}73$. Loss **0,625**.
+
+Model, e-postayı daha çok açanlara daha yüksek olasılık vermeye başladı. Birkaç yüz adım sonra $w$ büyür, $b$ negatif olur ve olasılıklar 0 ile 1'e doğru ayrışır.
+
+## Gradient'i kontrol etmek: numerical gradient
+
+Gradient'i elle türetip kodlarken bir işaret ya da bir çarpan hatası yapmak çok kolaydır ve model yine de "bir şeyler öğrenir" gibi görünür. **Gradient checking** bunu yakalar: türevin tanımına geri dön ve gradient'i sayısal olarak hesapla.
+
+$$\frac{\partial L}{\partial w} \approx \frac{L(w + h) - L(w - h)}{2h} \qquad (h \approx 10^{-4} \text{ ile } 10^{-6})$$
+
+Bu **central difference**; tek taraflı $\frac{L(w+h) - L(w)}{h}$ farkından çok daha doğrudur (hatası $h$ yerine $h^2$ ile orantılı).
+
+**Örnek:** logistic regression'da $w = 0{,}5$, $b = -1$ noktasında, $h = 10^{-4}$ ile:
+- Sayısal: $\dfrac{L(0{,}5001, -1) - L(0{,}4999, -1)}{0{,}0002} = -0{,}2077118$
+- Formülden: $\frac{1}{n}\sum (p_i - y_i) x_i = -0{,}2077118$
+- **Relative error** $= \dfrac{|g_{\text{sayısal}} - g_{\text{formül}}|}{\max(|g_{\text{sayısal}}|, |g_{\text{formül}}|)} \approx 1{,}5 \times 10^{-8}$
+
+Kural: relative error $10^{-7}$ civarı ya da altındaysa gradient doğru, $10^{-4}$ civarıysa şüpheli, $10^{-2}$ ve üstüyse kesinlikle hata var. Gradient checking yavaştır (her parametre için loss'u iki kez hesaplar), bu yüzden sadece **kodu test ederken**, küçük bir modelde yapılır, eğitim sırasında yapılmaz. PyTorch'ta `torch.autograd.gradcheck` bunu otomatik yapar.
 
 ## Ne zaman durmalı?
 
@@ -101,6 +211,30 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 model = make_pipeline(StandardScaler(), SGDRegressor(learning_rate='constant', eta0=0.01))
 model.fit(m2.reshape(-1, 1), y)
+
+# Logistic regression, sıfırdan gradient descent
+import pandas as pd
+X = np.array([1, 2, 3, 4.]); t = np.array([0, 0, 1, 1.])
+sig = lambda z: 1 / (1 + np.exp(-z))
+def bce(w, b):
+    p = sig(w * X + b)
+    return -np.mean(t * np.log(p) + (1 - t) * np.log(1 - p))
+
+w, b, lr, kayit = 0.0, 0.0, 0.5, []
+for step in range(500):
+    p = sig(w * X + b)
+    gw, gb = np.mean((p - t) * X), np.mean(p - t)   # cross-entropy gradient'i
+    if step < 4 or step % 100 == 0:
+        kayit.append({"adım": step, "w": w, "b": b, "dL/dw": gw, "dL/db": gb, "loss": bce(w, b)})
+    w, b = w - lr * gw, b - lr * gb
+pd.DataFrame(kayit).round(4)
+
+# Gradient checking: central difference
+h = 1e-4
+w0, b0 = 0.5, -1.0
+num = (bce(w0 + h, b0) - bce(w0 - h, b0)) / (2 * h)
+ana = np.mean((sig(w0 * X + b0) - t) * X)
+abs(num - ana) / max(abs(num), abs(ana))            # ~1e-8: gradient doğru
 ```
 
 ## Sık yapılan hatalar
@@ -126,4 +260,14 @@ Güncelleme $w - 3 \leftarrow (1 - 2\eta)(w - 3)$. Hata her adımda $|1 - 2\eta|
 <details><summary><b>3. Eğitim loss'u ilk birkaç adımda düşüyor, sonra büyük dalgalanmalarla yükselip `nan` oluyor. İlk ne denersin?</b></summary>
 
 Learning rate'i düşürmek (örneğin 10 kat). Ardından feature'ların ölçeklenmiş olduğunu kontrol etmek. Neural network'lerde gradient clipping de bir seçenek.
+</details>
+
+<details><summary><b>4. Loss'un Hessian'ının eigenvalue'ları 50 ve 0,5. Güvenli en büyük sabit learning rate ne, ve bu η ile düz yönde ilerleme neden yavaş?</b></summary>
+
+$L = 50$, sınır $\eta < 2/50 = 0{,}04$. Düz yönde (eğrilik 0,5) çarpan $1 - 0{,}04 \times 0{,}5 = 0{,}98$: hata her adımda sadece %2 azalır, %1'e inmek için yaklaşık 230 adım gerekir. Condition number 100; feature scaling, momentum ya da second-order bir yöntem bu farkı kapatır.
+</details>
+
+<details><summary><b>5. Kendi yazdığın gradient ile numerical gradient arasında relative error 0,5 çıktı. Ne düşünürsün?</b></summary>
+
+Gradient kodunda kesinlikle bir hata var: bir işaret, bir eksik çarpan (örneğin MSE'deki 2 ya da $1/n$) ya da yanlış bir indeks. Model yine de bir süre loss'u düşürüyor gibi görünebilir, ama yanlış yere yakınsar. Parametreleri tek tek kontrol ederek hangi bileşenin yanlış olduğunu bul.
 </details>
