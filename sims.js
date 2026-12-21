@@ -3549,6 +3549,116 @@ FIGS.errbars = el => {
 <p class="note">${L('Bir sayfada geçirilen ortalama süre (saniye), her tasarım için 60 kullanıcı. SD bar\'ları kocaman üst üste biniyor ("fark yok" gibi), SE bar\'ları ayrık ("kesin fark" gibi). İkisi de aynı veri. Error bar\'ın ne olduğunu yazmayan bir grafik okunamaz. Grupları karşılaştırmak için %95 CI en dürüst seçim: burada hafifçe üst üste biniyorlar, fark sınırda.', 'Mean time on a page (seconds), 60 users per design. The SD bars overlap massively ("no difference"), the SE bars are separate ("a clear difference"). Both are the same data. A chart that doesn\'t say what its error bars are can\'t be read. To compare groups, a 95% CI is the most honest choice: here they overlap slightly, the difference is borderline.')}</p></div>`;
 };
 
+SIMS.mlelab = {
+  get title() { return L('Maximum likelihood: veriyi en iyi açıklayan parametreyi bul', 'Maximum likelihood: find the parameter that best explains the data'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('model', 'model'), opts: [['coin', L('Yazı-tura (Bernoulli p)', 'Coin flips (Bernoulli p)')], ['pois', L('Saatlik çağrı sayısı (Poisson λ)', 'Calls per hour (Poisson λ)')]], val: 'coin' },
+      { id: 'n', label: L('atış sayısı n', 'number of flips n'), min: 1, max: 50, step: 1, val: 10 },
+      { id: 'k', label: L('tura sayısı k', 'number of heads k'), min: 0, max: 50, step: 1, val: 7 },
+      { id: 'th', label: L('aday parametre', 'candidate parameter'), min: 1, max: 99, step: 1, val: 40 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Veri sabit, parametre değişiyor. Aday parametreyi kaydır: her değer için "bu parametre doğru olsaydı, elimdeki veriyi görme olasılığım ne olurdu?" sorusunun cevabı likelihood. En yüksek noktayı bul: o, MLE.', 'The data is fixed, the parameter moves. Slide the candidate parameter: for each value, the likelihood answers "if this parameter were true, how probable would my data be?". Find the highest point: that is the MLE.')}</p>
+<div class="ctl" style="max-width:560px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="go">${L('MLE\'ye atla', 'Jump to the MLE')}</button></div>
+<svg class="ch" data-k="d"></svg><svg class="ch" data-k="l"></svg><svg class="ch" data-k="g"></svg>
+<div class="kp"><div class="a"><b data-k="th"></b><span>${L('aday parametre', 'candidate parameter')}</span></div><div><b data-k="L"></b><span>likelihood L</span></div><div><b data-k="ll"></b><span>log-likelihood</span></div><div class="x"><b data-k="mle"></b><span>MLE</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const calls = [3, 5, 2, 4, 6, 3, 1, 4, 5, 2, 4, 3];
+    const lf = x => { let s = 0; for (let i = 2; i <= x; i++) s += Math.log(i); return s; };
+    const sx = calls.reduce((a, b) => a + b, 0), slf = calls.reduce((a, b) => a + lf(b), 0);
+    const sp = (v, d) => { const [m, e] = v.toExponential(d).split('e'); return [fmt(+m, d), String(+e).replace('-', '−')]; };
+    const sci = v => { if (v === 0) return '0'; if (v >= 0.001) return fmt(v, 4); const [m, e] = sp(v, 2); return `${m}×10<sup>${e}</sup>`; };
+    const sciS = v => { if (v === 0) return '0'; const [m, e] = sp(v, 1); return `${m}×10<tspan dy="-5" font-size="8">${e}</tspan>`; };
+    let ctl;
+    const draw = v => {
+      const coin = v.m === 'coin';
+      el.querySelector('#' + p + 'n').closest('label').style.display = coin ? '' : 'none';
+      el.querySelector('#' + p + 'k').closest('label').style.display = coin ? '' : 'none';
+      const n = v.n, k = Math.min(v.k, n);
+      if (coin) el.querySelector('#' + p + 'ko').textContent = k;
+      const th = coin ? v.th / 100 : v.th / 10;
+      el.querySelector('#' + p + 'tho').textContent = coin ? 'p = ' + fmt(th, 2) : 'λ = ' + fmt(th, 1);
+      const ll = coin ? (t => k * Math.log(t) + (n - k) * Math.log(1 - t)) : (t => sx * Math.log(t) - calls.length * t - slf);
+      const mle = coin ? k / n : sx / calls.length;
+      const a = coin ? 0.01 : 0.1, b = coin ? 0.99 : 9.9;
+      // data panel
+      const d = q('d'), W = Math.max(300, d.clientWidth || 600);
+      if (coin) {
+        const H = 30 + Math.ceil(n / 25) * 26; d.setAttribute('viewBox', `0 0 ${W} ${H}`); d.style.height = H + 'px';
+        const step = Math.min(24, (W - 20) / 25);
+        d.innerHTML = Array.from({ length: n }, (_, i) => { const x = 14 + (i % 25) * step, y = 22 + Math.floor(i / 25) * 26, h = i < k; return `<circle cx="${x}" cy="${y}" r="${step / 2 - 1.5}" fill="${h ? 'var(--h0)' : '#fff'}" stroke="var(--h0)" stroke-width="1.5"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" style="fill:${h ? '#fff' : 'var(--h0)'}">${h ? L('T', 'H') : L('Y', 'T')}</text>`; }).join('') + `<text x="10" y="${H - 2}" font-size="11" style="fill:var(--mute)">${L(`Veri: ${n} atışta ${k} tura`, `Data: ${k} heads in ${n} flips`)}</text>`;
+      } else {
+        const F = frame(d, { x0: 0.5, x1: calls.length + 0.5, y0: 0, y1: 7, h: 150, l: 34, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('saat', 'hour'), yl: L('çağrı', 'calls') });
+        d.innerHTML = F.ax + calls.map((c, i) => `<rect x="${F.X(i + 0.7)}" y="${F.Y(c)}" width="${F.X(1.3) - F.X(0.7)}" height="${F.Y(0) - F.Y(c)}" fill="var(--h0)" fill-opacity=".75"/>`).join('') + `<line x1="${F.X(0.5)}" x2="${F.X(calls.length + 0.5)}" y1="${F.Y(th)}" y2="${F.Y(th)}" stroke="#e0115f" stroke-width="2" stroke-dasharray="5 3"/><text x="${F.X(calls.length + 0.4)}" y="${F.Y(th) - 5}" text-anchor="end" font-size="11" style="fill:#e0115f">λ = ${fmt(th, 1)}</text>`;
+      }
+      // likelihood
+      const Lmax = Math.exp(ll(mle === 0 || mle === 1 ? Math.min(Math.max(mle, a), b) : mle));
+      const Lf = t => Math.exp(ll(t));
+      const F1 = frame(q('l'), { x0: 0, x1: coin ? 1 : 10, y0: 0, y1: Lmax * 1.15, h: 170, l: 60, tf: t => fmt(t, coin ? 1 : 0), yf: t => Lmax < 0.001 ? sciS(t) : fmt(t, 4), xl: coin ? 'p' : 'λ', yl: 'L' });
+      q('l').innerHTML = F1.ax + `<path d="${path(curve(Lf, a, b, 300), F1.X, F1.Y)}" stroke="var(--h0)" stroke-width="2.5" fill="none"/><line x1="${F1.X(mle)}" x2="${F1.X(mle)}" y1="${F1.Y(0)}" y2="${F1.Y(Lmax * 1.1)}" stroke="#e0115f" stroke-dasharray="4 3"/><text x="${F1.X(mle) + 4}" y="${F1.Y(Lmax * 1.08)}" font-size="11" style="fill:#e0115f">MLE</text><circle cx="${F1.X(th)}" cy="${F1.Y(Lf(th))}" r="6" fill="var(--h0)" stroke="#fff" stroke-width="2"/>`;
+      const lo = Math.max(ll(a), ll(b), ll(mle) - 25);
+      const F2 = frame(q('g'), { x0: 0, x1: coin ? 1 : 10, y0: lo, y1: ll(mle) + 1, h: 170, l: 44, tf: t => fmt(t, coin ? 1 : 0), yf: t => fmt(t, 0), xl: coin ? 'p' : 'λ', yl: 'log L' });
+      const pts = curve(ll, a, b, 300).filter(([, y]) => y >= lo);
+      q('g').innerHTML = F2.ax + `<path d="${path(pts, F2.X, F2.Y)}" stroke="var(--ok)" stroke-width="2.5" fill="none"/><line x1="${F2.X(mle)}" x2="${F2.X(mle)}" y1="${F2.Y(lo)}" y2="${F2.Y(ll(mle) + 0.6)}" stroke="#e0115f" stroke-dasharray="4 3"/>${ll(th) >= lo ? `<circle cx="${F2.X(th)}" cy="${F2.Y(ll(th))}" r="6" fill="var(--ok)" stroke="#fff" stroke-width="2"/>` : ''}`;
+      q('th').textContent = coin ? fmt(th, 2) : fmt(th, 1); q('L').innerHTML = sci(Lf(th)); q('ll').textContent = fmt(ll(th), 2); q('mle').textContent = coin ? fmt(mle, 2) : fmt(mle, 2);
+      const ratio = Lf(th) / Lmax;
+      q('t').innerHTML = coin
+        ? L(`MLE = k / n = ${k}/${n} = <b>${fmt(mle, 2)}</b>: gözlenen tura oranı. Şu anki aday p = ${fmt(th, 2)}, veriyi MLE'ye göre ${ratio > 0.999 ? 'aynı derecede' : fmt(1 / ratio, ratio < 0.01 ? 0 : 1) + ' kat daha az'} olası kılıyor. Likelihood sayıları çok küçük (çarpımlar), bu yüzden pratikte log-likelihood kullanılır: aynı noktada en yüksektir, ama toplam olduğu için hesaplaması kolay ve sayısal olarak güvenlidir. n'i büyütüp oranı sabit tut: tepe daralır, tahmin daha kesinleşir.`, `MLE = k / n = ${k}/${n} = <b>${fmt(mle, 2)}</b>: the observed share of heads. The current candidate p = ${fmt(th, 2)} makes the data ${ratio > 0.999 ? 'just as' : fmt(1 / ratio, ratio < 0.01 ? 0 : 1) + ' times less'} probable than the MLE does. Likelihood values are tiny (they are products), so in practice we use the log-likelihood: it peaks at the same place, but it's a sum, easy to compute and numerically safe. Increase n while keeping the ratio: the peak gets narrower and the estimate more precise.`)
+        : L(`12 saatte toplam ${sx} çağrı. Poisson için MLE = örneklem ortalaması = ${sx}/12 = <b>${fmt(mle, 2)}</b>. Aday λ = ${fmt(th, 1)} veriyi MLE'ye göre ${ratio > 0.999 ? 'aynı derecede' : fmt(1 / ratio, ratio < 0.01 ? 0 : 1) + ' kat daha az'} olası kılıyor. Pembe çizgiyi bar'ların "ortasına" getirdiğinde likelihood en yüksek olur.`, `${sx} calls in 12 hours. For a Poisson, the MLE = the sample mean = ${sx}/12 = <b>${fmt(mle, 2)}</b>. Candidate λ = ${fmt(th, 1)} makes the data ${ratio > 0.999 ? 'just as' : fmt(1 / ratio, ratio < 0.01 ? 0 : 1) + ' times less'} probable than the MLE does. The likelihood is highest when the pink line sits in the "middle" of the bars.`);
+    };
+    ctl = wire(el.querySelector('.ctl'), C, p, draw);
+    el.querySelector('[data-a=go]').addEventListener('click', () => { const v = ctl.read(); const coin = v.m === 'coin'; ctl.set('th', coin ? Math.min(99, Math.max(1, Math.round(100 * Math.min(v.k, v.n) / v.n))) : Math.round(10 * sx / calls.length)); });
+  }
+};
+
+FIGS.estrace = el => {
+  const p = 'v' + (uid++) + '_';
+  const C = [{ id: 'm', label: L('ne tahmin ediliyor', 'what is estimated'), opts: [['var', L('Variance σ² = 4: ÷n ile ÷(n−1)', 'Variance σ² = 4: ÷n vs ÷(n−1)')], ['ctr', L('Merkez μ = 50: mean ile median', 'Center μ = 50: mean vs median')]], val: 'var' },
+    { id: 'n', label: L('örneklem büyüklüğü n', 'sample size n'), min: 2, max: 60, step: 1, val: 5 }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('İki estimator yarışıyor: 3.000 örneklem', 'Two estimators race: 3,000 samples')}</h3>
+<p class="lead">${L('Aynı population\'dan 3.000 kez n büyüklüğünde örneklem çekiyoruz ve her birinde iki farklı estimator hesaplıyoruz. Histogram, estimator\'ın "nereye düştüğünü" gösteriyor; siyah çizgi gerçek değer.', 'We draw 3,000 samples of size n from the same population and compute two different estimators on each. The histogram shows where each estimator "lands"; the black line is the true value.')}</p>
+<div class="ctl" style="max-width:520px">${controls(C, p)}</div><svg class="ch" data-k="h"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  wire(el.querySelector('.ctl'), C, p, v => {
+    let sd = 12345; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    const n = v.n, isV = v.m === 'var', truth = isV ? 4 : 50, A = [], B = [];
+    for (let r = 0; r < 3000; r++) {
+      const xs = Array.from({ length: n }, () => isV ? 2 * z() : 50 + 10 * z());
+      const m = xs.reduce((a, b) => a + b, 0) / n;
+      if (isV) { const ss = xs.reduce((a, b) => a + (b - m) ** 2, 0); A.push(ss / n); B.push(ss / (n - 1)); }
+      else { const s = xs.slice().sort((a, b) => a - b); A.push(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2); B.push(m); }
+    }
+    const st = a => { const m = a.reduce((x, y) => x + y, 0) / a.length, va = a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length; return { m, sd: Math.sqrt(va), mse: va + (m - truth) ** 2 }; };
+    const sa = st(A), sb = st(B);
+    const x0 = isV ? 0 : 50 - 4.5 * 10 / Math.sqrt(n) * 1.3, x1 = isV ? Math.max(8, 4 * (1 + 3.2 * Math.sqrt(2 / (n - 1)))) : 50 + 4.5 * 10 / Math.sqrt(n) * 1.3, nb = 40, bw = (x1 - x0) / nb;
+    const hist = a => { const h = new Array(nb).fill(0); a.forEach(x => { const i = Math.floor((x - x0) / bw); if (i >= 0 && i < nb) h[i]++; }); return h; };
+    const ha = hist(A), hb = hist(B), ym = Math.max(...ha, ...hb) * 1.1;
+    const F = frame(q('h'), { x0, x1, y0: 0, y1: ym, h: 220, l: 40, tf: t => fmt(t, isV ? 0 : 0), yf: t => fmt(t, 0), xl: isV ? L('tahmin edilen σ²', 'estimated σ²') : L('tahmin edilen merkez', 'estimated center'), yl: L('sayı', 'count') });
+    const bars = (h, c) => h.map((y, i) => `<rect x="${F.X(x0 + i * bw)}" y="${F.Y(y)}" width="${Math.max(1, F.X(x0 + bw) - F.X(x0) - 1)}" height="${F.Y(0) - F.Y(y)}" fill="${c}" fill-opacity=".45"/>`).join('');
+    const nA = isV ? L('÷n', '÷n') : 'median', nB = isV ? '÷(n−1)' : 'mean';
+    q('h').innerHTML = F.ax + bars(ha, '#e0115f') + bars(hb, 'var(--h0)') + `<line x1="${F.X(truth)}" x2="${F.X(truth)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="var(--ink)" stroke-width="2"/><line x1="${F.X(sa.m)}" x2="${F.X(sa.m)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="#e0115f" stroke-width="2" stroke-dasharray="5 3"/><line x1="${F.X(sb.m)}" x2="${F.X(sb.m)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="var(--h0)" stroke-width="2" stroke-dasharray="5 3"/><text x="${F.X(x1) - 4}" y="${F.Y(ym) + 14}" text-anchor="end" font-size="12" style="fill:#e0115f">■ ${nA}</text><text x="${F.X(x1) - 4}" y="${F.Y(ym) + 30}" text-anchor="end" font-size="12" style="fill:var(--h0)">■ ${nB}</text>`;
+    q('kp').innerHTML = `<div class="x"><b>${fmt(sa.m, 2)}</b><span>${L('ortalama tahmin', 'average estimate')}, ${nA}</span></div><div class="a"><b>${fmt(sb.m, 2)}</b><span>${L('ortalama tahmin', 'average estimate')}, ${nB}</span></div><div class="x"><b>${fmt(sa.mse, isV ? 2 : 2)}</b><span>MSE, ${nA}</span></div><div class="a"><b>${fmt(sb.mse, 2)}</b><span>MSE, ${nB}</span></div>`;
+    q('t').innerHTML = isV
+      ? L(`÷n ile hesaplanan variance ortalamada ${fmt(sa.m, 2)} çıkıyor, gerçek değer 4: sistematik olarak küçük, yani <b>biased</b> (beklenen değeri (n−1)/n × 4 = ${fmt(4 * (n - 1) / n, 2)}). ÷(n−1) ortalamada ${fmt(sb.m, 2)}: <b>unbiased</b>. n'i büyüt: iki histogram da daralır ve 4'e yaklaşır, ikisi de <b>consistent</b>. Küçük n'de ÷n'in MSE'si (${fmt(sa.mse, 2)}) ÷(n−1)'inkinden (${fmt(sb.mse, 2)}) daha küçük olabilir: biraz bias, daha az variance. Bias-variance trade-off'un ilk görüldüğü yer burası.`, `The variance computed with ÷n averages ${fmt(sa.m, 2)} while the truth is 4: systematically too small, i.e. <b>biased</b> (its expected value is (n−1)/n × 4 = ${fmt(4 * (n - 1) / n, 2)}). ÷(n−1) averages ${fmt(sb.m, 2)}: <b>unbiased</b>. Increase n: both histograms narrow toward 4, both are <b>consistent</b>. At small n the MSE of ÷n (${fmt(sa.mse, 2)}) can be smaller than that of ÷(n−1) (${fmt(sb.mse, 2)}): a little bias, less variance. This is the first place the bias-variance trade-off shows up.`)
+      : L(`Normal bir population'da hem mean hem median unbiased (ikisi de ortalamada ~50). Ama median'ın histogramı daha geniş: SD ${fmt(sa.sd, 2)}, mean'inki ${fmt(sb.sd, 2)}. Mean daha <b>efficient</b>: aynı veriyle daha kesin. Büyük n'de oran yaklaşık π/2 ≈ 1,57'ye gider (variance olarak): median, mean'in kesinliğine ulaşmak için ~%57 daha fazla veriye ihtiyaç duyar. Ama outlier'lı veride tablo tersine döner (robustness).`, `In a normal population both the mean and the median are unbiased (both average ~50). But the median's histogram is wider: SD ${fmt(sa.sd, 2)} vs ${fmt(sb.sd, 2)} for the mean. The mean is more <b>efficient</b>: more precise from the same data. For large n the variance ratio approaches π/2 ≈ 1.57: the median needs ~57% more data to match the mean's precision. With outliers in the data the picture flips (robustness).`);
+  });
+};
+
+FIGS.dartboard = el => {
+  let sd = 777; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const cases = [[L('Düşük bias, düşük variance', 'Low bias, low variance'), 0, 0, 6, L('İdeal', 'Ideal')], [L('Düşük bias, yüksek variance', 'Low bias, high variance'), 0, 0, 22, L('Ortalamada doğru, tek tek dağınık', 'Right on average, scattered')], [L('Yüksek bias, düşük variance', 'High bias, low variance'), 30, -22, 6, L('Tutarlı ama hep aynı yere yanlış', 'Consistent but always off')], [L('Yüksek bias, yüksek variance', 'High bias, high variance'), 30, -22, 22, L('En kötüsü', 'Worst')]];
+  const t = ([nm, bx, by, s, sub]) => { const c = 100; let g = `<svg viewBox="0 0 200 236" style="width:100%;max-width:210px">` + [90, 66, 42, 18].map((r, i) => `<circle cx="${c}" cy="${c}" r="${r}" fill="${i % 2 ? '#fff' : 'var(--soft)'}" stroke="var(--line)"/>`).join('') + `<circle cx="${c}" cy="${c}" r="4" fill="var(--ink)"/>`;
+    for (let i = 0; i < 14; i++) g += `<circle cx="${(c + bx + s * z()).toFixed(1)}" cy="${(c + by + s * z()).toFixed(1)}" r="4" fill="#e0115f" fill-opacity=".8"/>`;
+    return g + `<text x="100" y="212" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${nm}</text><text x="100" y="228" text-anchor="middle" font-size="11" style="fill:var(--mute)">${sub}</text></svg>`; };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bias ve variance: dart tahtası', 'Bias and variance: the dartboard')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;justify-items:center">${cases.map(t).join('')}</div>
+<p class="note">${L('Merkez gerçek parametre, her pembe nokta farklı bir örneklemden çıkan bir tahmin. Bias: noktaların ortalamasının merkezden uzaklığı. Variance: noktaların birbirinden ne kadar dağınık olduğu. MSE = bias² + variance, ikisini birden ölçer.', 'The center is the true parameter; each pink dot is an estimate from a different sample. Bias: how far the average of the dots is from the center. Variance: how scattered the dots are. MSE = bias² + variance measures both.')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

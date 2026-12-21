@@ -59,7 +59,7 @@ window.CURRICULUM = [
   { id: 'ornekleme', t: ['Sampling methods', 'Sampling methods'], n: ['4.1'], c: true, sim: 'sampdesign', k: [] },
   { id: 'merkezi-limit', t: ['Law of large numbers ve Central Limit Theorem', 'Law of large numbers and the Central Limit Theorem'], n: ['4.2'], c: true, sim: 'cltlab', k: [] },
   { id: 'standart-hata', t: ['Standard deviation ve standard error', 'Standard deviation and standard error'], n: ['4.3'], c: true, sim: 'sevsse', k: [] },
-  { id: 'tahmin', t: ['Point estimation: MLE ve estimator properties', 'Point estimation: MLE and estimator properties'], n: [], k: ['Unbiasedness, consistency, efficiency', 'Maximum likelihood'] },
+  { id: 'tahmin', t: ['Point estimation: MLE ve estimator properties', 'Point estimation: MLE and estimator properties'], n: [], c: true, sim: 'mlelab', k: [] },
   { id: 'guven-araligi', t: ['Confidence intervals ve t-distribution', 'Confidence intervals and the t-distribution'], n: ['4.4', '4.5'], k: ['Correct and wrong interpretation', 'z or t'] },
   { id: 'bayes-cikarim', t: ['Bayesian inference: credible interval ve Bayesian A/B testing', 'Bayesian inference: credible intervals and Bayesian A/B testing'], n: [], k: ['Confidence interval vs credible interval, with the same data', 'Choosing priors: informative, weak, conjugate', 'Bayesian A/B test: probability that B beats A, expected loss', 'Bayes factors vs p-values', 'PyMC in practice'] },
   { id: 'bootstrap', t: ['Bootstrap ve resampling', 'Bootstrap and resampling'], n: ['4.6'], k: ['Permutation test'] },
