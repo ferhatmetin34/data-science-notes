@@ -12496,6 +12496,62 @@ SIMS.lplab = {
   }
 };
 
+SIMS.agentlab = {
+  get title() { return L('Ajan döngüsü: adım sayısı, doğrulama, tekrar deneme ve prompt injection', 'Agent loop: number of steps, verification, retries and prompt injection'); },
+  mount(el) {
+    const pre = 'ag' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('görevdeki adım (araç çağrısı) sayısı', 'steps (tool calls) in the task'), min: 1, max: 30, step: 1, val: 10 },
+      { id: 'p', label: L('bir adımın ilk denemede doğru olma olasılığı', 'probability a step is right on the first try'), min: 0.8, max: 0.995, step: 0.005, val: 0.95, f: v => fmt(v, 3) },
+      { id: 'd', label: L('hatalı adımı yakalama olasılığı (doğrulama)', 'probability a wrong step is caught (verification)'), min: 0, max: 1, step: 0.05, val: 0, f: v => fmt(v, 2) },
+      { id: 'r', label: L('adım başına tekrar deneme hakkı', 'retries allowed per step'), min: 0, max: 3, step: 1, val: 0 },
+      { id: 'k', label: L('okunan güvenilmeyen belge (e-posta, web sayfası) sayısı', 'untrusted documents read (emails, web pages)'), min: 0, max: 100, step: 5, val: 20 },
+      { id: 'q', label: L('bir belgedeki saldırının modeli kandırma olasılığı (%)', 'chance an attack in one document fools the model (%)'), min: 0, max: 5, step: 0.1, val: 1, f: v => fmt(v, 1) },
+      { id: 'h', label: L('riskli adımlar için insan onayı', 'human approval for risky steps'), opts: [['0', L('yok', 'none')], ['1', L('var (onaylayan %95 yakalar)', 'yes (approver catches 95%)')]], val: '0' },
+      { id: 'c0', label: L('başlangıç bağlamı (token)', 'initial context (tokens)'), min: 500, max: 8000, step: 500, val: 2000 },
+      { id: 'dl', label: L('her araç çağrısının bağlama eklediği token', 'tokens each tool call adds to the context'), min: 100, max: 3000, step: 100, val: 800 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir ajan görevi art arda araç çağrılarıyla tamamlar. Her adım belirli bir olasılıkla doğru çıkar; doğrulama hatalı adımı yakalarsa adım yeniden denenir, yakalayamazsa hata sessizce sonraki adımlara taşınır. Her çağrının sonucu bağlama eklenir, bu yüzden her adım bir öncekinden daha uzun bir girdiyle çalışır. Ayrıca ajanın okuduğu güvenilmeyen belgelerden biri gizli bir talimat (prompt injection) taşıyabilir.', 'An agent completes a task through a series of tool calls. Each step is right with some probability; if verification catches a wrong step it is retried, and if not, the error is carried silently into later steps. The result of each call is added to the context, so every step runs on a longer input than the one before. In addition, one of the untrusted documents the agent reads may carry a hidden instruction (prompt injection).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    // adım başına sonuç olasılıkları (analitik)
+    const step = (p, d, r) => { const f = (1 - p) * d; let geo = 0; for (let j = 0; j <= r; j++) geo += f ** j;
+      return { ok: p * geo, silent: (1 - p) * (1 - d) * geo, loud: f ** (r + 1), att: geo }; };
+    const draw = P => {
+      const s = step(P.p, P.d, P.r), s0 = step(P.p, 0, 0);
+      const N = 30, curve = (st) => Array.from({ length: N }, (_, i) => [i + 1, st.ok ** (i + 1)]);
+      // sessiz hata: en az bir adım sessizce yanlış ve görev yine de bitmiş (gürültülü durma olmadan)
+      const ok = s.ok ** P.n, noLoud = (s.ok + s.silent) ** P.n, silent = noLoud - ok, loud = 1 - noLoud;
+      // beklenen araç çağrısı ve token: her deneme bağlama dl ekler; adım i'de bağlam c0 + (önceki denemeler) * dl
+      let calls = 0, tok = 0, alive = 1;
+      for (let i = 0; i < P.n; i++) { const a = s.att; calls += alive * a;
+        // bu adımdaki denemelerin girdileri: c0 + dl*(önceki çağrılar + j)
+        tok += alive * (a * (P.c0 + P.dl * (calls - alive * a)) + P.dl * a * (a - 1) / 2);
+        alive *= (s.ok + s.silent); }
+      const qq = P.q / 100, inj = 1 - (1 - qq) ** P.k, harm = inj * (P.h === '1' ? 0.05 : 1);
+      const svg = q('g'), F = frame(svg, { x0: 1, x1: N, y0: 0, y1: 1, h: 250, xl: L('görevdeki adım sayısı', 'number of steps in the task'), yl: L('görevin tamamen doğru bitme olasılığı', 'probability the task ends fully correct'), yf: v => pct(v, 0) });
+      let g = F.ax + `<line x1="${F.X(P.n)}" x2="${F.X(P.n)}" y1="${F.Y(0)}" y2="${F.Y(1)}" stroke="#adb5bd" stroke-dasharray="4 3"/>`;
+      g += `<path d="${path(curve(s0), F.X, F.Y)}" fill="none" stroke="#adb5bd" stroke-width="2"/>`;
+      g += `<path d="${path(curve(s), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.5"/>`;
+      g += `<circle cx="${F.X(P.n)}" cy="${F.Y(ok)}" r="5" fill="#1c7ed6"/>`;
+      const lx = F.X(N) - 4;
+      g += `<text x="${lx}" y="${F.Y(1) + 14}" text-anchor="end" font-size="11.5" fill="#1c7ed6">${L('seçtiğin ayarlar', 'your settings')}</text><text x="${lx}" y="${F.Y(1) + 29}" text-anchor="end" font-size="11.5" fill="#868e96">${L('doğrulama ve tekrar yok', 'no verification or retries')}</text>`;
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(ok, 1), L('görev tamamen doğru biter', 'task ends fully correct')) + tile('x', pct(silent, 1), L('görev biter ama içinde fark edilmemiş hata var', 'task ends but contains an unnoticed error')) + tile('', pct(loud, 1), L('ajan hatayı fark edip durur', 'agent notices an error and stops')) + tile('', fmt(calls, 1), L('beklenen araç çağrısı', 'expected tool calls')) + tile('', fmt(tok / 1000, 0) + 'k', L('beklenen toplam girdi tokenı', 'expected total input tokens')) + tile('x', pct(harm, 2), L('enjekte edilmiş bir talimatın uygulanma olasılığı', 'chance an injected instruction is carried out'));
+      let msg;
+      if (P.k > 0 && P.q > 0 && P.h === '0' && inj > 0.2) msg = L(`Ajan ${P.k} güvenilmeyen belge okuyor ve her birinde %${fmt(P.q, 1)} başarı şansı olan bir saldırı var; en az birinin başarılı olma olasılığı 1 − (1 − q)^k = ${pct(inj, 1)}'dir. Belge sayısı arttıkça bu olasılık hızla 1'e yaklaşır. Riskli adımlar için insan onayı açılınca uygulanma olasılığı yirmide birine iner.`, `The agent reads ${P.k} untrusted documents and each carries an attack with a ${fmt(P.q, 1)}% success chance; the probability that at least one succeeds is 1 − (1 − q)^k = ${pct(inj, 1)}. As the number of documents grows this approaches 1 quickly. Turning on human approval for risky steps cuts the chance of the action being carried out twenty-fold.`);
+      else if (P.d === 0 && P.n >= 8) msg = L(`Doğrulama olmadan her adım bağımsız bir risk taşır ve başarı p^n ile azalır: ${fmt(P.p, 3)}^${P.n} = ${pct(ok, 1)}. Daha da kötüsü, hataların hepsi sessizdir: görev bitmiş görünür ama sonuç yanlıştır. Doğrulamayı ve bir tekrar deneme hakkını açmayı dene.`, `Without verification every step carries an independent risk and success falls as p^n: ${fmt(P.p, 3)}^${P.n} = ${pct(ok, 1)}. Worse, every error is silent: the task looks finished but the result is wrong. Try turning on verification and one retry.`);
+      else if (P.d > 0 && P.r === 0) msg = L('Doğrulama hatayı yakalıyor ama tekrar deneme hakkı olmadığı için ajan durmak zorunda kalıyor. Bu, sessiz hatadan iyidir, çünkü kullanıcı neyin bitmediğini bilir; bir tekrar deneme hakkı başarı oranını belirgin biçimde artırır.', 'Verification catches errors, but with no retries the agent has to stop. That is better than a silent error, because the user knows what was not finished; a single retry raises the success rate clearly.');
+      else msg = L('Mavi eğri seçtiğin ayarlarla, gri eğri hiçbir kontrol olmadan görevin tamamen doğru bitme olasılığıdır. Doğrulama ile tekrar deneme bir adımın başarısını 1 − (1 − p)^{r+1}\'e yaklaştırır; uzun görevlerde bu fark büyür. Bedeli fazladan araç çağrısı ve bağlamı uzatan tokenlardır.', 'The blue curve is the probability that the task ends fully correct with your settings, the grey curve with no checks at all. Verification with retries brings a step\'s success towards 1 − (1 − p)^{r+1}; in long tasks the gap widens. The price is extra tool calls and tokens that lengthen the context.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Yatay eksen görevin kaç araç çağrısı gerektirdiğini, dikey eksen görevin hiç hata içermeden bitme olasılığını gösterir. Kesikli çizgi ve nokta seçtiğin adım sayısıdır. Göstergeler analitik olarak hesaplanır: adımlar bağımsız varsayılır ve bir doğrulama hatalı adımı yakalarsa adım yeniden denenir. Token sayısı, her çağrının sonucunun bağlama eklendiği ve modelin her adımda bütün bağlamı yeniden okuduğu varsayımıyla hesaplanır. ', 'The horizontal axis shows how many tool calls the task needs, the vertical axis the probability that the task ends without any error. The dashed line and the dot mark the number of steps you chose. The tiles are computed analytically: steps are assumed independent, and if verification catches a wrong step it is retried. Tokens are computed assuming each call\'s result is appended to the context and the model rereads the whole context at every step. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

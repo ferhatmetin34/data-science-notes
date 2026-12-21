@@ -222,7 +222,7 @@ window.CURRICULUM = [
   { id: 'prompt', t: ['Prompt engineering ve LLM API parametreleri', 'Prompt engineering and LLM API parameters'], n: ['17.3'], k: ['Zero-shot, few-shot, chain-of-thought', 'System messages and role prompting', 'Temperature, top-p, max tokens', 'Structured output (JSON) and multi-turn conversations', 'One API for many providers (LiteLLM)'] },
   { id: 'rag', t: ['RAG: semantic search ile LLM\'e bilgi vermek', 'RAG: giving an LLM knowledge with semantic search'], n: [], c: true, sim: 'annlab', k: [] },
   { id: 'llm-uyarlama', t: ['Fine-tuning: ne zaman, nasıl (LoRA)', 'Fine-tuning: when and how (LoRA)'], n: ['17.2'], k: ['Fine-tuning vs RAG vs prompting', 'LoRA and parameter-efficient fine-tuning', 'Preparing training data'] },
-  { id: 'ajanlar', t: ['Function calling, agents, MCP ve security', 'Function calling, agents, MCP and security'], n: ['17.4'], k: ['Function calling step by step', 'RAG + function calling', 'Agent loops and tool use', 'MCP', 'Prompt injection and guardrails'] },
+  { id: 'ajanlar', t: ['Function calling, agents, MCP ve security', 'Function calling, agents, MCP and security'], n: ['17.4'], c: true, sim: 'agentlab', k: [] },
   { id: 'llmops', t: ['LLMOps: evaluation, monitoring ve maliyet', 'LLMOps: evaluation, monitoring and cost'], n: [], k: ['Test sets and LLM-as-a-judge', 'Logging prompts, versions, retrieved documents and tool calls', 'Tokens, cost, latency (p95)', 'Drift in user questions and "not found" rates'] },
  ]},
  { p: ['Kredi riski modellemesi', 'Credit risk modelling'], d: ['Bir kredinin ne kadar kayıp getirebileceğini ölçmek: PD, LGD, EAD ve düzenleyici çerçeve.', 'Measuring how much a loan can lose: PD, LGD, EAD and the regulatory framework.'], topics: [
