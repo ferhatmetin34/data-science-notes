@@ -225,7 +225,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 5. ✅ [Deep learning'de regularization: dropout, weight decay, early stopping, data augmentation](https://ferhatmetin34.github.io/data-science-notes/#egitim) / Regularization in deep learning: dropout, weight decay, early stopping, data augmentation
 6. ✅ [Convolutional Neural Networks (CNN)](https://ferhatmetin34.github.io/data-science-notes/#cnn)
 7. ✅ [RNN ve LSTM](https://ferhatmetin34.github.io/data-science-notes/#rnn) / RNN and LSTM
-8. ⏳ [Attention ve Transformer: encoder, decoder, BERT, GPT, T5](https://ferhatmetin34.github.io/data-science-notes/#transformer) / Attention and the Transformer: encoder, decoder, BERT, GPT, T5
+8. ✅ [Attention ve Transformer: encoder, decoder, BERT, GPT, T5](https://ferhatmetin34.github.io/data-science-notes/#transformer) / Attention and the Transformer: encoder, decoder, BERT, GPT, T5
 9. ⏳ [Autoencoder ve embedding'ler](https://ferhatmetin34.github.io/data-science-notes/#autoencoder) / Autoencoders and embeddings
 
 ### 22. NLP ve LLM / NLP and LLMs

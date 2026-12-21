@@ -6427,6 +6427,53 @@ SIMS.rnnlab = {
   }
 };
 
+SIMS.attnlab = {
+  get title() { return L('Attention: bir query hangi key\'lere bakar?', 'Attention: which keys does a query look at?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const TK = () => en() ? ['the', 'cat', 'drank', 'milk', 'because', 'it', 'was', 'hungry'] : ['kedi', 'sütü', 'içti', 'çünkü', 'o', 'çok', 'acıkmıştı', '.'];
+    const C = [
+      { id: 'qi', label: L('soran kelime (query)', 'asking word (query)'), opts: TK().map((w, i) => [String(i), w]), val: en() ? '5' : '4' },
+      { id: 'a', label: L('query yönü (açı)', 'query direction (angle)'), min: 0, max: 355, step: 5, val: 25, f: x => fmt(x, 0) + '°' },
+      { id: 'len', label: L('query uzunluğu (keskinlik)', 'query length (sharpness)'), min: 0, max: 5, step: 0.1, val: 2.5, f: x => fmt(x, 1) },
+      { id: 'm', label: L('causal mask (GPT gibi)', 'causal mask (like GPT)'), opts: [['0', L('kapalı (BERT gibi, her yöne bakar)', 'off (like BERT, looks both ways)')], ['1', L('açık (sadece önceki kelimeler)', 'on (earlier words only)')]], val: '0' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her kelimenin bir key vektörü var (gri oklar; gerçekte yüzlerce boyutlu, burada 2 boyuta indirdik). Soran kelimenin query vektörü kırmızı ok. Skor = query · key: query bir key\'le aynı yöne bakıyorsa skor büyük. Softmax skorları toplamı 1 olan ağırlıklara çevirir (sağdaki çubuklar). Çıktı, value vektörlerinin bu ağırlıklarla ortalaması. Query\'yi uzatmak skorların farkını büyütür: attention keskinleşir.', 'Each word has a key vector (grey arrows; really hundreds of dimensions, here reduced to 2). The asking word\'s query vector is the red arrow. Score = query · key: if the query points the same way as a key, the score is large. Softmax turns the scores into weights that sum to 1 (bars on the right). The output is the average of the value vectors with these weights. Lengthening the query widens the gaps between scores: attention gets sharper.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const ANG = en() ? [200, 35, 120, 260, 300, 15, 160, 95] : [35, 75, 120, 260, 15, 300, 95, 200], RAD = en() ? [0.6, 1.4, 1.2, 0.7, 0.8, 1.0, 0.6, 1.1] : [1.4, 1.2, 1.2, 0.7, 1.0, 0.6, 1.1, 0.5];
+    const KEYS = ANG.map((a, i) => [RAD[i] * Math.cos(a * Math.PI / 180), RAD[i] * Math.sin(a * Math.PI / 180)]);
+    const cols = ['#1c7ed6', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0b7285', '#c2255c', '#868e96'];
+    const draw = v => {
+      const toks = TK(), qi = +v.qi, qv = [v.len * Math.cos(v.a * Math.PI / 180), v.len * Math.sin(v.a * Math.PI / 180)];
+      const vis = toks.map((_, j) => !(+v.m) || j <= qi), sc = KEYS.map(k => k[0] * qv[0] + k[1] * qv[1]);
+      const mx = Math.max(...sc.filter((_, j) => vis[j])), ex = sc.map((s, j) => vis[j] ? Math.exp(s - mx) : 0), Z = ex.reduce((a, b) => a + b, 0), w = ex.map(e => e / Z);
+      const fr = frame(q('g'), { x0: -2.2, x1: 2.2, y0: -2.2, y1: 2.2, h: 320, tf: x => fmt(x, 0), yt: false });
+      const arrow = (x, y, c, wdt, dash) => `<line x1="${fr.X(0)}" y1="${fr.Y(0)}" x2="${fr.X(x)}" y2="${fr.Y(y)}" stroke="${c}" stroke-width="${wdt}"${dash ? ' stroke-dasharray="4 3"' : ''}/><circle cx="${fr.X(x)}" cy="${fr.Y(y)}" r="${wdt + 1.5}" fill="${c}"/>`;
+      let s = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(0)}" y1="${fr.Y(-2.2)}" y2="${fr.Y(2.2)}" stroke="var(--ink)" opacity=".25"/><line x1="${fr.X(-2.2)}" x2="${fr.X(2.2)}" y1="${fr.Y(0)}" y2="${fr.Y(0)}" stroke="var(--ink)" opacity=".25"/>`;
+      KEYS.forEach((k, j) => { s += `<g opacity="${vis[j] ? 1 : 0.25}">` + arrow(k[0], k[1], cols[j], 1.5 + 5 * w[j]) + `<text x="${fr.X(k[0] * 1.13)}" y="${fr.Y(k[1] * 1.13) + 4}" text-anchor="middle" font-size="12" style="fill:${cols[j]}">${toks[j]}</text></g>`; });
+      const ql = Math.min(2.1, v.len), qd = [ql * Math.cos(v.a * Math.PI / 180), ql * Math.sin(v.a * Math.PI / 180)];
+      s += arrow(qd[0], qd[1], 'var(--ink)', 2.5, true) + `<text x="${fr.X(qd[0]) + 6}" y="${fr.Y(qd[1]) - 6}" font-size="12" font-weight="bold" style="fill:var(--ink)">q(${toks[qi]})</text>`;
+      q('g').innerHTML = s;
+      const h = q('h'), W = Math.max(280, h.clientWidth || 600), H = 320, bh = (H - 30) / toks.length; h.setAttribute('viewBox', `0 0 ${W} ${H}`); h.style.height = H + 'px';
+      let b = `<text x="4" y="14" font-size="12" style="fill:var(--ink)">${L('kelime · skor → ağırlık', 'word · score → weight')}</text>`;
+      toks.forEach((t, j) => { const y = 24 + j * bh, bw = (W - 190) * w[j];
+        b += `<text x="4" y="${y + bh / 2 + 4}" font-size="12" style="fill:${cols[j]}" opacity="${vis[j] ? 1 : 0.4}">${t}${j === qi ? ' ←' : ''}</text><text x="${W - 100}" y="${y + bh / 2 + 4}" font-size="11" style="fill:var(--ink)" opacity=".7">${vis[j] ? fmt(sc[j], 2) : L('maskeli', 'masked')}</text>`;
+        b += `<rect x="90" y="${y + 3}" width="${Math.max(1, bw)}" height="${bh - 6}" fill="${cols[j]}" opacity=".8"/><text x="${94 + bw}" y="${y + bh / 2 + 4}" font-size="11" style="fill:var(--ink)">${vis[j] ? pct(w[j], 0) : ''}</text>`; });
+      h.innerHTML = b;
+      const ent = Math.max(0, -w.reduce((a, x) => a + (x > 0 ? x * Math.log2(x) : 0), 0)), top = w.indexOf(Math.max(...w)), nv = vis.filter(Boolean).length;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile('a', toks[top] + ' ' + pct(w[top], 0), L('en çok bakılan kelime', 'most attended word')) + tile('', fmt(ent, 2) + ' / ' + fmt(Math.log2(nv), 2) + ' bit', L('attention entropisi / en fazla', 'attention entropy / maximum'));
+      q('t').innerHTML = v.len < 0.3 ? L('Query neredeyse sıfır: bütün skorlar ≈ 0, softmax her kelimeye eşit ağırlık veriyor (entropi en fazla). Bu kelime hiçbir şeye "odaklanmıyor".', 'The query is almost zero: all scores ≈ 0 and softmax gives every word equal weight (maximum entropy). This word isn\'t "focusing" on anything.') :
+        (+v.m ? L(`Causal mask açık: "${toks[qi]}" sadece kendisine ve önceki kelimelere bakabiliyor; gelecek kelimelerin skoru −∞ yapılıyor, softmax sonrası ağırlıkları 0. GPT gibi metin üreten modeller böyle çalışır: bir sonraki kelimeyi tahmin ederken geleceği göremez.`, `Causal mask on: "${toks[qi]}" can look only at itself and earlier words; future words get a score of −∞ and weight 0 after softmax. Text-generating models such as GPT work this way: predicting the next word, they can't see the future.`) :
+        L(`Query'yi "${toks[top]}" key'inin yönüne çevirmek o kelimenin ağırlığını artırıyor. Uzunluğu 5'e çıkar: ağırlığın neredeyse tamamı tek kelimeye gidiyor (sert seçim); 1'e indir: dağılıyor. Gerçek modelde skorlar √d<sub>k</sub>'ya bölünür, çünkü yüksek boyutta nokta çarpımları kendiliğinden büyür ve softmax'ı gereksiz yere sertleştirir. Bir zamir için iyi bir attention head, query'sini ilgili isme çevirmeyi öğrenir: "${toks[qi]}" → "${en() ? 'cat' : 'kedi'}".`, `Turning the query towards the "${toks[top]}" key increases that word's weight. Raise the length to 5: almost all the weight goes to one word (a hard choice); lower it to 1: it spreads out. In a real model the scores are divided by √d<sub>k</sub>, because dot products grow by themselves in high dimensions and would make the softmax needlessly hard. For a pronoun, a good attention head learns to point its query at the right noun: "${toks[qi]}" → "${en() ? 'cat' : 'kedi'}".`));
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -200,7 +200,7 @@ window.CURRICULUM = [
   { id: 'egitim', t: ['Deep learning\'de regularization: dropout, weight decay, early stopping, data augmentation', 'Regularization in deep learning: dropout, weight decay, early stopping, data augmentation'], n: ['14.2'], c: true, sim: 'reglab', k: [] },
   { id: 'cnn', t: ['Convolutional Neural Networks (CNN)', 'Convolutional Neural Networks (CNN)'], n: ['14.3'], c: true, sim: 'convlab', k: [] },
   { id: 'rnn', t: ['RNN ve LSTM', 'RNN and LSTM'], n: [], c: true, sim: 'rnnlab', k: [] },
-  { id: 'transformer', t: ['Attention ve Transformer: encoder, decoder, BERT, GPT, T5', 'Attention and the Transformer: encoder, decoder, BERT, GPT, T5'], n: [], k: ['Self-attention by hand on a short sentence', 'Multi-head attention and positional encoding', 'Encoder-decoder architecture', 'Encoder-only (BERT), decoder-only (GPT), encoder-decoder (T5)'] },
+  { id: 'transformer', t: ['Attention ve Transformer: encoder, decoder, BERT, GPT, T5', 'Attention and the Transformer: encoder, decoder, BERT, GPT, T5'], n: [], c: true, sim: 'attnlab', k: [] },
   { id: 'autoencoder', t: ['Autoencoder ve embedding\'ler', 'Autoencoders and embeddings'], n: [], k: ['Vanilla, denoising and sparse autoencoders', 'Embeddings and the latent space', 'Anomaly detection with reconstruction error', 'Link to VAEs'] },
  ]},
  { p: ['NLP ve LLM', 'NLP and LLMs'], d: ['Text ile çalışmak ve large language models.', 'Working with text, and large language models.'], topics: [
