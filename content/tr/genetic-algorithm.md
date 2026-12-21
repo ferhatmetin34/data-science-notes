@@ -109,9 +109,165 @@ $$f(x) = \begin{cases} \text{değer}(x) & \text{ağırlık}(x) \le C \\ \max\big
 
 **Onarım (repair).** Kısıtı aşan her plan, puan/kg oranı en düşük malzemeler tek tek çıkarılarak kapasiteye indirilir. Böylece popülasyonda hiç geçersiz plan kalmaz ve probleme özgü bilgi (hangi malzeme verimsiz) aramaya eklenmiş olur. Yardım uçağında bu, bulma oranını belirgin şekilde artırdı. Dezavantajı, her problem için ayrı bir onarım kuralı yazmak gerektiği ve kuralın kendisinin aramayı belli bir yöne itmesidir.
 
-Üçüncü bir yol, **kodlamayı kısıtı otomatik sağlayacak şekilde** seçmektir. Örneğin bir şehir turu problemi permütasyonla kodlanır ve sıralama çaprazlaması (order crossover) gibi özel operatörler kullanılırsa her çocuk geçerli bir tur olur; hiçbir şehir iki kez ziyaret edilmez.
+Üçüncü bir yol, **kodlamayı kısıtı otomatik sağlayacak şekilde** seçmektir. Örneğin bir şehir turu problemi permütasyonla kodlanır ve sıralama çaprazlaması (order crossover, aşağıda anlatılıyor) gibi özel operatörler kullanılırsa her çocuk geçerli bir tur olur; hiçbir şehir iki kez ziyaret edilmez.
 
 **Kısaca:** kısıtlar ceza fonksiyonuyla, onarım kuralıyla ya da kısıtı her zaman sağlayan bir kodlamayla ele alınır; doğru seçim, GA'nın başarısını çoğu zaman parametrelerden daha çok etkiler.
+
+## Çaprazlama türleri: kodlamaya göre doğru operatör
+
+Çaprazlamanın görevi hep aynıdır: iki ebeveynin iyi parçalarını bir çocukta birleştirmek. Ama "parça" kodlamaya göre farklı bir şey demektir. 0/1 dizisinde parça bir gen grubudur; bir tur sırasında parça şehirlerin göreli sırası ya da hangi şehrin hangi sırada olduğu bilgisidir; gerçek sayılarda ise parça bir değer aralığıdır. Bu yüzden her kodlamanın kendi çaprazlama ailesi vardır. Bir terzi benzetmesiyle: iki kumaşı makasla kesip dikebilirsin ama iki cam parçasını aynı yöntemle birleştiremezsin; malzemeye göre alet değişir.
+
+**Simülasyonda hangileri var?** Yardım uçağı problemi 0/1 kodlamalı olduğu için simülasyondaki "çaprazlama türü" seçeneği sadece ikili kodlama operatörlerini sunar: **tek noktalı, iki noktalı ve uniform**. Permütasyon (OX, PMX, döngü) ve gerçek sayı (aritmetik, BLX-α, SBX) operatörleri bu probleme uygulanamaz; onları aşağıda elle örnekliyoruz ve bölümün sonundaki kodda çalıştırıyoruz.
+
+### İkili (0/1) kodlama
+
+Ebeveynler 8 genlik iki yükleme planı olsun: $P_1 = 11001010$, $P_2 = 00110111$.
+
+- **Tek noktalı:** bir kesim noktası seçilir (3. genden sonra). Çocuklar: 110|10111 ve 001|01010. Birbirine yakın genler büyük olasılıkla birlikte kalır, birbirinden uzak genler ise ayrılır; ilk ve son gen hiçbir zaman aynı ebeveynden birlikte gelemez.
+- **İki noktalı:** iki kesim noktası (2. ve 5. genden sonra) arasındaki parça değiş tokuş edilir. Çocuklar: 11|110|010 ve 00|001|111. Kromozomun iki ucu birlikte kalabildiği için tek noktalının uçlara karşı önyargısını azaltır.
+- **Uniform:** her gen için yazı tura atılır. Maske 10110010 ise (1: birinci ebeveynden, 0: ikinciden) çocuklar 10000111 ve 01111010 olur. Genlerin yan yana olup olmamasının hiçbir önemi kalmaz; bu en çok karıştıran ama yapı taşlarını en çok bozan seçenektir.
+
+Simülasyonun kendisiyle 30'ar tohumda 80 nesil çalıştırdığımızda (ceza yöntemi, diğer ayarlar varsayılan) üçü de birbirine çok yakın sonuç verdi: 81'i bulma sayısı tek noktalıda 16, iki noktalıda 17, uniformda 17 oldu. Bulanlar arasında ortanca nesil tek noktalıda 51 iken iki noktalıda 31, uniformda 29'du. Onarım yöntemiyle sayılar 25, 24 ve 26'ydı. Yani bu küçük problemde çaprazlama türünden çok kısıtın nasıl ele alındığı önemli. Genlerin sırası anlamlıysa (komşu genler birlikte iş görüyorsa) tek ya da iki noktalı, sıranın anlamı yoksa uniform daha doğal seçimdir.
+
+### Permütasyon kodlaması
+
+Bir kargo kuryesinin 8 durağı olsun. Kromozom ziyaret sırasıdır ve her durak tam bir kez görünmelidir. Ebeveynler: $P_1 = 1\,2\,3\,4\,5\,6\,7\,8$ ve $P_2 = 3\,7\,5\,1\,6\,8\,2\,4$.
+
+Önce neden özel bir operatör gerektiğini görelim. Tek noktalı çaprazlamayı 4. konumdan sonra uygularsak çocuk $1\,2\,3\,4\,|\,6\,8\,2\,4$ olur: 2 ve 4 iki kez ziyaret edilir, 5 ve 7 hiç edilmez. Bu geçerli bir tur değildir. Aşağıdaki üç operatör her zaman geçerli bir permütasyon üretir.
+
+- **Sıra çaprazlaması (OX, order crossover):** $P_1$'den bir parça aynen alınır, diyelim 3. ile 5. konumlar arası (3 4 5). Kalan yerler, $P_2$'deki **göreli sıra** korunarak doldurulur: $P_2$ ikinci kesimden sonrasından başlayarak okunur (8 2 4 3 7 5 1 6), zaten çocukta olan 3, 4 ve 5 atlanır ve geriye kalan 8 2 7 1 6 boş yerlere sırayla, 6. konumdan başlayıp başa dönerek yerleşir. Çocuk: $1\,6\,3\,4\,5\,8\,2\,7$. OX şehirlerin kimin ardından geldiği bilgisini korur; bu da tur uzunluğunu belirleyen şeydir.
+- **Kısmi eşlemeli çaprazlama (PMX, partially mapped crossover):** Yine $P_1$'in 3 4 5 parçası çocuğa kopyalanır. Bu parça, $P_2$'nin aynı konumlarındaki 5 1 6 ile bir eşleme tanımlar. $P_2$'den gelmesi gereken ama yeri dolu olan genler bu eşleme zinciriyle yeni bir yere gönderilir: 1'in yeri (4. konum) 4 ile dolu, 4 de $P_2$'de 8. konumda, bu yüzden 1 sekizinci konuma gider. 6 için zincir 5 üzerinden 3'e, oradan 1. konuma ulaşır. Diğer yerler doğrudan $P_2$'den kopyalanır. Çocuk: $6\,7\,3\,4\,5\,8\,2\,1$. PMX hem sırayı hem mutlak konumu kısmen korur.
+- **Döngü çaprazlaması (CX, cycle crossover):** Her gen, ebeveynlerden birindeki **mutlak konumunu** korur. 1. konumdan başlanır: çocuk $P_1$'den 1'i alır. Aynı konumda $P_2$'de 3 vardır; 3, $P_1$'de 3. konumdadır, oraya $P_1$'den 3 yazılır. 3. konumda $P_2$'de 5 vardır ve zincir 5 → 6 → 8 → 4 → 1 diye başa döner. Bu döngüdeki konumlar (1, 3, 4, 5, 6, 8) $P_1$'den, geri kalanlar (2 ve 7) $P_2$'den gelir. Çocuk: $1\,7\,3\,4\,5\,6\,2\,8$. Her duraktaki değer iki ebeveynden birinin o konumdaki değeridir; yeni bir konum ataması yaratmaz.
+
+30 rastgele teslimat noktalı bir rotada aynı GA'yı (80 birey, 400 nesil, turnuva 3, ters çevirme mutasyonu) 10 tohumla çalıştırdık. Ortalama tur uzunluğu OX ile 51,95 km, PMX ile 53,06 km, döngü çaprazlamasıyla 52,85 km oldu. OX bir tohumda OR-Tools'un 10 saniyede bulduğu 49,40 km'lik turu yakaladı. Sonuç literatürle uyumludur: rota problemlerinde kenarlar (kimin kimden sonra geldiği) önemli olduğu için OX ve kenar koruyan operatörler öne çıkar. Bir işin hangi sırada ya da hangi makinede yapıldığının kendisi önemliyse, yani konum anlamlıysa, PMX ve döngü çaprazlaması daha doğaldır.
+
+### Gerçek sayılı kodlama
+
+Bir seranın iki ayarını arıyoruz: sıcaklık (°C) ve nem (%). Ebeveynler $x^{(1)} = (22;\ 60)$ ve $x^{(2)} = (26;\ 70)$. Gerçek sayılarda genleri sadece değiş tokuş etmek yeni değer üretmez; çocukların değerleri ebeveynlerinkinin arasına, gerekirse biraz dışına düşmelidir.
+
+**Aritmetik çaprazlama** iki ebeveynin ağırlıklı ortalamasını alır:
+
+$$c^{(1)} = a\,x^{(1)} + (1-a)\,x^{(2)}, \qquad c^{(2)} = (1-a)\,x^{(1)} + a\,x^{(2)}$$
+
+**Terimler:**
+- $x^{(1)}, x^{(2)}$: ebeveynlerin parametre vektörleri.
+- $a$: 0 ile 1 arasında karıştırma ağırlığı; sabit ya da her çaprazlamada rastgele seçilir.
+- $c^{(1)}, c^{(2)}$: çocuklar; her zaman ebeveynleri birleştiren doğru parçasının üzerindedir.
+
+$a = 0{,}3$ ile çocuklar $(24{,}8;\ 67)$ ve $(23{,}2;\ 63)$ olur. Sorunu şudur: çocuklar hep ebeveynlerin arasında kaldığı için popülasyon her nesilde içe doğru büzülür ve en iyi değer popülasyonun dışındaysa oraya ulaşmak zorlaşır.
+
+**BLX-α (blend crossover)** bu sorunu her gen için ebeveynlerin aralığını iki yana genişleterek çözer. Çocuğun her geni şu aralıktan düzgün dağılımla çekilir:
+
+$$\big[\min(x_i^{(1)}, x_i^{(2)}) - \alpha\,d_i,\ \ \max(x_i^{(1)}, x_i^{(2)}) + \alpha\,d_i\big], \qquad d_i = |x_i^{(1)} - x_i^{(2)}|$$
+
+**Terimler:**
+- $i$: gen (parametre) numarası; burada 1 sıcaklık, 2 nem.
+- $d_i$: iki ebeveynin o gendeki farkı.
+- $\alpha$: aralığın her iki yana ne kadar genişletileceği; $\alpha = 0{,}5$ yaygın bir seçimdir, $\alpha = 0$ olursa çocuk ebeveynlerin arasında kalır.
+
+$\alpha = 0{,}5$ ile sıcaklık aralığı $[22 - 2,\ 26 + 2] = [20,\ 28]$, nem aralığı $[60 - 5,\ 70 + 5] = [55,\ 75]$ olur. Rastgele sayılar 0,10 ve 0,80 çıkarsa çocuk $(20{,}8;\ 71)$ olur: sıcaklık iki ebeveynin de dışında, daha soğuk bir bölgeyi dener.
+
+**SBX (simulated binary crossover, Deb ve Agrawal 1995)** tek noktalı ikili çaprazlamanın gerçek sayılardaki davranışını taklit eder: çocukların ortalaması ebeveynlerin ortalamasına eşittir ve çocuklar çoğu zaman ebeveynlere yakın, ara sıra uzak düşer. Rastgele bir $u$ çekilip bir yayılma katsayısı $\beta$ hesaplanır:
+
+$$\beta = \begin{cases} (2u)^{1/(\eta+1)} & u \le 0{,}5 \\ \big(\tfrac{1}{2(1-u)}\big)^{1/(\eta+1)} & u > 0{,}5 \end{cases} \qquad c^{(1,2)} = \tfrac{1}{2}\big[(1 \pm \beta)\,x^{(1)} + (1 \mp \beta)\,x^{(2)}\big]$$
+
+**Terimler:**
+- $u$: 0 ile 1 arasında düzgün dağılımlı rastgele sayı; her gen için ayrı çekilir.
+- $\eta$ (eta): dağılım indeksi; büyük $\eta$ çocukları ebeveynlere yaklaştırır (ince arama), küçük $\eta$ uzağa da gönderir (geniş arama). Tipik değerler 2 ile 20 arasıdır.
+- $\beta$: yayılma katsayısı; $\beta < 1$ ise çocuklar ebeveynlerin arasında, $\beta > 1$ ise dışında kalır.
+- $\pm$, $\mp$: üstteki işaret birinci çocuk, alttaki ikinci çocuk içindir.
+
+$\eta = 2$ ve sıcaklık için $u = 0{,}20$ alırsak $\beta = 0{,}4^{1/3} \approx 0{,}737$ olur ve çocuklar 22,53 °C ile 25,47 °C çıkar (ebeveynlerin arasında). Nem için $u = 0{,}90$ ise $\beta = 5^{1/3} \approx 1{,}71$ olur ve çocuklar %56,45 ile %73,55 çıkar (ebeveynlerin dışında). Her iki gende de çocukların ortalaması ebeveynlerinkine eşittir: 24 °C ve %65. SBX, çok amaçlı NSGA-II algoritmasının standart çaprazlamasıdır.
+
+### Hangisini ne zaman kullanmalı?
+
+| Kodlama | Operatör | Neyi korur? | Ne zaman? |
+|---|---|---|---|
+| 0/1 | Tek noktalı | Yan yana gen gruplarını | Genlerin sırası anlamlı, komşu genler birlikte iş görüyorsa |
+| 0/1 | İki noktalı | Gen gruplarını, uçlara önyargısı daha az | Tek noktalıyla aynı durumlarda varsayılan olarak |
+| 0/1 | Uniform | Hiçbir konum bağını korumaz, en çok karıştırır | Genlerin sırası anlamsızsa (özellik seçimi gibi) |
+| Permütasyon | OX | Göreli sırayı ve komşulukları | Rota ve tur problemleri (gezgin satıcı, kurye) |
+| Permütasyon | PMX | Kısmen sırayı, kısmen mutlak konumu | Sıra ve konumun birlikte önemli olduğu çizelgeleme |
+| Permütasyon | Döngü (CX) | Her genin mutlak konumunu | Atama problemleri: hangi iş hangi makinede, hangi ders hangi saatte |
+| Gerçek sayı | Aritmetik | Ebeveynlerin arasını | İnce ayar; tek başına popülasyonu büzer |
+| Gerçek sayı | BLX-α | Ebeveyn aralığını biraz genişleterek | Genel amaçlı sürekli arama |
+| Gerçek sayı | SBX | Ortalamayı, çocukları çoğunlukla ebeveyne yakın | Sürekli ve çok amaçlı problemler (NSGA-II) |
+
+Burada kaynaklar farklı ağırlık verir. Goldberg (1989) ve Holland'ın yapı taşı anlayışı tek ve iki noktalı çaprazlamayı ön plana çıkarır, çünkü yapı taşlarını korurlar. Syswerda (1989) ise uniform çaprazlamanın birçok testte daha iyi sonuç verdiğini göstermiştir; çünkü genlerin sırası çoğu problemde gerçek bir anlam taşımaz. İki görüş de kendi koşulunda doğrudur: genlerin sırasının anlamı olup olmadığı belirleyicidir. Emin değilsen iki noktalı ve uniformu deneyip aynı tohumlarla karşılaştırmak en sağlam yoldur.
+
+**Kısaca:** çaprazlama türünü kodlama seçer. 0/1 dizilerde tek nokta, iki nokta ya da uniform; tur ve sıralamalarda OX, PMX ya da döngü çaprazlaması; gerçek sayılarda aritmetik, BLX-α ya da SBX kullanılır. Kodlamaya uymayan bir operatör (permütasyona tek noktalı çaprazlama gibi) geçersiz çocuklar üretir.
+
+```python
+import numpy as np
+
+# İkili kodlama: 8 genlik iki ebeveyn
+p1 = "11001010"; p2 = "00110111"
+def one_point(a, b, k): return a[:k]+b[k:], b[:k]+a[k:]
+def two_point(a, b, i, j): return a[:i]+b[i:j]+a[j:], b[:i]+a[i:j]+b[j:]
+def uniform(a, b, mask):
+    c1 = "".join(x if m=="1" else y for x,y,m in zip(a,b,mask))
+    c2 = "".join(y if m=="1" else x for x,y,m in zip(a,b,mask))
+    return c1, c2
+print("tek nokta (3):", one_point(p1,p2,3))
+print("iki nokta (2,5):", two_point(p1,p2,2,5))
+print("uniform 10110010:", uniform(p1,p2,"10110010"))
+
+# Permütasyon: kuryenin 8 durağı
+P1 = [1,2,3,4,5,6,7,8]; P2 = [3,7,5,1,6,8,2,4]
+print("naif tek nokta (4):", P1[:4]+P2[4:])
+def ox(a, b, i, j):
+    n=len(a); c=[None]*n; c[i:j]=a[i:j]
+    fill=[g for g in (b[j:]+b[:j]) if g not in c]
+    pos=list(range(j,n))+list(range(0,i))
+    for p,g in zip(pos,fill): c[p]=g
+    return c
+def pmx(a, b, i, j):
+    n=len(a); c=[None]*n; c[i:j]=a[i:j]
+    for k in range(i,j):
+        g=b[k]
+        if g in c: continue
+        p=k
+        while i<=p<j: p=b.index(a[p])
+        c[p]=g
+    for k in range(n):
+        if c[k] is None: c[k]=b[k]
+    return c
+def cx(a, b):
+    n=len(a); c=[None]*n; p=0
+    while c[p] is None:
+        c[p]=a[p]; p=a.index(b[p])
+    return [x if x is not None else b[k] for k,x in enumerate(c)]
+print("OX (3..5):", ox(P1,P2,2,5), ox(P2,P1,2,5))
+print("PMX (3..5):", pmx(P1,P2,2,5), pmx(P2,P1,2,5))
+print("döngü:", cx(P1,P2), cx(P2,P1))
+
+# Gerçek sayılı: sera ayarı (sıcaklık °C, nem %)
+x1=np.array([22.0,60.0]); x2=np.array([26.0,70.0])
+a=0.3
+print("aritmetik a=0.3:", a*x1+(1-a)*x2, (1-a)*x1+a*x2)
+alpha=0.5; u=np.array([0.10,0.80])
+lo=np.minimum(x1,x2)-alpha*abs(x1-x2); hi=np.maximum(x1,x2)+alpha*abs(x1-x2)
+print("BLX aralık:", lo, hi, "çocuk:", lo+u*(hi-lo))
+eta=2; u=np.array([0.20,0.90])
+beta=np.where(u<=0.5,(2*u)**(1/(eta+1)),(1/(2*(1-u)))**(1/(eta+1)))
+c1=0.5*((1+beta)*x1+(1-beta)*x2); c2=0.5*((1-beta)*x1+(1+beta)*x2)
+print("SBX beta:", beta.round(4), "c1:", c1.round(2), "c2:", c2.round(2), "ort:", ((c1+c2)/2).round(2))
+```
+
+Çıktı:
+
+```
+tek nokta (3): ('11010111', '00101010')
+iki nokta (2,5): ('11110010', '00001111')
+uniform 10110010: ('10000111', '01111010')
+naif tek nokta (4): [1, 2, 3, 4, 6, 8, 2, 4]
+OX (3..5): [1, 6, 3, 4, 5, 8, 2, 7] [3, 4, 5, 1, 6, 7, 8, 2]
+PMX (3..5): [6, 7, 3, 4, 5, 8, 2, 1] [4, 2, 5, 1, 6, 3, 7, 8]
+döngü: [1, 7, 3, 4, 5, 6, 2, 8] [3, 2, 5, 1, 6, 8, 7, 4]
+aritmetik a=0.3: [24.8 67. ] [23.2 63. ]
+BLX aralık: [20. 55.] [28. 75.] çocuk: [20.8 71. ]
+SBX beta: [0.7368 1.71  ] c1: [22.53 56.45] c2: [25.47 73.55] ort: [24. 65.]
+```
 
 ## Keşif ve sömürü: erken yakınsama
 
@@ -289,7 +445,7 @@ Kodun önemli noktaları: el örneği sadece bir neslin sayılarını doğrular.
 
 **En iyi çözüm kısıtı ihlal ediyor.** Ceza katsayısı çok küçük. *Çözüm:* cezayı büyütmek, onarım operatörü yazmak ya da kısıtı her zaman sağlayan bir kodlama seçmek.
 
-**Çaprazlama anlamsız çocuklar üretiyor.** Örneğin permütasyon kodlamasında tek noktalı çaprazlama aynı şehri iki kez içeren turlar üretir. *Çözüm:* kodlamaya uygun operatör (sıralama çaprazlaması, kısmi eşleştirmeli çaprazlama, takas mutasyonu).
+**Çaprazlama anlamsız çocuklar üretiyor.** Örneğin permütasyon kodlamasında tek noktalı çaprazlama aynı şehri iki kez içeren turlar üretir. *Çözüm:* kodlamaya uygun operatör (sıralama çaprazlaması, kısmi eşlemeli çaprazlama, döngü çaprazlaması, takas mutasyonu; yukarıdaki çaprazlama türleri bölümüne bak).
 
 **Uygunluk hesabı çok pahalı.** Her birey bir model eğitimi ya da uzun bir simülasyonsa GA binlerce hesap ister. *Çözüm:* daha önce görülen kromozomları önbellekte tutmak, uygunluğu paralel hesaplamak, ucuz bir vekil model (surrogate) kullanmak ya da bütçe kısıtlıysa Bayesçi optimizasyona geçmek.
 

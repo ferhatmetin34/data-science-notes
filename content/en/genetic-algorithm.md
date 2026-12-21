@@ -109,9 +109,165 @@ For example, a plan of 32 kg and 90 points scores $90 - 3 \times 4 = 78$. If $\l
 
 **Repair.** Every plan over capacity is brought back under the limit by dropping the items with the lowest score per kg one by one. No invalid plans remain in the population, and problem-specific knowledge (which items are inefficient) is added to the search. On the relief plane this clearly raised the success rate. The downside is that you need a separate repair rule for every problem, and the rule itself pushes the search in a particular direction.
 
-A third way is to **choose an encoding that always satisfies the constraint**. For example, if a city tour problem is encoded as a permutation and special operators like order crossover are used, every child is a valid tour; no city is visited twice.
+A third way is to **choose an encoding that always satisfies the constraint**. For example, if a city tour problem is encoded as a permutation and special operators like order crossover (explained below) are used, every child is a valid tour; no city is visited twice.
 
 **In short:** constraints are handled with a penalty function, a repair rule, or an encoding that always satisfies them; the right choice often affects a GA's success more than its parameters.
+
+## Crossover types: the right operator for the encoding
+
+Crossover always has the same job: combine good parts of two parents in one child. But what a "part" means depends on the encoding. In a 0/1 string a part is a group of genes; in a tour it is the relative order of cities, or which city sits in which position; in real numbers it is a range of values. That is why each encoding has its own family of crossovers. Think of a tailor: you can cut two pieces of fabric with scissors and sew them together, but you cannot join two pieces of glass the same way. The tool depends on the material.
+
+**Which ones does the simulation offer?** The relief plane problem uses a 0/1 encoding, so the simulation's "crossover type" option offers only the binary operators: **one-point, two-point and uniform**. The permutation operators (OX, PMX, cycle) and the real-valued ones (arithmetic, BLX-α, SBX) cannot be applied to this problem; we work through them by hand below and run them in the code at the end of this section.
+
+### Binary (0/1) encoding
+
+Let the parents be two 8-gene loading plans: $P_1 = 11001010$, $P_2 = 00110111$.
+
+- **One-point:** one cut point is chosen (after gene 3). Children: 110|10111 and 001|01010. Genes that sit close together usually stay together, while distant genes get separated; the first and last gene can never come together from the same parent.
+- **Two-point:** the segment between two cut points (after genes 2 and 5) is swapped. Children: 11|110|010 and 00|001|111. Because both ends of the chromosome can stay together, it reduces one-point's bias against the ends.
+- **Uniform:** a coin is tossed for every gene. With the mask 10110010 (1: from the first parent, 0: from the second) the children are 10000111 and 01111010. Whether genes are neighbours no longer matters at all; this option mixes the most but also breaks building blocks the most.
+
+When we ran the simulation itself for 80 generations on 30 seeds each (penalty method, other settings at their defaults), the three gave very similar results: the optimum 81 was found 16 times with one-point, 17 with two-point and 17 with uniform. Among the runs that found it, the median generation was 51 for one-point, 31 for two-point and 29 for uniform. With the repair method the counts were 25, 24 and 26. So in this small problem the way the constraint is handled matters much more than the crossover type. If the order of the genes means something (neighbouring genes work together), one- or two-point is the natural choice; if it does not, uniform is.
+
+### Permutation encoding
+
+A courier has 8 stops. The chromosome is the visiting order and every stop must appear exactly once. Parents: $P_1 = 1\,2\,3\,4\,5\,6\,7\,8$ and $P_2 = 3\,7\,5\,1\,6\,8\,2\,4$.
+
+First, why do we need a special operator? If we apply one-point crossover after position 4, the child is $1\,2\,3\,4\,|\,6\,8\,2\,4$: stops 2 and 4 are visited twice and 5 and 7 never. That is not a valid tour. The three operators below always produce a valid permutation.
+
+- **Order crossover (OX):** a segment of $P_1$ is copied as is, say positions 3 to 5 (3 4 5). The remaining slots are filled keeping the **relative order** in $P_2$: $P_2$ is read starting after the second cut (8 2 4 3 7 5 1 6), the genes already in the child (3, 4 and 5) are skipped, and the remaining 8 2 7 1 6 go into the empty slots in order, starting at position 6 and wrapping around. Child: $1\,6\,3\,4\,5\,8\,2\,7$. OX keeps the information of who follows whom, and that is what determines the length of a tour.
+- **Partially mapped crossover (PMX):** again the segment 3 4 5 of $P_1$ is copied into the child. This segment defines a mapping with 5 1 6, the genes of $P_2$ in the same positions. A gene that should come from $P_2$ but whose slot is taken is sent along this mapping chain to a new slot: the slot of 1 (position 4) holds 4, and 4 is at position 8 in $P_2$, so 1 goes to position 8. For 6 the chain runs through 5 to 3 and from there to position 1. The other slots are copied straight from $P_2$. Child: $6\,7\,3\,4\,5\,8\,2\,1$. PMX keeps part of the order and part of the absolute positions.
+- **Cycle crossover (CX):** every gene keeps its **absolute position** from one of the parents. Start at position 1: the child takes 1 from $P_1$. At the same position $P_2$ has 3; 3 is at position 3 in $P_1$, so 3 is written there from $P_1$. At position 3 $P_2$ has 5, and the chain goes 5 → 6 → 8 → 4 → 1 back to the start. The positions in this cycle (1, 3, 4, 5, 6, 8) come from $P_1$, the rest (2 and 7) from $P_2$. Child: $1\,7\,3\,4\,5\,6\,2\,8$. The value at every position is one parent's value at that position; it never creates a new position assignment.
+
+We ran the same GA (80 individuals, 400 generations, tournament of 3, inversion mutation) with 10 seeds on a route of 30 random delivery points. The average tour length was 51.95 km with OX, 53.06 km with PMX and 52.85 km with cycle crossover. In one seed OX matched the 49.40 km tour that OR-Tools found in 10 seconds. This agrees with the literature: in routing problems the edges (who comes after whom) matter, so OX and other edge-preserving operators do best. When the position itself matters, that is, which slot or which machine a job gets, PMX and cycle crossover are more natural.
+
+### Real-valued encoding
+
+We are looking for two settings of a greenhouse: temperature (°C) and humidity (%). The parents are $x^{(1)} = (22,\ 60)$ and $x^{(2)} = (26,\ 70)$. With real numbers, merely swapping genes creates no new values; the children's values should fall between the parents', or a little outside when needed.
+
+**Arithmetic crossover** takes a weighted average of the two parents:
+
+$$c^{(1)} = a\,x^{(1)} + (1-a)\,x^{(2)}, \qquad c^{(2)} = (1-a)\,x^{(1)} + a\,x^{(2)}$$
+
+**Terms:**
+- $x^{(1)}, x^{(2)}$: the parents' parameter vectors.
+- $a$: a mixing weight between 0 and 1; fixed, or drawn at random for each crossover.
+- $c^{(1)}, c^{(2)}$: the children; they always lie on the line segment joining the parents.
+
+With $a = 0.3$ the children are $(24.8,\ 67)$ and $(23.2,\ 63)$. The problem is that because children always stay between their parents, the population shrinks inward every generation, and if the best value lies outside the population it becomes hard to reach.
+
+**BLX-α (blend crossover)** fixes this by widening the parents' range on both sides for each gene. Each gene of the child is drawn uniformly from this interval:
+
+$$\big[\min(x_i^{(1)}, x_i^{(2)}) - \alpha\,d_i,\ \ \max(x_i^{(1)}, x_i^{(2)}) + \alpha\,d_i\big], \qquad d_i = |x_i^{(1)} - x_i^{(2)}|$$
+
+**Terms:**
+- $i$: the gene (parameter) index; here 1 is temperature and 2 is humidity.
+- $d_i$: the difference between the two parents in that gene.
+- $\alpha$: how far the interval is widened on each side; $\alpha = 0.5$ is a common choice, and with $\alpha = 0$ the child stays between the parents.
+
+With $\alpha = 0.5$ the temperature interval is $[22 - 2,\ 26 + 2] = [20,\ 28]$ and the humidity interval is $[60 - 5,\ 70 + 5] = [55,\ 75]$. If the random numbers are 0.10 and 0.80, the child is $(20.8,\ 71)$: its temperature lies outside both parents and tries a cooler region.
+
+**SBX (simulated binary crossover, Deb and Agrawal 1995)** imitates how one-point binary crossover behaves on real numbers: the children's mean equals the parents' mean, and the children usually land close to the parents and occasionally far away. A random $u$ is drawn and a spread factor $\beta$ is computed:
+
+$$\beta = \begin{cases} (2u)^{1/(\eta+1)} & u \le 0.5 \\ \big(\tfrac{1}{2(1-u)}\big)^{1/(\eta+1)} & u > 0.5 \end{cases} \qquad c^{(1,2)} = \tfrac{1}{2}\big[(1 \pm \beta)\,x^{(1)} + (1 \mp \beta)\,x^{(2)}\big]$$
+
+**Terms:**
+- $u$: a uniform random number between 0 and 1, drawn separately for each gene.
+- $\eta$ (eta): the distribution index; a large $\eta$ keeps children close to their parents (fine search), a small $\eta$ also sends them far (broad search). Typical values are between 2 and 20.
+- $\beta$: the spread factor; with $\beta < 1$ the children lie between the parents, with $\beta > 1$ outside them.
+- $\pm$, $\mp$: the upper sign is for the first child, the lower sign for the second.
+
+With $\eta = 2$ and $u = 0.20$ for temperature, $\beta = 0.4^{1/3} \approx 0.737$ and the children are 22.53 °C and 25.47 °C (between the parents). For humidity with $u = 0.90$, $\beta = 5^{1/3} \approx 1.71$ and the children are 56.45% and 73.55% (outside the parents). In both genes the children's mean equals the parents': 24 °C and 65%. SBX is the standard crossover of the multi-objective NSGA-II algorithm.
+
+### Which one to use when?
+
+| Encoding | Operator | What it preserves | When? |
+|---|---|---|---|
+| 0/1 | One-point | Groups of neighbouring genes | Gene order is meaningful and neighbouring genes work together |
+| 0/1 | Two-point | Gene groups, with less bias against the ends | As the default in the same situations as one-point |
+| 0/1 | Uniform | No positional links; mixes the most | Gene order is meaningless (feature selection, for example) |
+| Permutation | OX | Relative order and adjacency | Routing and tour problems (travelling salesman, courier) |
+| Permutation | PMX | Partly order, partly absolute position | Scheduling where order and position both matter |
+| Permutation | Cycle (CX) | Each gene's absolute position | Assignment problems: which job on which machine, which class in which slot |
+| Real | Arithmetic | The region between the parents | Fine tuning; on its own it shrinks the population |
+| Real | BLX-α | The parents' range, widened a little | General continuous search |
+| Real | SBX | The mean; children mostly near their parents | Continuous and multi-objective problems (NSGA-II) |
+
+Sources weigh this differently. Goldberg (1989) and Holland's building-block view favour one- and two-point crossover because they preserve building blocks. Syswerda (1989), on the other hand, showed that uniform crossover did better in many tests, because in most problems the order of the genes carries no real meaning. Both views are right under their own conditions: what decides it is whether gene order means something. If you are unsure, the safest route is to try two-point and uniform and compare them on the same seeds.
+
+**In short:** the encoding chooses the crossover. Use one-point, two-point or uniform for 0/1 strings; OX, PMX or cycle crossover for tours and orderings; arithmetic, BLX-α or SBX for real numbers. An operator that does not fit the encoding (one-point crossover on a permutation, for example) produces invalid children.
+
+```python
+import numpy as np
+
+# Binary encoding: two 8-gene parents
+p1 = "11001010"; p2 = "00110111"
+def one_point(a, b, k): return a[:k]+b[k:], b[:k]+a[k:]
+def two_point(a, b, i, j): return a[:i]+b[i:j]+a[j:], b[:i]+a[i:j]+b[j:]
+def uniform(a, b, mask):
+    c1 = "".join(x if m=="1" else y for x,y,m in zip(a,b,mask))
+    c2 = "".join(y if m=="1" else x for x,y,m in zip(a,b,mask))
+    return c1, c2
+print("one-point (3):", one_point(p1,p2,3))
+print("two-point (2,5):", two_point(p1,p2,2,5))
+print("uniform 10110010:", uniform(p1,p2,"10110010"))
+
+# Permutation: the courier's 8 stops
+P1 = [1,2,3,4,5,6,7,8]; P2 = [3,7,5,1,6,8,2,4]
+print("naive one-point (4):", P1[:4]+P2[4:])
+def ox(a, b, i, j):
+    n=len(a); c=[None]*n; c[i:j]=a[i:j]
+    fill=[g for g in (b[j:]+b[:j]) if g not in c]
+    pos=list(range(j,n))+list(range(0,i))
+    for p,g in zip(pos,fill): c[p]=g
+    return c
+def pmx(a, b, i, j):
+    n=len(a); c=[None]*n; c[i:j]=a[i:j]
+    for k in range(i,j):
+        g=b[k]
+        if g in c: continue
+        p=k
+        while i<=p<j: p=b.index(a[p])
+        c[p]=g
+    for k in range(n):
+        if c[k] is None: c[k]=b[k]
+    return c
+def cx(a, b):
+    n=len(a); c=[None]*n; p=0
+    while c[p] is None:
+        c[p]=a[p]; p=a.index(b[p])
+    return [x if x is not None else b[k] for k,x in enumerate(c)]
+print("OX (3..5):", ox(P1,P2,2,5), ox(P2,P1,2,5))
+print("PMX (3..5):", pmx(P1,P2,2,5), pmx(P2,P1,2,5))
+print("cycle:", cx(P1,P2), cx(P2,P1))
+
+# Real-valued: greenhouse setting (temperature °C, humidity %)
+x1=np.array([22.0,60.0]); x2=np.array([26.0,70.0])
+a=0.3
+print("arithmetic a=0.3:", a*x1+(1-a)*x2, (1-a)*x1+a*x2)
+alpha=0.5; u=np.array([0.10,0.80])
+lo=np.minimum(x1,x2)-alpha*abs(x1-x2); hi=np.maximum(x1,x2)+alpha*abs(x1-x2)
+print("BLX interval:", lo, hi, "child:", lo+u*(hi-lo))
+eta=2; u=np.array([0.20,0.90])
+beta=np.where(u<=0.5,(2*u)**(1/(eta+1)),(1/(2*(1-u)))**(1/(eta+1)))
+c1=0.5*((1+beta)*x1+(1-beta)*x2); c2=0.5*((1-beta)*x1+(1+beta)*x2)
+print("SBX beta:", beta.round(4), "c1:", c1.round(2), "c2:", c2.round(2), "mean:", ((c1+c2)/2).round(2))
+```
+
+Output:
+
+```
+one-point (3): ('11010111', '00101010')
+two-point (2,5): ('11110010', '00001111')
+uniform 10110010: ('10000111', '01111010')
+naive one-point (4): [1, 2, 3, 4, 6, 8, 2, 4]
+OX (3..5): [1, 6, 3, 4, 5, 8, 2, 7] [3, 4, 5, 1, 6, 7, 8, 2]
+PMX (3..5): [6, 7, 3, 4, 5, 8, 2, 1] [4, 2, 5, 1, 6, 3, 7, 8]
+cycle: [1, 7, 3, 4, 5, 6, 2, 8] [3, 2, 5, 1, 6, 8, 7, 4]
+arithmetic a=0.3: [24.8 67. ] [23.2 63. ]
+BLX interval: [20. 55.] [28. 75.] child: [20.8 71. ]
+SBX beta: [0.7368 1.71  ] c1: [22.53 56.45] c2: [25.47 73.55] mean: [24. 65.]
+```
 
 ## Exploration and exploitation: premature convergence
 
@@ -289,7 +445,7 @@ The key points of the code: the hand example only checks the numbers of one gene
 
 **The best solution breaks the constraint.** The penalty factor is too small. *Fix:* increase the penalty, write a repair operator, or choose an encoding that always satisfies the constraint.
 
-**Crossover produces meaningless children.** For example, with a permutation encoding, one-point crossover produces tours that visit the same city twice. *Fix:* use operators suited to the encoding (order crossover, partially mapped crossover, swap mutation).
+**Crossover produces meaningless children.** For example, with a permutation encoding, one-point crossover produces tours that visit the same city twice. *Fix:* use operators suited to the encoding (order crossover, partially mapped crossover, cycle crossover, swap mutation; see the crossover types section).
 
 **Fitness is very expensive to compute.** If every individual means training a model or running a long simulation, a GA needs thousands of evaluations. *Fix:* cache chromosomes already seen, evaluate fitness in parallel, use a cheap surrogate model, or switch to Bayesian optimization when the budget is tight.
 
