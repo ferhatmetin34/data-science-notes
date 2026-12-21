@@ -8437,6 +8437,91 @@ SIMS.treelab = {
   }
 };
 
+SIMS.gainlab = {
+  get title() { return L('Cumulative gain, lift ve KS: kimi arayalım?', 'Cumulative gain, lift and KS: whom should we call?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('grafik', 'chart'), opts: [['gain', L('cumulative gain', 'cumulative gain')], ['lift', L('lift (desil çubukları + kümülatif)', 'lift (decile bars + cumulative)')], ['ks', L('KS: iki kümülatif eğri', 'KS: two cumulative curves')], ['profit', L('kâr eğrisi', 'profit curve')], ['roc', L('ROC ile gain yan yana', 'ROC next to gain')]], val: 'gain' },
+      { id: 'dep', label: L('hedeflenen kitle (en yüksek skorlu %)', 'targeted audience (top-scored %)'), min: 1, max: 100, step: 1, val: 20, f: x => pct(x / 100, 0) },
+      { id: 'sep', label: L('modelin ayırma gücü (iki sınıfın skor farkı)', 'model strength (score gap between the classes)'), min: 0, max: 3, step: 0.1, val: 1.5, f: x => fmt(x, 1) },
+      { id: 'br', label: L('olumlu sınıfın oranı (base rate)', 'share of the positive class (base rate)'), opts: [['0.02', '%2'], ['0.05', '%5'], ['0.1', '%10'], ['0.25', '%25']], val: '0.05' },
+      { id: 'cost', label: L('kişi başı temas maliyeti (TL), olumlu cevap 400 TL', 'cost per contact (TL), a positive response is worth 400 TL'), min: 5, max: 200, step: 5, val: 20, f: x => fmt(x, 0) + ' TL' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('10.000 müşteriyi modelin skoruna göre yüksekten düşüğe sıraladık. "Hedeflenen kitle" kaydırıcısı, listenin en üstünden kaç kişiyi arayacağımızı seçer; grafikler o kesimin ne kadar olumlu müşteri yakaladığını gösterir. Model gücünü sıfıra çekersen model yazı tura atmaya döner.', 'We sorted 10,000 customers by model score from high to low. The "targeted audience" slider chooses how many people from the top of the list we call; the charts show how many positive customers that slice catches. Drag model strength to zero and the model turns into a coin toss.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:8px 0 2px"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const COL = { m: '#e0115f', r: '#868e96', p: '#2f9e44', n: '#1c7ed6', g: '#f08c00' };
+    const sw = (c, dash, t, bar) => `<span style="display:inline-flex;align-items:center;gap:6px"><svg width="26" height="12" style="flex:none">${bar ? `<rect x="3" y="1" width="20" height="10" fill="${c}" opacity=".45"/>` : `<line x1="1" x2="25" y1="6" y2="6" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="4 3"' : ''}/>`}</svg>${t}</span>`;
+    let cache = {};
+    const build = (sep, br) => {
+      const key = sep + '|' + br; if (cache.key === key) return cache;
+      const N = 10000, P = Math.round(N * br), Nn = N - P, s = [];
+      for (let i = 0; i < P; i++) s.push([sep + invPhi((i + 0.5) / P), 1]);
+      for (let i = 0; i < Nn; i++) s.push([invPhi((i + 0.5) / Nn), 0]);
+      s.sort((a, b) => b[0] - a[0]);
+      const cp = new Float64Array(N + 1); for (let i = 0; i < N; i++) cp[i + 1] = cp[i] + s[i][1];
+      let auc = 0, ks = 0, ksAt = 0;
+      for (let k = 1; k <= N; k++) { const tpr = cp[k] / P, fpr = (k - cp[k]) / Nn, d = tpr - fpr; if (d > ks) { ks = d; ksAt = k; } }
+      let neg = 0; for (let i = 0; i < N; i++) { if (s[i][1]) auc += (Nn - neg); else neg++; } auc /= P * Nn;
+      cache = { key, N, P, Nn, cp, auc, ks, ksAt }; return cache;
+    };
+    const draw = v => {
+      const br = +v.br, D = build(v.sep, br), { N, P, Nn, cp } = D, k = Math.max(1, Math.round(N * v.dep / 100)), x = k / N;
+      const G = kk => cp[kk] / P, F = kk => (kk - cp[kk]) / Nn, step = 50, pts = f => { const o = []; for (let kk = 0; kk <= N; kk += step) o.push([kk / N, f(kk)]); return o; };
+      const gain = G(k), lift = gain / x, prec = cp[k] / k, VAL = 400, prof = kk => VAL * cp[kk] - v.cost * kk;
+      let best = 0, bestK = 0; for (let kk = 0; kk <= N; kk += 10) { const pr = prof(kk); if (pr > best) { best = pr; bestK = kk; } }
+      const svg = q('a'); let fa, body = '', leg = '';
+      const mark = (X, Y, xx, yy, c) => `<line x1="${X(xx)}" x2="${X(xx)}" y1="${Y(0) }" y2="${Y(yy)}" stroke="${c}" stroke-dasharray="2 3"/><circle cx="${X(xx)}" cy="${Y(yy)}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+      const pcf = t => en() ? fmt(100 * t, 0) + '%' : '%' + fmt(100 * t, 0);
+      if (v.view === 'gain') {
+        fa = frame(svg, { x0: 0, x1: 1, y0: 0, y1: 1, h: 330, l: 52, tf: pcf, yf: pcf, xl: L('hedeflenen kitle (skora göre ilk %)', 'audience targeted (top % by score)'), yl: L('yakalanan olumluların payı', 'share of positives captured') });
+        body = `<path d="${path(pts(kk => Math.min(1, kk / N / br)), fa.X, fa.Y)}" fill="none" stroke="${COL.p}" stroke-width="2" stroke-dasharray="4 3"/><path d="${path([[0, 0], [1, 1]], fa.X, fa.Y)}" stroke="${COL.r}" stroke-width="2" stroke-dasharray="4 3"/><path d="${path(pts(G), fa.X, fa.Y)}" fill="none" stroke="${COL.m}" stroke-width="3"/>` + mark(fa.X, fa.Y, x, gain, COL.m);
+        leg = sw(COL.m, 0, L('model', 'model')) + sw(COL.r, 1, L('rastgele seçim', 'random selection')) + sw(COL.p, 1, L('kusursuz model', 'perfect model'));
+      } else if (v.view === 'lift') {
+        const ymax = Math.min(Math.max(3, 1.15 / br), Math.max(3, (G(N / 10) * 10) * 1.15));
+        fa = frame(svg, { x0: 0, x1: 1, y0: 0, y1: ymax, h: 330, l: 46, tf: pcf, yf: t => fmt(t, 1) + '×', xl: L('hedeflenen kitle (skora göre ilk %)', 'audience targeted (top % by score)'), yl: L('lift (rastgeleye göre kaç kat)', 'lift (times better than random)') });
+        for (let d = 0; d < 10; d++) { const a = d * N / 10, b = (d + 1) * N / 10, dl = ((cp[b] - cp[a]) / (N / 10)) / br; const x0 = fa.X(d / 10) + 2, x1 = fa.X((d + 1) / 10) - 2;
+          body += `<rect x="${x0}" y="${fa.Y(Math.min(dl, ymax))}" width="${x1 - x0}" height="${fa.Y(0) - fa.Y(Math.min(dl, ymax))}" fill="${COL.n}" opacity=".35"/><text x="${(x0 + x1) / 2}" y="${fa.Y(Math.min(dl, ymax)) - 4}" text-anchor="middle" font-size="11">${fmt(dl, 1)}</text>`; }
+        body += `<path d="${path([[0, 1], [1, 1]], fa.X, fa.Y)}" stroke="${COL.r}" stroke-width="2" stroke-dasharray="4 3"/><path d="${path(pts(kk => kk ? Math.min(G(kk) / (kk / N), ymax) : NaN).filter(t => Number.isFinite(t[1])), fa.X, fa.Y)}" fill="none" stroke="${COL.m}" stroke-width="3"/>` + mark(fa.X, fa.Y, x, Math.min(lift, ymax), COL.m);
+        leg = sw(COL.n, 0, L('her desilin kendi lift değeri', 'each decile\'s own lift'), 1) + sw(COL.m, 0, L('kümülatif lift', 'cumulative lift')) + sw(COL.r, 1, L('rastgele = 1×', 'random = 1×'));
+      } else if (v.view === 'ks') {
+        fa = frame(svg, { x0: 0, x1: 1, y0: 0, y1: 1, h: 330, l: 52, tf: pcf, yf: pcf, xl: L('hedeflenen kitle (skora göre ilk %)', 'audience targeted (top % by score)'), yl: L('her sınıfın kümülatif payı', 'cumulative share of each class') });
+        const kx = D.ksAt / N;
+        body = `<path d="${path(pts(G), fa.X, fa.Y)}" fill="none" stroke="${COL.m}" stroke-width="3"/><path d="${path(pts(F), fa.X, fa.Y)}" fill="none" stroke="${COL.n}" stroke-width="3"/><line x1="${fa.X(kx)}" x2="${fa.X(kx)}" y1="${fa.Y(F(D.ksAt))}" y2="${fa.Y(G(D.ksAt))}" stroke="${COL.g}" stroke-width="3"/><text x="${fa.X(kx) + 6}" y="${(fa.Y(F(D.ksAt)) + fa.Y(G(D.ksAt))) / 2}" font-size="12" font-weight="700" fill="${COL.g}">KS = ${fmt(100 * D.ks, 1)}</text>` + mark(fa.X, fa.Y, x, gain, COL.m) + mark(fa.X, fa.Y, x, F(k), COL.n);
+        leg = sw(COL.m, 0, L('olumluların kümülatif payı', 'cumulative share of positives')) + sw(COL.n, 0, L('olumsuzların kümülatif payı', 'cumulative share of negatives')) + sw(COL.g, 0, L('en büyük fark (KS)', 'largest gap (KS)'));
+      } else if (v.view === 'profit') {
+        const pr = pts(prof), rnd = pts(kk => (VAL * br - v.cost) * kk), ys = pr.map(t => t[1]).concat(rnd.map(t => t[1]));
+        const y0 = Math.min(...ys), y1 = Math.max(...ys, 1000);
+        fa = frame(svg, { x0: 0, x1: 1, y0, y1, h: 330, l: 64, tf: pcf, yf: t => fmt(t / 1000, 0) + L(' bin', 'k'), xl: L('hedeflenen kitle (skora göre ilk %)', 'audience targeted (top % by score)'), yl: L('toplam kâr (TL)', 'total profit (TL)') });
+        body = `<line x1="${fa.X(0)}" x2="${fa.X(1)}" y1="${fa.Y(0)}" y2="${fa.Y(0)}" stroke="var(--ink)" stroke-width="1"/><path d="${path(rnd, fa.X, fa.Y)}" fill="none" stroke="${COL.r}" stroke-width="2" stroke-dasharray="4 3"/><path d="${path(pr, fa.X, fa.Y)}" fill="none" stroke="${COL.m}" stroke-width="3"/>` + (bestK ? `<circle cx="${fa.X(bestK / N)}" cy="${fa.Y(best)}" r="6" fill="none" stroke="${COL.p}" stroke-width="3"/>` : '') + mark(fa.X, fa.Y, x, prof(k), COL.m);
+        leg = sw(COL.m, 0, L('modelle sıralı arama', 'calling in model order')) + sw(COL.r, 1, L('rastgele arama', 'calling at random')) + `<span style="color:${COL.p};font-weight:700">○ ${L('en kârlı nokta', 'most profitable point')}</span>`;
+      } else {
+        fa = frame(svg, { x0: 0, x1: 1, y0: 0, y1: 1, h: 330, l: 52, tf: pcf, yf: pcf, xl: L('ROC: yanlış alarm oranı (FPR) · gain: hedeflenen kitle', 'ROC: false positive rate (FPR) · gain: audience targeted'), yl: L('yakalanan olumluların payı (TPR)', 'share of positives captured (TPR)') });
+        const roc = []; for (let kk = 0; kk <= N; kk += step) roc.push([F(kk), G(kk)]);
+        body = `<path d="${path([[0, 0], [1, 1]], fa.X, fa.Y)}" stroke="${COL.r}" stroke-width="2" stroke-dasharray="4 3"/><path d="${path(roc, fa.X, fa.Y)}" fill="none" stroke="${COL.n}" stroke-width="3"/><path d="${path(pts(G), fa.X, fa.Y)}" fill="none" stroke="${COL.m}" stroke-width="3" stroke-dasharray="6 3"/>` + mark(fa.X, fa.Y, F(k), gain, COL.n) + mark(fa.X, fa.Y, x, gain, COL.m);
+        leg = sw(COL.n, 0, L('ROC eğrisi (x = FPR)', 'ROC curve (x = FPR)')) + sw(COL.m, 1, L('gain eğrisi (x = kitle payı)', 'gain curve (x = audience share)')) + sw(COL.r, 1, L('rastgele', 'random'));
+      }
+      svg.innerHTML = fa.ax + body; q('lg').innerHTML = leg;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(gain, 0), L(`ilk ${pct(x, 0)} ile yakalanan olumlular (gain)`, `positives caught by the top ${pct(x, 0)} (gain)`)) + tile('', fmt(lift, 2) + '×', L('kümülatif lift', 'cumulative lift')) + tile('', pct(prec, 1), L('precision = lift × base rate', 'precision = lift × base rate')) + tile('', fmt(100 * D.ks, 1), L('KS istatistiği', 'KS statistic')) + tile('', fmt(D.auc, 3), 'AUC') + tile(prof(k) >= 0 ? '' : 'x', fmt(prof(k) / 1000, 0) + L(' bin TL', 'k TL'), L(`bu kesimin kârı (en iyisi ilk ${pct(bestK / N, 0)})`, `profit of this slice (best: top ${pct(bestK / N, 0)})`));
+      let T;
+      if (v.sep < 0.15) T = L('Model gücü sıfırken skorlar iki sınıfta aynı dağılıyor; sıralama yazı turadan farksız. Gain eğrisi rastgele çizginin üstüne yapışır, lift her yerde 1 civarındadır, AUC 0,5 ve KS sıfıra yakındır. Bu, bütün bu grafiklerin "hiçbir şey bilmiyoruz" hali.', 'With zero model strength the scores are distributed the same in both classes, so the ranking is no better than a coin toss. The gain curve sticks to the random line, lift is around 1 everywhere, AUC is 0.5 and KS is near zero. This is what all these charts look like when we know nothing.');
+      else if (v.view === 'gain') T = L(`Kırmızı eğri şunu söylüyor: skoru en yüksek ${pct(x, 0)} kişiyi ararsak bütün olumlu müşterilerin ${pct(gain, 0)} kadarına ulaşırız. Rastgele arasaydık yine ${pct(x, 0)} yakalardık (gri çizgi). Yeşil kesikli çizgi kusursuz bir modeldir: olumlular yalnızca ${pct(br, 0)} olduğu için, kusursuz model listenin ilk ${pct(br, 0)} kısmında hepsini toplar. Kırmızı eğri yeşile ne kadar yakınsa model o kadar iyidir.`, `The red curve says: if we call the ${pct(x, 0)} with the highest scores, we reach ${pct(gain, 0)} of all positive customers. Calling at random we'd catch ${pct(x, 0)} (grey line). The green dashed line is a perfect model: since positives are only ${pct(br, 0)}, it collects all of them in the first ${pct(br, 0)} of the list. The closer the red curve is to the green one, the better the model.`);
+      else if (v.view === 'lift') T = L(`Mavi çubuklar her %10'luk dilimin (desil) kendi lift'idir: ilk desilde olumlu oranı ortalamanın ${fmt((cp[N / 10] / (N / 10)) / br, 1)} katı. Çubuklar sağa doğru küçülür ve bir noktada 1'in altına iner; o desillerde aramak rastgele aramaktan bile kötüdür. Kırmızı çizgi kümülatif lift'tir, yani "en üstten buraya kadar herkesi ararsak" elde edilen kat; sonunda herkesi aradığımızda kaçınılmaz olarak 1'e iner.`, `The blue bars are each 10% slice's (decile's) own lift: in the first decile the positive rate is ${fmt((cp[N / 10] / (N / 10)) / br, 1)} times the average. The bars shrink to the right and at some point drop below 1; calling in those deciles is worse than calling at random. The red line is the cumulative lift, the factor we get "if we call everyone from the top down to here"; when we finally call everyone it inevitably comes down to 1.`);
+      else if (v.view === 'ks') T = L(`Kırmızı eğri olumluların, mavi eğri olumsuzların ne kadarının listenin ilk kısmında toplandığını gösterir. İyi bir model olumluları başa, olumsuzları sona iter; iki eğri arasındaki dikey mesafe en fazla ${fmt(100 * D.ks, 1)} puandır ve bu KS istatistiğidir. KS en büyük farkın, listenin ilk ${pct(D.ksAt / N, 0)} kısmında oluştuğunu da söyler; kredi skorlamada bu nokta sık sık kesim eşiği için başlangıç noktası olarak kullanılır.`, `The red curve shows how much of the positives, and the blue curve how much of the negatives, are gathered at the top of the list. A good model pushes positives to the front and negatives to the back; the largest vertical distance between the two curves is ${fmt(100 * D.ks, 1)} points, and that is the KS statistic. KS also tells us that the largest gap occurs at the top ${pct(D.ksAt / N, 0)} of the list; in credit scoring this point is often used as a starting point for the cut-off.`);
+      else if (v.view === 'profit') T = L(`Her olumlu cevap 400 TL getiriyor, her arama ${fmt(v.cost, 0)} TL tutuyor. Listenin başında olumlu oranı yüksek olduğu için her arama kâr ekler; aşağı indikçe oran düşer ve bir desilin olumlu oranı ${pct(v.cost / 400, 1)} değerinin (maliyet ÷ değer) altına indiğinde o desili aramak zarar ettirir. ${bestK ? `Eğrinin tepesi (yeşil halka) en kârlı kesimdir: ilk ${pct(bestK / N, 0)}, toplam yaklaşık ${fmt(best / 1000, 0)} bin TL.` : 'Bu ayarlarda hiçbir kesim kâr etmiyor; en iyisi hiç aramamak.'} Rastgele arama ise olumlu oranı ${pct(br, 0)} olduğu için ${VAL * br > v.cost ? 'az da olsa kâr eder' : 'her aramada zarar eder'}.`, `Each positive response brings 400 TL and each call costs ${fmt(v.cost, 0)} TL. At the top of the list the positive rate is high, so every call adds profit; further down the rate falls, and once a decile's positive rate drops below ${pct(v.cost / 400, 1)} (cost ÷ value), calling that decile loses money. ${bestK ? `The top of the curve (green ring) is the most profitable slice: the top ${pct(bestK / N, 0)}, about ${fmt(best / 1000, 0)}k TL in total.` : 'With these settings no slice makes a profit; the best choice is not to call at all.'} Random calling, with a positive rate of ${pct(br, 0)}, ${VAL * br > v.cost ? 'makes a small profit' : 'loses money on every call'}.`);
+      else T = L(`İki eğrinin y ekseni aynı (yakalanan olumluların payı) ama x eksenleri farklı: ROC'de x, yanlışlıkla aranan olumsuzların payıdır; gain'de ise aranan herkesin payıdır. Aranan kitle = base rate × TPR + (1 − base rate) × FPR olduğundan, olumlular az olduğunda (örneğin %2 veya %5) iki eğri neredeyse üst üste biner. Base rate'i %25'e çıkar: gain eğrisi sağa kayar ve ROC'den ayrışır, çünkü artık kitlenin büyük kısmı olumlulardan oluşuyor.`, `The two curves share the y axis (share of positives captured) but not the x axis: in ROC, x is the share of negatives called by mistake; in gain it's the share of everyone called. Since audience = base rate × TPR + (1 − base rate) × FPR, the two curves almost overlap when positives are rare (2% or 5%, say). Raise the base rate to 25%: the gain curve shifts right and separates from ROC, because a large part of the audience is now positives.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

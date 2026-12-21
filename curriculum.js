@@ -118,7 +118,7 @@ window.CURRICULUM = [
   { id: 'knn', t: ['k-NN ve distance metrics', 'k-NN and distance metrics'], n: ['8.3'], c: true, sim: 'knnlab', k: [] },
   { id: 'svm', t: ['Support Vector Machines ve kernels', 'Support Vector Machines and kernels'], n: [], c: true, sim: 'svmlab', k: [] },
   { id: 'karar-agaci', t: ['Decision trees', 'Decision trees'], n: ['8.4'], c: true, sim: 'treelab', k: [] },
-  { id: 'lift', t: ['Lift ve cumulative gain charts', 'Lift and cumulative gain charts'], n: ['8.5'], k: ['Cumulative gain chart with a drag-the-threshold sim', 'Lift chart and decile table', 'KS statistic from the gain curves', 'Worked example: which 20% of customers to call', 'Gain vs ROC vs precision-recall'] },
+  { id: 'lift', t: ['Lift ve cumulative gain charts', 'Lift and cumulative gain charts'], n: ['8.5'], c: true, sim: 'gainlab', k: [] },
  ]},
  { p: ['Ensemble methods', 'Ensemble methods'], d: ['Birçok weak learner\'ı birleştirip güçlü model kurmak.', 'Combining many weak learners into a strong model.'], topics: [
   { id: 'bagging', t: ['Bagging ve Random Forest', 'Bagging and Random Forest'], n: ['9.1', '9.2'], k: ['OOB error'] },

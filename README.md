@@ -136,7 +136,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 4. ✅ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
 5. ✅ [Support Vector Machines ve kernels](https://ferhatmetin34.github.io/data-science-notes/#svm) / Support Vector Machines and kernels
 6. ✅ [Decision trees](https://ferhatmetin34.github.io/data-science-notes/#karar-agaci)
-7. ⏳ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
+7. ✅ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
 
 ### 13. Ensemble methods
 
