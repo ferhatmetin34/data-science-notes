@@ -14,6 +14,10 @@ Metro her 10 dakikada bir geliyor ve istasyona rastgele bir anda varıyorsun. Be
 
 Uniform, simülasyonların başlangıç noktasıdır: bilgisayarın ürettiği rastgele sayılar Uniform(0, 1)'dir ve diğer bütün dağılımlar bundan türetilir (**inverse transform sampling**: $X = F^{-1}(U)$).
 
+> **Gerçek hayatta:** Bir mutfak terazisi 0,1 g'a yuvarlıyor. Yuvarlama hatası Uniform(−0,05 ; 0,05): mean 0, SD $0,1/\sqrt{12} \approx 0,029$ g. Uniform dağılım, bir kararı rastgele bir sayının verdiği her yerde de çıkar: kullanıcıları A ya da B'ye atamak, bir hyperparameter aralığında random search (ör. dropout 0,1 ile 0,5 arasında uniform), bir veri setini karıştırmak.
+
+Aşağıdaki simülasyon galerisinde **Uniform**'u seç: PDF düz bir kutudur ve CDF (gölgeli alan) doğrusal büyür.
+
 ## Exponential: bir sonraki olaya kadar geçen süre
 
 **Hikâye:** olaylar sabit hızla ve bağımsız gerçekleşiyor (Poisson süreci). $X$ = bir sonraki olaya kadar geçen süre. Ortalama süre $\beta$ (hız $\lambda = 1/\beta$).
@@ -25,6 +29,10 @@ Bir dükkana ortalama 10 dakikada bir müşteri geliyor. Bir sonraki müşteri i
 **Poisson ile ilişkisi:** saatte ortalama 6 müşteri geliyorsa, saatlik müşteri sayısı Poisson(6), iki müşteri arasındaki süre ise ortalaması 10 dakika olan exponential'dır. Aynı sürecin iki farklı sorusu.
 
 **Memorylessness:** Geometric gibi exponential da hafızasızdır: $P(X > s + t \mid X > s) = P(X > t)$. 10 dakikadır müşteri gelmediyse, kalan beklemenin dağılımı yine aynıdır. Bu, ampullerin "yaşlanmadan" bozulduğu varsayımıdır. Gerçek makineler ise yaşlandıkça daha sık bozulur; onlar için **Weibull** dağılımı kullanılır.
+
+> **Gerçek hayatta:** Destek talepleri arasındaki süre, bir bölgedeki depremler arası süre, bir sunucunun arızaları arası süre, tarifesiz çalışan iki otobüs arası süre. Ortalama ömrü 1.000 saat olan (ve yaşlanmayan) bir ampulün 2.000 saatten fazla dayanma olasılığı $e^{-2} \approx 0,135$, ilk 100 saatte bozulma olasılığı $1 - e^{-0,1} \approx 0,095$: erken arızalar insanları şaşırtacak kadar sık.
+
+Galeride **Exponential**'ı seç: en yüksek yoğunluk 0'da, kısa beklemeler en yaygın olanlar.
 
 ## Normal: çan eğrisi
 
@@ -95,6 +103,10 @@ Median geliri 30 bin TL ve log ölçeğinde $\sigma = 0{,}6$ olan bir toplulukta
 
 **ML ipucu:** sağa çarpık bir target'ı (fiyat, gelir, süre) tahmin ederken $\log(y)$'yi modellemek çoğu zaman çok daha iyi sonuç verir. Ama tahmini geri çevirirken $e^{\hat{y}}$ median'ı verir, mean'i değil.
 
+> **Gerçek hayatta:** Ev fiyatları, bir uygulamadaki session süreleri, dosya boyutları, bir destek talebinin çözülme süresi, sigorta hasar tutarları: hepsi pozitif ve uzun sağ kuyruklu. Böyle bir değişkenin logaritmasını alınca histogram çan gibi görünüyorsa lognormal iyi bir modeldir.
+
+Galeride **Lognormal**'i seç ve σ'yı artır: median ile mean arasındaki fark büyür.
+
 ## Gamma: k tane bekleyişin toplamı
 
 **Hikâye:** $k$ tane bağımsız exponential bekleyişin toplamı. "3. müşteri ne zaman gelir?" Shape $k$, scale $\theta$:
@@ -102,6 +114,29 @@ Median geliri 30 bin TL ve log ölçeğinde $\sigma = 0{,}6$ olan bir toplulukta
 $$E[X] = k\theta, \qquad \operatorname{Var}(X) = k\theta^2$$
 
 $k = 1$ iken exponential'dır, $k$ büyüdükçe normale benzer. Pozitif ve sağa çarpık her şey için (hasar tutarı, yağış miktarı, servis süresi) esnek bir modeldir. Ayrıca Poisson'ın $\lambda$'sı için Bayesian **prior** olarak kullanılır.
+
+**Çözümlü örnek.** Müşteriler ortalama her 2 dakikada bir geliyor (exponential beklemeler, θ = 2). **3.** müşteriye kadar geçen süre Gamma(3, 2): ortalama 6 dakika. 10 dakikadan uzun sürme olasılığı ≈ **0,125**.
+
+> **Gerçek hayatta:** Bir aydaki toplam yağış, bir sigortacının bir yılda ödediği toplam tutar, birkaç adımdan oluşan bir işin bitme süresi, k. olaya kadar bekleme süresi. Bayesian modeller gamma'yı bir Poisson oranının (saatte müşteri) prior'ı olarak kullanır.
+
+## Weibull: bozulmasına ne kadar var?
+
+**Hikâye:** aşınabilen bir şeyin ömrü. Şekil parametresi $k$, arıza riskinin yaşla nasıl değiştiğini söyler:
+- $k < 1$: risk zamanla **azalır** (kusurlu birimler erken bozulur, "bebek ölümü")
+- $k = 1$: sabit risk: bu exponential'dır
+- $k > 1$: risk yaşla **artar** (aşınma: rulmanlar, lastikler, bataryalar)
+
+$$F(x) = P(X \le x) = 1 - e^{-(x/\lambda)^k}, \qquad E[X] = \lambda\,\Gamma(1 + 1/k)$$
+
+λ "karakteristik ömür"dür: k ne olursa olsun, λ'ya kadar birimlerin %63,2'si bozulmuştur.
+
+**Çözümlü örnek.** Rulmanlar $k = 2$, $\lambda = 8$ yıllık bir Weibull'a uyuyor.
+- 3 yıllık garanti içinde bozulma olasılığı $= 1 - e^{-(3/8)^2} \approx$ **0,131**: rulmanların yaklaşık %13'ü garanti masrafı çıkaracak.
+- 10 yıl sonra hâlâ çalışma olasılığı $= e^{-(10/8)^2} \approx$ **0,21**.
+
+> **Gerçek hayatta:** Birçok ürün bir "küvet eğrisi" izler: erken arızalar ($k < 1$), sonra rastgele arızaların olduğu sakin bir dönem ($k \approx 1$), sonra aşınma ($k > 1$). Mühendisler garanti sürelerine ve bakım takvimlerine karar vermek için Weibull fit eder (**predictive maintenance**). Rüzgâr hızları da Weibull ile iyi tanımlanır; rüzgâr santrali planlamacıları bunu kullanır.
+
+Galeride **Weibull**'u seç ve k'yı 1'in iki yanında oynat.
 
 ## Beta: bir oran hakkındaki belirsizlik
 
@@ -112,6 +147,26 @@ $$f(p) \propto p^{\alpha - 1}(1 - p)^{\beta - 1}, \qquad E[p] = \frac{\alpha}{\a
 Sezgisel okuma: $\alpha - 1$ = gördüğümüz başarı sayısı, $\beta - 1$ = gördüğümüz başarısızlık sayısı. 2 tıklama ve 8 tıklamama gördüysek Beta(3, 9). 20 tıklama ve 80 tıklamama gördüysek Beta(21, 81): ortalama yine yaklaşık 0,2 ama eğri çok daha dar. Veri arttıkça belirsizlik azalır.
 
 Beta, Bayesian istatistiğin ve **Bayesian A/B testing**'in temel taşıdır (bir sonraki konular: bayes-frekansci). Ayrıca Thompson sampling ile **multi-armed bandit** problemlerinde kullanılır.
+
+> **Gerçek hayatta:** Bir oyuncu 10 atışın 2'sini sokmuş: Beta(3, 9), %95 credible interval yaklaşık [0,06 ; 0,52]: çok az şey biliyoruz. 100'de 20 sonra: Beta(21, 81), aralık [0,13 ; 0,29]: çok daha keskin. Tıklanma oranları, conversion rate'ler, hatalı ürün oranı, bir hastalığın yaygınlığı: büyüklüğün bir oran olduğu ve ondan ne kadar emin olduğumuzu ifade etmek istediğimiz her yerde beta çıkar.
+
+## Pareto: power law
+
+**Hikâye:** "zengin daha zengin olur". Birkaç değer devasa, çoğu küçük ve tipik bir ölçek yok. Bir minimum $x_m$'nin üstünde:
+
+$$P(X > x) = \left(\frac{x_m}{x}\right)^{\alpha}, \qquad E[X] = \frac{\alpha x_m}{\alpha - 1}\ (\alpha > 1)$$
+
+Kuyruk $x$'in bir kuvveti gibi düşer, normal'in ya da exponential'ın kuyruğundan çok daha yavaş. **Log-log grafikte** kuyruk eğimi −α olan düz bir çizgidir; onu böyle tanırsın. α ≤ 2 iken variance sonsuzdur; α ≤ 1 iken mean bile yoktur.
+
+**Çözümlü örnek.** 20 bin TL'nin üstündeki gelirler α = 2,5 olan bir Pareto'ya uyuyor.
+- Gelirin 40 binden fazla olma olasılığı $= (20/40)^{2,5} \approx$ **0,177**.
+- En zengin %20, toplamın $0,2^{1 - 1/\alpha} = 0,2^{0,6} \approx$ **%38**'ini kazanıyor. α ≈ 1,16 ile bu meşhur **80/20 kuralı**na dönüşür.
+
+> **Gerçek hayatta:** Servet, şehir nüfusları, sosyal medyadaki takipçi sayıları, web sitesi trafiği, kitap ve uygulama satışları, sayfa başına link ya da kişi başına arkadaş sayısı (ağlarda degree distribution, Graph bölümüne bak), kelime frekansları (Zipf yasası). Birkaç hub ya da gişe rekortmeni her şeye hâkimdir.
+
+**Problemler.** Power law bir değişkende devasa bir değer geldikçe örneklem ortalaması zıplar ve örneklem SD'si hiç oturmaz. *Tespit:* kuyruğun log-log grafiği kabaca düz; mean median'ın çok üstünde; maximum toplamın büyük bir kısmı. *Çözüm:* median ve percentile raporla, log(x)'i modelle, robust ya da sıralama tabanlı yöntemler kullan ve en üstteki değerleri ayrıca ele al.
+
+Galeride **Pareto**'yu seç ve α'yı düşür.
 
 ## Test dağılımları: t, χ² ve F
 
@@ -130,6 +185,13 @@ Bu üçü doğada pek görülmez; **istatistik hesaplarından** doğarlar. Hypot
 | Kritik değer | 2,776 | 2,045 | 1,960 |
 
 5 kişilik bir sample'da normal yerine t kullanmamak, confidence interval'ı %30 dar ve yanıltıcı derecede iddialı yapar.
+
+**Çözümlü örnekler.**
+- **t:** n = 10'luk bir örneklem 2,5'lik bir t statistic veriyor (df = 9). İki yönlü p-value P(|T| > 2,5) ≈ **0,034**. Normal ile 0,012 olurdu: normal kullanmak küçük örneklemleri olduğundan daha ikna edici gösterir.
+- **χ²:** 3 × 3'lük bir tablo (df = 4) χ² = 9,49 veriyor. Bu tam olarak %5'lik kritik değer: p ≈ **0,05**.
+- **F:** 4 grup ve 40 gözlemli bir ANOVA: df = (3, 36). %5'lik kritik değer yaklaşık **2,87**; 5'lik bir F, grup ortalamalarının farklı olduğuna dair güçlü bir kanıt olur.
+
+> **Gerçek hayatta:** t, χ² ve F'yi ham veride nadiren görürsün, ama her istatistik çıktısında görürsün: bir regression özetinin `t` ve `P>|t|` sütunları, bir çapraz tablonun χ²'si, bir OLS raporunun en üstündeki F-statistic. Galeride her birini seçip şekillerinin degrees of freedom'a nasıl bağlı olduğunu görebilirsin.
 
 ## Moment'ler: skewness ve kurtosis
 
@@ -172,6 +234,8 @@ Gaussian mixture models, LDA/QDA, Gaussian processes, Kalman filter ve anomaly d
 | Normal | Birçok küçük etkinin toplamı | Linear regression'ın hata varsayımı, standardization, CLT, Gaussian noise |
 | Lognormal | Birçok etkinin çarpımı | Fiyat, gelir; log transform |
 | Gamma | k bekleyişin toplamı; pozitif çarpık değerler | Gamma regression (GLM), Poisson için prior |
+| Weibull | Aşınabilen bir şeyin ömrü | Survival analysis, predictive maintenance, garanti planlaması |
+| Pareto | Power law: birkaç devasa değer | Ağlarda degree distribution, long-tail öneri sistemleri, ciro yoğunlaşması |
 | Beta | Bir oran hakkındaki belirsizlik | Bayesian A/B testi, Thompson sampling, oran tahmini |
 | Student t | Küçük sample'da ortalama | t-test, robust regression (kalın kuyruklu hata) |
 | χ² | Normallerin karelerinin toplamı | Chi-square testleri, feature selection (`chi2`) |

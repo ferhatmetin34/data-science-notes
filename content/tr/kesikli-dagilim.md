@@ -14,6 +14,12 @@ $$P(X = 1) = p, \quad P(X = 0) = 1 - p, \qquad E[X] = p, \quad \operatorname{Var
 
 Variance $p(1-p)$, $p = 0{,}5$'te en büyüktür: sonuç en belirsiz olduğunda. $p$ 0'a ya da 1'e yaklaştıkça sonuç neredeyse kesinleşir.
 
+> **Gerçek hayatta:** Bir sigorta şirketi her araç poliçesinin bu yıl yaklaşık %5 olasılıkla hasar bildirdiğini ve bir hasarın ortalama 20.000 TL tuttuğunu biliyor. Her poliçe bir Bernoulli(0,05) "parası"dır. Poliçe başına beklenen maliyet: $0,05 \times 20.000 = 1.000$ TL, primin çekirdeği. Tek bir poliçenin maliyetinin SD'si $20.000 \times \sqrt{0,05 \times 0,95} \approx 4.360$ TL: tek bir poliçe tamamen öngörülemez, sigortacıların binlerce poliçeye ihtiyaç duymasının sebebi de bu.
+
+**Çözümlü örnek.** Kart işlemlerinin %3'ü fraud. Tek bir işlem için: $E[X] = 0,03$, $\operatorname{Var}(X) = 0,03 \times 0,97 = 0,0291$. Bu label'a sahip bir veri seti **imbalanced**'dır: hep "fraud değil" diyen bir model %97 accuracy alır ve işe yaramaz.
+
+Aşağıdaki simülasyonda **Bernoulli**'yi seç ve p'yi oynat: iki bar boy değiştirir, yayılım p = 0,5'te en büyüktür.
+
 ## Binomial: n denemede kaç başarı?
 
 **Hikâye:** $n$ tane bağımsız Bernoulli denemesi, her birinin başarı olasılığı aynı $p$. $X$ = başarı sayısı.
@@ -87,6 +93,12 @@ $$P(X > s + t \mid X > s) = P(X > t)$$
 
 Yani 20 arama başarısız geçtiyse, "artık sıra bende, satış yakındır" diye düşünmek yanlıştır. Kalan arama sayısının dağılımı, sıfırdan başlamakla aynıdır. Rulette 10 kez kırmızı geldi diye siyahın "gelmesi gerekmez": buna **gambler's fallacy** denir. Discrete dağılımlar içinde memoryless olan tek dağılım Geometric'tir. (Continuous karşılığı exponential dağılımdır; bir sonraki konuda göreceğiz.)
 
+> **Gerçek hayatta:** Kararsız bir API çağrısı %80 olasılıkla başarılı oluyor, bu yüzden kodun başarana kadar tekrar deniyor. Deneme sayısı Geometric(0,8): ortalamada $1/0,8 = 1,25$ deneme ve 3'ten fazla deneme gerekme olasılığı $0,2^3 = 0,008$. En fazla 3 deneme izin verirsen 125 çağrıdan yaklaşık biri yine başarısız olur: retry limitini böyle seçersin.
+
+**Çözümlü örnek (17. yüzyıldan bir kumar bahsi).** Bahis: "iki zarı 24 kez atınca en az bir kez çift altı gelir". Her atışta çift altı olasılığı $p = 1/36$. 24 atışta hiç çift altı gelmemesi $= (35/36)^{24} = 0,509$, yani bahis sadece **%49,1** kazanır ve uzun vadede para kaybettirir, "avantajlı gibi hissettirse" de.
+
+Simülasyonda **Geometric**'i seç: küçük p'de bar'lar uzun, yavaş düşen bir kuyruk oluşturur.
+
 ## Negative binomial: r başarıya kadar kaç deneme?
 
 **Hikâye:** Geometric'in genellemesi. $X$ = $r$'inci başarının geldiği deneme numarası. $r$ tane bağımsız Geometric bekleyişin toplamıdır:
@@ -117,10 +129,22 @@ Partinin %10'u hatalı olsa bile, 10 ürünlük test %31 ihtimalle "temiz" der. 
 
 Hypergeometric, **Fisher's exact test**'in de temelidir: küçük örneklemlerde iki oranı karşılaştırmak için kullanılır.
 
+> **Gerçek hayatta:** Sayısal loto hypergeometric'tir: 49 sayıdan 6'sı geri konmadan çekilir, sen de 6 sayı seçmişsin. Tam 3 bilme olasılığı $= \binom{6}{3}\binom{43}{3}/\binom{49}{6} \approx 0,0177$ (yaklaşık 57'de 1). 6'sını da bilme $\approx 7,2 \times 10^{-8}$: yaklaşık **14 milyonda 1**. Kart oyunları da aynı şekilde çalışır: 5 kartlık bir elde en az bir as çekme olasılığı.
+
+Simülasyonda **Hypergeometric**'i seç ve aynı p'li bir binomial ile karşılaştır: örneklem havuzun büyük bir kısmı olduğunda hypergeometric daha dardır.
+
 ## Categorical ve multinomial: ikiden fazla sonuç
 
 - **Categorical:** Bernoulli'nin ikiden fazla sonuçlu hali. Tek bir zar atışı, bir görüntünün "kedi / köpek / kuş" sınıfı. Bir multi-class classifier'ın **softmax** çıktısı bir categorical dağılımdır.
 - **Multinomial:** binomial'ın ikiden fazla sonuçlu hali. 60 zar atışında her yüzün kaç kez geldiği; bir metinde her kelimenin kaç kez geçtiği (bag of words, Multinomial Naive Bayes).
+
+- **Discrete uniform:** categorical'ın, $k$ sonucun hepsinin eşit olasılıklı olduğu özel hâli: adil bir zar (her biri $1/6$), haftanın rastgele bir günü, bir tablodan rastgele bir satır.
+
+<!-- fig:dice -->
+
+**Çözümlü örnek.** Adil bir zarı 60 kez at. Yüz başına beklenen sayı: $60 \times 1/6 = 10$. Ama **her** yüzün tam 10 kez gelme olasılığı sadece yaklaşık 0,00007. Kusursuz bir zarda bile tamamen eşit sayılar neredeyse imkânsız; asıl soru sapmaların ne kadar büyük olduğu ve buna chi-square test cevap verir.
+
+> **Gerçek hayatta:** Bir anket 1.000 kişiye 4 markadan hangisini tercih ettiklerini soruyor. Her cevap categorical'dır; dört sayı birlikte multinomial'dır. Pazar payları, seçim anketleri, bir veri setinin sınıf dağılımı (kaç kedi, köpek, kuş resmi) ve bir dokümandaki kelime sayıları (bag of words) hep multinomial sayımlardır.
 
 ## Hangi dağılımı ne zaman kullanırım?
 

@@ -14,6 +14,12 @@ Examples: does a customer click the ad, is a transaction fraud, does a patient r
 
 The variance $p(1-p)$ is largest at $p = 0.5$: when the outcome is most uncertain. As $p$ approaches 0 or 1, the outcome becomes almost certain.
 
+> **In real life:** An insurer knows that each car policy has about a 5% chance of a claim this year, and a claim costs 20,000 TL on average. Each policy is a Bernoulli(0.05) "coin". Expected cost per policy: $0.05 \times 20{,}000 = 1{,}000$ TL, the core of the premium. The SD of one policy's cost is $20{,}000 \times \sqrt{0.05 \times 0.95} \approx 4{,}360$ TL: a single policy is wildly unpredictable, which is exactly why insurers need thousands of them.
+
+**Worked example.** 3% of card transactions are fraud. For one transaction: $E[X] = 0.03$, $\operatorname{Var}(X) = 0.03 \times 0.97 = 0.0291$. A dataset with this label is **imbalanced**: a model that always says "not fraud" is 97% accurate and useless.
+
+In the simulation below, choose **Bernoulli** and move p: the two bars trade height, and the spread is largest at p = 0.5.
+
 ## Binomial: how many successes in n trials?
 
 **Story:** $n$ independent Bernoulli trials, each with the same success probability $p$. $X$ = number of successes.
@@ -87,6 +93,12 @@ $$P(X > s + t \mid X > s) = P(X > t)$$
 
 So if 20 calls have failed, thinking "it's my turn now, a sale must be close" is wrong. The distribution of the remaining number of calls is the same as starting from zero. Ten reds in a row at roulette don't make black "due": this is the **gambler's fallacy**. Among discrete distributions, the geometric is the only memoryless one. (Its continuous counterpart is the exponential distribution, which we'll see in the next topic.)
 
+> **In real life:** A flaky API call succeeds 80% of the time, so your code retries until it works. The number of attempts is Geometric(0.8): on average $1/0.8 = 1.25$ attempts, and the chance of needing more than 3 attempts is $0.2^3 = 0.008$. If you allow at most 3 retries, about 1 call in 125 still fails: that's how you choose the retry limit.
+
+**Worked example (a 17th-century gambling bet).** Bet: "in 24 throws of two dice, at least one double six". Each throw gives a double six with $p = 1/36$. P(no double six in 24 throws) $= (35/36)^{24} = 0.509$, so the bet wins only **49.1%** of the time and loses money in the long run, even though it "feels" favorable.
+
+In the simulation, choose **Geometric**: with small p the bars form a long, slowly falling tail.
+
 ## Negative binomial: how many trials until r successes?
 
 **Story:** a generalization of the geometric. $X$ = the number of the trial where the $r$-th success arrives. It is the sum of $r$ independent geometric waits:
@@ -117,10 +129,22 @@ Even though 10% of the batch is defective, a 10-item test says "clean" 31% of th
 
 The hypergeometric is also the basis of **Fisher's exact test**, used to compare two proportions with small samples.
 
+> **In real life:** Lotteries are hypergeometric: 6 numbers are drawn from 49 without replacement, and you picked 6. P(exactly 3 correct) $= \binom{6}{3}\binom{43}{3}/\binom{49}{6} \approx 0.0177$ (about 1 in 57). P(all 6) $\approx 7.2 \times 10^{-8}$: about **1 in 14 million**. Card games work the same way: the chance of drawing at least one ace in a 5-card hand.
+
+In the simulation, choose **Hypergeometric** and compare it with a binomial with the same p: when the sample is a large part of the pool, the hypergeometric is narrower.
+
 ## Categorical and multinomial: more than two outcomes
 
 - **Categorical:** the Bernoulli with more than two outcomes. A single die roll; the class "cat / dog / bird" of an image. The **softmax** output of a multi-class classifier is a categorical distribution.
 - **Multinomial:** the binomial with more than two outcomes. How many times each face comes up in 60 die rolls; how many times each word appears in a text (bag of words, Multinomial Naive Bayes).
+
+- **Discrete uniform:** the special case of the categorical where all $k$ outcomes are equally likely: a fair die ($1/6$ each), a random day of the week, a random row from a table.
+
+<!-- fig:dice -->
+
+**Worked example.** Roll a fair die 60 times. Expected count per face: $60 \times 1/6 = 10$. But the probability that **every** face comes up exactly 10 times is only about 0.00007. Perfectly equal counts are almost impossible even for a perfect die; the question is how big the deviations are, and the chi-square test answers it.
+
+> **In real life:** A survey asks 1,000 people which of 4 brands they prefer. Each answer is categorical; the four counts together are multinomial. Market shares, election polls, the class distribution of a dataset (how many cat, dog, bird images) and word counts in a document (bag of words) are all multinomial counts.
 
 ## Which distribution when?
 

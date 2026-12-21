@@ -14,6 +14,10 @@ A train comes every 10 minutes and you arrive at the station at a random moment.
 
 The uniform is the starting point of simulation: the random numbers a computer generates are Uniform(0, 1), and every other distribution is derived from them (**inverse transform sampling**: $X = F^{-1}(U)$).
 
+> **In real life:** A kitchen scale rounds to 0.1 g. The rounding error is Uniform(−0.05, 0.05): mean 0, SD $0.1/\sqrt{12} \approx 0.029$ g. Uniform distributions also appear when a random number decides something: assigning users to A or B, random search over a hyperparameter range (e.g. dropout uniformly between 0.1 and 0.5), shuffling a dataset.
+
+In the simulation gallery further down, choose **Uniform**: the PDF is a flat box and the CDF (the shaded area) grows in a straight line.
+
 ## Exponential: the time until the next event
 
 **Story:** events happen at a constant rate, independently (a Poisson process). $X$ = the time until the next event. Mean time $\beta$ (rate $\lambda = 1/\beta$).
@@ -25,6 +29,10 @@ A customer arrives at a shop every 10 minutes on average. The probability of wai
 **Link to the Poisson:** if 6 customers arrive per hour on average, the hourly number of customers is Poisson(6), and the time between two customers is exponential with mean 10 minutes. Two questions about the same process.
 
 **Memorylessness:** like the geometric, the exponential is memoryless: $P(X > s + t \mid X > s) = P(X > t)$. If no customer has come for 10 minutes, the distribution of the remaining wait is still the same. This is the assumption that light bulbs fail "without ageing". Real machines fail more often as they age; for them the **Weibull** distribution is used.
+
+> **In real life:** Time between support tickets, between earthquakes in a region, between failures of a server, between two buses that run without a timetable. A bulb with an average life of 1,000 hours (and no ageing) lasts more than 2,000 hours with probability $e^{-2} \approx 0.135$, and fails within the first 100 hours with probability $1 - e^{-0.1} \approx 0.095$: early failures are common, which surprises people.
+
+In the gallery, choose **Exponential**: the highest density is at 0, short waits are the most common.
 
 ## Normal: the bell curve
 
@@ -95,6 +103,10 @@ In a population with median income 30 thousand TL and $\sigma = 0.6$ on the log 
 
 **ML tip:** when predicting a right-skewed target (price, income, duration), modelling $\log(y)$ often works much better. But when you transform the prediction back, $e^{\hat{y}}$ gives the median, not the mean.
 
+> **In real life:** House prices, session lengths in an app, file sizes, the time to resolve a support ticket, the size of insurance claims: all positive, with a long right tail. If you take the log of such a variable and the histogram looks like a bell, a lognormal is a good model.
+
+In the gallery, choose **Lognormal** and increase σ: the gap between the median and the mean grows.
+
 ## Gamma: the sum of k waits
 
 **Story:** the sum of $k$ independent exponential waits. "When does the 3rd customer arrive?" Shape $k$, scale $\theta$:
@@ -102,6 +114,29 @@ In a population with median income 30 thousand TL and $\sigma = 0.6$ on the log 
 $$E[X] = k\theta, \qquad \operatorname{Var}(X) = k\theta^2$$
 
 With $k = 1$ it is the exponential; as $k$ grows it looks normal. It is a flexible model for anything positive and right-skewed (claim amounts, rainfall, service times). It is also used as a Bayesian **prior** for the Poisson's $\lambda$.
+
+**Worked example.** Customers arrive on average every 2 minutes (exponential waits, θ = 2). The time until the **3rd** customer is Gamma(3, 2): mean 6 minutes. P(it takes more than 10 minutes) ≈ **0.125**.
+
+> **In real life:** Total rainfall in a month, the total amount an insurer pays in a year, the time to finish a task made of several steps, the waiting time until the k-th event. Bayesian models use the gamma as the prior for a Poisson rate (customers per hour).
+
+## Weibull: how long until it breaks?
+
+**Story:** the lifetime of something that can wear out. Its shape parameter $k$ says how the failure risk changes with age:
+- $k < 1$: risk **falls** over time (faulty units fail early, "infant mortality")
+- $k = 1$: constant risk: this is the exponential
+- $k > 1$: risk **rises** with age (wear-out: bearings, tyres, batteries)
+
+$$F(x) = P(X \le x) = 1 - e^{-(x/\lambda)^k}, \qquad E[X] = \lambda\,\Gamma(1 + 1/k)$$
+
+λ is the "characteristic life": by λ, 63.2% of units have failed, whatever k is.
+
+**Worked example.** Bearings follow a Weibull with $k = 2$, $\lambda = 8$ years.
+- P(fails within a 3-year warranty) $= 1 - e^{-(3/8)^2} \approx$ **0.131**: about 13% of bearings will cost warranty money.
+- P(still working after 10 years) $= e^{-(10/8)^2} \approx$ **0.21**.
+
+> **In real life:** Many products follow a "bathtub curve": early failures ($k < 1$), then a calm period of random failures ($k \approx 1$), then wear-out ($k > 1$). Engineers fit Weibulls to decide warranty periods and maintenance schedules (**predictive maintenance**). Wind speeds are also well described by a Weibull, which wind-farm planners use.
+
+In the gallery, choose **Weibull** and move k across 1.
 
 ## Beta: uncertainty about a proportion
 
@@ -112,6 +147,26 @@ $$f(p) \propto p^{\alpha - 1}(1 - p)^{\beta - 1}, \qquad E[p] = \frac{\alpha}{\a
 Intuitive reading: $\alpha - 1$ = successes seen, $\beta - 1$ = failures seen. After 2 clicks and 8 non-clicks, Beta(3, 9). After 20 clicks and 80 non-clicks, Beta(21, 81): the mean is still about 0.2 but the curve is much narrower. More data, less uncertainty.
 
 The beta is the cornerstone of Bayesian statistics and **Bayesian A/B testing** (coming up in bayes-frekansci). It is also used in **multi-armed bandit** problems with Thompson sampling.
+
+> **In real life:** A player has made 2 of 10 shots: Beta(3, 9), 95% credible interval about [0.06, 0.52]: we know very little. After 20 of 100: Beta(21, 81), interval [0.13, 0.29]: much sharper. Click-through rates, conversion rates, the share of defective items, a disease's prevalence: wherever the quantity is a proportion and we want to express how sure we are about it, the beta shows up.
+
+## Pareto: the power law
+
+**Story:** "the rich get richer". A few values are enormous and most are small, with no typical scale. Above a minimum $x_m$:
+
+$$P(X > x) = \left(\frac{x_m}{x}\right)^{\alpha}, \qquad E[X] = \frac{\alpha x_m}{\alpha - 1}\ (\alpha > 1)$$
+
+The tail falls like a power of $x$, far more slowly than the normal's or exponential's. On a **log-log plot** the tail is a straight line with slope −α, which is how you spot it. For α ≤ 2 the variance is infinite; for α ≤ 1 even the mean doesn't exist.
+
+**Worked example.** Incomes above 20 thousand TL follow a Pareto with α = 2.5.
+- P(income > 40 thousand) $= (20/40)^{2.5} \approx$ **0.177**.
+- The richest 20% earn a share $0.2^{1 - 1/\alpha} = 0.2^{0.6} \approx$ **38%** of the total. With α ≈ 1.16 this becomes the famous **80/20 rule**.
+
+> **In real life:** Wealth, city populations, followers on social media, website traffic, book and app sales, the number of links per page or friends per person (degree distribution in networks, see the Graph part), word frequencies (Zipf's law). A few hubs or blockbusters dominate.
+
+**Problems.** With a power-law variable the sample mean jumps whenever a giant value arrives, and the sample SD never settles. *Detect:* a log-log plot of the tail that is roughly straight; a mean far above the median; the maximum is a large share of the total. *Fix:* report medians and percentiles, model log(x), use robust or rank-based methods, and treat the top values separately.
+
+In the gallery, choose **Pareto** and lower α.
 
 ## Test distributions: t, χ² and F
 
@@ -130,6 +185,13 @@ These three are rarely seen in nature; they are born from **statistical calculat
 | Critical value | 2.776 | 2.045 | 1.960 |
 
 Using the normal instead of t for a sample of 5 makes the confidence interval 30% too narrow and misleadingly confident.
+
+**Worked examples.**
+- **t:** a sample of n = 10 gives a t statistic of 2.5 (df = 9). The two-sided p-value is P(|T| > 2.5) ≈ **0.034**. With the normal it would be 0.012: using the normal makes small samples look more convincing than they are.
+- **χ²:** a 3 × 3 table (df = 4) gives χ² = 9.49. That is exactly the 5% critical value: p ≈ **0.05**.
+- **F:** ANOVA with 4 groups and 40 observations: df = (3, 36). The 5% critical value is about **2.87**; an F of 5 would be strong evidence that the group means differ.
+
+> **In real life:** You rarely meet t, χ² and F in raw data, but you see them in every statistics output: the `t` and `P>|t|` columns of a regression summary, the χ² of a contingency table, the F-statistic at the top of an OLS report. The gallery lets you choose each of them and see how their shape depends on the degrees of freedom.
 
 ## Moments: skewness and kurtosis
 
@@ -172,6 +234,8 @@ Gaussian mixture models, LDA/QDA, Gaussian processes, the Kalman filter and anom
 | Normal | Sum of many small effects | The error assumption of linear regression, standardization, CLT, Gaussian noise |
 | Lognormal | Product of many effects | Prices, income; log transform |
 | Gamma | Sum of k waits; positive skewed values | Gamma regression (GLM), prior for a Poisson |
+| Weibull | Lifetime of something that wears out | Survival analysis, predictive maintenance, warranty planning |
+| Pareto | Power law: a few huge values | Degree distributions in networks, long-tail recommendation, revenue concentration |
 | Beta | Uncertainty about a proportion | Bayesian A/B testing, Thompson sampling, rate estimation |
 | Student t | Mean of a small sample | t-test, robust regression (heavy-tailed errors) |
 | χ² | Sum of squared normals | Chi-square tests, feature selection (`chi2`) |

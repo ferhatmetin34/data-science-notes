@@ -2363,7 +2363,15 @@ SIMS.contdist = {
         mo: v => { const a = v.a, b = v.bb, s = a + b; return [a / s, a * b / (s * s * (s + 1)), 2 * (b - a) * Math.sqrt(s + 1) / ((s + 2) * Math.sqrt(a * b)), 6 * ((a - b) ** 2 * (s + 1) - a * b * (s + 2)) / (a * b * (s + 2) * (s + 3))]; } },
       gam: { n: 'Gamma(k, θ)', c: [{ id: 'k', label: L('k (kaç müşteri bekleniyor)', 'k (how many customers to wait for)'), min: 0.5, max: 20, step: 0.5, val: 3, f: f1 }, { id: 'th', label: L('θ (müşteri başına ortalama dk)', 'θ (mean minutes per customer)'), min: 0.5, max: 10, step: 0.5, val: 2, f: f1 }],
         s: L('k tane exponential bekleyişin toplamı: "3. müşteri ne zaman gelir?" Pozitif ve sağa çarpık süreler, hasar tutarları ve yağış miktarı için esnek bir aile.', 'The sum of k exponential waits: "when does the 3rd customer arrive?". A flexible family for positive, right-skewed durations, claim amounts and rainfall.'),
-        f: (x, v) => x <= 0 ? 0 : Math.exp((v.k - 1) * Math.log(x) - x / v.th - lgamma(v.k) - v.k * Math.log(v.th)), r: v => [0, v.k * v.th + 5 * Math.sqrt(v.k) * v.th + 1], mo: v => [v.k * v.th, v.k * v.th * v.th, 2 / Math.sqrt(v.k), 6 / v.k] }
+        f: (x, v) => x <= 0 ? 0 : Math.exp((v.k - 1) * Math.log(x) - x / v.th - lgamma(v.k) - v.k * Math.log(v.th)), r: v => [0, v.k * v.th + 5 * Math.sqrt(v.k) * v.th + 1], mo: v => [v.k * v.th, v.k * v.th * v.th, 2 / Math.sqrt(v.k), 6 / v.k] },
+      weib: { n: 'Weibull(k, λ)', c: [{ id: 'k', label: L('k (şekil: <1 erken arıza, 1 rastgele, >1 yaşlanma)', 'k (shape: <1 early failures, 1 random, >1 wear-out)'), min: 0.5, max: 5, step: 0.1, val: 2, f: f1 }, { id: 'la', label: L('λ (ölçek, yıl)', 'λ (scale, years)'), min: 1, max: 20, step: 0.5, val: 8, f: f1 }],
+        s: L('Bir makine, rulman ya da ampul ne zaman bozulur? k > 1: yaşlandıkça arıza riski artar (aşınma). k = 1: exponential (yaşlanma yok). k < 1: kusurlu parçalar başta bozulur ("bebek ölümü").', 'When does a machine, bearing or bulb fail? k > 1: the failure risk rises with age (wear-out). k = 1: the exponential (no ageing). k < 1: faulty parts fail early ("infant mortality").'),
+        f: (x, v) => x <= 0 ? 0 : (v.k / v.la) * Math.pow(x / v.la, v.k - 1) * Math.exp(-Math.pow(x / v.la, v.k)), F: (x, v) => x <= 0 ? 0 : 1 - Math.exp(-Math.pow(x / v.la, v.k)), r: v => [0, v.la * Math.pow(-Math.log(0.002), 1 / v.k)],
+        mo: v => { const g = i => Math.exp(lgamma(1 + i / v.k)), m = v.la * g(1), va = v.la * v.la * (g(2) - g(1) ** 2), sd = Math.sqrt(va); return [m, va, (g(3) * v.la ** 3 - 3 * m * va - m ** 3) / sd ** 3, (g(4) * v.la ** 4 - 4 * ((g(3) * v.la ** 3 - 3 * m * va - m ** 3)) * m - 6 * m * m * va - m ** 4) / (va * va) - 3]; } },
+      par: { n: 'Pareto(xₘ, α)', c: [{ id: 'xm', label: L('xₘ (en düşük gelir, bin TL)', 'xₘ (lowest income, thousand TL)'), min: 5, max: 50, step: 1, val: 20, f: f0 }, { id: 'al', label: L('α (kuyruk: küçük α = daha eşitsiz)', 'α (tail: smaller α = more unequal)'), min: 1.1, max: 6, step: 0.1, val: 2.5, f: f1 }],
+        s: L('Power law: "zenginler daha zengin". Servet, şehir büyüklüğü, web sitesi trafiği, bir ağdaki bağlantı sayısı. Kuyruk çok kalın: α ≤ 2 iken variance sonsuz, α ≤ 1 iken mean bile yok. "80/20 kuralı" α ≈ 1,16\'ya denk gelir.', 'Power law: "the rich get richer". Wealth, city sizes, website traffic, the number of links in a network. Very heavy tail: for α ≤ 2 the variance is infinite, for α ≤ 1 not even the mean exists. The "80/20 rule" corresponds to α ≈ 1.16.'),
+        f: (x, v) => x < v.xm ? 0 : v.al * Math.pow(v.xm, v.al) / Math.pow(x, v.al + 1), F: (x, v) => x < v.xm ? 0 : 1 - Math.pow(v.xm / x, v.al), r: v => [0, v.xm * Math.min(25, Math.pow(200, 1 / v.al))],
+        mo: v => { const a = v.al, x = v.xm; return [a > 1 ? a * x / (a - 1) : NA, a > 2 ? x * x * a / ((a - 1) ** 2 * (a - 2)) : NA, a > 3 ? 2 * (1 + a) / (a - 3) * Math.sqrt((a - 2) / a) : NA, a > 4 ? 6 * (a ** 3 + a * a - 6 * a - 2) / (a * (a - 3) * (a - 4)) : NA]; } }
     };
     el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
 <p class="lead">${L('Bir dağılım seç ve parametrelerini değiştir. x kaydırıcısı P(X ≤ x) alanını gölgeler. Altta dört moment: ortalama, SD, skewness (çarpıklık) ve excess kurtosis (kuyruk kalınlığı, normal = 0).', 'Pick a distribution and change its parameters. The x slider shades the area P(X ≤ x). Below are four moments: mean, SD, skewness and excess kurtosis (tail heaviness, normal = 0).')}</p>
@@ -2401,6 +2409,8 @@ SIMS.contdist = {
       if (key === 'F') t = L('İki variance eşitse F ≈ 1 civarında olur. ANOVA\'da büyük F, gruplar arası farkın grup içi gürültüden büyük olduğunu söyler.', 'If the two variances are equal, F is around 1. In ANOVA a large F says the between-group difference is bigger than the within-group noise.');
       if (key === 'gam') t = L('k = 1 iken exponential\'dır. k büyüdükçe (birçok bekleyişin toplamı) normale benzer: central limit theorem iş başında.', 'With k = 1 it is the exponential. As k grows (a sum of many waits) it looks normal: the central limit theorem at work.');
       if (key === 'unif') t = L(`Ortalama bekleme ${fmt(v.b / 2, 1)} dk. P(X ≤ x) = x / b: doğrusal artan bir CDF.`, `Mean wait ${fmt(v.b / 2, 1)} min. P(X ≤ x) = x / b: a linearly rising CDF.`);
+      if (key === 'weib') t = L(`${v.k < 1 ? 'k < 1: arıza riski zamanla <b>azalıyor</b>, kusurlu parçalar erken eleniyor.' : v.k === 1 ? 'k = 1: exponential, risk sabit.' : 'k > 1: arıza riski yaşla <b>artıyor</b> (aşınma).'} Parçaların %63,2'si λ = ${fmt(v.la, 1)} yıla kadar bozulur (her k için). x kaydırıcısı: "garanti süresi x yıl olursa, ürünlerin ne kadarı garanti içinde bozulur?"`, `${v.k < 1 ? 'k < 1: the failure risk <b>falls</b> over time; faulty parts are weeded out early.' : v.k === 1 ? 'k = 1: the exponential, constant risk.' : 'k > 1: the failure risk <b>rises</b> with age (wear-out).'} 63.2% of parts fail by λ = ${fmt(v.la, 1)} years (for any k). The x slider: "if the warranty lasts x years, what share of products fail within it?"`);
+      if (key === 'par') { const top = Math.pow(0.2, 1 - 1 / v.al); t = v.al > 1 ? L(`En zengin %20, toplam gelirin <b>%${fmt(100 * top, 0)}</b>'ini alıyor. α'yı 1,16'ya indir: 80/20 kuralı. ${v.al <= 2 ? 'α ≤ 2: variance sonsuz, örneklem SD\'si hiç oturmaz.' : ''}`, `The richest 20% earn <b>${fmt(100 * top, 0)}%</b> of all income. Lower α to 1.16: the 80/20 rule. ${v.al <= 2 ? 'α ≤ 2: infinite variance; the sample SD never settles.' : ''}`) : ''; }
       q('t').innerHTML = t;
     };
     const build = () => { const key = sel.value, C = D[key].c.concat([xs]), pre = p + key + '_', old = q('pa'), box = old.cloneNode(false); box.innerHTML = controls(C, pre); old.replaceWith(box); wire(box, C, pre, v => draw(key, v)); };
@@ -3891,6 +3901,92 @@ FIGS.permtest = el => {
   };
   el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') { D = []; lab = all.map((_, i) => i < 8); } else { for (let i = 0; i < +a; i++) { const l = shuffle(); D.push(diff(l)); lab = l; } } draw(); }));
   new ResizeObserver(draw).observe(el); draw();
+};
+
+SIMS.pvalsim = {
+  get title() { return L('p-value simülatörü: binlerce deney çalıştır', 'p-value simulator: run thousands of experiments'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('senaryo', 'scenario'), opts: [['one', L('Dürüst deney: tek test', 'Honest experiment: one test')], ['hack', L('p-hacking: 20 metriğe bak, en küçük p\'yi raporla', 'p-hacking: look at 20 metrics, report the smallest p')], ['peek', L('Peeking: her 50 kullanıcıda bir bak, p < 0,05 olunca dur', 'Peeking: look every 50 users, stop when p < 0.05')]], val: 'one' },
+      { id: 'd', label: L('gerçek etki (Cohen\'s d)', 'true effect (Cohen\'s d)'), min: 0, max: 1, step: 0.05, val: 0, f: x => fmt(x, 2) },
+      { id: 'n', label: L('grup başına n', 'n per group'), min: 10, max: 1000, step: 10, val: 100 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her deney iki grubu karşılaştırıyor (A ve B) ve bir p-value üretiyor. Gerçek etki 0 iken H0 doğrudur: o zaman "significant" çıkan her sonuç bir false positive. Deneyleri çalıştır ve p-value\'ların nasıl dağıldığına bak.', 'Each experiment compares two groups (A and B) and produces a p-value. With a true effect of 0, H0 is true: every "significant" result is then a false positive. Run experiments and watch how the p-values spread out.')}</p>
+<div class="ctl" style="max-width:560px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-a="1">${L('1 deney', '1 experiment')}</button><button class="p" data-a="100">+100</button><button class="p" data-a="2000">+2000</button><button data-a="r">${L('Sıfırla', 'Reset')}</button></div>
+<svg class="ch" data-k="h"></svg>
+<div class="kp"><div><b data-k="c"></b><span>${L('deney', 'experiments')}</span></div><div class="x"><b data-k="s"></b><span>${L('p < 0,05 olanlar', 'with p < 0.05')}</span></div><div class="a"><b data-k="l"></b><span>${L('son deneyin p-value\'su', 'p-value of the last experiment')}</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const pz = z => 2 * (1 - Phi(Math.abs(z)));
+    let v, P = [], last = null;
+    const one = () => {
+      const n = v.n, d = v.d;
+      if (v.m === 'one') { last = pz((d + Math.sqrt(2 / n) * randn()) / Math.sqrt(2 / n)); }
+      else if (v.m === 'hack') { let mn = 1; for (let j = 0; j < 20; j++) mn = Math.min(mn, pz((d + Math.sqrt(2 / n) * randn()) / Math.sqrt(2 / n))); last = mn; }
+      else { let sa = 0, sb = 0, m = 0, pv = 1; const step = 50; while (m < n) { const k = Math.min(step, n - m); sa += Math.sqrt(k) * randn(); sb += k * d + Math.sqrt(k) * randn(); m += k; pv = pz((sb / m - sa / m) / Math.sqrt(2 / m)); if (pv < 0.05) break; } last = pv; }
+      P.push(last);
+    };
+    const draw = () => {
+      const nb = 20, h = new Array(nb).fill(0); P.forEach(x => h[Math.min(nb - 1, Math.floor(x * nb))]++);
+      const ym = Math.max(5, ...h) * 1.15, F = frame(q('h'), { x0: 0, x1: 1, y0: 0, y1: ym, h: 220, l: 44, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: 'p-value', yl: L('deney sayısı', 'experiments') });
+      const flat = P.length / nb;
+      q('h').innerHTML = F.ax + h.map((y, i) => `<rect x="${F.X(i / nb)}" y="${F.Y(y)}" width="${F.X(1 / nb) - F.X(0) - 1}" height="${F.Y(0) - F.Y(y)}" fill="${i === 0 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".6"/>`).join('') + (P.length >= 100 ? `<line x1="${F.X(0)}" x2="${F.X(1)}" y1="${F.Y(flat)}" y2="${F.Y(flat)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${F.X(0.99)}" y="${F.Y(flat) - 5}" text-anchor="end" font-size="11" style="fill:var(--ink)">${L('H0 doğruysa beklenen düz seviye', 'flat level expected if H0 is true')}</text>` : '');
+      const s = P.filter(x => x < 0.05).length, sh = P.length ? s / P.length : 0;
+      q('c').textContent = P.length.toLocaleString(L('tr-TR', 'en-US')); q('s').textContent = P.length ? pct(sh, 1) : '–'; q('l').textContent = last === null ? '–' : (last < 0.0001 ? '< 0,0001'.replace(',', L(',', '.')) : fmt(last, 4));
+      let t;
+      if (P.length < 100) t = L('En az 100 deney çalıştır.', 'Run at least 100 experiments.');
+      else if (v.m === 'one' && v.d === 0) t = L(`H0 doğru ve p-value'lar 0 ile 1 arasına <b>düz (uniform)</b> dağılıyor. Deneylerin ${pct(sh, 1)}'i yine de p < 0,05 verdi: tam olarak α kadar. Bu, α'nın anlamı: hiçbir etki yokken bile 20 dürüst deneyden biri "significant" çıkar.`, `H0 is true and the p-values spread <b>flat (uniformly)</b> between 0 and 1. Still, ${pct(sh, 1)} of experiments gave p < 0.05: exactly α. That's what α means: even with no effect at all, 1 in 20 honest experiments comes out "significant".`);
+      else if (v.m === 'one') t = L(`Gerçek bir etki var (d = ${fmt(v.d, 2)}): p-value'lar 0'a yığılıyor. p < 0,05 oranı (${pct(sh, 1)}) bu tasarımın <b>power</b>'ı. Küçük n ya da küçük d ile power düşer: gerçek etkiler sıkça "significant değil" çıkar. Büyük n ile minicik d'ler bile significant olur.`, `There is a real effect (d = ${fmt(v.d, 2)}): p-values pile up near 0. The share with p < 0.05 (${pct(sh, 1)}) is this design's <b>power</b>. With small n or small d, power drops: real effects often come out "not significant". With large n, even tiny d's become significant.`);
+      else if (v.m === 'hack') t = L(`Her deneyde 20 farklı metriğe baktık ve en küçük p'yi raporladık. Gerçek etki ${v.d === 0 ? 'yokken' : 'küçükken'} bile deneylerin ${pct(sh, 1)}'i "significant" bir şey buldu (teorik: 1 − 0,95²⁰ ≈ %64). Raporlanan p-value artık hiçbir şey ifade etmiyor. Çözüm: hipotezi ve ana metriği önceden belirle, çoklu testleri düzelt (Bonferroni, FDR).`, `In each experiment we looked at 20 different metrics and reported the smallest p. Even ${v.d === 0 ? 'with no real effect' : 'with a small effect'}, ${pct(sh, 1)} of experiments found something "significant" (theory: 1 − 0.95²⁰ ≈ 64%). The reported p-value no longer means anything. Fix: fix the hypothesis and primary metric in advance, correct for multiple tests (Bonferroni, FDR).`);
+      else t = L(`Her 50 kullanıcıda bir p-value'ya baktık ve p < 0,05 görünce durduk. ${v.d === 0 ? 'Hiçbir etki yokken' : 'Küçük bir etkiyle'} deneylerin ${pct(sh, 1)}'i "significant" bitti, %5 yerine. Ne kadar sık bakarsan o kadar çok şans eseri "kazanan" bulursun. Çözüm: örneklem büyüklüğünü önceden sabitle ya da sequential test yöntemleri kullan.`, `We looked at the p-value every 50 users and stopped when we saw p < 0.05. ${v.d === 0 ? 'With no effect at all' : 'With a small effect'}, ${pct(sh, 1)} of experiments ended "significant", instead of 5%. The more often you peek, the more chance "winners" you find. Fix: fix the sample size in advance, or use sequential testing methods.`);
+      q('t').innerHTML = t;
+    };
+    const reset = val => { v = { ...val }; P = []; last = null; draw(); };
+    wire(el.querySelector('.ctl'), C, p, val => { if (!v || ['m', 'd', 'n'].some(k => v[k] !== val[k])) reset(val); else draw(); });
+    el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') return reset(v); for (let i = 0; i < +a; i++) one(); draw(); }));
+  }
+};
+
+FIGS.coinp = el => {
+  const p = 'v' + (uid++) + '_';
+  const C = [{ id: 'k', label: L('20 atışta tura sayısı', 'heads in 20 flips'), min: 0, max: 20, step: 1, val: 15 },
+    { id: 's', label: L('alternatif', 'alternative'), opts: [['two', L('İki yönlü: para hileli (her iki yöne)', 'Two-sided: the coin is biased (either way)')], ['gt', L('Tek yönlü: para turaya hileli', 'One-sided: the coin favors heads')]], val: 'two' }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('p-value\'yu elle görmek: 20 yazı-tura', 'Seeing the p-value: 20 coin flips')}</h3>
+<div class="ctl" style="max-width:520px">${controls(C, p)}</div><svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const pr = Array.from({ length: 21 }, (_, i) => Math.exp(lchoose(20, i) - 20 * Math.LN2));
+  wire(el.querySelector('.ctl'), C, p, v => {
+    const k = v.k, dev = Math.abs(k - 10), ext = i => v.s === 'two' ? Math.abs(i - 10) >= dev : i >= k;
+    const pv = Math.min(1, pr.reduce((a, b, i) => a + (ext(i) ? b : 0), 0));
+    const F = frame(q('g'), { x0: -0.6, x1: 20.6, y0: 0, y1: 0.2, h: 220, l: 44, tf: t => fmt(t, 0), yf: t => fmt(t, 2), xl: L('tura sayısı (H0: adil para altında)', 'number of heads (under H0: a fair coin)'), yl: L('olasılık', 'probability') });
+    q('g').innerHTML = F.ax + pr.map((y, i) => `<rect x="${F.X(i - 0.4)}" y="${F.Y(y)}" width="${F.X(0.8) - F.X(0)}" height="${F.Y(0) - F.Y(y)}" fill="${ext(i) ? '#e0115f' : 'var(--h0)'}" fill-opacity="${i === k ? 1 : 0.55}"/>`).join('') + `<text x="${F.X(k)}" y="${F.Y(pr[k]) - 6}" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--ink)">${L('gözlenen', 'observed')}</text>`;
+    q('t').innerHTML = L(`H0: para adil (p = 0,5). H1: ${v.s === 'two' ? 'para hileli (p ≠ 0,5)' : 'para turaya hileli (p > 0,5)'}. Pembe bar'lar, adil bir parada en az gözlenen kadar uç sonuçlar. Toplamları p-value = <b>${fmt(pv, 4)}</b>. Düz cümleyle: "Para gerçekten adil olsaydı, ${k} kadar ya da daha uç bir sonuç görme olasılığımız ${pct(pv, 1)} olurdu." ${pv < 0.05 ? 'Bu, α = 0,05\'ten küçük: H0 reddedilir.' : 'Bu, α = 0,05\'ten büyük: H0 reddedilemez (bu, paranın adil olduğunu kanıtlamaz).'}`, `H0: the coin is fair (p = 0.5). H1: ${v.s === 'two' ? 'the coin is biased (p ≠ 0.5)' : 'the coin favors heads (p > 0.5)'}. Pink bars: results at least as extreme as the observed one, for a fair coin. Their sum is the p-value = <b>${fmt(pv, 4)}</b>. In a plain sentence: "If the coin were really fair, the chance of seeing a result as extreme as ${k} or more would be ${pct(pv, 1)}." ${pv < 0.05 ? 'That is below α = 0.05: H0 is rejected.' : 'That is above α = 0.05: H0 is not rejected (which doesn\'t prove the coin is fair).'}`);
+  });
+};
+
+FIGS.dice = el => {
+  const p = 'v' + (uid++) + '_';
+  const C = [{ id: 'z', label: L('zar', 'die'), opts: [['fair', L('Adil zar: discrete uniform, her yüz 1/6', 'Fair die: discrete uniform, each face 1/6')], ['load', L('Hileli zar: 6 gelme olasılığı 1/3', 'Loaded die: a six with probability 1/3')]], val: 'fair' }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Categorical ve multinomial: zar at, yüzleri say', 'Categorical and multinomial: roll a die, count the faces')}</h3>
+<p class="lead">${L('Tek bir atış categorical bir sonuçtur (6 yüzden biri). n atıştaki yüz sayıları multinomial dağılır. Adil zarda bütün yüzler eşit olasılıklı: bu discrete uniform.', 'A single roll is a categorical outcome (one of 6 faces). The face counts in n rolls are multinomial. On a fair die all faces are equally likely: that is the discrete uniform.')}</p>
+<div class="ctl" style="max-width:480px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="1">${L('1 atış', '1 roll')}</button><button class="p" data-a="60">+60</button><button class="p" data-a="600">+600</button><button data-a="r">${L('Sıfırla', 'Reset')}</button></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  let v, c = [0, 0, 0, 0, 0, 0], last = null;
+  const pr = () => v.z === 'fair' ? [1, 1, 1, 1, 1, 1].map(x => x / 6) : [2, 2, 2, 2, 2, 5].map(x => x / 15);
+  const roll = () => { const P = pr(); let u = Math.random(), i = 0; while (i < 5 && u > P[i]) { u -= P[i]; i++; } c[i]++; last = i + 1; };
+  const draw = () => {
+    const n = c.reduce((a, b) => a + b, 0), P = pr(), ym = Math.max(0.4, ...c.map(x => n ? x / n : 0)) * 1.12;
+    const F = frame(q('g'), { x0: 0.4, x1: 6.6, y0: 0, y1: ym, h: 220, l: 44, tf: t => fmt(t, 0), yf: t => fmt(t, 2), xl: L('yüz', 'face'), yl: L('oran', 'share') });
+    q('g').innerHTML = F.ax + c.map((x, i) => { const y = n ? x / n : 0; return `<rect x="${F.X(i + 0.65)}" y="${F.Y(y)}" width="${F.X(0.7) - F.X(0)}" height="${F.Y(0) - F.Y(y)}" fill="${last === i + 1 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".6"/><text x="${F.X(i + 1)}" y="${F.Y(y) - 4}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${x}</text><line x1="${F.X(i + 0.6)}" x2="${F.X(i + 1.4)}" y1="${F.Y(P[i])}" y2="${F.Y(P[i])}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/>`; }).join('');
+    const exp = P.map(x => x * n), chi = n ? c.reduce((a, o, i) => a + (o - exp[i]) ** 2 / exp[i], 0) : 0;
+    q('t').innerHTML = n === 0 ? L('Bir butona bas. Kesikli çizgiler teorik olasılıklar.', 'Press a button. The dashed lines are the theoretical probabilities.')
+      : L(`${n} atış${last ? `, son atış: <b>${last}</b>` : ''}. Bar'ların üstündeki sayılar multinomial sayımlar; beklenen her yüz için n × p. Az atışta bar'lar çizgilerden epey sapar, çok atışta oturur. ${n >= 60 ? `Chi-square istatistiği Σ(gözlenen − beklenen)²/beklenen = <b>${fmt(chi, 1)}</b> (adil zar için 5 df: 11,07'nin üstü "%5'te şüpheli"). Zarın hileli olup olmadığını test etmek tam olarak budur (Chi-square testleri konusu).` : ''}`, `${n} rolls${last ? `, last roll: <b>${last}</b>` : ''}. The numbers on the bars are the multinomial counts; the expected count for each face is n × p. With few rolls the bars wander far from the lines; with many they settle. ${n >= 60 ? `The chi-square statistic Σ(observed − expected)²/expected = <b>${fmt(chi, 1)}</b> (for a fair die, 5 df: above 11.07 is "suspicious at 5%"). Testing whether a die is loaded is exactly this (see the Chi-square tests topic).` : ''}`);
+  };
+  const reset = val => { v = { ...val }; c = [0, 0, 0, 0, 0, 0]; last = null; draw(); };
+  wire(el.querySelector('.ctl'), C, p, val => { if (!v || v.z !== val.z) reset(val); else draw(); });
+  el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') return reset(v); for (let i = 0; i < +a; i++) roll(); draw(); }));
 };
 
 window.SIMS = SIMS;
