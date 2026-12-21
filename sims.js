@@ -7734,6 +7734,40 @@ SIMS.softmaxlab = {
   }
 };
 
+SIMS.projlab = {
+  get title() { return L('Projeksiyon: eşit daireler haritada neden eşit görünmüyor?', 'Projections: why don\'t equal circles look equal on a map?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'pr', label: L('harita projeksiyonu', 'map projection'), opts: [['eq', L('enlem/boylam düz çizim (EPSG:4326)', 'plain lat/lon (EPSG:4326)')], ['merc', 'Web Mercator (EPSG:3857)']], val: 'merc' },
+      { id: 'r', label: L('dairelerin gerçek yarıçapı', 'true radius of the circles'), opts: [['500', '500 km'], ['1000', '1.000 km'], ['1500', '1.500 km']].map(o => [o[0], en() ? o[1].replace('.', ',') : o[1]]), val: '1000' },
+      { id: 'lat', label: L('incelenen enlem', 'latitude to inspect'), min: 0, max: 80, step: 1, val: 41, f: x => fmt(x, 0) + '°' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Yeryüzünde aynı büyüklükteki daireler (her biri merkezinden eşit uzaklıktaki noktalar) 0°, 20°, 40°, 60° ve 75° enleminde. Gri çizgiler her 15°\'de bir enlem ve boylam. Kaydırıcıdaki enlem için o noktada bir derecenin kaç km olduğunu ve haritanın orada ne kadar büyüttüğünü kutucuklarda gör.', 'Circles of the same size on the Earth (points at equal distance from a centre) at latitudes 0°, 20°, 40°, 60° and 75°. Grey lines are latitude and longitude every 15°. For the latitude on the slider, the tiles show how many km one degree is there and how much the map enlarges things there.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const RE = 6371, rad = Math.PI / 180;
+    const dest = (lat, lon, d, brg) => { const p1 = lat * rad, l1 = lon * rad, dr = d / RE, b = brg * rad, p2 = Math.asin(Math.sin(p1) * Math.cos(dr) + Math.cos(p1) * Math.sin(dr) * Math.cos(b)), l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(dr) * Math.cos(p1), Math.cos(dr) - Math.sin(p1) * Math.sin(p2)); return [p2 / rad, l2 / rad]; };
+    const draw = v => {
+      const merc = v.pr === 'merc', r = +v.r, lat0 = +v.lat;
+      const Yp = la => merc ? Math.log(Math.tan(Math.PI / 4 + Math.min(85, la) * rad / 2)) / rad : la;
+      const fr = frame(q('a'), { x0: -60, x1: 60, y0: Yp(-10), y1: Yp(85), h: 420, tf: x => fmt(x, 0) + '°', yt: false, xl: L('boylam', 'longitude') });
+      let g = ''; for (let lo = -60; lo <= 60; lo += 15) g += `<line x1="${fr.X(lo)}" x2="${fr.X(lo)}" y1="${fr.Y(Yp(-10))}" y2="${fr.Y(Yp(85))}" stroke="var(--ink)" opacity=".12"/>`;
+      for (let la = 0; la <= 75; la += 15) g += `<line x1="${fr.X(-60)}" x2="${fr.X(60)}" y1="${fr.Y(Yp(la))}" y2="${fr.Y(Yp(la))}" stroke="var(--ink)" opacity=".18"/><text x="${fr.L - 6}" y="${fr.Y(Yp(la)) + 4}" text-anchor="end" font-size="11">${la}°</text>`;
+      const lats = [0, 20, 40, 60, 75], cols = ['#1c7ed6', '#0a9f6e', '#f08c00', '#e0115f', '#7048e8'];
+      const circ = lats.map((la, i) => { let s = ''; for (let b = 0; b <= 360; b += 5) { const [pl, pn] = dest(la, (i - 2) * 24, r, b); s += (b ? 'L' : 'M') + fr.X(pn) + ' ' + fr.Y(Yp(Math.min(84.9, pl))); } return `<path d="${s}Z" fill="${cols[i]}" fill-opacity=".25" stroke="${cols[i]}" stroke-width="1.8"/>`; }).join('');
+      const sel = `<line x1="${fr.X(-60)}" x2="${fr.X(60)}" y1="${fr.Y(Yp(lat0))}" y2="${fr.Y(Yp(lat0))}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      q('a').innerHTML = fr.ax + g + circ + sel;
+      const kmLon = 111.32 * Math.cos(lat0 * rad), k = 1 / Math.cos(lat0 * rad), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(kmLon, 1) + ' km', L(`${lat0}° enleminde 1° boylam`, `1° of longitude at ${lat0}°`)) + tile('', '111,3 km'.replace(',', en() ? '.' : ','), L('1° enlem (her yerde yaklaşık)', '1° of latitude (roughly everywhere)')) + tile(k > 1.5 ? 'x' : '', '× ' + fmt(k, 2), L('Mercator\'da uzunluk büyütmesi', 'length scale in Mercator')) + tile(k * k > 2 ? 'x' : '', '× ' + fmt(k * k, 2), L('Mercator\'da alan büyütmesi', 'area scale in Mercator'));
+      q('t').innerHTML = merc ? L(`Mercator daireleri daire olarak bırakıyor (açıları ve küçük şekilleri korur, bu yüzden web haritaları onu kullanır) ama kutuplara doğru büyütüyor: ${lat0}° enleminde uzunluklar ${fmt(k, 2)}, alanlar ${fmt(k * k, 2)} kat büyük görünüyor. 60°'deki daire ekvatordakinin 4 katı alan kaplıyor, gerçekte aynı. Mercator haritasında piksel sayarak alan ya da mesafe ölçme.`, `Mercator keeps circles as circles (it preserves angles and small shapes, which is why web maps use it) but enlarges toward the poles: at ${lat0}° lengths look ${fmt(k, 2)} times and areas ${fmt(k * k, 2)} times larger. The circle at 60° covers 4 times the area of the one at the equator, yet they're the same size. Never measure area or distance by counting pixels on a Mercator map.`)
+        : L(`Enlem/boylamı düz bir ızgaraya çizmek, kuzeye gidildikçe daireleri yatay olarak uzatıyor: 1° boylam ${lat0}° enleminde yalnızca ${fmt(kmLon, 1)} km. Ham derecelerle Öklid mesafesi hesaplamak bu yüzden yanlış; doğu-batı mesafeleri ${fmt(k, 2)} kat abartılır.`, `Drawing lat/lon on a flat grid stretches circles horizontally as you go north: 1° of longitude is only ${fmt(kmLon, 1)} km at ${lat0}°. That's why computing Euclidean distance on raw degrees is wrong; east-west distances are overstated ${fmt(k, 2)} times.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
