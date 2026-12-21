@@ -3816,6 +3816,83 @@ FIGS.mcmc = el => {
   el.querySelector('[data-a=run]').addEventListener('click', () => run(ctl.read()));
 };
 
+SIMS.bootlab = {
+  get title() { return L('Bootstrap: elindeki örneklemden binlerce örneklem üret', 'Bootstrap: make thousands of samples out of the one you have'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('veri', 'data'), opts: [['t', L('10 günün destek talebi sayısı', 'Support tickets on 10 days')], ['l', L('40 isteğin latency\'si (ms, çarpık)', 'Latency of 40 requests (ms, skewed)')]], val: 't' },
+      { id: 's', label: L('istatistik', 'statistic'), opts: [['mean', 'mean'], ['median', 'median'], ['p90', 'P90 (90th percentile)'], ['sd', 'standard deviation']], val: 'mean' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Elimizde tek bir örneklem var (mavi). Bootstrap: ondan aynı büyüklükte, <b>yerine koyarak</b> yeni bir örneklem çek (pembe: bazı değerler iki üç kez gelir, bazıları hiç gelmez), istatistiği hesapla, binlerce kez tekrarla. Histogram, istatistiğin sampling distribution\'ının bir tahmini.', 'We have one sample (blue). Bootstrap: draw a new sample of the same size from it <b>with replacement</b> (pink: some values appear two or three times, some not at all), compute the statistic, repeat thousands of times. The histogram estimates the statistic\'s sampling distribution.')}</p>
+<div class="ctl" style="max-width:520px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-a="1">${L('+1 resample', '+1 resample')}</button><button class="p" data-a="100">+100</button><button class="p" data-a="2000">+2000</button><button data-a="r">${L('Sıfırla', 'Reset')}</button></div>
+<svg class="ch" data-k="s"></svg><svg class="ch" data-k="h"></svg>
+<div class="kp"><div class="a"><b data-k="o"></b><span>${L('orijinal örneklemde', 'in the original sample')}</span></div><div><b data-k="se"></b><span>${L('bootstrap SE', 'bootstrap SE')}</span></div><div class="x"><b data-k="ci"></b><span>${L('%95 percentile CI', '95% percentile CI')}</span></div><div><b data-k="b"></b><span>${L('resample sayısı', 'resamples')}</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const T = [12, 15, 9, 22, 17, 14, 30, 11, 16, 13];
+    let sd = 99; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const Lt = Array.from({ length: 40 }, () => Math.round(Math.exp(4.4 + 0.55 * Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()))));
+    const qt = (a, pr) => { const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * pr, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); };
+    const ST = { mean: a => a.reduce((x, y) => x + y, 0) / a.length, median: a => qt(a, 0.5), p90: a => qt(a, 0.9), sd: a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); } };
+    let v, B = [], last = null;
+    const data = () => v.d === 't' ? T : Lt;
+    const one = () => { const x = data(), r = Array.from({ length: x.length }, () => x[Math.floor(Math.random() * x.length)]); last = r; B.push(ST[v.s](r)); };
+    const draw = () => {
+      const x = data(), lo = Math.min(...x), hi = Math.max(...x), pad = (hi - lo) * 0.06, s = q('s'), W = Math.max(300, s.clientWidth || 600);
+      const cnt = {}; (last || []).forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+      const dup = {}, ocnt = {}, H = 150; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+      const X = t => 30 + (t - lo + pad) / (hi - lo + 2 * pad) * (W - 50);
+      let g = `<text x="8" y="16" font-size="11" style="fill:var(--h0)">${L('orijinal', 'original')}</text><text x="8" y="76" font-size="11" style="fill:#e0115f">${L('son resample', 'last resample')}</text>`;
+      g += x.map(t => { ocnt[t] = (ocnt[t] || 0) + 1; return `<circle cx="${X(t).toFixed(1)}" cy="${48 - (ocnt[t] - 1) * 9}" r="4.5" fill="var(--h0)" fill-opacity=".8"/>`; }).join('');
+      if (last) g += last.map(t => { dup[t] = (dup[t] || 0) + 1; return `<circle cx="${X(t).toFixed(1)}" cy="${118 - (dup[t] - 1) * 9}" r="4.5" fill="#e0115f" fill-opacity=".8"/>`; }).join('');
+      g += `<line x1="30" x2="${W - 20}" y1="128" y2="128" stroke="var(--line)"/>` + nice(lo, hi, 6).map(t => `<text x="${X(t)}" y="144" text-anchor="middle" font-size="11" style="fill:var(--mute)">${fmt(t, 0)}</text>`).join('');
+      s.innerHTML = g;
+      const o = ST[v.s](x), sx = v.s;
+      q('o').textContent = fmt(o, 1); q('b').textContent = B.length.toLocaleString(L('tr-TR', 'en-US'));
+      if (B.length < 2) { q('h').innerHTML = ''; q('h').style.height = '0px'; q('se').textContent = '–'; q('ci').textContent = '–'; q('t').innerHTML = L('Bir resample çekmek için butona bas. Sonra +2000 ile histogramı doldur.', 'Press a button to draw a resample. Then fill the histogram with +2000.'); return; }
+      const m = B.reduce((a, b) => a + b, 0) / B.length, se = Math.sqrt(B.reduce((a, b) => a + (b - m) ** 2, 0) / (B.length - 1)), c1 = qt(B, 0.025), c2 = qt(B, 0.975);
+      const bl = Math.min(...B), bh = Math.max(...B), nb = 40, bw = Math.max((bh - bl) / nb, 1e-9), h = new Array(nb).fill(0);
+      B.forEach(b => h[Math.min(nb - 1, Math.floor((b - bl) / bw))]++);
+      const F = frame(q('h'), { x0: bl - bw, x1: bh + bw, y0: 0, y1: Math.max(...h) * 1.15, h: 200, l: 40, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: L(`bootstrap ${sx}`, `bootstrap ${sx}`), yl: L('sayı', 'count') });
+      q('h').innerHTML = F.ax + h.map((y, i) => `<rect x="${F.X(bl + i * bw)}" y="${F.Y(y)}" width="${Math.max(1, F.X(bl + bw) - F.X(bl) - 1)}" height="${F.Y(0) - F.Y(y)}" fill="${bl + (i + 0.5) * bw < c1 || bl + (i + 0.5) * bw > c2 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".55"/>`).join('') + `<line x1="${F.X(o)}" x2="${F.X(o)}" y1="${F.Y(0)}" y2="${F.Y(Math.max(...h) * 1.12)}" stroke="var(--ink)" stroke-width="2"/>` + (B.length >= 200 ? [c1, c2].map(c => `<line x1="${F.X(c)}" x2="${F.X(c)}" y1="${F.Y(0)}" y2="${F.Y(Math.max(...h) * 1.12)}" stroke="#e0115f" stroke-width="2" stroke-dasharray="5 3"/>`).join('') : '');
+      q('se').textContent = fmt(se, 2); q('ci').textContent = B.length >= 200 ? L(`[${fmt(c1, 1)} ; ${fmt(c2, 1)}]`, `[${fmt(c1, 1)}, ${fmt(c2, 1)}]`) : L('en az 200', 'at least 200');
+      const tip = { mean: L('Mean için formül de var (s/√n): bootstrap SE ona yakın çıkmalı.', 'For the mean there is also a formula (s/√n): the bootstrap SE should come out close to it.'), median: L('Median\'ın SE\'si için basit bir formül yok; bootstrap\'in parladığı yer burası. Küçük örneklemde histogramın "dişli" olduğuna dikkat: median sadece veride olan birkaç değeri alabiliyor.', 'There is no simple formula for the SE of a median; this is where the bootstrap shines. With a small sample, note the "jagged" histogram: the median can only take a few values from the data.'), p90: L('P90 gibi uç percentile\'lar az sayıda noktaya dayanır; küçük örneklemde bootstrap onları kötü tahmin eder (kuyruğun ötesini hiç göremez). 40 latency verisini seç ve aralığın ne kadar geniş olduğuna bak.', 'Extreme percentiles like P90 rest on few points; with small samples the bootstrap estimates them poorly (it never sees beyond the observed tail). Pick the 40 latency values and see how wide the interval is.'), sd: L('SD için de bootstrap çalışır; aralığın asimetrik olduğuna dikkat.', 'The bootstrap works for the SD too; notice that the interval is asymmetric.') }[sx];
+      q('t').innerHTML = L(`${B.length.toLocaleString('tr-TR')} resample. Pembe kuyruklar uçlardaki %2,5'lik dilimler; aradaki mavi bölge %95 percentile CI. Siyah çizgi orijinal örneklemdeki değer. `, `${B.length.toLocaleString('en-US')} resamples. The pink tails are the 2.5% slices at each end; the blue middle is the 95% percentile CI. The black line is the value in the original sample. `) + tip;
+    };
+    const reset = val => { v = { ...val }; B = []; last = null; draw(); };
+    wire(el.querySelector('.ctl'), C, p, val => { if (!v || v.d !== val.d || v.s !== val.s) reset(val); else draw(); });
+    el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') return reset(v); for (let i = 0; i < +a; i++) one(); draw(); }));
+  }
+};
+
+FIGS.permtest = el => {
+  const A = [48, 52, 61, 45, 58, 66, 50, 55], Bv = [41, 47, 39, 52, 44, 49, 38, 46], all = A.concat(Bv), obs = A.reduce((a, b) => a + b, 0) / 8 - Bv.reduce((a, b) => a + b, 0) / 8;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Permutation test: etiketleri karıştır', 'Permutation test: shuffle the labels')}</h3>
+<p class="lead">${L('Ödeme sayfasında geçen süre (saniye): eski tasarım (mavi) ve yeni tasarım (pembe), 8\'er kullanıcı. H0: tasarımın hiçbir etkisi yok. O zaman "eski" ve "yeni" etiketleri rastgele yapıştırılmış gibidir: karıştırıp farkın ne kadar büyük çıkabildiğine bakalım.', 'Time on the checkout page (seconds): old design (blue) and new design (pink), 8 users each. H0: the design has no effect. Then the "old" and "new" labels are as good as random: shuffle them and see how large the difference can get by chance.')}</p>
+<div class="btns"><button class="p" data-a="1">${L('1 kez karıştır', 'Shuffle once')}</button><button class="p" data-a="2000">${L('+2000 karıştırma', '+2000 shuffles')}</button><button data-a="r">${L('Sıfırla', 'Reset')}</button></div>
+<svg class="ch" data-k="s"></svg><svg class="ch" data-k="h"></svg><div class="kp"><div class="a"><b>${fmt(obs, 2)}</b><span>${L('gözlenen fark (eski − yeni)', 'observed difference (old − new)')}</span></div><div><b data-k="n"></b><span>${L('karıştırma', 'shuffles')}</span></div><div class="x"><b data-k="p"></b><span>p-value (${L('iki yönlü', 'two-sided')})</span></div></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  let D = [], lab = all.map((_, i) => i < 8);
+  const shuffle = () => { const idx = all.map((_, i) => i); for (let i = 15; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } const l = new Array(16).fill(false); idx.slice(0, 8).forEach(i => l[i] = true); return l; };
+  const diff = l => { let a = 0, b = 0; all.forEach((x, i) => l[i] ? a += x : b += x); return a / 8 - b / 8; };
+  const draw = () => {
+    const s = q('s'), W = Math.max(300, s.clientWidth || 600), H = 96; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const X = t => 30 + (t - 34) / 36 * (W - 50), cnt = {};
+    s.innerHTML = all.map((x, i) => { const k = x + (lab[i] ? 'a' : 'b'); cnt[k] = (cnt[k] || 0) + 1; return `<circle cx="${X(x)}" cy="${(lab[i] ? 26 : 56) - (cnt[k] - 1) * 9}" r="5.5" fill="${lab[i] ? 'var(--h0)' : '#e0115f'}" fill-opacity=".85"/>`; }).join('') + `<text x="6" y="30" font-size="11" style="fill:var(--h0)">${L('eski', 'old')}</text><text x="6" y="60" font-size="11" style="fill:#e0115f">${L('yeni', 'new')}</text><line x1="30" x2="${W - 20}" y1="70" y2="70" stroke="var(--line)"/>` + [35, 40, 45, 50, 55, 60, 65, 70].map(t => `<text x="${X(t)}" y="86" text-anchor="middle" font-size="11" style="fill:var(--mute)">${t}</text>`).join('');
+    q('n').textContent = D.length.toLocaleString(L('tr-TR', 'en-US'));
+    const ext = D.filter(d => Math.abs(d) >= Math.abs(obs) - 1e-9).length;
+    q('p').textContent = D.length ? fmt(ext / D.length, 4) : '–';
+    const nb = 36, x0 = -13.5, bw = 27 / nb, h = new Array(nb).fill(0); D.forEach(d => { const i = Math.floor((d - x0) / bw); if (i >= 0 && i < nb) h[i]++; });
+    const ym = Math.max(5, ...h) * 1.15, F = frame(q('h'), { x0, x1: -x0, y0: 0, y1: ym, h: 190, l: 40, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('karıştırılmış etiketlerle fark (s)', 'difference with shuffled labels (s)'), yl: L('sayı', 'count') });
+    q('h').innerHTML = F.ax + h.map((y, i) => { const xm = x0 + (i + 0.5) * bw; return `<rect x="${F.X(x0 + i * bw)}" y="${F.Y(y)}" width="${Math.max(1, F.X(x0 + bw) - F.X(x0) - 1)}" height="${F.Y(0) - F.Y(y)}" fill="${Math.abs(xm) >= Math.abs(obs) ? '#e0115f' : 'var(--h0)'}" fill-opacity=".55"/>`; }).join('') + [obs, -obs].map(o => `<line x1="${F.X(o)}" x2="${F.X(o)}" y1="${F.Y(0)}" y2="${F.Y(ym)}" stroke="var(--ink)" stroke-width="2"/>`).join('') + `<text x="${F.X(obs) - 4}" y="${F.Y(ym) + 12}" text-anchor="end" font-size="11" style="fill:var(--ink)">${L('gözlenen', 'observed')} ${fmt(obs, 2)}</text>`;
+    q('t').innerHTML = D.length < 500 ? L(`Gözlenen fark ${fmt(obs, 2)} saniye. Etiketleri karıştırınca fark genelde küçük çıkıyor. +2000 ile histogramı doldur.`, `Observed difference: ${fmt(obs, 2)} seconds. With shuffled labels the difference is usually small. Fill the histogram with +2000.`)
+      : L(`${D.length.toLocaleString('tr-TR')} karıştırmanın sadece ${ext} tanesinde fark, gözlenen kadar ya da daha uç çıktı: p ≈ ${fmt(ext / D.length, 4)}. (Bütün 12.870 bölünmeyi saymak tam olarak 0,0068 veriyor; t-test 0,0058 diyor.) Şans tek başına bu kadar büyük bir farkı nadiren üretiyor, H0 reddedilir. Hiçbir dağılım varsayımı yapmadık.`, `Only ${ext} of ${D.length.toLocaleString('en-US')} shuffles gave a difference as extreme as the observed one: p ≈ ${fmt(ext / D.length, 4)}. (Counting all 12,870 splits gives exactly 0.0068; the t-test says 0.0058.) Chance alone rarely produces such a big difference, so H0 is rejected. We made no distributional assumption.`);
+  };
+  el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') { D = []; lab = all.map((_, i) => i < 8); } else { for (let i = 0; i < +a; i++) { const l = shuffle(); D.push(diff(l)); lab = l; } } draw(); }));
+  new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
