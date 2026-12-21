@@ -296,7 +296,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Data storage architecture', 'Data storage architecture'], d: ['Kurum genelinde data\'yı nerede biriktireceğiz.', 'Where an organisation keeps its data.'], topics: [
   { id: 'dwh', t: ['Data warehouse', 'Data warehouses'], n: [], k: ['Kimball vs Inmon', 'Cloud data warehouses', 'Partitioning, clustering and cost'] },
-  { id: 'trino-mpp', t: ['Trino/Presto ve MPP mimarisi', 'Trino/Presto and the MPP architecture'], n: [], k: ['Coordinator and workers', 'Massively parallel processing: splits, stages, exchanges', 'Federated queries across sources', 'Connectors, predicate pushdown and partition pruning', 'Trino vs Spark vs a data warehouse'] },
+  { id: 'trino-mpp', t: ['Trino/Presto ve MPP mimarisi', 'Trino/Presto and the MPP architecture'], n: [], c: true, sim: 'mpplab', k: [] },
   { id: 'data-lake', t: ['Data lake ve object storage', 'Data lakes and object storage'], n: [], k: ['Object storage', 'Schema-on-read and the data swamp'] },
   { id: 'lakehouse', t: ['Lakehouse, open table formats ve medallion architecture', 'Lakehouses, open table formats and the medallion architecture'], n: [], k: ['Delta Lake, Iceberg, Hudi', 'Time travel and schema evolution', 'Bronze, silver, gold'] },
   { id: 'veri-mimarileri', t: ['Data architecture patterns: Lambda, Kappa, data mesh, data fabric', 'Data architecture patterns: Lambda, Kappa, data mesh, data fabric'], n: [], k: ['Lambda vs Kappa', 'Data mesh and data as a product', 'The modern data stack'] },

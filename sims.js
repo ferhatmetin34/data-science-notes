@@ -14187,6 +14187,84 @@ SIMS.bolab = {
   }
 };
 
+SIMS.mpplab = {
+  get title() { return L('Dağıtık join: broadcast mı, partitioned mı? Ağ, bellek ve skew', 'Distributed join: broadcast or partitioned? Network, memory and skew'); },
+  mount(el) {
+    const pre = 'mp' + (uid++) + '_';
+    const bo = [0.05, 0.5, 1, 5, 10, 20, 50, 100].map(v => [v, fmt(v, v < 1 ? 2 : 0) + ' GB']);
+    const C = [
+      { id: 'n', label: L('worker sayısı, N', 'number of workers, N'), min: 2, max: 32, step: 1, val: 20 },
+      { id: 'a', label: L('büyük tablo, A (GB)', 'large table, A (GB)'), min: 20, max: 1000, step: 20, val: 200 },
+      { id: 'b', label: L('küçük tablo, B', 'small table, B'), opts: bo, val: 1 },
+      { id: 'm', label: L('worker belleği (GB)', 'worker memory (GB)'), min: 2, max: 64, step: 2, val: 16 },
+      { id: 'h', label: L('sıcak anahtarın payı, h (%)', 'share of the hot key, h (%)'), min: 0, max: 60, step: 5, val: 0 },
+      { id: 'k', label: L('salting: tuz sayısı, k', 'salting: number of salts, k'), min: 1, max: 64, step: 1, val: 1 },
+      { id: 's', label: L('strateji', 'strategy'), opts: [['auto', L('maliyete göre seç', 'choose by cost')], ['bc', 'broadcast'], ['pt', 'partitioned']], val: 'auto' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('A boyutlu büyük bir tablo B boyutlu küçük bir tabloyla N worker\'da birleştiriliyor. Broadcast\'te küçük tablo her worker\'a kopyalanır, partitioned join\'de iki tablo da join anahtarının hash\'ine göre dağıtılır. Büyük tablodaki satırların h kadarı tek bir anahtara aitse partitioned join\'de bu satırların hepsi aynı worker\'a gider; salting sıcak anahtarı k alt anahtara böler.', 'A large table of size A is joined with a small table of size B on N workers. With broadcast the small table is copied to every worker; with a partitioned join both tables are distributed by the hash of the join key. If a share h of the large table\'s rows belongs to a single key, a partitioned join sends all of them to one worker; salting splits the hot key into k sub-keys.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="c" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const h32 = x => { x = Math.imul(x ^ (x >>> 16), 0x85ebca6b); x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35); return (x ^ (x >>> 16)) >>> 0; };
+    const net = (A, B, N) => ({ bc: B * (N - 1), pt: (A + B) * (N - 1) / N });
+    const draw = P => {
+      const N = P.n, A = P.a, B = parseFloat(P.b), M = P.m, h = P.h / 100, k = P.k;
+      const c = net(A, B, N), bstar = A / (N - 1);
+      const strat = P.s === 'auto' ? (c.bc < c.pt && B <= M ? 'bc' : 'pt') : P.s;
+      // her tuzun düştüğü worker: alt anahtarlar da hash ile dağıtılır
+      const salts = new Array(N).fill(0); for (let s = 0; s < k; s++) salts[h32(s * 7919 + 13) % N]++;
+      const load = Array.from({ length: N }, (_, w) => strat === 'bc'
+        ? { base: A / N, hot: 0, build: B }
+        : { base: (1 - h) * A / N, hot: h * A * salts[w] / k, build: B / N });
+      const tot = load.map(x => x.base + x.hot + x.build), mx = Math.max(...tot), imax = tot.indexOf(mx);
+      const memNeed = strat === 'bc' ? B : B / N, fits = memNeed <= M;
+      const speed = (A + B) / mx, share = mx / tot.reduce((a, v) => a + v, 0);
+      // 1) worker yük çubukları
+      let svg = q('g'), W = Math.max(300, svg.clientWidth || 560), H = 190, l = 46, r = 10, t = 22, b = 30;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const ymax = Math.max(mx, (A + B) / N) * 1.1, bw = (W - l - r) / N, y = v => t + (H - t - b) * (1 - v / ymax);
+      let g = `<text x="${l}" y="13" font-size="12" fill="currentColor">${L('worker başına işlenen veri (GB)', 'data processed per worker (GB)')}</text>`;
+      g += `<line x1="${l}" y1="${y(0)}" x2="${W - r}" y2="${y(0)}" stroke="var(--line)"/>`;
+      for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; g += `<text x="${l - 4}" y="${y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v, v < 10 ? 1 : 0)}</text>`; }
+      load.forEach((x, i) => { const x0 = l + i * bw + bw * 0.12, w = bw * 0.76; let yy = y(0);
+        [[x.build, '#adb5bd'], [x.base, '#4c6ef5'], [x.hot, '#f08c00']].forEach(([v, col]) => { if (v <= 0) return; const hh = (H - t - b) * v / ymax; yy -= hh; g += `<rect x="${x0}" y="${yy}" width="${w}" height="${hh}" fill="${col}"/>`; });
+        if (N <= 20 || i % 2 === 0) g += `<text x="${x0 + w / 2}" y="${H - 16}" font-size="10" text-anchor="middle" fill="currentColor">${i + 1}</text>`; });
+      const ideal = (A + B) / N; g += `<line x1="${l}" y1="${y(ideal)}" x2="${W - r}" y2="${y(ideal)}" stroke="#2f9e44" stroke-dasharray="5 4"/><text x="${W - r}" y="${y(ideal) - 4}" font-size="10.5" text-anchor="end" fill="#2f9e44">${L('eşit dağılım', 'even split')}</text>`;
+      g += `<text x="${l}" y="${H - 2}" font-size="10.5" fill="currentColor"><tspan fill="#4c6ef5">■</tspan> ${L('büyük tablo', 'large table')} <tspan fill="#f08c00">■</tspan> ${L('sıcak anahtar', 'hot key')} <tspan fill="#adb5bd">■</tspan> ${L('küçük tablo (hash tablosu)', 'small table (hash table)')}</text>`;
+      svg.innerHTML = g;
+      // 2) ağ trafiği - B (log ölçek)
+      svg = q('c'); H = 200; b = 34; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const bx0 = Math.log10(0.01), bx1 = Math.log10(1000), xs = v => l + (W - l - r) * (Math.log10(v) - bx0) / (bx1 - bx0);
+      const pts = []; for (let e = bx0; e <= bx1 + 1e-9; e += 0.05) pts.push(10 ** e);
+      const cmax = Math.max(net(A, 1000, N).pt, A) * 1.05, ys = v => t + (H - t - b) * (1 - Math.min(v, cmax) / cmax);
+      g = `<text x="${l}" y="13" font-size="12" fill="currentColor">${L('ağ trafiği (GB) ve küçük tablonun boyutu (log ölçek)', 'network traffic (GB) and size of the small table (log scale)')}</text>`;
+      if (M < 1000) g += `<rect x="${xs(Math.max(M, 0.01))}" y="${t}" width="${W - r - xs(Math.max(M, 0.01))}" height="${H - t - b}" fill="#c92a2a" opacity="0.08"/><text x="${Math.min(xs(M) + 4, W - 150)}" y="${t + 12}" font-size="10.5" fill="#c92a2a">${L('broadcast belleğe sığmaz', 'broadcast does not fit in memory')}</text>`;
+      g += `<line x1="${l}" y1="${ys(0)}" x2="${W - r}" y2="${ys(0)}" stroke="var(--line)"/>`;
+      [0.01, 0.1, 1, 10, 100, 1000].forEach(v => g += `<text x="${xs(v)}" y="${H - 20}" font-size="10.5" text-anchor="middle" fill="currentColor">${fmt(v, v < 1 ? 2 : 0)}</text>`);
+      for (let i = 0; i <= 4; i++) { const v = cmax * i / 4; g += `<text x="${l - 4}" y="${ys(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v, 0)}</text>`; }
+      g += `<path d="${path(pts.map(v => [v, net(A, v, N).bc]), xs, ys)}" fill="none" stroke="#f08c00" stroke-width="2"/>`;
+      g += `<path d="${path(pts.map(v => [v, net(A, v, N).pt]), xs, ys)}" fill="none" stroke="#4c6ef5" stroke-width="2"/>`;
+      g += `<line x1="${xs(bstar)}" y1="${t}" x2="${xs(bstar)}" y2="${ys(0)}" stroke="currentColor" stroke-dasharray="4 4" opacity="0.6"/><text x="${xs(bstar) + 3}" y="${ys(cmax * 0.6)}" font-size="10.5" fill="currentColor">B* = ${fmt(bstar, 2)}</text>`;
+      g += `<circle cx="${xs(B)}" cy="${ys(c[strat])}" r="5" fill="${strat === 'bc' ? '#f08c00' : '#4c6ef5'}" stroke="#fff"/>`;
+      g += `<text x="${l}" y="${H - 4}" font-size="10.5" fill="currentColor"><tspan fill="#f08c00">━</tspan> broadcast: B(N−1) <tspan fill="#4c6ef5">━</tspan> partitioned: (A+B)(N−1)/N</text>`;
+      svg.innerHTML = g;
+      const tile = (cl, a, s) => `<div class="${cl}"><b>${a}</b><span>${s}</span></div>`;
+      q('kp').innerHTML = tile('a', strat === 'bc' ? 'broadcast' : 'partitioned', L('seçilen strateji', 'chosen strategy')) + tile('', fmt(c[strat], 2) + ' GB', L('ağ trafiği', 'network traffic'))
+        + tile(fits ? '' : 'x', fmt(memNeed, memNeed < 1 ? 3 : 2) + ' GB ' + (fits ? '✓' : '✕'), L('worker başına hash tablosu', 'hash table per worker'))
+        + tile('', pct(share, 1), L('en yüklü worker\'ın payı', 'share of the busiest worker')) + tile('', fmt(speed, 2) + '×', L(`hızlanma (en iyisi ${N}×)`, `speedup (best ${N}×)`));
+      let msg;
+      if (!fits) msg = L(`Broadcast'te her worker ${fmt(B, 2)} GB'lık küçük tablonun tamamını bellekte tutmak zorunda, ama worker belleği ${M} GB. Sorgu "Query exceeded per-node memory limit" hatasıyla durur. Partitioned join'de aynı tablo worker başına ${fmt(B / N, 3)} GB yer kaplar.`, `With broadcast every worker must hold the whole ${fmt(B, 2)} GB small table in memory, but worker memory is ${M} GB. The query stops with "Query exceeded per-node memory limit". With a partitioned join the same table takes ${fmt(B / N, 3)} GB per worker.`);
+      else if (strat === 'pt' && h > 0) msg = L(`Sıcak anahtarın satırları ${k > 1 ? k + ' alt anahtara bölündü ve bunlar ' + salts.filter(x => x).length + ' farklı worker\'a düştü; en kalabalık worker ' + Math.max(...salts) + ' alt anahtar aldı' : 'tek bir worker\'a gitti'}. ${imax + 1}. worker toplamın ${pct(share, 1)}'ini işliyor ve sorgu en yavaş worker kadar sürdüğü için hızlanma ${fmt(speed, 2)} katta kalıyor. ${k > 1 ? `Alt anahtarlar ayrı worker'lara düşseydi en yüklü pay h/k + (1 − h)/N = ${pct(h / k + (1 - h) / N, 1)} olurdu; hash çakışmaları bu kazancın bir kısmını götürür.` : `Teorik sınır 1/(h + (1 − h)/N) = ${fmt(1 / (h + (1 - h) / N), 2)} kattır.`} Broadcast'te büyük tablo yeniden dağıtılmadığı için skew bu join'i etkilemez.`, `The hot key's rows ${k > 1 ? 'were split into ' + k + ' sub-keys, which landed on ' + salts.filter(x => x).length + ' different workers; the most crowded worker got ' + Math.max(...salts) + ' sub-keys' : 'went to a single worker'}. Worker ${imax + 1} processes ${pct(share, 1)} of the total, and since the query lasts as long as the slowest worker the speedup stays at ${fmt(speed, 2)}×. ${k > 1 ? `If the sub-keys landed on separate workers, the busiest share would be h/k + (1 − h)/N = ${pct(h / k + (1 - h) / N, 1)}; hash collisions take away part of that gain.` : `The theoretical bound is 1/(h + (1 − h)/N) = ${fmt(1 / (h + (1 - h) / N), 2)}×.`} With broadcast the large table is not redistributed, so skew does not affect this join.`);
+      else if (strat === 'bc') msg = L(`Küçük tablo başabaş noktası B* = A/(N − 1) = ${fmt(bstar, 2)} GB'ın ${B < bstar ? 'altında' : 'üstünde'}; broadcast ${fmt(c.bc, 2)} GB, partitioned ${fmt(c.pt, 2)} GB trafik yaratır. Her worker küçük tablonun tamamını işlediği için hızlanma ${N} kat yerine ${fmt(speed, 2)} kat olur.`, `The small table is ${B < bstar ? 'below' : 'above'} the break-even point B* = A/(N − 1) = ${fmt(bstar, 2)} GB; broadcast creates ${fmt(c.bc, 2)} GB of traffic, partitioned ${fmt(c.pt, 2)} GB. Since every worker processes the whole small table, the speedup is ${fmt(speed, 2)}× rather than ${N}×.`);
+      else msg = L(`Partitioned join ${fmt(c.pt, 2)} GB, broadcast ${fmt(c.bc, 2)} GB trafik yaratırdı. İki tablo da hash ile dağıtıldığı için her worker yalnızca ${fmt(B / N, 3)} GB'lık bir hash tablosu tutar ve yük dengelidir.`, `A partitioned join creates ${fmt(c.pt, 2)} GB of traffic, broadcast would create ${fmt(c.bc, 2)} GB. Since both tables are hash-distributed, each worker holds only a ${fmt(B / N, 3)} GB hash table and the load is balanced.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstteki çubuklar her worker\'ın işlediği veriyi gösterir: mavi büyük tablonun payı, turuncu sıcak anahtarın satırları, gri küçük tablodan kurulan hash tablosudur. Yeşil kesikli çizgi işin worker\'lara eşit bölündüğü durumdur; en uzun çubuk sorgunun süresini belirler. Alttaki grafik iki stratejinin ağ trafiğini küçük tablonun boyutuna göre çizer; çizgilerin kesiştiği yer B*, kırmızı bölge broadcast\'in worker belleğine sığmadığı boyutlar, nokta ise şu anki seçimdir. ', 'The bars at the top show the data each worker processes: blue is its share of the large table, orange the hot key\'s rows, grey the hash table built from the small table. The green dashed line is an even split of the work; the tallest bar sets the query time. The chart below draws the network traffic of both strategies against the size of the small table; the lines cross at B*, the red area marks sizes where broadcast does not fit in worker memory, and the dot is the current choice. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

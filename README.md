@@ -344,7 +344,7 @@ Heuristic ve metaheuristic yöntemler bir sonraki bölümdedir / Heuristic and m
 ### 31. Data storage architecture
 
 1. ⏳ [Data warehouse](https://ferhatmetin34.github.io/data-science-notes/#dwh) / Data warehouses
-2. ⏳ [Trino/Presto ve MPP mimarisi](https://ferhatmetin34.github.io/data-science-notes/#trino-mpp) / Trino/Presto and the MPP architecture
+2. ✅ [Trino/Presto ve MPP mimarisi](https://ferhatmetin34.github.io/data-science-notes/#trino-mpp) / Trino/Presto and the MPP architecture
 3. ⏳ [Data lake ve object storage](https://ferhatmetin34.github.io/data-science-notes/#data-lake) / Data lakes and object storage
 4. ⏳ [Lakehouse, open table formats ve medallion architecture](https://ferhatmetin34.github.io/data-science-notes/#lakehouse) / Lakehouses, open table formats and the medallion architecture
 5. ⏳ [Data architecture patterns: Lambda, Kappa, data mesh, data fabric](https://ferhatmetin34.github.io/data-science-notes/#veri-mimarileri)
