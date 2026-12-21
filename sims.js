@@ -10395,6 +10395,69 @@ SIMS.tabulab = {
   }
 };
 
+SIMS.abclab = {
+  get title() { return L('Yapay arı kolonisi (ABC): işçi, gözcü ve kâşif arılar', 'Artificial bee colony (ABC): employed, onlooker and scout bees'); },
+  mount(el) {
+    const pre = 'ab' + (uid++) + '_', N = TERR.N, HI = N - 1, f = (x, y) => TERR.f(x, y);
+    let FM = -1e9; for (let x = 27; x <= 33; x += 0.02) for (let y = 25; y <= 31; y += 0.02) FM = Math.max(FM, f(x, y));
+    const C = [
+      { id: 'sn', label: L('çiçek tarlası (besin kaynağı) sayısı', 'flower patches (food sources)'), min: 3, max: 20, step: 1, val: 8 },
+      { id: 'lim', label: L('limit: kaç başarısız denemeden sonra tarla terk edilir', 'limit: failed tries before a patch is abandoned'), min: 1, max: 40, step: 1, val: 8 },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Harita bir bölgenin nektar zenginliğini gösteriyor (sarı en zengin). Koloninin bildiği her çiçek tarlası bir aday çözümdür. Bir tur üç aşamadan oluşur. <b>İşçi arılar</b> her biri kendi tarlasının yakınında bir nokta dener ve daha zenginse oraya geçer. <b>Gözcü arılar</b> kovanda dans eden işçileri izler ve zengin tarlaları daha sık seçip onların yakınını dener. Bir tarla "limit" kadar denemede hiç iyileşmezse terk edilir ve <b>kâşif arı</b> haritada rastgele yeni bir tarla bulur. "Sonraki aşama" ile her aşamayı ayrı izle.', 'The map shows the nectar richness of a region (yellow is richest). Each flower patch the colony knows is a candidate solution. An iteration has three phases. <b>Employed bees</b> each try a point near their own patch and move there if it is richer. <b>Onlooker bees</b> watch the employed bees dance in the hive, choose rich patches more often and try points near them. If a patch doesn\'t improve for "limit" tries, it is abandoned and a <b>scout bee</b> finds a new patch at random on the map. Use "Next phase" to watch each phase separately.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="ph">${L('Sonraki aşama', 'Next phase')}</button><button data-k="t1">${L('1 tur', '1 iteration')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<div class="kp" data-k="kp"></div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<p class="note" data-k="t" style="min-height:3em"></p><svg class="ch" data-k="g2"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = +e.value; el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    let rng, src, best, it, phase, tries, hist, ev, scouted, timer = null;
+    const rnd = () => [rng() * HI, rng() * HI];
+    const reset = () => { stop(); rd(); rng = mulb(P.seed * 7177 + 17); src = Array.from({ length: P.sn }, () => { const [x, y] = rnd(); return { x, y, v: f(x, y), tr: 0 }; }); ev = P.sn;
+      best = src.reduce((a, s) => s.v > a.v ? { x: s.x, y: s.y, v: s.v } : a, { v: -1e9 }); it = 0; phase = 0; tries = []; scouted = []; hist = [[0, best.v, src.reduce((a, s) => a + s.v, 0) / src.length]]; draw(); };
+    const tryNear = i => { const s = src[i]; let k = Math.floor(rng() * (src.length - 1)); if (k >= i) k++; const d = rng() < 0.5 ? 'x' : 'y', phi = rng() * 2 - 1;
+      const n = { x: s.x, y: s.y }; n[d] = Math.max(0, Math.min(HI, s[d] + phi * (s[d] - src[k][d]))); const v = f(n.x, n.y); ev++;
+      const ok = v > s.v; tries.push({ fx: s.x, fy: s.y, tx: n.x, ty: n.y, ok, i }); if (ok) { s.x = n.x; s.y = n.y; s.v = v; s.tr = 0; if (v > best.v) best = { x: n.x, y: n.y, v }; } else s.tr++; };
+    const fitp = () => { const m = Math.min(...src.map(s => s.v)); const w = src.map(s => s.v - m + 1); const t = w.reduce((a, b) => a + b, 0); return w.map(x => x / t); };
+    const next = () => { tries = []; scouted = [];
+      if (phase === 0) { src.forEach((_, i) => tryNear(i)); phase = 1; }
+      else if (phase === 1) { const p = fitp(); for (let o = 0; o < src.length; o++) { let r = rng(), i = 0; while (i < p.length - 1 && (r -= p[i]) > 0) i++; tryNear(i); } phase = 2; }
+      else { let wi = -1, wt = -1; src.forEach((s, i) => { if (s.tr > wt) { wt = s.tr; wi = i; } });
+        if (wt >= P.lim) { const s = src[wi]; scouted.push({ fx: s.x, fy: s.y }); const [x, y] = rnd(); s.x = x; s.y = y; s.v = f(x, y); s.tr = 0; ev++; scouted[0].tx = x; scouted[0].ty = y; if (s.v > best.v) best = { x, y, v: s.v }; }
+        phase = 0; it++; hist.push([it, best.v, src.reduce((a, s) => a + s.v, 0) / src.length]); } };
+    const oneIt = () => { do next(); while (phase !== 0); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const draw = () => {
+      const svg = q('g'), W = Math.max(280, Math.min(520, svg.clientWidth || 520)); svg.setAttribute('viewBox', `0 0 ${W} ${W}`); svg.style.height = W + 'px';
+      const T = terrSvg(W, W, 6), PX = (x, y) => [T.ox + (x + 0.5) * T.cs, T.oy + (y + 0.5) * T.cs]; let s = T.s;
+      tries.forEach(t => { const [a, b] = PX(t.fx, t.fy), [c, d] = PX(t.tx, t.ty); s += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${t.ok ? '#fff' : '#ff8787'}" stroke-width="1.8" ${t.ok ? '' : 'stroke-dasharray="3 3"'}/><circle cx="${c}" cy="${d}" r="2.6" fill="${t.ok ? '#fff' : '#ff8787'}"/>`; });
+      scouted.forEach(t => { const [a, b] = PX(t.fx, t.fy), [c, d] = PX(t.tx, t.ty); s += `<text x="${a}" y="${b + 5}" text-anchor="middle" font-size="16" fill="#e03131" stroke="#fff" stroke-width="1.2" paint-order="stroke">✕</text><line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#212529" stroke-width="1.5" stroke-dasharray="6 4"/>`; });
+      src.forEach(p => { const [a, b] = PX(p.x, p.y), warn = p.tr >= P.lim - 1; s += `<circle cx="${a}" cy="${b}" r="7" fill="#ffd43b" stroke="#212529" stroke-width="1.8"/><text x="${a + 9}" y="${b - 7}" font-size="11" font-weight="700" fill="${warn ? '#e03131' : '#212529'}" stroke="#fff" stroke-width="3" paint-order="stroke">${p.tr}</text>`; });
+      const [gx, gy] = PX(best.x, best.y); s += `<text x="${gx}" y="${gy + 6}" text-anchor="middle" font-size="20" fill="#e03131" stroke="#fff" stroke-width="1.5" paint-order="stroke">★</text>`;
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, ok = best.v >= FM - 0.5, ph = [L('işçi arılar', 'employed bees'), L('gözcü arılar', 'onlooker bees'), L('kâşif arı', 'scout bee')];
+      q('kp').innerHTML = tile('', it, L('tur', 'iteration')) + tile('', ph[phase], L('sıradaki aşama', 'next phase')) + tile(ok ? 'a' : '', fmt(best.v, 1) + ' / ' + fmt(FM, 1), L('bulunan en iyi / haritanın en iyisi', 'best found / best on the map')) + tile('', fmt(ev, 0), L('yapılan ölçüm', 'measurements made'));
+      const last = (phase + 2) % 3, okc = tries.filter(t => t.ok).length;
+      q('t').innerHTML = !tries.length && !scouted.length ? (it === 0 && phase === 0 ? L('Sarı daireler çiçek tarlaları, yanlarındaki sayı o tarlada üst üste kaç denemenin başarısız olduğu (deneme sayacı). Kırmızı yıldız şimdiye kadarki en zengin nokta. "Sonraki aşama"ya bas.', 'Yellow circles are flower patches; the number next to each is how many tries in a row have failed there (trial counter). The red star is the richest point so far. Press "Next phase".') : L(`Bu turda hiçbir tarla terk edilmedi: hiçbir sayaç ${P.lim} sınırına ulaşmadı.`, `No patch was abandoned this iteration: no counter reached the limit of ${P.lim}.`))
+        : last === 0 ? L(`<b>İşçi arılar:</b> her arı kendi tarlasından, rastgele seçtiği başka bir tarlaya doğru ya da ondan uzağa, tek bir yönde (sadece yatay ya da sadece dikey) bir adım denedi. Beyaz çizgiler kabul edilen, kırmızı kesikli çizgiler reddedilen denemeler: ${tries.length} denemenin ${okc}'i başarılı. Başarısız denemeler tarlanın sayacını bir artırır.`, `<b>Employed bees:</b> each bee tried one step from its patch towards or away from another randomly chosen patch, in a single direction (only horizontal or only vertical). White lines are accepted tries, dashed red lines rejected ones: ${okc} of ${tries.length} tries succeeded. A failed try adds one to the patch's counter.`)
+        : last === 1 ? L(`<b>Gözcü arılar:</b> ${tries.length} gözcü, tarlaları nektar zenginliğiyle orantılı olasılıkla seçti ve seçtikleri tarlanın yakınını denedi. Zengin tarlalardan çok çizgi çıktığını görebilirsin: arama iyi bölgelere yoğunlaşıyor (sömürü). ${okc} deneme başarılı oldu.`, `<b>Onlooker bees:</b> ${tries.length} onlookers chose patches with probability proportional to their nectar richness and tried near the chosen patch. You can see many lines coming out of rich patches: the search concentrates on good regions (exploitation). ${okc} tries succeeded.`)
+        : L(`<b>Kâşif arı:</b> en uzun süredir iyileşmeyen tarlanın sayacı ${P.lim} sınırına ulaştı; tarla terk edildi (✕) ve kâşif arı haritada rastgele yeni bir tarla buldu (kesikli çizgi). Bu, aramanın keşif bileşenidir: tükenmiş bir bölgeye takılıp kalmayı önler.`, `<b>Scout bee:</b> the counter of the patch that has gone longest without improving reached the limit of ${P.lim}; the patch was abandoned (✕) and a scout bee found a new patch at random on the map (dashed line). This is the exploration part of the search: it stops the colony getting stuck in an exhausted region.`);
+      const g2 = q('g2'), x1 = Math.max(30, it), fr = frame(g2, { x0: 0, x1, y0: 0, y1: FM + 5, h: 180, xl: L('tur', 'iteration'), yl: L('nektar', 'nectar') });
+      g2.innerHTML = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(x1)}" y1="${fr.Y(FM)}" y2="${fr.Y(FM)}" stroke="#868e96" stroke-dasharray="5 4"/><path d="${path(hist.map(h => [h[0], h[2]]), fr.X, fr.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.2"/><path d="${path(hist.map(h => [h[0], h[1]]), fr.X, fr.Y)}" fill="none" stroke="#2f9e44" stroke-width="3"/>`;
+      q('t2').innerHTML = L('<b>Grafik:</b> yeşil çizgi bulunan en iyi nokta, mavi çizgi tarlaların ortalama zenginliği, gri kesikli çizgi haritanın en zengin noktası. Limiti 1 yap: tarlalar hemen terk edilir, arama rastgele aramaya yaklaşır ve en iyiyi bulmak daha uzun sürer. Limiti 40 yap: kâşif neredeyse hiç çıkmaz; bu iki boyutlu haritada yine iyi sonuç verir, çünkü işçi arıların adımları diğer tarlaların konumunu kullandığı için tarlalar birbirine doğru da hareket edebilir. Çok boyutlu problemlerde limitin etkisi çok daha büyüktür (Python bölümü).', '<b>Chart:</b> the green line is the best point found, the blue line the patches\' average richness, and the dashed grey line the richest point on the map. Set the limit to 1: patches are abandoned at once, the search gets close to random search and finding the best takes longer. Set it to 40: scouts almost never go out; on this two-dimensional map it still does well, because the employed bees\' steps use the positions of other patches, so patches can also move towards each other. On many-dimensional problems the limit matters much more (Python section).');
+    };
+    q('ph').addEventListener('click', () => { stop(); next(); draw(); });
+    q('t1').addEventListener('click', () => { stop(); oneIt(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { oneIt(); draw(); if (it >= 150) stop(); }, 200); });
+    q('rs').addEventListener('click', reset);
+    el.addEventListener('input', ev2 => { rd(); if (/_(sn|seed)$/.test(ev2.target.id || '')) reset(); else draw(); }); el.addEventListener('change', ev2 => { rd(); if (/_(sn|seed)$/.test(ev2.target.id || '')) reset(); else draw(); });
+    el._ab = { reset, run: m => { for (let i = 0; i < m; i++) oneIt(); }, set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, st: () => ({ b: best.v, FM, it, ev }) };
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -285,7 +285,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 4. ✅ [Genetic algorithms ve evolutionary computation](https://ferhatmetin34.github.io/data-science-notes/#genetic-algorithm) / Genetic algorithms and evolutionary computation
 5. ✅ [Particle swarm optimization (PSO)](https://ferhatmetin34.github.io/data-science-notes/#pso)
 6. ✅ [Ant colony optimization (ACO)](https://ferhatmetin34.github.io/data-science-notes/#ant-colony)
-7. ⏳ [Artificial bee colony (ABC) ve diğer swarm algoritmaları](https://ferhatmetin34.github.io/data-science-notes/#bee-colony) / Artificial bee colony (ABC) and other swarm algorithms
+7. ✅ [Artificial bee colony (ABC) ve diğer swarm algoritmaları](https://ferhatmetin34.github.io/data-science-notes/#bee-colony) / Artificial bee colony (ABC) and other swarm algorithms
 8. ⏳ [Fuzzy logic ve fuzzy inference systems](https://ferhatmetin34.github.io/data-science-notes/#bulanik-mantik) / Fuzzy logic and fuzzy inference systems
 9. ⏳ [Metaheuristic'leri karşılaştırmak ve uygulamak](https://ferhatmetin34.github.io/data-science-notes/#metaheuristik-uygulama) / Comparing and applying metaheuristics
 
