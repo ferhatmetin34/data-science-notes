@@ -181,7 +181,7 @@ window.CURRICULUM = [
   { id: 'anomali-yakinlik', t: ['Proximity-based methods: kNN, clustering, LOF', 'Proximity-based methods: kNN, clustering, LOF'], n: [], c: true, sim: 'proxlab', k: [] },
   { id: 'anomali-yuksek-boyut', t: ['High-dimensional anomaly detection: subspace methods ve Isolation Forest', 'High-dimensional anomaly detection: subspace methods and Isolation Forest'], n: [], c: true, sim: 'iforlab', k: [] },
   { id: 'anomali-gozetimli', t: ['Supervised anomaly detection', 'Supervised anomaly detection'], n: [], c: true, sim: 'suplab', k: [] },
-  { id: 'anomali-zaman', t: ['Time series anomaly detection', 'Time series anomaly detection'], n: [], k: ['Statistical process control', 'Streaming detection with AR models'] },
+  { id: 'anomali-zaman', t: ['Time series anomaly detection', 'Time series anomaly detection'], n: [], c: true, sim: 'tsanlab', k: [] },
   { id: 'anomali-degerlendirme', t: ['Anomaly detection evaluation', 'Evaluating anomaly detection'], n: [], k: [] },
  ]},
  { p: ['Interpretable ML', 'Interpretable ML'], d: ['Model neden bu kararı verdi?', 'Why did the model make this decision?'], topics: [

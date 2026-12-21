@@ -13896,6 +13896,63 @@ SIMS.btlab = {
   }
 };
 
+SIMS.tsanlab = {
+  get title() { return L('Zaman serisinde anomali: ham z-skoru, tahmin artığı, CUSUM ve EWMA', 'Time series anomalies: raw z-score, forecast residual, CUSUM and EWMA'); },
+  mount(el) {
+    const pre = 'ts' + (uid++) + '_';
+    const C = [
+      { id: 'me', label: L('yöntem', 'method'), opts: [['raw', L('ham z-skoru (|z| > 3)', 'raw z-score (|z| > 3)')], ['res', L('AR(1) tahmin artığı (|e| > 3σ)', 'AR(1) forecast residual (|e| > 3σ)')], ['cus', L('artık üzerinde CUSUM (k = 0,5, h = 5)', 'CUSUM on residuals (k = 0.5, h = 5)')], ['ewm', L('artık üzerinde EWMA (L = 2,86)', 'EWMA on residuals (L = 2.86)')]], val: 'res' },
+      { id: 'phi', label: L('otokorelasyon φ', 'autocorrelation φ'), min: 0, max: 0.95, step: 0.05, val: 0.8 },
+      { id: 'sp', label: L('t = 60\'taki ani sıçramanın boyu (σ)', 'size of the spike at t = 60 (σ)'), min: 0, max: 8, step: 0.5, val: 5 },
+      { id: 'dl', label: L('t = 120\'den sonraki kalıcı kaymanın boyu (σ)', 'size of the lasting shift after t = 120 (σ)'), min: 0, max: 3, step: 0.25, val: 1 },
+      { id: 'lam', label: L('EWMA ağırlığı λ', 'EWMA weight λ'), min: 0.05, max: 1, step: 0.05, val: 0.2 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Seri bir AR(1) süreçtir: her değer bir öncekinin φ katı artı gürültüdür. t = 60\'ta tek bir ani sıçrama, t = 120\'den sonra ise küçük ama kalıcı bir düzey kayması var. Üstteki grafik seriyi ve alarmları, alttaki grafik yöntemin izlediği istatistiği ve alarm sınırını gösterir.', 'The series is an AR(1) process: each value is φ times the previous one plus noise. There is a single spike at t = 60 and a small but lasting level shift after t = 120. The upper chart shows the series and the alarms, the lower chart the statistic the method monitors and its alarm limit.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="g2" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 2); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 911 + 13), T = 200, x = [0], y = [];
+      for (let t = 1; t < T; t++) x.push(P.phi * x[t - 1] + nr(r));
+      for (let t = 0; t < T; t++) y.push(x[t] + (t === 60 ? P.sp : 0) + (t >= 120 ? P.dl : 0));
+      const e = y.map((v, t) => t ? v - P.phi * y[t - 1] : 0);
+      let stat, lim, al = new Array(T).fill(false), lo = null;
+      if (P.me === 'raw') { const b = y.slice(0, 50), m = b.reduce((s, v) => s + v, 0) / 50, sd = Math.sqrt(b.reduce((s, v) => s + (v - m) ** 2, 0) / 49); stat = y.map(v => (v - m) / sd); lim = 3; lo = -3; al = stat.map(v => Math.abs(v) > 3); }
+      else if (P.me === 'res') { stat = e; lim = 3; lo = -3; al = e.map(v => Math.abs(v) > 3); }
+      else if (P.me === 'cus') { let sp = 0, sn = 0; stat = []; e.forEach((v, t) => { sp = Math.max(0, sp + v - 0.5); sn = Math.max(0, sn - v - 0.5); const a = sp > 5 || sn > 5; al[t] = a; stat.push(Math.max(sp, sn)); if (a) { sp = 0; sn = 0; } }); lim = 5; }
+      else { let z = 0; const l = 2.86 * Math.sqrt(P.lam / (2 - P.lam)); stat = []; e.forEach((v, t) => { z = P.lam * v + (1 - P.lam) * z; const a = Math.abs(z) > l; al[t] = a; stat.push(z); if (a) z = 0; }); lim = l; lo = -l; }
+      const fa = al.filter((a, t) => a && t < 120 && t !== 60 && t !== 61).length, spike = al[60], first = al.findIndex((a, t) => a && t >= 120), delay = first < 0 ? null : first - 120 + 1;
+      const H = v => Math.max(220, Math.min(300, v * 0.5));
+      const svg = q('g'), w = svg.clientWidth || 520, ymn = Math.min(...y) - 0.5, ymx = Math.max(...y) + 0.5;
+      const F = frame(svg, { x0: 0, x1: T, y0: ymn, y1: ymx, h: H(w), xl: L('zaman', 'time'), yl: 'y', tf: v2 => fmt(v2, 0) });
+      let s = F.ax + `<rect x="${F.X(120)}" y="${F.Y(ymx)}" width="${F.X(T) - F.X(120)}" height="${F.Y(ymn) - F.Y(ymx)}" fill="#fff3bf" opacity="0.6"/>`;
+      s += `<path d="${y.map((v, t) => (t ? 'L' : 'M') + F.X(t) + ' ' + F.Y(v)).join('')}" fill="none" stroke="#1c7ed6" stroke-width="1.4"/>`;
+      y.forEach((v, t) => { if (al[t]) s += `<circle cx="${F.X(t)}" cy="${F.Y(v)}" r="3.4" fill="#e03131"/>`; });
+      svg.innerHTML = s;
+      const g2 = q('g2'), smn = Math.min(...stat, lo === null ? 0 : lo) - 0.3, smx = Math.max(...stat, lim) + 0.3;
+      const F2 = frame(g2, { x0: 0, x1: T, y0: smn, y1: smx, h: H(w) * 0.75, xl: L('zaman', 'time'), yl: L('istatistik', 'statistic'), tf: v2 => fmt(v2, 0) });
+      let s2 = F2.ax + `<line x1="${F2.X(0)}" x2="${F2.X(T)}" y1="${F2.Y(lim)}" y2="${F2.Y(lim)}" stroke="#e03131" stroke-dasharray="4 3"/>` + (lo !== null ? `<line x1="${F2.X(0)}" x2="${F2.X(T)}" y1="${F2.Y(lo)}" y2="${F2.Y(lo)}" stroke="#e03131" stroke-dasharray="4 3"/>` : '');
+      s2 += `<path d="${stat.map((v, t) => (t ? 'L' : 'M') + F2.X(t) + ' ' + F2.Y(v)).join('')}" fill="none" stroke="#495057" stroke-width="1.2"/>`;
+      g2.innerHTML = s2;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(spike ? 'a' : 'x', spike ? L('yakalandı', 'caught') : L('kaçtı', 'missed'), L('t = 60\'taki sıçrama', 'spike at t = 60')) + tile('', delay === null ? '–' : delay, L('kaymanın fark edilmesi (adım)', 'steps until the shift is noticed')) + tile(fa > 2 ? 'x' : '', fa, L('t < 120\'de yanlış alarm', 'false alarms before t = 120'));
+      let msg;
+      if (P.me === 'raw' && P.phi >= 0.6) msg = L('Otokorelasyon yüksekken seri kendi başına uzun dalgalar yapar: serinin standart sapması 1/√(1 − φ²) kat büyür ve ham z-skoru bu dalgaları aykırı sanır ya da sıçramayı geniş sınırların içinde kaybeder. Tahmin artığına geçince her değer bir öncekine göre değerlendirilir.', 'With high autocorrelation the series makes long swings on its own: its standard deviation grows by a factor of 1/√(1 − φ²), and the raw z-score either mistakes these swings for outliers or loses the spike inside wide limits. Switching to the forecast residual judges each value against the previous one.');
+      else if (P.me === 'res') msg = L('Artık, değerin bir önceki değerden beklenen kısmını çıkarır ve sıçramayı belirgin gösterir. Ama sıçramadan hemen sonra da ters yönde büyük bir artık çıkar, çünkü bir sonraki tahmin kirlenmiş değerden yapılır. Küçük kalıcı kayma ise 3σ sınırını nadiren aşar; CUSUM ya da EWMA\'yı dene.', 'The residual removes the part of the value expected from the previous one and shows the spike clearly. But right after the spike a large residual of the opposite sign appears too, because the next forecast is made from the contaminated value. A small lasting shift rarely crosses the 3σ limit; try CUSUM or EWMA.');
+      else if (P.me === 'cus') msg = L('CUSUM küçük sapmaları biriktirir: her adımda artıktan k = 0,5 çıkarılıp toplama eklenir, toplam h = 5\'i aşınca alarm verilir. Bağımsız artıklarda 1σ\'luk bir kaymayı yaklaşık 10 adımda fark eder. Ama φ yüksekken kalıcı bir kayma artıkta (1 − φ)δ\'ya küçülür: φ = 0,8\'de 1σ\'luk kayma artıkta 0,2σ olur ve CUSUM bile zorlanır. φ\'yi 0,3\'e indirip kaymayı 1,5\'e çıkar.', 'CUSUM accumulates small deviations: at each step k = 0.5 is subtracted from the residual and the rest added to a sum, and an alarm is raised when the sum exceeds h = 5. On independent residuals it notices a 1σ shift in about 10 steps. But with a high φ a lasting shift shrinks to (1 − φ)δ in the residual: at φ = 0.8 a 1σ shift becomes 0.2σ in the residual and even CUSUM struggles. Lower φ to 0.3 and raise the shift to 1.5.');
+      else msg = L('EWMA artıkların üstel ağırlıklı ortalamasını izler. λ küçükken uzun bir geçmişi ortalar ve küçük kaymalara duyarlıdır; λ = 1 olunca yalnızca son artığa bakar ve Shewhart grafiğine dönüşür.', 'EWMA monitors an exponentially weighted average of the residuals. With a small λ it averages a long history and is sensitive to small shifts; with λ = 1 it looks only at the latest residual and becomes a Shewhart chart.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstteki mavi çizgi seridir, kırmızı noktalar alarm verilen zamanlardır, sarı alan kalıcı kaymanın başladığı t = 120\'den sonrasıdır. Alttaki gri çizgi yöntemin izlediği istatistik, kesikli kırmızı çizgiler alarm sınırıdır. Ham z-skorunda ortalama ve standart sapma ilk 50 gözlemden hesaplanır. ', 'The blue line at the top is the series, red dots are the times an alarm is raised, and the yellow area is after t = 120, where the lasting shift starts. The grey line at the bottom is the statistic the method monitors and the dashed red lines are the alarm limits. For the raw z-score, the mean and standard deviation come from the first 50 observations. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
