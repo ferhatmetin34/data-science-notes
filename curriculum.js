@@ -98,7 +98,7 @@ window.CURRICULUM = [
   { id: 'bias-varyans', t: ['Bias-variance tradeoff ve overfitting', 'Bias-variance tradeoff and overfitting'], n: ['10.1'], c: true, sim: 'bvlab', k: [] },
   { id: 'ogrenme-teorisi', t: ['Statistical learning theory: PAC, VC boyutu ve genelleme sınırları', 'Statistical learning theory: PAC, VC dimension and generalization bounds'], n: [], c: true, sim: 'vclab', k: [] },
   { id: 'capraz-dogrulama', t: ['Train/dev/test split ve cross-validation', 'Train/dev/test split and cross-validation'], n: ['10.2'], c: true, sim: 'cvlab', k: [] },
-  { id: 'hata-analizi', t: ['Error analysis ve iterative development', 'Error analysis and iterative development'], n: [], k: ['Human-level performance', 'Avoidable bias', 'Error analysis table'] },
+  { id: 'hata-analizi', t: ['Error analysis ve iterative development', 'Error analysis and iterative development'], n: [], c: true, sim: 'errlab', k: [] },
  ]},
  { p: ['Regression', 'Regression'], d: ['Continuous bir target\'ı tahmin etmek.', 'Predicting a continuous target.'], topics: [
   { id: 'dogrusal-regresyon', t: ['Simple ve multiple linear regression', 'Simple and multiple linear regression'], n: ['7.1', '7.2'], k: ['Least squares', 'Interpreting coefficients'] },

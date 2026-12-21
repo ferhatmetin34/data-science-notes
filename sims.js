@@ -6822,6 +6822,47 @@ SIMS.cvlab = {
   }
 };
 
+SIMS.errlab = {
+  get title() { return L('Hata teşhisi: bir sonraki adım ne olmalı?', 'Error diagnosis: what should the next step be?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('hazır senaryo', 'preset scenario'), opts: [['custom', L('kendi değerlerim', 'my own values')], ['a', L('A: yüksek bias', 'A: high bias')], ['b', L('B: yüksek variance', 'B: high variance')], ['c', L('C: veri uyumsuzluğu', 'C: data mismatch')], ['d', L('D: dev setine overfit', 'D: overfitting the dev set')]], val: 'a' },
+      { id: 'hu', label: L('insan (≈ Bayes) hatası %', 'human (≈ Bayes) error %'), min: 0, max: 20, step: 0.5, val: 1, f: x => fmt(x, 1) },
+      { id: 'tr', label: L('train hatası %', 'train error %'), min: 0, max: 30, step: 0.5, val: 8, f: x => fmt(x, 1) },
+      { id: 'td', label: L('train-dev hatası %', 'train-dev error %'), min: 0, max: 30, step: 0.5, val: 9, f: x => fmt(x, 1) },
+      { id: 'de', label: L('dev hatası %', 'dev error %'), min: 0, max: 30, step: 0.5, val: 10, f: x => fmt(x, 1) },
+      { id: 'te', label: L('test hatası %', 'test error %'), min: 0, max: 30, step: 0.5, val: 10.5, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Beş hata oranını gir ya da hazır bir senaryo seç. Grafik, insan seviyesinden test hatasına kadar her basamağın ne kadar hata eklediğini gösteriyor. En büyük basamak, zamanını nereye harcaman gerektiğini söyler.', 'Enter five error rates or pick a preset scenario. The chart shows how much error each step adds, from human level up to the test error. The biggest step tells you where to spend your time.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const SC = { a: [1, 8, 9, 10, 10.5], b: [7.5, 8, 14, 15, 15.5], c: [1, 1.5, 2, 9, 9.5], d: [1, 2, 2.5, 3, 7] };
+    let ctl, last = 'a';
+    const draw = v => {
+      if (v.sc !== 'custom' && v.sc !== last) { last = v.sc; const s = SC[v.sc]; ['hu', 'tr', 'td', 'de', 'te'].forEach((id, i) => ctl && (el.querySelector('#' + p + id).value = s[i])); if (ctl) { v = ctl.read(); } }
+      else if (v.sc === 'custom') last = 'custom';
+      const vals = [v.hu, v.tr, v.td, v.de, v.te], gaps = [v.hu, v.tr - v.hu, v.td - v.tr, v.de - v.td, v.te - v.de];
+      const nm = [L('insan / Bayes hatası', 'human / Bayes error'), 'avoidable bias', 'variance', L('veri uyumsuzluğu', 'data mismatch'), L('dev setine overfit', 'overfitting to dev')];
+      const col = ['#868e96', '#e0115f', '#7048e8', '#f08c00', '#0b7285'], ym = Math.max(5, ...vals) * 1.15, fr = frame(q('g'), { x0: 0, x1: 5, y0: 0, y1: ym, h: 300, tf: () => '', yf: y => fmt(y, 0) + '%' });
+      let s = fr.ax, base = 0; gaps.forEach((g, i) => { const y0 = i ? base : 0, y1 = i ? base + g : g, x0 = fr.X(i + 0.15), w = fr.X(i + 0.85) - x0, top = Math.max(y0, y1), bot = Math.min(y0, y1);
+        s += `<rect x="${x0}" y="${fr.Y(top)}" width="${w}" height="${Math.max(1, fr.Y(bot) - fr.Y(top))}" fill="${col[i]}" opacity="${g < 0 ? 0.35 : 0.85}"/><text x="${x0 + w / 2}" y="${fr.Y(top) - 5}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${i ? (g >= 0 ? '+' : '') : ''}${fmt(g, 1)}</text><text x="${x0 + w / 2}" y="${fr.Y(0) + 15}" text-anchor="middle" font-size="11" style="fill:${col[i]}">${nm[i]}</text>`;
+        if (i < 4) s += `<line x1="${x0 + w}" x2="${fr.X(i + 1.15)}" y1="${fr.Y(i ? base + g : g)}" y2="${fr.Y(i ? base + g : g)}" stroke="var(--ink)" opacity=".35" stroke-dasharray="3 3"/>`; base = i ? base + g : g; });
+      q('g').innerHTML = s;
+      const k = [1, 2, 3, 4].reduce((a, i) => gaps[i] > gaps[a] ? i : a, 1);
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = [1, 2, 3, 4].map(i => tile(i === k ? 'x' : '', (gaps[i] >= 0 ? '+' : '') + fmt(gaps[i], 1), nm[i])).join('');
+      const R = { 1: L('<b>Öncelik: avoidable bias.</b> Model eğitim verisini bile insan seviyesinde öğrenemiyor. Daha büyük ya da esnek model, daha uzun eğitim, daha iyi optimizer, daha iyi özellikler, daha az regularization. Daha çok veri toplamak burada yardımcı olmaz.', '<b>Priority: avoidable bias.</b> The model can\'t learn even the training data to human level. A bigger or more flexible model, longer training, a better optimizer, better features, less regularization. Collecting more data won\'t help here.'),
+        2: L('<b>Öncelik: variance.</b> Model eğitim verisinde iyi ama aynı dağılımdan gelen görmediği veride kötü: overfitting. Daha çok veri, regularization (dropout, weight decay), data augmentation, early stopping, daha sade model.', '<b>Priority: variance.</b> The model does well on training data but badly on unseen data from the same distribution: overfitting. More data, regularization (dropout, weight decay), data augmentation, early stopping, a simpler model.'),
+        3: L('<b>Öncelik: veri uyumsuzluğu.</b> Train-dev iyi ama dev kötü: model eğitim dağılımında genelleşiyor, gerçek kullanım dağılımında genelleşemiyor. Dev hatalarını elle incele: eğitim verisi neden farklı? Gerçek kullanıma benzeyen veri topla ya da üret (ör. temiz fotoğraflara bulanıklık ve gürültü ekle).', '<b>Priority: data mismatch.</b> Train-dev is good but dev is bad: the model generalizes within the training distribution but not to the real-use distribution. Look at dev errors by hand: how is the training data different? Collect or synthesize data that look like real use (e.g. add blur and noise to clean photos).'),
+        4: L('<b>Öncelik: dev setine overfit.</b> Dev iyi ama test kötü: dev setinde çok fazla deneme yapıp ona uydun. Daha büyük bir dev seti al ve test setine sadece en sonda bak.', '<b>Priority: overfitting the dev set.</b> Dev is good but test is bad: you made too many attempts on the dev set and fit it. Get a bigger dev set and look at the test set only at the very end.') };
+      q('t').innerHTML = gaps[k] <= 0.5 ? L('Bütün basamaklar küçük: model insan seviyesine yakın ve tutarlı. İnsan seviyesini geçtikten sonra ilerlemek yavaşlar: hangi yöne gideceğini söyleyen referans kaybolur.', 'Every step is small: the model is close to human level and consistent. Progress slows once you pass human level: the reference that tells you which way to go disappears.') : R[k];
+    };
+    ctl = wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
