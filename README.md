@@ -281,7 +281,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 1. ✅ [Heuristic search temelleri: greedy, local search, hill climbing](https://ferhatmetin34.github.io/data-science-notes/#heuristik-temel) / Heuristic search basics: greedy, local search, hill climbing
 2. ✅ [Simulated annealing](https://ferhatmetin34.github.io/data-science-notes/#simulated-annealing)
-3. ⏳ [Tabu search ve iterated local search](https://ferhatmetin34.github.io/data-science-notes/#tabu-search) / Tabu search and iterated local search
+3. ✅ [Tabu search ve iterated local search](https://ferhatmetin34.github.io/data-science-notes/#tabu-search) / Tabu search and iterated local search
 4. ✅ [Genetic algorithms ve evolutionary computation](https://ferhatmetin34.github.io/data-science-notes/#genetic-algorithm) / Genetic algorithms and evolutionary computation
 5. ✅ [Particle swarm optimization (PSO)](https://ferhatmetin34.github.io/data-science-notes/#pso)
 6. ✅ [Ant colony optimization (ACO)](https://ferhatmetin34.github.io/data-science-notes/#ant-colony)

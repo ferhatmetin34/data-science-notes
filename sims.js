@@ -10323,6 +10323,78 @@ SIMS.acolab = {
   }
 };
 
+SIMS.tabulab = {
+  get title() { return L('Tabu search adım adım: matbaada baskı işlerini sıralamak', 'Tabu search step by step: sequencing print jobs at a print shop'); },
+  mount(el) {
+    const PJ = [6, 1, 2, 2, 2, 6, 7, 5, 1, 1, 3, 4], WJ = [4, 3, 2, 1, 4, 4, 1, 1, 3, 2, 5, 3], DJ = [18, 18, 23, 22, 12, 25, 26, 30, 26, 14, 15, 23], n = 12, OPT = 23, TOT = 40;
+    const NM = 'ABCDEFGHIJKL'.split(''), COL = ['#4dabf7', '#ffa94d', '#69db7c', '#da77f2', '#ffd43b', '#38d9a9', '#ff8787', '#a9e34b', '#748ffc', '#f783ac', '#63e6be', '#e599f7'];
+    const pre = 'tb' + (uid++) + '_';
+    const C = [
+      { id: 'mode', label: L('yöntem', 'method'), opts: [['tabu', L('tabu search', 'tabu search')], ['hc', L('hill climbing (iyileşme bitince dur)', 'hill climbing (stop when nothing improves)')]], val: 'tabu' },
+      { id: 'ten', label: L('tabu süresi (bir iş eski sırasına kaç tur dönemez)', 'tabu tenure (for how many iterations a job can\'t return to its old slot)'), min: 0, max: 30, step: 1, val: 12 },
+      { id: 'asp', label: L('aspirasyon kriteri', 'aspiration criterion'), opts: [['on', L('açık: yasak hamle yeni rekor getirirse izin ver', 'on: allow a forbidden move if it gives a new record')], ['off', L('kapalı: yasak her zaman yasak', 'off: forbidden is always forbidden')]], val: 'on' },
+      { id: 'seed', label: L('başlangıç sırası (tohum)', 'starting order (seed)'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir matbaada tek bir baskı makinesi var ve 12 iş (A-L) sırayla basılacak. Her işin baskı süresi (saat), müşteriye söz verilen teslim saati ve geciken her saat için bir ceza puanı var. Amaç toplam gecikme cezasını en aza indirmek. Bir hamle, iki işin yerini değiştirmektir (66 olası takas). Tabu search her adımda yasak olmayan takasların en iyisini yapar, o takas kötüleştirse bile. Sonra yer değiştiren iki işin eski sıralarına birkaç tur boyunca dönmesini yasaklar ki hamleyi hemen geri almasın.', 'A print shop has a single press and 12 jobs (A-L) to print one after another. Each job has a print time (hours), a promised delivery hour and a penalty score for every hour it is late. The goal is to minimise the total lateness penalty. A move swaps the places of two jobs (66 possible swaps). At each step tabu search makes the best swap that is not forbidden, even if it makes things worse. It then forbids the two swapped jobs from returning to their old slots for a few iterations, so it doesn\'t undo the move right away.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="s10">${L('10 adım', '10 steps')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<div class="kp" data-k="kp"></div>
+<svg class="ch" data-k="gt"></svg>
+<p class="note" data-k="t" style="min-height:3em"></p>
+<div data-k="cand" style="overflow-x:auto"></div>
+<div data-k="tl" style="font-size:13px;margin:6px 0"></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const cost = s => { let t = 0, c = 0; for (const j of s) { t += PJ[j]; c += WJ[j] * Math.max(0, t - DJ[j]); } return c; };
+    let rng, seq, cur, best, bestSeq, it, tabu, hist, cands, lastMv, stopped, timer = null;
+    const key = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+    const reset = () => { stop(); rd(); rng = mulb(P.seed * 3301 + 5); seq = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [seq[i], seq[j]] = [seq[j], seq[i]]; }
+      cur = cost(seq); best = cur; bestSeq = seq.slice(); it = 0; tabu = new Map(); hist = [[0, cur, best]]; cands = null; lastMv = null; stopped = false; draw(); };
+    const step = () => { if (stopped) return false; const all = [];
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const s = seq.slice(); [s[i], s[j]] = [s[j], s[i]]; const c = cost(s), k = key(seq[i], seq[j]), tb = (tabu.get(seq[i] + '@' + j) || 0) > it || (tabu.get(seq[j] + '@' + i) || 0) > it, asp = tb && P.asp === 'on' && c < best;
+        all.push({ i, j, a: seq[i], b: seq[j], c, d: c - cur, tb, asp, ok: !tb || asp }); }
+      all.sort((x, y) => x.c - y.c || x.i - y.i || x.j - y.j);
+      let mv = null;
+      if (P.mode === 'hc') { mv = all[0].c < cur ? all[0] : null; if (!mv) { stopped = true; cands = all; lastMv = null; return false; } }
+      else mv = all.find(x => x.ok) || all[0]; // hepsi tabuysa en iyisini al
+      mv.chosen = true; cands = all; [seq[mv.i], seq[mv.j]] = [seq[mv.j], seq[mv.i]]; cur = mv.c; it++;
+      if (P.mode === 'tabu' && P.ten > 0) { tabu.set(mv.a + '@' + mv.i, it + P.ten); tabu.set(mv.b + '@' + mv.j, it + P.ten); }
+      if (cur < best) { best = cur; bestSeq = seq.slice(); } lastMv = mv; hist.push([it, cur, best]); return true; };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const draw = () => {
+      const svg = q('gt'), W = Math.max(300, svg.clientWidth || 600), H = 92, l = 8, r = 8, X = t => l + t / TOT * (W - l - r); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let s = '', t = 0; const late = [];
+      seq.forEach(j => { const t0 = t; t += PJ[j]; const lt = Math.max(0, t - DJ[j]); if (lt) late.push([j, lt]);
+        s += `<rect x="${X(t0)}" y="14" width="${X(t) - X(t0) - 1}" height="34" fill="${COL[j]}" stroke="${lt ? '#e03131' : '#212529'}" stroke-width="${lt ? 2.5 : 1}"/><text x="${(X(t0) + X(t)) / 2}" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#1c1c1c">${NM[j]}</text>`;
+        if (lt) s += `<text x="${(X(t0) + X(t)) / 2}" y="62" text-anchor="middle" font-size="10" fill="#e03131">+${lt}</text>`; });
+      for (let h = 0; h <= TOT; h += 5) s += `<line class="ax" x1="${X(h)}" x2="${X(h)}" y1="50" y2="54"/><text x="${X(h)}" y="${H - 6}" text-anchor="middle" font-size="10">${h}${h === TOT ? L(' sa', ' h') : ''}</text>`;
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', it, L('adım', 'step')) + tile('', cur, L('şu anki toplam ceza', 'current total penalty')) + tile(best <= OPT ? 'a' : '', best + ' / ' + OPT, L('en iyi bulunan / en iyi mümkün', 'best found / best possible')) + tile('', [...tabu.values()].filter(v => v > it).length, L('tabu listesindeki yasak', 'bans on the tabu list'));
+      const st = x => x.asp ? `<b style="color:#2f9e44">${L('tabu ama rekor: izinli', 'tabu but a record: allowed')}</b>` : x.tb ? `<b style="color:#e03131">${L('tabu', 'tabu')}</b>` : L('serbest', 'free');
+      q('cand').innerHTML = cands ? `<table style="border-collapse:collapse;font-size:13px;min-width:300px;margin:auto"><tr><th style="padding:3px 8px">${L('takas', 'swap')}</th><th style="padding:3px 8px">${L('yeni ceza', 'new penalty')}</th><th style="padding:3px 8px">Δ</th><th style="padding:3px 8px">${L('durum', 'status')}</th></tr>${cands.slice(0, 6).map(x => `<tr style="${x.chosen ? 'background:rgba(47,158,68,.18);font-weight:700' : ''}"><td style="padding:3px 8px;text-align:center">${NM[x.a]} ↔ ${NM[x.b]}</td><td style="padding:3px 8px;text-align:center">${x.c}</td><td style="padding:3px 8px;text-align:center">${x.d > 0 ? '+' : ''}${x.d}</td><td style="padding:3px 8px">${st(x)}${x.chosen ? ' ← ' + L('seçildi', 'chosen') : ''}</td></tr>`).join('')}</table>` : '';
+      const live = [...tabu.entries()].filter(([, v]) => v > it);
+      q('tl').innerHTML = P.mode === 'tabu' ? `<b>${L('Tabu listesi (iş → yasak sıra):', 'Tabu list (job → forbidden slot):')}</b> ` + (live.length ? live.map(([k2, v]) => { const [a, b] = k2.split('@').map(Number); return `<span style="display:inline-block;border:1px solid #e03131;border-radius:4px;padding:1px 6px;margin:2px">${NM[a]} → ${b + 1}. · ${v - it} ${L('tur', 'it.')}</span>`; }).join('') : L('boş', 'empty')) : '';
+      q('t').innerHTML = stopped ? L(`Hill climbing durdu: 66 takasın hiçbiri cezayı düşürmüyor. Bu sıra bir <b>yerel optimum</b> (ceza ${cur}), ama en iyi mümkün ceza ${OPT}. Yöntemi tabu search'e çevirip devam edebilirsin.`, `Hill climbing stopped: none of the 66 swaps lowers the penalty. This order is a <b>local optimum</b> (penalty ${cur}), but the best possible penalty is ${OPT}. Switch the method to tabu search to carry on.`)
+        : lastMv ? (lastMv.d === 0 && P.mode === 'tabu' ? L(`Hiçbir serbest takas cezayı düşürmüyordu; en iyisi cezayı hiç değiştirmiyor (${NM[lastMv.a]} ↔ ${NM[lastMv.b]}, Δ = 0), örneğin zamanında biten iki işin yer değiştirmesi. Hill climbing burada dururdu. Tabu search bu düzlükte (plato) yürümeye devam eder${P.ten ? `; ${NM[lastMv.a]} ve ${NM[lastMv.b]} ${P.ten} tur boyunca eski sıralarına dönemez, böylece aynı yerde dönüp durmaz` : '; ama tabu süresi 0 olduğu için bir sonraki adımda aynı takası geri alabilir'}.`, `No free swap lowered the penalty; the best one doesn\'t change it at all (${NM[lastMv.a]} ↔ ${NM[lastMv.b]}, Δ = 0), for example two on-time jobs trading places. Hill climbing would stop here. Tabu search keeps walking on this flat region (plateau)${P.ten ? `; ${NM[lastMv.a]} and ${NM[lastMv.b]} can\'t return to their old slots for ${P.ten} iterations, so it doesn\'t go round in circles` : '; but since the tenure is 0, it can undo the same swap on the next step'}.`) : lastMv.d > 0 ? L(`Hiçbir serbest takas cezayı düşürmüyordu; tabu search yine de serbestlerin en iyisini yaptı (${NM[lastMv.a]} ↔ ${NM[lastMv.b]}, Δ = +${lastMv.d}). Hill climbing burada dururdu. ${NM[lastMv.a]} ve ${NM[lastMv.b]} şimdi ${P.ten} tur boyunca eski sıralarına dönemez; böylece hamle hemen geri alınamaz ve arama yeni bir bölgeye itilir.`, `No free swap lowered the penalty; tabu search still made the best free one (${NM[lastMv.a]} ↔ ${NM[lastMv.b]}, Δ = +${lastMv.d}). Hill climbing would stop here. ${NM[lastMv.a]} and ${NM[lastMv.b]} now can't return to their old slots for ${P.ten} iterations, so the move can't be undone right away and the search is pushed into a new region.`)
+          : lastMv.asp ? L(`Seçilen takas (${NM[lastMv.a]} ↔ ${NM[lastMv.b]}) tabu listesindeydi, ama şimdiye kadarki en iyi sonucu (${lastMv.c}) verdiği için <b>aspirasyon kriteri</b> yasağı kaldırdı.`, `The chosen swap (${NM[lastMv.a]} ↔ ${NM[lastMv.b]}) was on the tabu list, but since it gave the best result so far (${lastMv.c}), the <b>aspiration criterion</b> lifted the ban.`)
+          : L(`En iyi serbest takas yapıldı: ${NM[lastMv.a]} ↔ ${NM[lastMv.b]}, ceza ${lastMv.c - lastMv.d} → ${lastMv.c}.`, `The best free swap was made: ${NM[lastMv.a]} ↔ ${NM[lastMv.b]}, penalty ${lastMv.c - lastMv.d} → ${lastMv.c}.`))
+        : L(`Rastgele bir başlangıç sırası. Kırmızı çerçeveli işler gecikiyor; altlarındaki sayı kaç saat geciktikleri. Toplam ceza = her işin gecikme saati × ceza puanı toplamı = ${cur}.`, `A random starting order. Jobs with a red frame are late; the number under them is how many hours late. Total penalty = sum of each job's hours late × penalty score = ${cur}.`);
+      const g = q('g'), x1 = Math.max(30, it), fr = frame(g, { x0: 0, x1, y0: 0, y1: Math.max(...hist.map(h => h[1])) * 1.05, h: 190, xl: L('adım', 'step'), yl: L('toplam ceza', 'total penalty') });
+      g.innerHTML = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(x1)}" y1="${fr.Y(OPT)}" y2="${fr.Y(OPT)}" stroke="#868e96" stroke-dasharray="5 4"/><path d="${path(hist.map(h => [h[0], h[1]]), fr.X, fr.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/><path d="${path(hist.map(h => [h[0], h[2]]), fr.X, fr.Y)}" fill="none" stroke="#2f9e44" stroke-width="3"/>`;
+      q('t2').innerHTML = L('<b>Grafik:</b> mavi çizgi şu anki sıranın cezası, yeşil çizgi en iyi bulunan, gri kesikli çizgi mümkün olan en iyi (23; tüm sıralamalar dinamik programlamayla tarandı). Tabu süresini 0 yap ve bir yerel optimumdan sonra adım adım ilerle: algoritma cezayı değiştirmeyen bir takas yapar, bir sonraki adımda aynı takası geri alır ve iki sıra arasında gidip gelir (döngü). Süreyi 2-4 yap: kısa döngüler hâlâ olur ve sonuç hill climbing\'den pek farklı olmaz. Süreyi 10\'un üstüne çıkar: arama sürekli yeni sıralamalara itilir ve çoğu başlangıçtan en iyi sıraya ulaşır. Hill climbing\'i seç: yerel optimumda durduğunu gör.', '<b>Chart:</b> the blue line is the current order\'s penalty, the green line the best found, and the dashed grey line the best possible (23; all orders were searched with dynamic programming). Set the tenure to 0 and step on after a local optimum: the algorithm makes a swap that doesn\'t change the penalty, undoes the same swap on the next step and goes back and forth between two orders (cycling). Set it to 2-4: short cycles still happen and the result is hardly different from hill climbing. Raise it above 10: the search keeps being pushed to new orders and reaches the best order from most starts. Choose hill climbing: see it stop at a local optimum.');
+    };
+    q('st').addEventListener('click', () => { stop(); step(); draw(); });
+    q('s10').addEventListener('click', () => { stop(); for (let i = 0; i < 10; i++) step(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { const ok = step(); draw(); if (!ok || it >= 200) stop(); }, 250); });
+    q('rs').addEventListener('click', reset);
+    el.addEventListener('input', ev => { rd(); if (/_seed$/.test(ev.target.id || '')) reset(); else draw(); }); el.addEventListener('change', ev => { rd(); if (/_(seed|mode)$/.test(ev.target.id || '')) reset(); else draw(); });
+    el._tb = { reset, run: m => { for (let i = 0; i < m; i++) step(); }, set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, st: () => ({ best, cur, it, hist }) };
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

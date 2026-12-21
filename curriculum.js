@@ -246,7 +246,7 @@ window.CURRICULUM = [
  { p: ['Heuristic ve metaheuristic algoritmalar', 'Heuristic and metaheuristic algorithms'], d: ['Kesin çözümün çok pahalı olduğu problemlerde "yeterince iyi" cevabı hızlı bulmak: doğadan ilham alan arama yöntemleri.', 'Finding a "good enough" answer fast when the exact solution is too expensive: search methods inspired by nature.'], topics: [
   { id: 'heuristik-temel', t: ['Heuristic search temelleri: greedy, local search, hill climbing', 'Heuristic search basics: greedy, local search, hill climbing'], n: [], c: true, sim: 'hclab', k: [] },
   { id: 'simulated-annealing', t: ['Simulated annealing', 'Simulated annealing'], n: [], c: true, sim: 'salab', k: [] },
-  { id: 'tabu-search', t: ['Tabu search ve iterated local search', 'Tabu search and iterated local search'], n: [], k: ['Tabu list and aspiration criteria', 'Iterated local search, variable neighbourhood search, GRASP'] },
+  { id: 'tabu-search', t: ['Tabu search ve iterated local search', 'Tabu search and iterated local search'], n: [], c: true, sim: 'tabulab', k: [] },
   { id: 'genetic-algorithm', t: ['Genetic algorithms ve evolutionary computation', 'Genetic algorithms and evolutionary computation'], n: [], c: true, sim: 'galab', k: [] },
   { id: 'pso', t: ['Particle swarm optimization (PSO)', 'Particle swarm optimization (PSO)'], n: [], c: true, sim: 'psolab', k: [] },
   { id: 'ant-colony', t: ['Ant colony optimization (ACO)', 'Ant colony optimization (ACO)'], n: [], c: true, sim: 'acolab', k: [] },
