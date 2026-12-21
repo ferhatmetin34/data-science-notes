@@ -281,7 +281,7 @@ window.CURRICULUM = [
   { id: 'docker', t: ['Containers: Docker ve Docker Compose', 'Containers: Docker and Docker Compose'], n: [], k: ['Image vs container, Dockerfile', 'Volumes and networks', 'Compose with Postgres'] },
  ]},
  { p: ['Database ve data modeling', 'Databases and data modeling'], d: ['Data\'yı nerede ve hangi şekilde tutacağımıza karar vermek.', 'Deciding where and in what shape to keep data.'], topics: [
-  { id: 'sql', t: ['SQL', 'SQL'], n: ['18.1'], k: ['CTEs and window functions', 'EXPLAIN and indexes'] },
+  { id: 'sql', t: ['SQL ve veritabanı araçları', 'SQL and database tools'], n: ['18.1'], c: true, sim: 'indexlab', k: [] },
   { id: 'oltp-olap', t: ['OLTP vs OLAP, row vs columnar storage', 'OLTP vs OLAP, row vs columnar storage'], n: [], k: ['Transactional vs analytical workloads', 'Columnar layout and compression'] },
   { id: 'iliskisel-model', t: ['Relational modeling: ER diagram, normalization, ACID', 'Relational modeling: ER diagrams, normalization, ACID'], n: [], k: ['Keys and relationships', '1NF, 2NF, 3NF and denormalization', 'Transactions, ACID, isolation levels'] },
   { id: 'nosql', t: ['NoSQL databases', 'NoSQL databases'], n: [], k: ['Key-value, document, wide-column, graph', 'Schema-on-write vs schema-on-read'] },

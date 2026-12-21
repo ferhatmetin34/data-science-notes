@@ -1119,6 +1119,46 @@ SIMS.rllab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:indexlab ----
+SIMS.indexlab = {
+  get title() { return L('Index mi, full table scan mi? Optimizer\'ın maliyet hesabı', 'Index or full table scan? The optimizer\'s cost estimate'); },
+  mount(el) {
+    const pre = 'ix' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('tablodaki satır sayısı (log)', 'rows in the table (log)'), min: 3, max: 9, step: 0.1, val: 6, f: x => fmt(Math.pow(10, x), 0) },
+      { id: 's', label: L('sorgunun seçtiği pay (selectivity)', 'share selected by the query (selectivity)'), min: -6, max: 0, step: 0.05, val: -4, f: x => pct(Math.pow(10, x)) },
+      { id: 'cl', label: L('tablo index sırasına göre dizili mi?', 'is the table ordered like the index?'), opts: [['h', L('hayır (rastgele dağılmış)', 'no (scattered)')], ['e', L('evet (clustered)', 'yes (clustered)')]], val: 'h' },
+      { id: 'rp', label: L('rastgele okumanın sıralı okumaya göre maliyeti', 'cost of a random read relative to a sequential read'), min: 1, max: 20, step: 1, val: 4 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir veritabanı tabloyu sayfalar (page) halinde diskte tutar; bir sayfada 100 satır olduğunu varsayıyoruz. Full table scan bütün sayfaları sırayla okur. B-tree index ile önce ağaçta birkaç sayfa inilir, sonra eşleşen her satır için tablodan bir sayfa okunur; bu okumalar rastgele konumlara gittiği için daha pahalıdır. Grafik, iki planın tahmini maliyetini seçilen paya göre çiziyor; dikey çizgi senin sorgun.', 'A database keeps a table on disk in pages; we assume 100 rows per page. A full table scan reads every page in order. With a B-tree index the engine first walks down a few pages of the tree, then reads one table page per matching row; these reads go to random locations and cost more. The chart plots the estimated cost of both plans against the selected share; the vertical line is your query.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const draw = () => { rd();
+      const N = Math.pow(10, P.n), R = 100, pages = Math.ceil(N / R), fan = 200, depth = Math.max(1, Math.ceil(Math.log(N) / Math.log(fan)));
+      const scan = () => pages;
+      const idx = s => { const k = Math.max(1, s * N); const tbl = P.cl === 'e' ? Math.ceil(k / R) : Math.min(k, pages * 10); return P.rp * (depth + Math.ceil(k / fan)) + (P.cl === 'e' ? tbl : P.rp * tbl); };
+      const G = Array.from({ length: 121 }, (_, i) => -6 + i * 0.05), cs = G.map(g => [g, Math.log10(scan())]), ci = G.map(g => [g, Math.log10(idx(Math.pow(10, g)))]);
+      const all = cs.concat(ci).map(p => p[1]), lo = Math.min(...all), hi = Math.max(...all);
+      const F = frame(q('f'), { x0: -6, x1: 0, y0: lo - 0.2, y1: hi + 0.2, h: 260, xl: L('seçilen pay (log ölçek)', 'selected share (log scale)'), yl: L('tahmini maliyet, okunan sayfa (log): scan (gri), index (mavi)', 'estimated cost, pages read (log): scan (grey), index (blue)'), tf: v => pct(Math.pow(10, v)), yf: v => fmt(Math.pow(10, v), 0) });
+      const s = Math.pow(10, P.s), cS = scan(), cI = idx(s), useI = cI < cS;
+      let cross = null; for (let i = 1; i < G.length; i++) if ((ci[i - 1][1] - cs[i - 1][1]) * (ci[i][1] - cs[i][1]) <= 0) { cross = Math.pow(10, G[i]); break; }
+      q('f').innerHTML = F.ax + `<path d="${path(cs, F.X, F.Y)}" fill="none" stroke="#868e96" stroke-width="2.2"/><path d="${path(ci, F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.2"/>`
+        + `<line x1="${F.X(P.s)}" x2="${F.X(P.s)}" y1="${F.Y(lo - 0.2)}" y2="${F.Y(hi + 0.2)}" stroke="#e03131" stroke-dasharray="4 3" stroke-width="1.6"/>`;
+      const tile = (k, v, t) => `<div class="${k}"><b>${v}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile('a', useI ? 'Index scan' : 'Full table scan', L('optimizer\'ın seçeceği plan', 'plan the optimizer picks'))
+        + tile('', fmt(Math.max(1, s * N), 0), L('eşleşen satır', 'matching rows'))
+        + tile('', `${fmt(cS, 0)} · ${fmt(cI, 0)}`, L('maliyet: scan · index', 'cost: scan · index'))
+        + tile('', cross ? pct(cross) : '—', L('index\'in avantajını kaybettiği pay', 'share where the index loses its advantage'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Scan maliyeti seçilen paydan bağımsızdır; index maliyeti eşleşen satır sayısıyla birlikte artar. İki çizginin kesiştiği yerde optimizer planını değiştirir. ', 'The scan cost does not depend on the selected share; the index cost grows with the number of matching rows. Where the two lines cross, the optimizer switches plans. ');
+      m += useI ? L('Sorgun az satır seçiyor; index ile birkaç sayfa okumak bütün tabloyu taramaktan çok daha ucuz. ', 'Your query selects few rows; reading a few pages through the index is far cheaper than scanning the whole table. ') : L('Sorgun tablonun büyük bir kısmını seçiyor; her satır için rastgele bir sayfa okumak, bütün tabloyu sırayla okumaktan pahalı. Bu yüzden "her sütuna index koymak" çözüm değildir. ', 'Your query selects a large part of the table; reading a random page per row costs more than reading the whole table in order. That is why "index every column" is not a solution. ');
+      if (P.cl === 'h') m += L('Tabloyu index sırasına göre dizili (clustered) yap: eşleşen satırlar yan yana durur ve kesişme noktası sağa kayar.', 'Make the table ordered like the index (clustered): matching rows sit next to each other and the crossover moves to the right.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
