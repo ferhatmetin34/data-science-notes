@@ -141,7 +141,7 @@ window.CURRICULUM = [
  { p: ['Unsupervised learning', 'Unsupervised learning'], d: ['Label\'sız data\'da yapı bulmak.', 'Finding structure in unlabelled data.'], topics: [
   { id: 'kmeans', t: ['K-Means', 'K-Means'], n: ['11.1'], c: true, sim: 'kmeanslab', k: [] },
   { id: 'hiyerarsik', t: ['Hierarchical clustering, DBSCAN ve spectral clustering', 'Hierarchical clustering, DBSCAN and spectral clustering'], n: ['11.2'], c: true, sim: 'hdblab', k: [] },
-  { id: 'gmm', t: ['Gaussian Mixture Models ve EM algorithm', 'Gaussian Mixture Models and the EM algorithm'], n: [], k: [] },
+  { id: 'gmm', t: ['Gaussian Mixture Models ve EM algorithm', 'Gaussian Mixture Models and the EM algorithm'], n: [], c: true, sim: 'gmmlab', k: [] },
   { id: 'kume-kalitesi', t: ['Number of clusters ve cluster validation', 'Number of clusters and cluster validation'], n: ['11.3'], k: ['Elbow method', 'Silhouette score: per-point formula a(i), b(i), worked example, silhouette plot sim', 'Davies-Bouldin and Calinski-Harabasz', 'Gap statistic', 'External validation: ARI, NMI'] },
   { id: 'pca', t: ['PCA ve dimensionality reduction', 'PCA and dimensionality reduction'], n: ['12.1', '12.2'], k: ['ICA', 'Factor analysis', 'MDS'] },
   { id: 'tsne-umap', t: ['t-SNE ve UMAP', 't-SNE and UMAP'], n: [], k: [] },

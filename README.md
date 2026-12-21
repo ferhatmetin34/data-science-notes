@@ -162,7 +162,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 1. ✅ [K-Means](https://ferhatmetin34.github.io/data-science-notes/#kmeans)
 2. ✅ [Hierarchical clustering, DBSCAN ve spectral clustering](https://ferhatmetin34.github.io/data-science-notes/#hiyerarsik) / Hierarchical clustering, DBSCAN and spectral clustering
-3. ⏳ [Gaussian Mixture Models ve EM algorithm](https://ferhatmetin34.github.io/data-science-notes/#gmm) / Gaussian Mixture Models and the EM algorithm
+3. ✅ [Gaussian Mixture Models ve EM algorithm](https://ferhatmetin34.github.io/data-science-notes/#gmm) / Gaussian Mixture Models and the EM algorithm
 4. ⏳ [Number of clusters ve cluster validation](https://ferhatmetin34.github.io/data-science-notes/#kume-kalitesi) / Number of clusters and cluster validation
 5. ⏳ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
 6. ⏳ [t-SNE ve UMAP](https://ferhatmetin34.github.io/data-science-notes/#tsne-umap) / t-SNE and UMAP
