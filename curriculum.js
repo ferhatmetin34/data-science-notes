@@ -217,7 +217,7 @@ window.CURRICULUM = [
   { id: 'autoencoder', t: ['Autoencoder ve embedding\'ler', 'Autoencoders and embeddings'], n: [], c: true, sim: 'aelab', k: [] },
  ]},
  { p: ['NLP ve LLM', 'NLP and LLMs'], d: ['Text ile çalışmak ve large language models.', 'Working with text, and large language models.'], topics: [
-  { id: 'metin', t: ['Text preprocessing, TF-IDF ve embeddings', 'Text preprocessing, TF-IDF and embeddings'], n: [], k: ['Bag of words and TF-IDF give very sparse vectors; embeddings are dense', 'Tokenization, stop words, stemming and lemmatization'] },
+  { id: 'metin', t: ['Text preprocessing, TF-IDF ve embeddings', 'Text preprocessing, TF-IDF and embeddings'], n: [], c: true, sim: 'tfidflab', k: [] },
   { id: 'topic-modeling', t: ['Topic modeling: LDA ve embedding tabanlı yöntemler', 'Topic modeling: LDA and embedding-based methods'], n: [], c: true, sim: 'topiclab', k: [] },
   { id: 'llm', t: ['Bir LLM nasıl çalışır', 'How an LLM works'], n: ['17.1'], c: true, sim: 'samplab', k: [] },
   { id: 'prompt', t: ['Prompt engineering ve LLM API parametreleri', 'Prompt engineering and LLM API parameters'], n: ['17.3'], c: true, sim: 'sclab', k: [] },

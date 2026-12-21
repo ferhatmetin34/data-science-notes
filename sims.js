@@ -14857,6 +14857,63 @@ SIMS.topiclab = {
   }
 };
 
+SIMS.tfidflab = {
+  get title() { return L('TF-IDF ile arama: ön işleme ve idf neyi değiştirir?', 'Search with TF-IDF: what do preprocessing and idf change?'); },
+  mount(el) {
+    const pre = 'tf' + (uid++) + '_';
+    const docs = ['Otelin odası temizdi ve personel çok ilgiliydi', 'Oda kirliydi, personel ilgisizdi ve kahvaltı soğuktu', 'Kahvaltı zengindi, kahve çok güzeldi', 'Otel denize yakın ama oda küçüktü', 'Personel güler yüzlüydü, otel temizdi'];
+    const stem = { otelin: 'otel', odası: 'oda', temizdi: 'temiz', ilgiliydi: 'ilgili', kirliydi: 'kirli', ilgisizdi: 'ilgisiz', soğuktu: 'soğuk', zengindi: 'zengin', güzeldi: 'güzel', küçüktü: 'küçük', yüzlüydü: 'yüzlü', denize: 'deniz', personeli: 'personel', temiz: 'temiz' };
+    const stop = new Set(['ve', 'çok', 'ama']);
+    const C = [
+      { id: 'q', label: L('sorgu', 'query'), opts: [['temiz oda', 'temiz oda'], ['kahvaltı', 'kahvaltı'], ['ilgili personel', 'ilgili personel'], ['otel çok temizdi', 'otel çok temizdi']], val: 'temiz oda' },
+      { id: 'st', label: L('kök bulma (stemming)', 'stemming'), opts: [['1', L('açık', 'on')], ['0', L('kapalı', 'off')]], val: '1' },
+      { id: 'sw', label: L('stop word çıkarma', 'stop word removal'), opts: [['1', L('açık', 'on')], ['0', L('kapalı', 'off')]], val: '1' },
+      { id: 'idf', label: L('terim ağırlığı', 'term weighting'), opts: [['1', 'TF-IDF'], ['0', L('yalnızca TF (sayım)', 'TF only (counts)')]], val: '1' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Beş kısa otel yorumu ve bir sorgu TF-IDF vektörlerine çevrilir; her yorumun sorguya kosinüs benzerliği hesaplanır. Kök bulma "temizdi" ile "temiz"i aynı terime indirir, stop word çıkarma "ve", "çok", "ama" gibi kelimeleri atar, idf ise birçok yorumda geçen terimlerin ağırlığını düşürür. Hesap scikit-learn\'ün varsayılanıyla aynıdır: idf = ln((1 + n)/(1 + df)) + 1 ve L2 normalleştirme.', 'Five short hotel reviews and a query are turned into TF-IDF vectors, and each review\'s cosine similarity to the query is computed. Stemming reduces "temizdi" (was clean) and "temiz" (clean) to the same term, stop word removal drops words such as "ve" (and), "çok" (very) and "ama" (but), and idf lowers the weight of terms found in many reviews. The calculation matches scikit-learn\'s default: idf = ln((1 + n)/(1 + df)) + 1 with L2 normalisation.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div data-k="tb" style="overflow-x:auto"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const lower = s => s.replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase();
+    const draw = P => {
+      const st = P.st === '1', sw = P.sw === '1', useIdf = P.idf === '1';
+      const tok = s => lower(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean).filter(w => !(sw && stop.has(w))).map(w => st ? (stem[w] || w) : w);
+      const T = docs.map(tok), vocab = [...new Set(T.flat())].sort(), n = docs.length;
+      const df = Object.fromEntries(vocab.map(v => [v, T.filter(t => t.includes(v)).length]));
+      const idf = v => useIdf ? Math.log((1 + n) / (1 + df[v])) + 1 : 1;
+      const vec = t => { const m = {}; t.forEach(w => { if (w in df) m[w] = (m[w] || 0) + 1; }); for (const w in m) m[w] *= idf(w); const nr = Math.hypot(...Object.values(m)) || 1; for (const w in m) m[w] /= nr; return m; };
+      const V = T.map(vec), qt = tok(P.q), Q = vec(qt), missing = qt.filter(w => !(w in df));
+      const sims = V.map(v => Object.keys(Q).reduce((a, w) => a + Q[w] * (v[w] || 0), 0));
+      const best = sims.indexOf(Math.max(...sims)), nnz = V.reduce((a, v) => a + Object.keys(v).length, 0);
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), bh = 26, H = 30 + n * (bh + 8) + 6, l = 130, r = 50;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let g = `<text x="0" y="14" font-size="12" fill="currentColor">${L('her yorumun sorguya kosinüs benzerliği', 'cosine similarity of each review to the query')}</text>`;
+      sims.forEach((s, i) => { const y = 26 + i * (bh + 8), w = (W - l - r) * s;
+        g += `<text x="${l - 6}" y="${y + 17}" font-size="11.5" text-anchor="end" fill="currentColor">${L('yorum', 'review')} ${i + 1}: ${docs[i].split(' ').slice(0, 2).join(' ')}…</text>`;
+        g += `<rect x="${l}" y="${y}" width="${W - l - r}" height="${bh}" fill="var(--soft)"/><rect x="${l}" y="${y}" width="${Math.max(w, 0)}" height="${bh}" fill="${i === best && s > 0 ? '#2f9e44' : '#4c6ef5'}"/>`;
+        g += `<text x="${l + Math.max(w, 0) + 4}" y="${y + 17}" font-size="11.5" fill="currentColor">${fmt(s, 3)}</text>`; });
+      svg.innerHTML = g;
+      const qs = Object.keys(Q);
+      let tb = `<table style="font-size:13px;margin:8px auto;border-collapse:collapse"><tr><th style="padding:3px 8px;text-align:left">${L('yorum', 'review')}</th>${qs.map(w => `<th style="padding:3px 8px">${w}<br><span style="font-weight:normal;opacity:.75">df ${df[w]}, idf ${fmt(idf(w), 3)}</span></th>`).join('')}</tr>`;
+      V.forEach((v, i) => { tb += `<tr><td style="padding:3px 8px">${i + 1}. ${docs[i]}</td>${qs.map(w => { const x = v[w] || 0; return `<td style="padding:3px 8px;text-align:center;background:${x ? `rgba(76,110,245,${0.15 + 0.6 * x})` : 'transparent'}">${x ? fmt(x, 3) : '·'}</td>`; }).join('')}</tr>`; });
+      tb += '</table>'; q('tb').innerHTML = qs.length ? tb : '';
+      const tile = (c, x, s) => `<div class="${c}"><b>${x}</b><span>${s}</span></div>`;
+      q('kp').innerHTML = tile('', vocab.length, L('sözlükteki terim', 'terms in the vocabulary')) + tile('', pct(1 - nnz / (n * vocab.length), 1), L('matrisin seyrekliği', 'sparsity of the matrix'))
+        + tile(sims[best] > 0 ? 'a' : 'x', sims[best] > 0 ? `${L('yorum', 'review')} ${best + 1}` : '–', L('en benzer yorum', 'most similar review')) + tile('', fmt(sims[best], 3), L('en yüksek benzerlik', 'highest similarity'))
+        + tile(missing.length ? 'x' : '', missing.length ? missing.join(', ') : L('yok', 'none'), L('sözlükte bulunmayan sorgu terimi', 'query terms not in the vocabulary'));
+      let msg;
+      if (missing.length && !st) msg = L(`Sorgudaki ${missing.map(w => '"' + w + '"').join(', ')} hiçbir yorumda bu biçimiyle geçmiyor; yorumlarda "temizdi", "odası", "ilgiliydi" gibi ekli biçimler var. Kök bulma kapalıyken TF-IDF ekli ve eksiz biçimleri farklı terimler sayar ve eşleşmeyi kaçırır. Türkçe gibi eklemeli dillerde kök bulmanın ya da alt-kelime (subword) yöntemlerinin önemi buradan gelir.`, `The query term(s) ${missing.map(w => '"' + w + '"').join(', ')} do not appear in this form in any review; the reviews contain suffixed forms such as "temizdi", "odası", "ilgiliydi". With stemming off, TF-IDF counts suffixed and bare forms as different terms and misses the match. This is why stemming or subword methods matter in agglutinative languages such as Turkish.`);
+      else if (!useIdf) msg = L('idf kapalıyken her terim aynı ağırlıktadır; üç yorumda geçen "otel", "oda" ve "personel" de yalnızca bir yorumda geçen ayırt edici kelimeler kadar etkilidir. idf\'i açınca nadir terimlerin ağırlığı artar ve benzerlikler ayırt edici kelimelere göre değişir.', 'With idf off every term has the same weight; "otel", "oda" and "personel", found in three reviews, count as much as distinctive words found in only one. Turning idf on raises the weight of rare terms, and the similarities shift towards distinctive words.');
+      else if (!sw) msg = L('Stop word çıkarma kapalıyken "ve", "çok", "ama" da terim olur. "ve" ve "çok" iki yorumda geçtiği için idf\'leri orta düzeydedir ve vektörlerin bir kısmını kaplayarak diğer terimlerin ağırlığını düşürür; sorguda geçerlerse anlamsız benzerlikler yaratırlar.', 'With stop word removal off, "ve", "çok" and "ama" become terms too. Because "ve" and "çok" appear in two reviews, their idf is moderate, and they take up part of the vectors, lowering the weight of other terms; if they appear in the query they create meaningless similarities.');
+      else msg = L(`En benzer yorum ${best + 1}. yorumdur (${fmt(sims[best], 3)}). Tabloda her terimin yorumlardaki ağırlığı görülür: tek bir yorumda geçen terimler idf'leri yüksek olduğu için o yorumun vektöründe daha büyük yer kaplar. TF-IDF yalnızca birebir aynı terimleri eşleştirir; "kirli" ile "temiz"in zıt, "ilgili" ile "güler yüzlü"nün yakın anlamlı olduğunu bilmez.`, `The most similar review is review ${best + 1} (${fmt(sims[best], 3)}). The table shows each term's weight in the reviews: terms found in only one review take up more of that review's vector because their idf is high. TF-IDF only matches identical terms; it does not know that "kirli" (dirty) is the opposite of "temiz" (clean) or that "ilgili" (attentive) and "güler yüzlü" (friendly) are close in meaning.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Çubuklar her yorumun sorguya benzerliğidir; yeşil çubuk en benzer yorumdur. Tablonun sütunları sorgudaki terimler, hücreler o terimin yorumun normalleştirilmiş TF-IDF vektöründeki ağırlığıdır; nokta, terimin o yorumda geçmediğini gösterir. Benzerlik, sorgu vektörü ile yorum vektörünün ortak terimlerdeki ağırlıklarının çarpımlarının toplamıdır. ', 'The bars are each review\'s similarity to the query; the green bar is the most similar review. The table\'s columns are the query terms and the cells are that term\'s weight in the review\'s normalised TF-IDF vector; a dot means the term does not appear in that review. The similarity is the sum of products of the query vector\'s and the review vector\'s weights on shared terms. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
