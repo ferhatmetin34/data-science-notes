@@ -18,6 +18,20 @@ $$w \leftarrow w - \eta \, \frac{1}{B} \sum_{i \in \text{batch}} \nabla L_i(w)$$
 
 One full pass over the data is called an **epoch**. With 2,000 rows and batch size 32, one epoch is 63 steps.
 
+### By hand: how wrong is a mini-batch gradient?
+
+A 4-point dataset, model $\hat y = w x$ (one parameter), loss MSE, currently $w = 0$.
+
+| $x$ | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| $y$ | 2 | 4 | 5 | 9 |
+| The point's gradient $2(wx - y)x$ | −4 | −16 | −30 | −72 |
+
+- **Full-batch gradient:** the average of all four, $(-4 - 16 - 30 - 72)/4 =$ **−30.5**.
+- Possible mini-batches with **batch size 2**: {points 1, 2} → −10; {3, 4} → −51; {1, 4} → −38; {2, 3} → −23.
+
+Every mini-batch gradient points the **right way** (all negative: raise $w$), but the sizes swing between −10 and −51. If an epoch splits the data into {1, 2} and {3, 4}, the two steps average $(-10 - 51)/2 = -30.5$: exactly the full gradient. A mini-batch gradient is an **unbiased** (right on average) but **noisy** estimate; the noise's standard deviation shrinks like $\sigma / \sqrt{B}$.
+
 <!-- fig:batch -->
 
 > **In real life:** Election polls are not put to every voter but to a sample of a few thousand. Quadruple the sample and the margin of error only halves; going from 1,000 to 4,000 people quadruples the cost but only doubles the precision. Mini-batches have the same economics: very large batches are expensive per step and the returns diminish.
@@ -33,6 +47,17 @@ Plain gradient descent only looks at the current slope at each step; it does not
 $$v \leftarrow \beta v + \nabla L(w) \qquad w \leftarrow w - \eta v$$
 
 $\beta$ (usually 0.9) is the length of the memory. Gradients that keep pointing the same way add up and the speed grows; gradients that flip left and right cancel out. The result: acceleration along the valley and less bouncing between the walls.
+
+**With numbers:** $\beta = 0.9$, $v$ starts at zero. Think of two different directions:
+
+| Step | Along the valley (gradient always 1) | $v$ | Between the walls (gradient +1, −1, +1, −1) | $v$ |
+|---|---|---|---|---|
+| 1 | 1 | 1.0 | +1 | 1.0 |
+| 2 | 1 | 1.9 | −1 | −0.1 |
+| 3 | 1 | 2.71 | +1 | 0.91 |
+| 4 | 1 | 3.44 | −1 | −0.18 |
+
+In the consistent direction speed builds up (eventually up to $1 / (1 - 0.9) = 10$); in the direction that flips sign the gradients cancel and the speed stays near 0. Exactly what we want in a narrow valley: speed up along it, stop bouncing between the walls.
 
 > **In real life:** Think of a full supermarket trolley. Once it is moving, small bumps do not stop it, and changing direction takes time. That is both the strength and the risk of momentum: it rolls over bumps but may overshoot the target and come back.
 
@@ -50,6 +75,22 @@ $$s \leftarrow \beta s + (1-\beta)\, g^2 \qquad w \leftarrow w - \eta \, \frac{g
 $$m \leftarrow \beta_1 m + (1-\beta_1) g \quad s \leftarrow \beta_2 s + (1-\beta_2) g^2 \quad w \leftarrow w - \eta \frac{\hat m}{\sqrt{\hat s} + \epsilon}$$
 
 The default settings ($\eta = 0.001$, $\beta_1 = 0.9$, $\beta_2 = 0.999$) work well on most problems; this is deep learning's "try this first" optimizer.
+
+### Adam's first step, with numbers
+
+Take two parameters: one with gradient **100**, the other **0.01** (a factor of 10,000). $\eta = 0.001$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, starting from $m = s = 0$.
+
+**The parameter with gradient 100, step 1:**
+- $m = 0.9 \cdot 0 + 0.1 \cdot 100 = 10$
+- $s = 0.999 \cdot 0 + 0.001 \cdot 100^2 = 10$
+- **Bias correction:** $\hat m = m / (1 - 0.9^1) = 10 / 0.1 = 100$, $\hat s = s / (1 - 0.999^1) = 10 / 0.001 = 10{,}000$
+- Step: $\eta \cdot \hat m / \sqrt{\hat s} = 0.001 \cdot 100 / 100 =$ **0.001**
+
+**The parameter with gradient 0.01:** the same computation gives $\hat m = 0.01$, $\hat s = 0.0001$, step $0.001 \cdot 0.01 / 0.01 =$ **0.001**.
+
+Both parameters took **the same-sized** step; with plain gradient descent the steps would differ 10,000-fold. Because Adam divides the gradient by its own typical size, the step comes out around $\eta$: you can think of η as "the step size per parameter".
+
+**Why bias correction?** Without it the first step would be $0.001 \cdot 10 / \sqrt{10} = 0.0032$: since $m$ and $s$ start at zero, both are too small early on, but $\sqrt{s}$ more so. The correction removes that start-up bias, and its effect fades after a few hundred steps ($0.9^{100} \approx 0$).
 
 <!-- sim:optrace -->
 
@@ -82,6 +123,14 @@ Big steps at the start of training make fast progress; small steps at the end le
 - **Step decay:** divide η by 10 at certain epochs.
 - **Cosine decay:** η falls to zero along a smooth curve.
 - **Warmup:** raise η slowly from zero over the first few hundred steps. Standard for Transformers; big steps with the random initial weights can wreck training.
+
+**Cosine decay, with numbers:** $\eta_t = \frac12 \eta_{\max} \left(1 + \cos \frac{\pi t}{T}\right)$, with $\eta_{\max} = 0.1$ and $T = 100$ steps:
+
+| Step $t$ | 0 | 25 | 50 | 75 | 100 |
+|---|---|---|---|---|---|
+| $\eta_t$ | 0.100 | 0.085 | 0.050 | 0.015 | 0 |
+
+It falls slowly at first, fast in the middle and slowly again at the end. With warmup, η first rises linearly, say 0.01, 0.02, ..., 0.1 over the first 10 steps, and then the cosine starts.
 
 > **In real life:** You do not floor it when entering a car park: fast on the road, slower once inside, inch by inch into the space. A learning rate schedule does the same.
 
@@ -137,4 +186,9 @@ The batch grew 16 times, so the noise shrinks by √16 = 4 times.
 <details><summary><b>3. In an optimizer with momentum, β = 0.9 and the gradient is always the same (g). What is the velocity v in the long run?</b></summary>
 
 At the balance $v = 0.9v + g$ we get $v = g / (1 - 0.9) = 10g$. Momentum multiplies the effective step about 10 times in a consistent direction.
+</details>
+
+<details><summary><b>4. In Adam, η = 0.001. If a parameter's gradient is consistently 5 at every step, roughly how big is that parameter's step after a few hundred steps?</b></summary>
+
+$\hat m \approx 5$, $\hat s \approx 25$, so the step is $\approx 0.001 \cdot 5 / 5 = 0.001$. With a consistent gradient the step is about η, whatever the gradient's size. If the gradient is noisy (its sign flips), $\hat m$ shrinks while $\hat s$ doesn't, and the step drops below η.
 </details>

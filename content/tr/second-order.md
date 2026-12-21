@@ -16,6 +16,22 @@ $$x \leftarrow x - \frac{f'(x)}{f''(x)}$$
 
 Gradient descent'teki sabit learning rate'in yerinde artık $\frac{1}{f''(x)}$ var: eğrilik büyükse (dar çukur) küçük adım, eğrilik küçükse (geniş çukur) büyük adım. Adım boyunu fonksiyonun kendisi söylüyor.
 
+### Sayılarla: Newton ve gradient descent yan yana
+
+$f(x) = e^x - 2x$'in minimumunu arayalım. $f'(x) = e^x - 2$, $f''(x) = e^x$; minimum $x^* = \ln 2 = 0{,}693147$'de. İkisi de $x = 0$'dan başlıyor.
+
+**Newton'un ilk adımı, açık açık:** $f'(0) = 1 - 2 = -1$, $f''(0) = 1$. Adım $-f'/f'' = 1$, yeni $x = 1$. İkinci adım: $f'(1) = e - 2 = 0{,}718$, $f''(1) = e = 2{,}718$, yeni $x = 1 - 0{,}718/2{,}718 = 0{,}7358$.
+
+| Adım | Newton $x$ | Newton hatası | GD ($\eta = 0{,}2$) $x$ | GD hatası |
+|---|---|---|---|---|
+| 0 | 0 | 0,69 | 0 | 0,69 |
+| 1 | 1 | 0,31 | 0,200 | 0,49 |
+| 2 | 0,7358 | 0,043 | 0,356 | 0,34 |
+| 3 | 0,6940 | 0,0009 | 0,470 | 0,22 |
+| 4 | 0,693148 | 0,0000004 | 0,550 | 0,14 |
+
+Newton'un hatası 0,043 → 0,0009 → 0,0000004: her adımda kabaca **karesi** (quadratic convergence). GD'nin hatası her adımda sabit bir oranla (yaklaşık 0,65 ile çarpılarak) azalıyor: **linear convergence**; 8. adımda bile hata 0,02. İlk adımda Newton hedefi geçti (0,69 yerine 1'e gitti), çünkü $x = 0$'da fonksiyon parabolden uzak; dibe yaklaştıkça parabol yaklaşımı mükemmelleşiyor.
+
 <!-- sim:newton1d -->
 
 > **Gerçek hayatta:** Karanlık bir odada bir kâsenin dibini arıyorsun. Gradient descent elinle eğimi yoklayıp küçük adımlarla ilerlemek gibi. Newton ise kâsenin kenarını elleyip "eğimi bu, ne kadar hızlı düzleştiği de bu; o zaman dip 12 cm ileride" diye hesaplayıp elini doğrudan oraya koymak gibi. Kâse gerçekten parabol şeklindeyse ilk seferde bulursun.
@@ -42,6 +58,22 @@ $$\nabla f = [2x,\; 6y] = [2, 6] \qquad H = \begin{bmatrix} 2 & 0 \\ 0 & 6 \end{
 
 Newton adımı: $(1, 1) - (1, 1) = (0, 0)$. Tek adımda minimum. Gradient descent η = 0,1 ile aynı yerden başlasaydı ilk adımda (0,8; 0,4)'e giderdi.
 
+### Logistic regression'da Newton (IRLS), bir adım elle
+
+Gradient descent sayfasındaki 4 müşterili örnek ($x$ = e-posta açma sayısı 1, 2, 3, 4; $y$ = 0, 0, 1, 1). Parametreler $(w, b)$, başlangıç (0, 0), herkes için $p = 0{,}5$.
+
+- **Gradient:** $\frac1n \sum (p_i - y_i)\,[x_i, 1] = [-0{,}5,\; 0]$ (GD sayfasında elle bulmuştuk).
+- **Hessian:** logistic regression'da $H = \frac1n \sum p_i (1 - p_i)\, [x_i, 1]^\top [x_i, 1]$. Herkes için $p(1-p) = 0{,}25$; $\overline{x^2} = 7{,}5$, $\bar x = 2{,}5$:
+
+$$H = 0{,}25 \begin{pmatrix} 7{,}5 & 2{,}5 \\ 2{,}5 & 1 \end{pmatrix} = \begin{pmatrix} 1{,}875 & 0{,}625 \\ 0{,}625 & 0{,}25 \end{pmatrix}$$
+
+- **Newton adımı:** $H^{-1} \nabla L$'yi çöz: sonuç $(-1{,}6;\ 4)$. Yeni parametreler $(0, 0) - (-1{,}6;\ 4) = (1{,}6;\ -4)$.
+- **Loss:** 0,693'ten **0,229**'a. Aynı yerden GD'nin bir adımı (η = 0,5) loss'u sadece 0,625'e indirmişti.
+
+Newton, $p(1-p)$ ağırlıklarıyla her adımda bir weighted least squares problemi çözer; bu yüzden istatistikte adı **IRLS** (iteratively reweighted least squares). statsmodels'in `Logit` ve GLM'leri böyle çalışır.
+
+**Bir uyarı, aynı örnekten:** adımlara devam edersen $(w, b)$ = (1,6; −4) → (2,8; −7,1) → (4,5; −11,3) → (6,6; −16,4) ... sonsuza gider ve loss 0'a yaklaşır. Çünkü bu 4 nokta **tamamen ayrılabilir** ($x \le 2$ hep 0, $x \ge 3$ hep 1): her zaman daha keskin bir sigmoid daha iyi. Maximum likelihood tahmini yoktur (perfect separation). Pratikte çözüm regularization (L2 cezası): scikit-learn'ün `LogisticRegression`'ı bu yüzden varsayılan olarak C = 1 ile cezalandırır.
+
 <!-- sim:banana -->
 
 ## Newton'un üç sorunu ve çözümleri
@@ -50,6 +82,8 @@ Newton adımı: $(1, 1) - (1, 1) = (0, 0)$. Tek adımda minimum. Gradient descen
 
 - *Nasıl anlarım?* Adımdan sonra loss artıyorsa ya da Hessian'ın negatif eigenvalue'su varsa.
 - *Nasıl çözerim?* **Line search** (adım loss'u düşürmüyorsa adımı kısalt), **damping** (Hessian'a $\lambda I$ ekleyip onu positive definite yap; Levenberg-Marquardt bu fikir) ya da trust region yöntemleri. Pratik kütüphaneler bunu içeride yapar.
+
+**Damping, sayılarla:** Hessian $\begin{pmatrix} 2 & 0 \\ 0 & -1 \end{pmatrix}$ (bir yönde çukur, diğerinde tepe: saddle). Newton ikinci yönde yokuş yukarı gider. $\lambda = 1{,}5$ ekle: $H + 1{,}5 I = \begin{pmatrix} 3{,}5 & 0 \\ 0 & 0{,}5 \end{pmatrix}$, iki eigenvalue da pozitif. Adım artık her yönde aşağı bakar. $\lambda$ büyüdükçe adım gradient descent'e ($-\nabla f / \lambda$), küçüldükçe Newton'a benzer: Levenberg-Marquardt ikisi arasında kayar.
 
 **2. Hessian pahalıdır.** 1 milyon parametreli bir modelde Hessian $10^6 \times 10^6 = 10^{12}$ sayılık bir matrix; saklamak bile imkânsız, tersini almak $n^3$ işlem.
 
@@ -63,6 +97,8 @@ Newton adımı: $(1, 1) - (1, 1) = (0, 0)$. Tek adımda minimum. Gradient descen
 ## Quasi-Newton: BFGS ve L-BFGS
 
 BFGS'in fikri zarif: Hessian'ı hiç hesaplama, **gradient'lerin nasıl değiştiğini izleyerek tahmin et**. İki adım arasında konum $s$ kadar, gradient $y$ kadar değiştiyse eğrilik kabaca $y / s$'dir. BFGS her adımda bu bilgiyle ters Hessian tahminini günceller. Birkaç adım sonra tahmin, gerçek Hessian'a epey yaklaşır ve yöntem neredeyse Newton kadar hızlı ilerler.
+
+**BFGS'in temel fikri, tek boyutta sayılarla:** yine $f(x) = e^x - 2x$. $x_0 = 0$'da $f' = -1$, $x_1 = 1$'de $f' = 0{,}718$. Konum değişimi $s = 1$, gradient değişimi $y = 1{,}718$. Eğrilik tahmini $y / s = 1{,}718$; gerçek ikinci derivative aralığın ortasında $e^{0{,}5} = 1{,}649$. İkinci derivative'i hiç hesaplamadan, sadece iki gradient'ten %4 hatayla tahmin ettik. Buna **secant condition** denir; BFGS bunu çok boyutta, ters Hessian matrisi için yapar.
 
 **L-BFGS** (limited-memory BFGS) bütün matrix yerine sadece son 5-20 adımın $s$ ve $y$ vector'lerini saklar. Hafıza $n^2$ yerine $n$ ile büyür; bu yüzden milyonlarca parametreli logistic regression ve CRF gibi modellerde standarttır.
 
@@ -124,4 +160,9 @@ Quadratic convergence: yaklaşık 0,0004, sonra yaklaşık 0,00000016. Doğru ba
 <details><summary><b>3. 50.000 parametreli bir model için tam Hessian'ı saklamak kaç sayı gerektirir? L-BFGS (m = 10) kaç sayı saklar?</b></summary>
 
 Hessian $50.000^2 = 2{,}5$ milyar sayı. L-BFGS 10 çift vector saklar: $2 \cdot 10 \cdot 50.000 = 1$ milyon sayı, yani 2.500 kat daha az.
+</details>
+
+<details><summary><b>4. Logistic regression'ı Newton ile eğitirken parametreler her iterasyonda büyüyor ve "did not converge" uyarısı geliyor. Data'da ne olabilir?</b></summary>
+
+Büyük ihtimalle **perfect separation** (ya da neredeyse): bir feature ya da feature kombinasyonu sınıfları tamamen ayırıyor. Loss'u sıfıra yaklaştırmak için katsayılar sonsuza gider ve maximum likelihood tahmini yoktur. Çözümler: L2 regularization, sınıfları ayıran feature'ı incelemek (bazen bir leakage işaretidir: örneğin hedefle aynı bilgiyi taşıyan bir sütun), ya da Firth'in penalize edilmiş logistic regression'ı.
 </details>
