@@ -2141,6 +2141,55 @@ SIMS.bayesgrid = {
   }
 };
 
+
+// PMF/PDF and CDF side by side
+SIMS.pmfcdf = {
+  get title() { return L('PMF/PDF ve CDF: aynı bilginin iki yüzü', 'PMF/PDF and CDF: two faces of the same information'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const D = {
+      die: { n: L('Bir zar (kesikli)', 'One die (discrete)'), d: 1, xs: [1, 2, 3, 4, 5, 6], pm: () => 1 / 6, r: [0, 7], u: '' },
+      sum2: { n: L('İki zarın toplamı (kesikli)', 'Sum of two dice (discrete)'), d: 1, xs: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pm: x => (6 - Math.abs(x - 7)) / 36, r: [1, 13], u: '' },
+      wait: { n: L('Otobüs bekleme süresi, ortalama 10 dk (sürekli, exponential)', 'Bus waiting time, mean 10 min (continuous, exponential)'), d: 0, pdf: x => x < 0 ? 0 : Math.exp(-x / 10) / 10, cdf: x => x < 0 ? 0 : 1 - Math.exp(-x / 10), r: [0, 40], m: 10, v: 100, med: 10 * Math.LN2, u: L(' dk', ' min') },
+      h: { n: L('Yetişkin boyu, ortalama 170 cm (sürekli, normal)', 'Adult height, mean 170 cm (continuous, normal)'), d: 0, pdf: x => Math.exp(-(((x - 170) / 8) ** 2) / 2) / (8 * Math.sqrt(2 * Math.PI)), cdf: x => Phi((x - 170) / 8), r: [140, 200], m: 170, v: 64, med: 170, u: ' cm' }
+    };
+    const C = [{ id: 'd', label: L('random variable', 'random variable'), opts: Object.entries(D).map(([k, v]) => [k, v.n]), val: 'sum2' }, { id: 'a', label: 'a', min: 0, max: 1, step: 0.01, val: 0.3, f: x => '' }, { id: 'b', label: 'b', min: 0, max: 1, step: 0.01, val: 0.6, f: x => '' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üstte PMF (kesikli) ya da PDF (sürekli), altta CDF. a ve b kaydırıcılarıyla bir aralık seç: P(a < X ≤ b) üstte bir alan (ya da çubukların toplamı), altta ise iki yüksekliğin farkı: F(b) − F(a).', 'Top: the PMF (discrete) or PDF (continuous); bottom: the CDF. Pick an interval with sliders a and b: P(a < X ≤ b) is an area (or a sum of bars) on top, and the difference of two heights below: F(b) − F(a).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="top"></svg><svg class="ch" data-k="bot"></svg>
+<div class="kp" style="grid-template-columns:repeat(4,1fr)"><div><b data-k="pr"></b><span>P(a < X ≤ b)</span></div><div><b data-k="m"></b><span>E[X]</span></div><div><b data-k="sd"></b><span>SD(X) = √Var</span></div><div><b data-k="md"></b><span>median</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const d = D[v.d], [r0, r1] = d.r, a = r0 + (r1 - r0) * Math.min(v.a, v.b), b = r0 + (r1 - r0) * Math.max(v.a, v.b);
+      el.querySelector('#' + p + 'ao').textContent = fmt(a, d.d ? 1 : 1); el.querySelector('#' + p + 'bo').textContent = fmt(b, 1);
+      let cdf, mean, varr, med, prob, top;
+      if (d.d) { cdf = x => d.xs.filter(t => t <= x + 1e-9).reduce((s, t) => s + d.pm(t), 0); mean = d.xs.reduce((s, t) => s + t * d.pm(t), 0); varr = d.xs.reduce((s, t) => s + (t - mean) ** 2 * d.pm(t), 0); med = d.xs.find(t => cdf(t) >= 0.5); }
+      else { cdf = d.cdf; mean = d.m; varr = d.v; med = d.med; }
+      prob = cdf(b) - cdf(a);
+      const ymax = d.d ? Math.max(...d.xs.map(d.pm)) * 1.25 : Math.max(...curve(d.pdf, r0, r1, 200).map(t => t[1])) * 1.2;
+      const T = frame(q('top'), { x0: r0, x1: r1, y0: 0, y1: ymax, h: 190, l: 46, yf: x => fmt(x, 2), xl: 'x' });
+      top = T.ax;
+      const bw = Math.min(24, (T.X(1) - T.X(0)) * 0.7);
+      if (d.d) d.xs.forEach(t => { const inn = t > a && t <= b; top += `<rect x="${T.X(t) - bw / 2}" y="${T.Y(d.pm(t))}" width="${bw}" height="${T.Y(0) - T.Y(d.pm(t))}" rx="3" fill="${inn ? '#e0115f' : 'var(--h0)'}" fill-opacity="${inn ? .85 : .35}"/>`; });
+      else { const pts = curve(d.pdf, r0, r1, 240), sh = curve(d.pdf, a, b, 120); top += `<path d="${area(sh, T.X, T.Y)}" fill="#e0115f" fill-opacity=".3"/><path d="${path(pts, T.X, T.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/>`; }
+      top += [a, b].map(x => `<line x1="${T.X(x)}" x2="${T.X(x)}" y1="${T.Y(0)}" y2="${T.Y(ymax)}" stroke="var(--ink)" stroke-dasharray="4 4"/>`).join('') + `<text x="${T.X(a) - 4}" y="${T.Y(ymax) + 12}" text-anchor="end" font-size="12" style="fill:var(--ink)">a</text><text x="${T.X(b) + 4}" y="${T.Y(ymax) + 12}" font-size="12" style="fill:var(--ink)">b</text>`;
+      q('top').innerHTML = top;
+      const B = frame(q('bot'), { x0: r0, x1: r1, y0: 0, y1: 1.05, h: 190, l: 46, yf: x => fmt(x, 1), xl: 'x', yl: 'F(x) = P(X ≤ x)' });
+      let bot = B.ax;
+      if (d.d) { let prev = 0, px = r0; d.xs.concat([r1]).forEach(t => { bot += `<line x1="${B.X(px)}" x2="${B.X(Math.min(t, r1))}" y1="${B.Y(prev)}" y2="${B.Y(prev)}" stroke="var(--h0)" stroke-width="3"/>`; if (t < r1) bot += `<circle cx="${B.X(t)}" cy="${B.Y(cdf(t))}" r="4" fill="var(--h0)"/>`; prev = cdf(t); px = t; }); }
+      else bot += `<path d="${path(curve(cdf, r0, r1, 240), B.X, B.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/>`;
+      bot += `<line x1="${B.X(b) + 6}" x2="${B.X(b) + 6}" y1="${B.Y(cdf(a))}" y2="${B.Y(cdf(b))}" stroke="#e0115f" stroke-width="5"/>`;
+      bot += [[a, cdf(a)], [b, cdf(b)]].map(([x, y]) => `<line x1="${B.X(r0)}" x2="${B.X(x)}" y1="${B.Y(y)}" y2="${B.Y(y)}" stroke="var(--mute)" stroke-dasharray="3 3"/><line x1="${B.X(x)}" x2="${B.X(x)}" y1="${B.Y(0)}" y2="${B.Y(y)}" stroke="var(--mute)" stroke-dasharray="3 3"/>`).join('');
+      q('bot').innerHTML = bot;
+      q('pr').textContent = fmt(prob, 3); q('m').textContent = fmt(mean, 2) + d.u; q('sd').textContent = fmt(Math.sqrt(varr), 2) + d.u; q('md').textContent = fmt(med, 2) + d.u;
+      q('t').innerHTML = d.d ? L(`Kesikli: her değerin kendi olasılığı var (çubuk yüksekliği) ve hepsinin toplamı 1. CDF basamak basamak yükselir. P(a < X ≤ b) = F(${fmt(b, 1)}) − F(${fmt(a, 1)}) = ${fmt(cdf(b), 3)} − ${fmt(cdf(a), 3)}.`, `Discrete: each value has its own probability (bar height) and they add up to 1. The CDF rises in steps. P(a < X ≤ b) = F(${fmt(b, 1)}) − F(${fmt(a, 1)}) = ${fmt(cdf(b), 3)} − ${fmt(cdf(a), 3)}.`)
+        : L(`Sürekli: tek bir noktanın olasılığı 0; olasılık sadece aralıklar için var ve eğrinin altındaki alandır. PDF yüksekliği bir olasılık değil, bir yoğunluktur (1'den büyük olabilir). ${v.d === 'wait' ? 'Burada median (6,9 dk) ortalamadan (10 dk) küçük: uzun bekleyişler ortalamayı yukarı çekiyor.' : ''}`, `Continuous: a single point has probability 0; probability exists only for intervals and is the area under the curve. The height of the PDF is not a probability but a density (it can exceed 1). ${v.d === 'wait' ? 'Here the median (6.9 min) is below the mean (10 min): long waits pull the mean up.' : ''}`);
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
