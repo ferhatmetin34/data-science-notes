@@ -145,7 +145,7 @@ window.CURRICULUM = [
   { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], c: true, sim: 'mstlab', k: [] },
   { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], c: true, sim: 'centlab', k: [] },
   { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], c: true, sim: 'netmodels', k: [] },
-  { id: 'community', t: ['Community detection', 'Community detection'], n: [], k: ['Modularity', 'Louvain and label propagation', 'Spectral clustering'] },
+  { id: 'community', t: ['Community detection', 'Community detection'], n: [], c: true, sim: 'commlab', k: [] },
   { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], k: ['Fraud rings in payment networks', 'Link prediction', 'Graph features for tabular models'] },
   { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], k: [] },
  ]},

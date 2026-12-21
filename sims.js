@@ -5104,6 +5104,70 @@ SIMS.netmodels = {
   }
 };
 
+// ================= 16.7 Community detection =================
+SIMS.commlab = {
+  get title() { return L('Community detection adım adım: label propagation ve Girvan-Newman', 'Community detection step by step: label propagation and Girvan-Newman'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Graph gizli gruplarla üretiliyor: aynı gruptaki iki node "grup içi" olasılıkla, farklı gruplardaki iki node "gruplar arası" olasılıkla bağlanıyor. Algoritma bu grupları bilmiyor; sadece edge\'leri görüyor. Renkler algoritmanın o anki bulduğu community\'ler. "Adım"a bas ve nasıl ilerlediğini izle. Gruplar arası olasılığı artır: community\'ler bulanıklaşır ve modularity düşer.', 'The graph is generated with hidden groups: two nodes in the same group link with the "within" probability, two nodes in different groups with the "between" probability. The algorithm doesn\'t know the groups; it only sees the edges. The colours are the communities it has found so far. Press "Step" and watch it work. Raise the between-group probability: communities blur and modularity drops.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">
+<label><span>${L('algoritma', 'algorithm')}</span><select data-k="al"><option value="lp">Label propagation</option><option value="gn">Girvan-Newman</option></select></label>
+<label><span>${L('gizli grup sayısı', 'hidden groups')}: <b data-k="kv"></b></span><input type="range" min="2" max="5" step="1" value="3" data-k="k"></label>
+<label><span>${L('grup içi olasılık', 'within-group probability')}: <b data-k="piv"></b></span><input type="range" min="0.2" max="0.9" step="0.05" value="0.5" data-k="pi"></label>
+<label><span>${L('gruplar arası olasılık', 'between-group probability')}: <b data-k="pov"></b></span><input type="range" min="0" max="0.25" step="0.01" value="0.03" data-k="po"></label></div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="run">${L('Sonuna kadar', 'Run to the end')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button><button data-k="nw">${L('Yeni graph', 'New graph')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), CC = ['#2a6fdb', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0b7285', '#c2255c', '#5c940d', '#862e9c', '#d9480f'];
+    let n, P, grp, E, adj, lab, alive, steps, done, best, bestLab, last;
+    const comps = () => { const c = new Array(n).fill(-1); let k = 0; for (let s = 0; s < n; s++) if (c[s] < 0) { const st = [s]; c[s] = k; while (st.length) { const v = st.pop(); E.forEach(([a, b], i) => { if (!alive[i]) return; const w = a === v ? b : b === v ? a : -1; if (w >= 0 && c[w] < 0) { c[w] = k; st.push(w); } }); } k++; } return c; };
+    const Q = L0 => { const m = E.length; if (!m) return 0; const ein = {}, dg = {}; E.forEach(([a, b]) => { if (L0[a] === L0[b]) ein[L0[a]] = (ein[L0[a]] || 0) + 1; dg[L0[a]] = (dg[L0[a]] || 0) + 1; dg[L0[b]] = (dg[L0[b]] || 0) + 1; }); let s = 0; for (const c in dg) s += (ein[c] || 0) / m - (dg[c] / (2 * m)) ** 2; return s; };
+    const gen = () => {
+      const k = +q('k').value, pi = +q('pi').value, po = +q('po').value, per = 8; n = k * per; grp = []; P = []; E = [];
+      for (let g = 0; g < k; g++) { const a = 2 * Math.PI * g / k - Math.PI / 2, cx = .5 + .32 * Math.cos(a), cy = .5 + .34 * Math.sin(a); for (let i = 0; i < per; i++) { const b = 2 * Math.PI * i / per; grp.push(g); P.push([cx + .11 * Math.cos(b) + .02 * randn(), cy + .12 * Math.sin(b) + .02 * randn()]); } }
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.random() < (grp[i] === grp[j] ? pi : po)) E.push([i, j]);
+      adj = Array.from({ length: n }, () => []); E.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); }); reset();
+    };
+    const reset = () => { alive = E.map(() => true); lab = q('al').value === 'lp' ? [...Array(n).keys()] : comps(); steps = 0; done = false; best = Q(lab); bestLab = lab.slice(); last = null; draw(); };
+    const step = () => {
+      if (done) return; steps++; last = null;
+      if (q('al').value === 'lp') {
+        const ord = [...Array(n).keys()].sort(() => Math.random() - .5); let ch = 0;
+        for (const v of ord) { if (!adj[v].length) continue; const c = {}; adj[v].forEach(w => c[lab[w]] = (c[lab[w]] || 0) + 1); const mx = Math.max(...Object.values(c)); const cand = Object.keys(c).filter(x => c[x] === mx).map(Number); if (!cand.includes(lab[v])) { lab[v] = cand[Math.floor(Math.random() * cand.length)]; ch++; } }
+        if (!ch || steps > 30) done = true;
+      } else {
+        const idx = E.map((_, i) => i).filter(i => alive[i]); if (!idx.length) { done = true; return; }
+        const eb = new Array(E.length).fill(0), ad = Array.from({ length: n }, () => []); idx.forEach(i => { const [a, b] = E[i]; ad[a].push([b, i]); ad[b].push([a, i]); });
+        for (let s = 0; s < n; s++) { const d = new Array(n).fill(-1), sg = new Array(n).fill(0), pr = Array.from({ length: n }, () => []), S = [], Qu = [s]; d[s] = 0; sg[s] = 1;
+          while (Qu.length) { const v = Qu.shift(); S.push(v); for (const [w, ei] of ad[v]) { if (d[w] < 0) { d[w] = d[v] + 1; Qu.push(w); } if (d[w] === d[v] + 1) { sg[w] += sg[v]; pr[w].push([v, ei]); } } }
+          const dl = new Array(n).fill(0); while (S.length) { const w = S.pop(); for (const [v, ei] of pr[w]) { const c = sg[v] / sg[w] * (1 + dl[w]); eb[ei] += c; dl[v] += c; } } }
+        let bi = idx[0]; idx.forEach(i => { if (eb[i] > eb[bi]) bi = i; }); alive[bi] = false; last = bi; lab = comps();
+        if (!alive.some(Boolean)) done = true;
+      }
+      const qq = Q(lab); if (qq > best + 1e-12) { best = qq; bestLab = lab.slice(); }
+    };
+    const draw = () => {
+      ['k', 'pi', 'po'].forEach(k => q(k + 'v').textContent = k === 'k' ? q(k).value : fmt(+q(k).value, 2));
+      const W = Math.max(300, svg.clientWidth || 600), H = 340, pad = 18, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad), gn = q('al').value === 'gn';
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const show = gn && done ? bestLab : lab, map = {}; let c = 0; show.forEach(l => { if (map[l] === undefined) map[l] = c++; });
+      let s = E.map(([a, b], i) => { const cut = !alive[i], hl = i === last; return `<line x1="${X(P[a][0])}" y1="${Y(P[a][1])}" x2="${X(P[b][0])}" y2="${Y(P[b][1])}" stroke="${hl ? '#e0115f' : cut ? '#ced4da' : show[a] === show[b] ? CC[map[show[a]] % CC.length] : 'var(--mute)'}" stroke-width="${hl ? 3.5 : cut ? 1 : 1.6}" opacity="${cut && !hl ? .5 : .75}"${cut ? ' stroke-dasharray="4 4"' : ''}/>`; }).join('');
+      for (let i = 0; i < n; i++) s += `<circle cx="${X(P[i][0])}" cy="${Y(P[i][1])}" r="7" fill="${c > CC.length ? '#495057' : CC[map[show[i]] % CC.length]}" stroke="#fff" stroke-width="1.5"/>`;
+      svg.innerHTML = s;
+      const nc = new Set(show).size, qn = Q(show), acc = (() => { let ok = 0, tot = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { tot++; if ((grp[i] === grp[j]) === (show[i] === show[j])) ok++; } return ok / tot; })();
+      const tile = (cl, a, b) => `<div class="${cl}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', steps, gn ? L('silinen edge', 'edges removed') : L('tur', 'sweeps')) + tile('a', nc, 'community') + tile('a', fmt(qn, 3), 'modularity Q') + (gn ? tile('x', fmt(best, 3), L('şimdiye kadarki en iyi Q', 'best Q so far')) : '') + tile('', pct(acc, 0), L('gizli gruplarla uyum (çift bazında)', 'agreement with hidden groups (pairwise)'));
+      q('t').innerHTML = !steps ? (gn ? L('Girvan-Newman her adımda <b>edge betweenness</b>\'ı en yüksek edge\'i siler: gruplar arası köprüler çok sayıda shortest path taşıdığı için önce onlar gider. Silinen edge kırmızı, daha önce silinenler gri kesikli. Kalan bağlantılı parçalar community\'lerdir.', 'At each step Girvan-Newman deletes the edge with the highest <b>edge betweenness</b>: bridges between groups carry many shortest paths, so they go first. The deleted edge is red, earlier ones grey and dashed. The connected pieces left are the communities.') : L('Başta her node kendi etiketine sahip (hepsi farklı community). Her turda node\'lar rastgele sırayla, komşularının çoğunluğunun etiketini alır. Sıkı gruplar içinde bir etiket hızla yayılır ve grubu "fetheder".', 'At the start each node has its own label (all in different communities). In each sweep, nodes in random order adopt the label held by most of their neighbours. Inside a tight group one label spreads fast and "takes over" the group.'))
+        : done ? (gn ? L(`Bütün edge\'ler silindi. Girvan-Newman bir <b>dendrogram</b> üretir; hangi kesimin seçileceğine modularity karar verir. Renkler, modularity\'nin en yüksek olduğu adımdaki (Q = ${fmt(best, 3)}) community\'ler.`, `All edges are gone. Girvan-Newman produces a <b>dendrogram</b>; modularity decides where to cut it. The colours are the communities at the step with the highest modularity (Q = ${fmt(best, 3)}).`) : L(`Etiketler değişmeyi bıraktı: ${nc} community bulundu. Label propagation hızlıdır ama rastgeledir: "Baştan"a birkaç kez bas, bazen iki grup birleşebilir ya da farklı sayıda community çıkabilir.`, `Labels stopped changing: ${nc} communities found. Label propagation is fast but random: press "Reset" a few times and you may see two groups merge or a different number of communities.`))
+        : gn ? L('Kırmızı edge az önce silindi: o an graph\'taki en yüksek edge betweenness\'a sahipti. Gruplar arası edge\'ler bitince graph parçalara ayrılır.', 'The red edge was just deleted: it had the highest edge betweenness in the graph at that moment. Once the between-group edges are gone, the graph splits into pieces.') : L(`${steps}. tur: ${nc} etiket kaldı. Etiketler grup içinde yayılıyor; gruplar arası az edge olduğu için sınırlarda duruyor.`, `Sweep ${steps}: ${nc} labels left. Labels spread inside groups and stop at the borders, because there are few edges between groups.`);
+    };
+    q('st').addEventListener('click', () => { step(); draw(); });
+    q('run').addEventListener('click', () => { let g = 0; while (!done && g++ < 400) step(); draw(); });
+    q('rs').addEventListener('click', reset); q('nw').addEventListener('click', gen); q('al').addEventListener('change', reset);
+    ['k', 'pi', 'po'].forEach(k => q(k).addEventListener('input', gen));
+    new ResizeObserver(() => n && draw()).observe(el); gen();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
