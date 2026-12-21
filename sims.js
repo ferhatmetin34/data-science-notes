@@ -12709,6 +12709,91 @@ SIMS.underlab = {
   }
 };
 
+SIMS.iplab = {
+  get title() { return L('Tam sayılı programlama: dal ve sınır ağacı', 'Integer programming: the branch-and-bound tree'); },
+  mount(el) {
+    const pre = 'ip' + (uid++) + '_';
+    const C = [
+      { id: 'c1', label: L('standart otobüsün değeri c₁', 'value of a standard bus c₁'), min: 1, max: 12, step: 1, val: 5 },
+      { id: 'c2', label: L('körüklü otobüsün değeri c₂', 'value of an articulated bus c₂'), min: 1, max: 12, step: 1, val: 8 },
+      { id: 'b1', label: L('bütçe (3x₁ + 5x₂ ≤ …)', 'budget (3x₁ + 5x₂ ≤ …)'), min: 10, max: 30, step: 1, val: 19 },
+      { id: 'b2', label: L('bakım saati (4x₁ + 3x₂ ≤ …)', 'maintenance hours (4x₁ + 3x₂ ≤ …)'), min: 10, max: 30, step: 1, val: 17 },
+      { id: 'st', label: L('düğüm seçme sırası', 'node selection'), opts: [['dfs', L('derinlik öncelikli', 'depth-first')], ['best', L('en iyi sınır öncelikli', 'best-bound first')]], val: 'dfs' },
+      { id: 'br', label: L('dallanma değişkeni', 'branching variable'), opts: [['frac', L('en kesirli değişken', 'most fractional variable')], ['x1', L('önce x₁', 'x₁ first')]], val: 'frac' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir belediye standart (x₁) ve körüklü (x₂) otobüs alacak; otobüs sayısı tam sayı olmak zorunda. Üst grafikte yeşil bölge doğrusal gevşetmenin olurlu bölgesi, koyu noktalar alınabilecek tam sayılı filolardır. Alt grafik dal ve sınır yönteminin ağacını gösterir: her düğümde bir doğrusal program çözülür, kesirli bir değişken üzerinde iki dala ayrılır ve en iyi bilinen çözümden iyi olamayacak dallar budanır.', 'A municipality is buying standard (x₁) and articulated (x₂) buses; the numbers must be integers. In the upper chart the green region is the feasible set of the linear relaxation and the dark dots are the integer fleets that can be bought. The lower chart shows the branch-and-bound tree: each node solves a linear program, splits into two branches on a fractional variable, and branches that cannot beat the best known solution are pruned.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="tr" style="max-width:620px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const A = [[3, 5], [4, 3]];
+    // iki değişkenli LP: köşeleri tara
+    const solveLP = (c, b, lo, hi) => {
+      const lines = [[A[0][0], A[0][1], b[0]], [A[1][0], A[1][1], b[1]], [1, 0, hi[0]], [0, 1, hi[1]], [-1, 0, -lo[0]], [0, -1, -lo[1]]].filter(l => Number.isFinite(l[2]));
+      const ok = x => lines.every(l => l[0] * x[0] + l[1] * x[1] <= l[2] + 1e-9);
+      let best = null;
+      for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+        const [a1, b1, r1] = lines[i], [a2, b2, r2] = lines[j], d = a1 * b2 - a2 * b1; if (Math.abs(d) < 1e-12) continue;
+        const x = [(r1 * b2 - b1 * r2) / d, (a1 * r2 - r1 * a2) / d]; if (!ok(x)) continue;
+        const z = c[0] * x[0] + c[1] * x[1]; if (!best || z > best.z + 1e-9) best = { x, z }; }
+      return best;
+    };
+    const draw = P => {
+      const c = [P.c1, P.c2], b = [P.b1, P.b2];
+      // dal ve sınır
+      const nodes = [], mk = (par, lo, hi, lab) => { const r = solveLP(c, b, lo, hi), n = { id: nodes.length + 1, par, lo, hi, lab, r, kids: [], st: '' }; nodes.push(n); if (par) par.kids.push(n); return n; };
+      let inc = null, incZ = -Infinity; const open = [mk(null, [0, 0], [Infinity, Infinity], '')];
+      while (open.length && nodes.length < 80) {
+        let n;
+        if (P.st === 'best') { let k = 0; open.forEach((m, i) => { if ((m.r ? m.r.z : -1e9) > (open[k].r ? open[k].r.z : -1e9)) k = i; }); n = open.splice(k, 1)[0]; } else n = open.pop();
+        if (!n.r) { n.st = 'inf'; continue; }
+        if (n.r.z <= incZ + 1e-9) { n.st = 'prune'; continue; }
+        const fr = n.r.x.map(v => Math.abs(v - Math.round(v)));
+        if (Math.max(...fr) < 1e-7) { n.st = 'int'; inc = n.r.x.map(Math.round); incZ = n.r.z; continue; }
+        const j = P.br === 'x1' ? (fr[0] > 1e-7 ? 0 : 1) : (fr[0] >= fr[1] ? 0 : 1), v = n.r.x[j];
+        n.st = 'br'; n.bv = j;
+        const hi2 = n.hi.slice(); hi2[j] = Math.floor(v); const lo2 = n.lo.slice(); lo2[j] = Math.ceil(v);
+        const up = mk(n, lo2, n.hi, `x${j + 1}≥${Math.ceil(v)}`), dn = mk(n, n.lo, hi2, `x${j + 1}≤${Math.floor(v)}`);
+        open.push(up, dn);
+      }
+      const root = nodes[0];
+      // --- üst grafik
+      const R = Math.max(b[0] / 3, b[1] / 3, 2) * 1.08 + 0.5, svg = q('g');
+      const F = frame(svg, { x0: 0, x1: R, y0: 0, y1: R, h: Math.max(260, Math.min(380, (svg.clientWidth || 500) * 0.72)), xl: L('x₁: standart otobüs', 'x₁: standard buses'), yl: L('x₂: körüklü otobüs', 'x₂: articulated buses'), tf: v => fmt(v, 0) });
+      const poly = []; const cand = [[0, 0], [Math.min(b[0] / 3, b[1] / 4), 0], [0, Math.min(b[0] / 5, b[1] / 3)]];
+      const d = A[0][0] * A[1][1] - A[1][0] * A[0][1], xi = [(b[0] * A[1][1] - A[0][1] * b[1]) / d, (A[0][0] * b[1] - b[0] * A[1][0]) / d]; if (xi[0] >= 0 && xi[1] >= 0) cand.push(xi);
+      cand.forEach(p => { if (A.every((a, k) => a[0] * p[0] + a[1] * p[1] <= b[k] + 1e-9)) poly.push(p); });
+      const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+      poly.sort((u, v) => Math.atan2(u[1] - cy, u[0] - cx) - Math.atan2(v[1] - cy, v[0] - cx));
+      let s = F.ax + `<path d="${path(poly, F.X, F.Y)}Z" fill="#d3f9d8" stroke="#2f9e44" stroke-width="1.5"/>`;
+      for (let i = 0; i <= Math.floor(R); i++) for (let j = 0; j <= Math.floor(R); j++) { const f = A.every((a, k) => a[0] * i + a[1] * j <= b[k] + 1e-9);
+        s += `<circle cx="${F.X(i)}" cy="${F.Y(j)}" r="${f ? 3.4 : 2}" fill="${f ? '#212529' : '#adb5bd'}" opacity="${f ? 0.85 : 0.5}"/>`; }
+      if (inc) { const z = incZ; s += `<line x1="${F.X(0)}" y1="${F.Y(z / c[1])}" x2="${F.X(z / c[0])}" y2="${F.Y(0)}" stroke="#212529" stroke-dasharray="6,4" stroke-width="1.4"/>`; }
+      nodes.forEach(n => { if (!n.r) return; s += `<circle cx="${F.X(n.r.x[0])}" cy="${F.Y(n.r.x[1])}" r="9" fill="${n === root ? '#e03131' : '#fff'}" stroke="#e8590c" stroke-width="1.5" opacity=".9"/><text x="${F.X(n.r.x[0])}" y="${F.Y(n.r.x[1]) + 4}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:${n === root ? '#fff' : '#d9480f'}">${n.id}</text>`; });
+      if (inc) s += `<circle cx="${F.X(inc[0])}" cy="${F.Y(inc[1])}" r="12" fill="none" stroke="#2b8a3e" stroke-width="3"/>`;
+      svg.innerHTML = s;
+      // --- ağaç
+      const ts = q('tr'), W = Math.max(300, ts.clientWidth || 600); let leaf = 0, maxD = 0;
+      const place = (n, dep) => { n.dep = dep; maxD = Math.max(maxD, dep); const ks = n.kids.slice().reverse(); if (!ks.length) { n.px = leaf++; return; } ks.forEach(k => place(k, dep + 1)); n.px = ks.reduce((a, k) => a + k.px, 0) / ks.length; };
+      place(root, 0);
+      const H0 = 40 + (maxD + 1) * 58; ts.setAttribute('viewBox', `0 0 ${W} ${H0}`); ts.style.height = H0 + 'px';
+      const PX = n => 24 + (leaf > 1 ? n.px / (leaf - 1) : 0.5) * (W - 48), PY = n => 22 + n.dep * 58;
+      const col = { br: '#1c7ed6', int: '#2f9e44', inf: '#868e96', prune: '#e8590c', '': '#ced4da' };
+      let t = '';
+      nodes.forEach(n => { if (n.par) t += `<line x1="${PX(n.par)}" y1="${PY(n.par)}" x2="${PX(n)}" y2="${PY(n)}" stroke="#adb5bd" stroke-width="1.5"/><text x="${(PX(n.par) + PX(n)) / 2 + (PX(n) >= PX(n.par) ? 4 : -4)}" y="${(PY(n.par) + PY(n)) / 2}" text-anchor="${PX(n) >= PX(n.par) ? 'start' : 'end'}" style="font-size:11px">${n.lab}</text>`; });
+      nodes.forEach(n => { t += `<circle cx="${PX(n)}" cy="${PY(n)}" r="11" fill="${col[n.st]}"/><text x="${PX(n)}" y="${PY(n) + 4}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#fff">${n.id}</text>`;
+        t += `<text x="${PX(n)}" y="${PY(n) + 24}" text-anchor="middle" style="font-size:10.5px">${n.r ? fmt(n.r.z, 1) : '∅'}</text>`; });
+      ts.innerHTML = t;
+      const fl = root.r ? root.r.x.map(Math.floor) : [0, 0], flz = c[0] * fl[0] + c[1] * fl[1];
+      q('kp').innerHTML = tile('', root.r ? fmt(root.r.z, 2) : '–', L('LP gevşetmesinin sınırı', 'bound from the LP relaxation')) + tile('a', inc ? fmt(incZ, 0) + ' (' + inc.join(', ') + ')' : '–', L('tam sayılı en iyi (x₁, x₂)', 'integer optimum (x₁, x₂)')) + tile('', root.r && inc ? pct((root.r.z - incZ) / root.r.z, 1) : '–', L('bütünlük boşluğu', 'integrality gap')) + tile('', fmt(flz, 0) + ' (' + fl.join(', ') + ')', L('LP çözümünü aşağı yuvarlamak', 'rounding the LP solution down')) + tile(nodes.length > 15 ? 'x' : '', nodes.length, L('çözülen LP (düğüm) sayısı', 'LPs solved (nodes)'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üst grafikte turuncu numaralı halkalar her düğümde çözülen doğrusal programın çözümüdür (kırmızı olan kök, yani gevşetmenin çözümü); yeşil halka bulunan en iyi tam sayılı filodur ve kesikli çizgi aynı değeri veren planlardır. Alt grafikte her daire bir düğümdür; altındaki sayı o düğümün sınırı (o daldan çıkabilecek en iyi değer), dallardaki yazı eklenen kısıttır. Mavi düğüm dallandı, yeşil düğüm tam sayılı çözüm verdi, turuncu düğüm sınırı en iyi bilinen çözümü geçemediği için budandı, gri düğüm olursuz. Aşağı yuvarlanan LP çözümü olurludur ama çoğu zaman en iyi değildir; dal ve sınır en iyiyi bulur ve bunu kanıtlar.', 'In the upper chart the numbered orange rings are the solutions of the linear program solved at each node (the red one is the root, the solution of the relaxation); the green ring is the best integer fleet found and the dashed line contains the plans with the same value. In the lower chart each circle is a node; the number below it is the node\'s bound (the best value its branch could give) and the label on each edge is the added constraint. Blue nodes branched, green nodes gave an integer solution, orange nodes were pruned because their bound could not beat the best known solution, grey nodes are infeasible. Rounding the LP solution down is feasible but often not optimal; branch and bound finds the optimum and proves it.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

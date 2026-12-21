@@ -252,7 +252,7 @@ window.CURRICULUM = [
  { p: ['Optimization ve Operations Research', 'Optimization and Operations Research'], d: ['Kısıtlar altında en iyi kararı vermek.', 'Making the best decision under constraints.'], topics: [
   { id: 'convex-opt', t: ['Convex optimization ve duality', 'Convex optimization and duality'], n: [], c: true, sim: 'cvxlab', k: [] },
   { id: 'linear-programming', t: ['Linear programming ve simplex method', 'Linear programming and the simplex method'], n: [], c: true, sim: 'lplab', k: [] },
-  { id: 'integer-programming', t: ['Integer ve mixed-integer programming', 'Integer and mixed-integer programming'], n: [], k: ['Branch and bound'] },
+  { id: 'integer-programming', t: ['Integer ve mixed-integer programming', 'Integer and mixed-integer programming'], n: [], c: true, sim: 'iplab', k: [] },
   { id: 'network-opt', t: ['Network optimization: transportation, assignment, shortest path', 'Network optimization: transportation, assignment, shortest path'], n: [], k: [] },
   { id: 'dynamic-programming', t: ['Dynamic programming', 'Dynamic programming'], n: [], k: [] },
   { id: 'stochastic-or', t: ['Stochastic optimization, queueing theory ve simulation', 'Stochastic optimization, queueing theory and simulation'], n: [], k: [] },
