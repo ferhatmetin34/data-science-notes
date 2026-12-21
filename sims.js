@@ -3446,6 +3446,66 @@ SIMS.sampdesign = {
   }
 };
 
+SIMS.cltlab = {
+  get title() { return L('Central Limit Theorem: çarpık bir dünyadan çan eğrisi çıkarmak', 'Central Limit Theorem: a bell curve out of a skewed world'); },
+  mount(el) {
+    const p = 'l' + (uid++) + '_';
+    const POP = {
+      exp: [L('Bekleme süresi (exponential, sağa çarpık)', 'Waiting time (exponential, right-skewed)'), () => -Math.log(1 - Math.random()) * 5, 0, 30, 5, 5],
+      unif: [L('Zar (1-6, uniform)', 'A die (1–6, uniform)'), () => 1 + Math.floor(Math.random() * 6), 0.5, 6.5, 3.5, Math.sqrt(35 / 12)],
+      bern: [L('Tıklama (0/1, p = 0.1)', 'Click (0/1, p = 0.1)'), () => Math.random() < 0.1 ? 1 : 0, -0.5, 1.5, 0.1, Math.sqrt(0.09)],
+      bi: [L('İki tepeli (kafeye giriş saati)', 'Bimodal (café arrival hour)'), () => { const u = Math.random(), z = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); return u < 0.5 ? 8.5 + 0.7 * z : 13 + 0.7 * z; }, 5, 16.5, 10.75, Math.sqrt(0.49 + 2.25 ** 2)],
+      logn: [L('Sepet tutarı (lognormal, çok çarpık)', 'Basket value (lognormal, very skewed)'), () => Math.exp(Math.log(200) + 1.0 * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random())), 0, 2000, 200 * Math.exp(0.5), 200 * Math.sqrt((Math.exp(1) - 1) * Math.exp(1))]
+    };
+    const C = [{ id: 'd', label: L('population', 'population'), opts: Object.entries(POP).map(([k, v]) => [k, v[0]]), val: 'exp' }, { id: 'n', label: L('örneklem büyüklüğü n', 'sample size n'), min: 1, max: 100, step: 1, val: 5 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Population\'dan n gözlemlik bir örneklem çek ve ortalamasını al. Bunu yüzlerce kez tekrarla. Alttaki histogram bu ortalamaların dağılımı (sampling distribution). Pembe eğri CLT\'nin tahmini: N(μ, σ²/n). n\'i büyüt ve population ne kadar çarpık olursa olsun çanın ortaya çıkışını izle.', 'Draw a sample of n observations from the population and take its mean. Repeat hundreds of times. The bottom histogram shows how these means are distributed (the sampling distribution). The pink curve is the CLT\'s prediction: N(μ, σ²/n). Increase n and watch the bell appear, however skewed the population is.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-a="1">+1 ${L('örneklem', 'sample')}</button><button class="p" data-a="100">+100</button><button class="p" data-a="1000">+1000</button><button data-a="0">${L('sıfırla', 'reset')}</button></div>
+<svg class="ch" data-k="pop"></svg><svg class="ch" data-k="smp"></svg><svg class="ch" data-k="g"></svg>
+<div class="kp"><div><b data-k="k"></b><span>${L('çekilen örneklem', 'samples drawn')}</span></div><div class="a"><b data-k="mm"></b><span>${L('ortalamaların ortalaması (μ)', 'mean of the means (μ)')}</span></div><div class="x"><b data-k="sd"></b><span>${L('ortalamaların SD\'si · σ/√n', 'SD of the means · σ/√n')}</span></div></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let means = [], last = [], key = null, nn = null, popS = null;
+    const hist = (svg, vals, x0, x1, B, h, col, curve, xl) => {
+      const w = (x1 - x0) / B, c = Array(B).fill(0); vals.forEach(v => { const i = Math.floor((v - x0) / w); if (i >= 0 && i < B) c[i]++; });
+      const dens = c.map(k => vals.length ? k / vals.length / w : 0), cy = curve ? curve.map(d => d[1]) : [], ym = Math.max(1e-9, ...dens, ...cy) * 1.12;
+      const F = frame(svg, { x0, x1, y0: 0, y1: ym, h, l: 40, yt: false, tf: t => fmt(t, Math.abs(x1 - x0) < 4 ? 1 : 0), xl });
+      svg.innerHTML = F.ax + dens.map((d, i) => `<rect x="${F.X(x0 + i * w) + 0.4}" y="${F.Y(d)}" width="${Math.max(0.8, F.X(x0 + (i + 1) * w) - F.X(x0 + i * w) - 0.8)}" height="${F.Y(0) - F.Y(d)}" fill="${col}" fill-opacity=".6"/>`).join('') + (curve ? `<path d="${path(curve, F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/>` : '');
+      return F;
+    };
+    const draw = () => {
+      const [, f, x0, x1, mu, sg] = POP[key], n = nn;
+      if (!popS) popS = Array.from({ length: 20000 }, f);
+      let F = hist(q('pop'), popS, x0, x1, key === 'bern' ? 2 : key === 'unif' ? 6 : 60, 120, '#94a3b8', null, L('population (μ = ', 'population (μ = ') + fmt(mu, key === 'bern' ? 2 : 1) + ', σ = ' + fmt(sg, 2) + ')');
+      q('pop').innerHTML += `<line x1="${F.X(mu)}" x2="${F.X(mu)}" y1="${F.T}" y2="${F.H - F.B}" stroke="var(--ink)" stroke-dasharray="4 3"/>`;
+      const s2 = q('smp'), W = Math.max(300, s2.clientWidth || 600); s2.setAttribute('viewBox', `0 0 ${W} 50`); s2.style.height = '50px';
+      const X = v => 40 + (v - x0) / (x1 - x0) * (W - 54), lm = last.length ? last.reduce((a, b) => a + b, 0) / last.length : null;
+      s2.innerHTML = `<text x="40" y="12" font-size="11" style="fill:var(--mute)">${L('son örneklem', 'last sample')} (n = ${n})</text>` + last.map((v, i) => `<circle cx="${X(Math.min(x1, v)).toFixed(1)}" cy="${30 + ((i * 7) % 5 - 2) * 3}" r="3.5" fill="var(--h0)" fill-opacity=".6"/>`).join('') + (lm !== null ? `<line x1="${X(lm)}" x2="${X(lm)}" y1="16" y2="48" stroke="#e0115f" stroke-width="3"/><text x="${X(lm) + 5}" y="46" font-size="11" style="fill:#e0115f">x̄ = ${fmt(lm, 2)}</text>` : '');
+      const se = sg / Math.sqrt(n), a = Math.max(x0, mu - 4.5 * se), b = Math.min(x1, mu + 4.5 * se);
+      hist(q('g'), means, a, b, 40, 200, 'var(--h0)', curve(x => pdf((x - mu) / se) / se, a, b, 200), L('örneklem ortalamaları x̄', 'sample means x̄'));
+      const k = means.length, mm = k ? means.reduce((s, v) => s + v, 0) / k : NaN, sdm = k > 1 ? Math.sqrt(means.reduce((s, v) => s + (v - mm) ** 2, 0) / (k - 1)) : NaN;
+      q('k').textContent = k; q('mm').textContent = k ? fmt(mm, 3) : '–'; q('sd').textContent = (k > 1 ? fmt(sdm, 3) : '–') + ' · ' + fmt(se, 3);
+      q('t').innerHTML = L(`σ/√n = ${fmt(sg, 2)}/√${n} = ${fmt(se, 3)}. ${n === 1 ? 'n = 1\'de "ortalama" tek bir gözlemdir: alttaki histogram population\'ın kendisidir.' : n < 10 && (key === 'exp' || key === 'logn' || key === 'bern') ? 'Population çarpık, n küçük: ortalamaların dağılımı hâlâ sağa çarpık. n\'i 30\'a, sonra 100\'e çıkar.' : 'Ortalamaların dağılımı pembe normal eğriye oturuyor.'} ${key === 'logn' ? 'Lognormal çok çarpık: n = 30 bile tam yetmeyebilir. "n ≥ 30" bir garanti değil.' : ''}`, `σ/√n = ${fmt(sg, 2)}/√${n} = ${fmt(se, 3)}. ${n === 1 ? 'At n = 1 the "mean" is a single observation: the bottom histogram is the population itself.' : n < 10 && (key === 'exp' || key === 'logn' || key === 'bern') ? 'The population is skewed and n is small: the means are still right-skewed. Raise n to 30, then 100.' : 'The distribution of the means sits on the pink normal curve.'} ${key === 'logn' ? 'The lognormal is very skewed: even n = 30 may not be quite enough. "n ≥ 30" is not a guarantee.' : ''}`);
+    };
+    const add = m => { const f = POP[key][1]; for (let j = 0; j < m; j++) { const s = Array.from({ length: nn }, f); means.push(s.reduce((a, b) => a + b, 0) / nn); last = s; } draw(); };
+    wire(el.querySelector('.ctl'), C, p, v => { if (v.d !== key || v.n !== nn) { if (v.d !== key) popS = null; key = v.d; nn = v.n; means = []; last = []; add(1000); } else draw(); });
+    el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = +b.dataset.a; if (a === 0) { means = []; last = []; draw(); } else add(a); }));
+  }
+};
+
+FIGS.lln = el => {
+  let sd = 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const N = 2000, paths = (f, k) => Array.from({ length: k }, () => { let s = 0; return Array.from({ length: N }, (_, i) => (s += f(), s / (i + 1))); });
+  const coin = paths(() => rnd() < 0.5 ? 1 : 0, 5), cau = paths(() => Math.tan(Math.PI * (rnd() - 0.5)), 5);
+  const COL = ['var(--h0)', '#e0115f', 'var(--ok)', '#f59e0b', '#7c3aed'];
+  const panel = (P, y0, y1, t, ref) => { const W = 320, H = 220, X = i => 36 + Math.log10(i + 1) / Math.log10(N) * (W - 46), Y = v => 30 + (y1 - Math.max(y0, Math.min(y1, v))) / (y1 - y0) * (H - 60);
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:360px"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${t}</text><rect x="36" y="30" width="${W - 46}" height="${H - 60}" fill="none" stroke="var(--line)"/><line x1="36" x2="${W - 10}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--ink)" stroke-dasharray="4 3"/>${[1, 10, 100, 1000].map(i => `<text x="${X(i - 1)}" y="${H - 16}" text-anchor="middle" font-size="10" style="fill:var(--mute)">${i}</text>`).join('')}<text x="${W / 2 + 10}" y="${H - 3}" text-anchor="middle" font-size="10" style="fill:var(--mute)">${L('deneme sayısı (log ölçek)', 'number of trials (log scale)')}</text>${[y0, ref, y1].map(v => `<text x="32" y="${Y(v) + 4}" text-anchor="end" font-size="10" style="fill:var(--mute)">${fmt(v, 1)}</text>`).join('')}${P.map((pp, k) => `<path d="M${pp.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter((_, i) => i < 60 || i % 6 === 0).join('L')}" fill="none" stroke="${COL[k]}" stroke-width="1.6" opacity=".85"/>`).join('')}</svg>`; };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Law of large numbers: koşan ortalama yerine oturur (çoğu zaman)', 'Law of large numbers: the running average settles (most of the time)')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;justify-items:center">${panel(coin, 0, 1, L('Yazı-tura: yazı oranı', 'Coin flips: share of heads'), 0.5)}${panel(cau, -3, 3, L('Cauchy: ortalaması olmayan bir dağılım', 'Cauchy: a distribution with no mean'), 0)}</div>
+<p class="note">${L('Solda: beş ayrı kişi 2.000\'er kez yazı-tura atıyor. Başta oran çılgınca oynuyor, sonra hepsi 0.5\'e yaklaşıyor. Ama bu "geçmişteki fazla yazıları turalar telafi eder" demek değil (gambler\'s fallacy): fark kapanmaz, sadece çok sayıda atış içinde önemsizleşir. Sağda: Cauchy dağılımının mean\'i yoktur; ortalama asla yerine oturmaz, ara sıra gelen devasa bir değer onu yeniden fırlatır. LLN ve CLT sonlu bir mean (ve CLT için sonlu bir variance) ister.', 'Left: five people each flip a coin 2,000 times. At first the share jumps around wildly, then all of them approach 0.5. But this doesn\'t mean "tails will make up for past extra heads" (gambler\'s fallacy): the gap doesn\'t close, it just becomes negligible among many flips. Right: the Cauchy distribution has no mean; the running average never settles, an occasional huge value throws it off again. The LLN and the CLT need a finite mean (and the CLT a finite variance).')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
