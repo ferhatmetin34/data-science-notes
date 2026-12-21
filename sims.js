@@ -5823,6 +5823,63 @@ SIMS.encodelab = {
   }
 };
 
+SIMS.selbias = {
+  get title() { return L('Feature selection CV\'nin dışında: gürültüden %90 doğruluk', 'Feature selection outside CV: 90% accuracy from noise'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'p', label: L('feature sayısı (hepsi saf gürültü)', 'number of features (all pure noise)'), min: 100, max: 3000, step: 100, val: 1000, f: x => fmt(x, 0) },
+      { id: 'k', label: L('seçilen feature sayısı (hedefle en çok korele olanlar)', 'features selected (most correlated with the target)'), min: 1, max: 100, step: 1, val: 20, f: x => fmt(x, 0) },
+      { id: 's', label: L('gerçek sinyal: ilk 5 feature\'ın hedefle ilişki gücü', 'real signal: how strongly the first 5 features relate to the target'), min: 0, max: 1.5, step: 0.1, val: 0, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('60 müşteri, binlerce feature. Hedef (0/1) rastgele; sinyal gücü 0\'da hiçbir feature\'ın hedefle gerçek bir ilişkisi yok, yani dürüst bir doğruluk %50 civarında olmalı. İki analist aynı işi yapıyor: hedefle en korele k feature\'ı seç, basit bir sınıflandırıcıyla (nearest centroid) 5-fold CV doğruluğunu ölç. <b>Analist A</b> seçimi bütün veride yapıp sonra CV\'ye sokuyor. <b>Analist B</b> seçimi her fold\'un içinde, sadece o fold\'un train kısmında yapıyor. Her deneme 12 kez tekrarlanıyor.', '60 customers, thousands of features. The target (0/1) is random; at signal strength 0 no feature has any real relationship with the target, so an honest accuracy should be around 50%. Two analysts do the same job: pick the k features most correlated with the target, and measure 5-fold CV accuracy with a simple classifier (nearest centroid). <b>Analyst A</b> selects on all the data, then runs CV. <b>Analyst B</b> selects inside each fold, using only that fold\'s training part. Each experiment is repeated 12 times.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('12 yeni deneme', '12 new experiments')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 60, R = 12, K = 5;
+    let seed = 0;
+    const run = v => {
+      const accA = [], accB = [], accT = [];
+      for (let r = 0; r < R; r++) {
+        const y = Array.from({ length: N }, (_, i) => i % 2), X = Array.from({ length: N }, (_, i) => { const row = new Float64Array(v.p); for (let j = 0; j < v.p; j++) row[j] = randn() + (j < 5 ? v.s * (y[i] - 0.5) : 0); return row; });
+        const Xt = Array.from({ length: 100 }, (_, i) => { const row = new Float64Array(v.p); for (let j = 0; j < v.p; j++) row[j] = randn() + (j < 5 ? v.s * ((i % 2) - 0.5) : 0); return row; });
+        const fold = Array.from({ length: N }, (_, i) => i % K).sort(() => Math.random() - 0.5);
+        const topk = rows => { const n = rows.length, s = new Float64Array(v.p); let my = 0; rows.forEach(i => my += y[i]); my /= n; for (let j = 0; j < v.p; j++) { let mx = 0; rows.forEach(i => mx += X[i][j]); mx /= n; let c = 0, vx = 0; rows.forEach(i => { const d = X[i][j] - mx; c += d * (y[i] - my); vx += d * d; }); s[j] = Math.abs(c) / Math.sqrt(vx + 1e-12); } return [...s.keys()].sort((a, b) => s[b] - s[a]).slice(0, v.k); };
+        const centroid = (rows, F) => [0, 1].map(c => F.map(j => { let a = 0, n = 0; rows.forEach(i => { if (y[i] === c) { a += X[i][j]; n++; } }); return a / n; }));
+        const pred = (x, F, cen) => { let d0 = 0, d1 = 0; F.forEach((j, t) => { d0 += (x[j] - cen[0][t]) ** 2; d1 += (x[j] - cen[1][t]) ** 2; }); return d1 < d0 ? 1 : 0; };
+        const all = [...Array(N).keys()], Fall = topk(all);
+        let cA = 0, cB = 0;
+        for (let f = 0; f < K; f++) { const tr = all.filter(i => fold[i] !== f), te = all.filter(i => fold[i] === f);
+          const cenA = centroid(tr, Fall); te.forEach(i => cA += pred(X[i], Fall, cenA) === y[i] ? 1 : 0);
+          const Fb = topk(tr), cenB = centroid(tr, Fb); te.forEach(i => cB += pred(X[i], Fb, cenB) === y[i] ? 1 : 0); }
+        const cenT = centroid(all, Fall); let cT = 0; Xt.forEach((x, i) => cT += pred(x, Fall, cenT) === i % 2 ? 1 : 0);
+        accA.push(cA / N); accB.push(cB / N); accT.push(cT / Xt.length);
+      }
+      return { accA, accB, accT };
+    };
+    let res = null, key = '', timer = null;
+    const draw = v => { clearTimeout(timer); if (!res) return draw2(v); q('t').innerHTML = L('hesaplanıyor…', 'computing…'); timer = setTimeout(() => draw2(v), 150); };
+    const draw2 = v => {
+      const k2 = v.p + '_' + v.k + '_' + v.s + '_' + seed; if (k2 !== key) { res = run(v); key = k2; }
+      const rows = [[L('A: seçim CV dışında (CV skoru)', 'A: selection outside CV (CV score)'), res.accA, '#e0115f'], [L('B: seçim CV içinde (CV skoru)', 'B: selection inside CV (CV score)'), res.accB, '#0a9f6e'], [L('A\'nın modeli yeni 100 müşteride', 'A\'s model on 100 new customers'), res.accT, '#868e96']];
+      const g = q('g'), W = Math.max(300, g.clientWidth || 600), H = 220, Lm = 210, X0 = x => Lm + x * (W - Lm - 16), rh = (H - 30) / 3;
+      g.setAttribute('viewBox', `0 0 ${W} ${H}`); g.style.height = H + 'px';
+      let s = '';
+      [0, 0.25, 0.5, 0.75, 1].forEach(t => s += `<line x1="${X0(t)}" x2="${X0(t)}" y1="6" y2="${H - 22}" stroke="var(--line)"/><text x="${X0(t)}" y="${H - 6}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${pct(t, 0)}</text>`);
+      s += `<line x1="${X0(0.5)}" x2="${X0(0.5)}" y1="6" y2="${H - 22}" stroke="var(--ink)" stroke-dasharray="4 3"/>`;
+      rows.forEach(([n, a, c], r) => { const y0 = 10 + r * rh + rh / 2; s += `<text x="${Lm - 8}" y="${y0 + 4}" text-anchor="end" font-size="12" style="fill:var(--ink)">${n}</text>`; a.forEach(x => s += `<circle cx="${X0(x) + (Math.random() - 0.5) * 3}" cy="${y0 + (Math.random() - 0.5) * (rh - 14)}" r="3.5" fill="${c}" opacity=".7"/>`); const m = a.reduce((x, y) => x + y, 0) / a.length; s += `<line x1="${X0(m)}" x2="${X0(m)}" y1="${y0 - rh / 2 + 4}" y2="${y0 + rh / 2 - 4}" stroke="${c}" stroke-width="3"/>`; });
+      g.innerHTML = s;
+      const m = a => a.reduce((x, y) => x + y, 0) / a.length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const mA = m(res.accA), mB = m(res.accB), mT = m(res.accT);
+      q('kp').innerHTML = tile(mA - mT > 0.1 ? 'x' : '', pct(mA, 0), L('A\'nın raporladığı CV doğruluğu', 'CV accuracy reported by A')) + tile('a', pct(mB, 0), L('B\'nin raporladığı CV doğruluğu', 'CV accuracy reported by B')) + tile('', pct(mT, 0), L('gerçekte (yeni müşterilerde)', 'in reality (on new customers)'));
+      q('t').innerHTML = v.s === 0 ? L(`Hiçbir feature'da sinyal yok, ama A %${fmt(100 * mA, 0)} doğruluk raporluyor. ${v.p} gürültü feature'ı arasında, bu 60 müşterinin etiketiyle şans eseri korele olan ${v.k} tanesi her zaman bulunur. Seçim bütün veride yapıldığı için CV'nin test fold'ları da seçimi etkiledi: test fold'u artık "görülmemiş" değil. B aynı işi her fold'un içinde yapıyor ve dürüst %50 civarını buluyor; A'nın modeli de yeni müşterilerde %50'ye düşüyor.`, `No feature carries any signal, yet A reports ${pct(mA, 0)} accuracy. Among ${v.p} noise features, ${v.k} that happen to correlate with these 60 customers' labels can always be found. Because the selection used all the data, the CV test folds influenced the selection too: the test fold is no longer "unseen". B does the same work inside each fold and finds the honest ~50%; A's model also falls to 50% on new customers.`)
+        : L(`Şimdi ilk 5 feature gerçekten bilgi taşıyor. B'nin CV tahmini (%${fmt(100 * mB, 0)}) yeni müşterilerdeki gerçek performansa (%${fmt(100 * mT, 0)}) yakın; A ise hâlâ iyimser (%${fmt(100 * mA, 0)}). Feature sayısını azaltınca A'nın yanılgısı küçülür: aranacak gürültü azalır.`, `Now the first 5 features really carry information. B's CV estimate (${pct(mB, 0)}) is close to the real performance on new customers (${pct(mT, 0)}); A is still optimistic (${pct(mA, 0)}). Lower the number of features and A's error shrinks: there is less noise to search through.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { seed++; draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

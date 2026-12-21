@@ -89,7 +89,7 @@ window.CURRICULUM = [
   { id: 'aykiri-deger', t: ['Outlier handling', 'Outlier handling'], n: [], c: true, sim: 'outlierlab', k: [] },
   { id: 'olcekleme', t: ['Feature scaling ve transformations', 'Feature scaling and transformations'], n: ['6.3'], c: true, sim: 'scaleknn', k: [] },
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
-  { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], k: ['Filter, wrapper, embedded methods'] },
+  { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },
   { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], k: ['Undersampling, oversampling, SMOTE', 'Class weights'] },
   { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], k: ['Target leakage', 'Preventing it with pipelines'] },
  ]},
