@@ -80,6 +80,101 @@ function wire(el, list, pre, draw) {
 
 const SIMS = {};
 
+// ================= Time series bölümü simülasyonları (ts) =================
+// ---- ts:decomplab ----
+SIMS.decomplab = {
+  get title() { return L('Zaman serisini bileşenlerine ayır: klasik ayrıştırma ve STL', 'Split a time series into components: classical decomposition and STL'); },
+  mount(el) {
+    const pre = 'dc' + (uid++) + '_';
+    const C = [
+      { id: 'tr', label: L('trend biçimi', 'trend shape'), opts: [['lin', L('düz artış', 'steady growth')], ['cur', L('yavaşlayan artış', 'slowing growth')], ['brk', L('ortada kırılma (düşüş)', 'break in the middle (drop)')]], val: 'lin' },
+      { id: 'mo', label: L('veriyi üreten model', 'model that generates the data'), opts: [['add', L('toplamsal: dalga sabit', 'additive: constant wave')], ['mul', L('çarpımsal: dalga trendle büyür', 'multiplicative: wave grows with trend')]], val: 'add' },
+      { id: 'me', label: L('ayrıştırma yöntemi', 'decomposition method'), opts: [['cls', L('klasik (hareketli ortalama)', 'classical (moving average)')], ['stl', 'STL'], ['rob', L('STL robust', 'robust STL')]], val: 'cls' },
+      { id: 'lg', label: L('ayrıştırmadan önce dönüşüm', 'transform before decomposing'), opts: [['no', L('yok', 'none')], ['log', 'log']], val: 'no' },
+      { id: 'am', label: L('mevsimsel genlik', 'seasonal amplitude'), min: 0, max: 30, step: 1, val: 12 },
+      { id: 'nz', label: L('gürültü (std)', 'noise (sd)'), min: 0, max: 8, step: 0.5, val: 2, f: x => fmt(x, 1) },
+      { id: 'ou', label: L('aykırı değer sayısı', 'number of outliers'), min: 0, max: 4, step: 1, val: 0 },
+      { id: 'sw', label: L('STL mevsim penceresi (yıl)', 'STL seasonal window (years)'), min: 3, max: 15, step: 2, val: 7 },
+      { id: 'sd', label: L('yeni gürültü', 'new noise'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Sekiz yıllık aylık bir seri üretiyoruz: bir trend, yılda bir tekrar eden bir mevsim dalgası ve gürültü. Seriyi seçtiğin yöntemle ayrıştırıp bulunan bileşenleri gerçek bileşenlerle (gri kesikli çizgi) karşılaştırıyoruz. Aykırı değer ekleyip klasik yöntemle robust STL arasındaki farka, çarpımsal veride log almanın etkisine bak.', 'We generate an eight-year monthly series: a trend, a seasonal wave that repeats every year, and noise. We decompose it with the method you pick and compare the components found with the true components (grey dashed line). Add outliers to see the difference between the classical method and robust STL, and see what taking logs does to multiplicative data.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="o"></svg><svg class="ch" data-k="s"></svg><svg class="ch" data-k="r"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const N = 96, m = 12;
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    // yerel doğrusal loess: x = 0..n-1 eşit aralıklı, q komşu, ağırlık w
+    const loess = (y, qn, w) => { const n = y.length, out = new Array(n), qq = Math.min(Math.max(qn, 3), n);
+      for (let i = 0; i < n; i++) { let lo = Math.max(0, Math.min(i - Math.floor(qq / 2), n - qq)), hi = lo + qq - 1; const h = Math.max(i - lo, hi - i) + 1e-9 + (qn > n ? (qn - n) / 2 : 0);
+        let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (let j = lo; j <= hi; j++) { const u = Math.abs(j - i) / h, k = (1 - u ** 3) ** 3 * (w ? w[j] : 1); sw += k; sx += k * j; sy += k * y[j]; sxx += k * j * j; sxy += k * j * y[j]; }
+        if (sw <= 1e-12) { out[i] = y[i]; continue; } const mx = sx / sw, my = sy / sw, vx = sxx / sw - mx * mx; out[i] = vx > 1e-12 ? my + (sxy / sw - mx * my) / vx * (i - mx) : my; }
+      return out; };
+    const ma = (y, k) => y.map((_, i) => { const a = Math.max(0, i - Math.floor(k / 2)), b = Math.min(y.length - 1, a + k - 1), a2 = Math.max(0, b - k + 1); let s = 0; for (let j = a2; j <= b; j++) s += y[j]; return s / (b - a2 + 1); });
+    const stl = (y, ns, robust) => { const n = y.length; let T = new Array(n).fill(0), S = new Array(n).fill(0), w = new Array(n).fill(1);
+      const nt = Math.ceil(1.5 * m / (1 - 1.5 / ns)) | 1;
+      for (let outer = 0; outer < (robust ? 6 : 1); outer++) {
+        for (let inner = 0; inner < 2; inner++) {
+          const D = y.map((v, i) => v - T[i]), Cc = new Array(n);
+          for (let k = 0; k < m; k++) { const idx = []; for (let i = k; i < n; i += m) idx.push(i); const sm = loess(idx.map(i => D[i]), ns, idx.map(i => w[i])); idx.forEach((i, j) => Cc[i] = sm[j]); }
+          const Lp = ma(ma(ma(Cc, m), m), 3); S = Cc.map((v, i) => v - Lp[i]);
+          T = loess(y.map((v, i) => v - S[i]), nt, w); }
+        if (robust) { const R = y.map((v, i) => v - T[i] - S[i]), a = R.map(Math.abs).sort((x, z) => x - z), h = 6 * a[Math.floor(n / 2)] + 1e-9; w = R.map(v => { const u = Math.abs(v) / h; return u < 1 ? (1 - u * u) ** 2 : 0; }); } }
+      return { T, S, R: y.map((v, i) => v - T[i] - S[i]) }; };
+    const classical = y => { const n = y.length, T = new Array(n).fill(NaN);
+      for (let t = 6; t < n - 6; t++) { let s = 0.5 * (y[t - 6] + y[t + 6]); for (let j = -5; j <= 5; j++) s += y[t + j]; T[t] = s / 12; }
+      const idx = new Array(m).fill(0), cnt = new Array(m).fill(0); y.forEach((v, t) => { if (!isNaN(T[t])) { idx[t % m] += v - T[t]; cnt[t % m]++; } });
+      const raw = idx.map((v, k) => v / cnt[k]), mean = raw.reduce((a, b) => a + b, 0) / m, Sk = raw.map(v => v - mean);
+      const S = y.map((_, t) => Sk[t % m]); return { T, S, R: y.map((v, t) => v - T[t] - S[t]) }; };
+    const draw = () => { rd();
+      const r = mulb(P.sd * 7717 + 3), mul = P.mo === 'mul';
+      const Tt = [], St = [], E = [], y = [];
+      for (let t = 0; t < N; t++) { const tt = P.tr === 'lin' ? 100 + 0.8 * t : P.tr === 'cur' ? 100 + 60 * (1 - Math.exp(-t / 35)) : 100 + 0.8 * t - (t >= 48 ? 25 : 0);
+        const sv = P.am * Math.sin(2 * Math.PI * t / m) + 0.4 * P.am * Math.cos(4 * Math.PI * t / m); Tt.push(tt); St.push(mul ? tt * sv / 100 : sv); E.push(P.nz * nr(r)); }
+      for (let t = 0; t < N; t++) y.push(Tt[t] + St[t] + E[t]);
+      const OU = [17, 41, 66, 83].slice(0, P.ou); OU.forEach((t, i) => y[t] += (i % 2 ? -1 : 1) * 45);
+      const useLog = P.lg === 'log', z = useLog ? y.map(v => Math.log(Math.max(v, 1))) : y;
+      const D = P.me === 'cls' ? classical(z) : stl(z, P.sw, P.me === 'rob');
+      // log ölçekte bulunanları orijinal ölçeğe çevir: T* = e^T, S* = e^(T+S) - e^T
+      const T = useLog ? D.T.map(v => Math.exp(v)) : D.T, S = useLog ? D.S.map((v, i) => isNaN(D.T[i]) ? NaN : Math.exp(D.T[i] + v) - Math.exp(D.T[i])) : D.S;
+      const R = useLog ? D.R : D.R;
+      const W = q('o').clientWidth || 600, H1 = 210;
+      const ymin = Math.min(...y), ymax = Math.max(...y), F = frame(q('o'), { x0: 0, x1: N, y0: Math.floor(ymin / 10) * 10, y1: Math.ceil(ymax / 10) * 10, h: H1, xl: L('ay', 'month'), yl: L('gözlenen seri (mavi) ve bulunan trend (turuncu)', 'observed series (blue) and trend found (orange)') });
+      const pts = a => a.map((v, i) => [i, v]).filter(p => Number.isFinite(p[1]));
+      let s = F.ax + `<path d="${path(pts(Tt), F.X, F.Y)}" fill="none" stroke="#868e96" stroke-dasharray="5,4" stroke-width="1.5"/><path d="${path(pts(y), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.6"/><path d="${path(pts(T), F.X, F.Y)}" fill="none" stroke="#e8590c" stroke-width="2.6"/>`;
+      OU.forEach(t => s += `<circle cx="${F.X(t)}" cy="${F.Y(y[t])}" r="5" fill="none" stroke="#e03131" stroke-width="2"/>`);
+      q('o').innerHTML = s;
+      const sa = Math.max(5, ...St.map(Math.abs), ...S.filter(Number.isFinite).map(Math.abs)) * 1.1;
+      const F2 = frame(q('s'), { x0: 0, x1: N, y0: -sa, y1: sa, h: 170, xl: L('ay', 'month'), yl: L('mevsimsel bileşen: bulunan (yeşil), gerçek (gri)', 'seasonal component: found (green), true (grey)') });
+      q('s').innerHTML = F2.ax + `<path d="${path(pts(St), F2.X, F2.Y)}" fill="none" stroke="#868e96" stroke-dasharray="5,4" stroke-width="1.5"/><path d="${path(pts(S), F2.X, F2.Y)}" fill="none" stroke="#2f9e44" stroke-width="2.2"/>`;
+      const Rv = R.filter(Number.isFinite), ra = Math.max(4, ...Rv.map(Math.abs)) * 1.1;
+      const F3 = frame(q('r'), { x0: 0, x1: N, y0: -ra, y1: ra, h: 150, xl: L('ay', 'month'), yl: useLog ? L('artık (log ölçeğinde)', 'residual (log scale)') : L('artık: gözlenen − trend − mevsim', 'residual: observed − trend − seasonal'), yf: v => fmt(v, useLog ? 2 : 0) });
+      q('r').innerHTML = F3.ax + R.map((v, i) => Number.isFinite(v) ? `<line x1="${F3.X(i)}" x2="${F3.X(i)}" y1="${F3.Y(0)}" y2="${F3.Y(v)}" stroke="${OU.includes(i) ? '#e03131' : '#7048e8'}" stroke-width="${OU.includes(i) ? 3 : 2}"/>` : '').join('');
+      const ok = R.map((v, i) => Number.isFinite(v) && Number.isFinite(S[i]) ? i : -1).filter(i => i >= 0);
+      const vr = a => { const mm = a.reduce((x, b) => x + b, 0) / a.length; return a.reduce((x, b) => x + (b - mm) ** 2, 0) / (a.length - 1); };
+      const Rs = ok.map(i => D.R[i]), Ft = Math.max(0, 1 - vr(Rs) / vr(ok.map(i => D.T[i] + D.R[i]))), Fs = Math.max(0, 1 - vr(Rs) / vr(ok.map(i => D.S[i] + D.R[i])));
+      const okS = ok.filter(i => !OU.includes(i)), sErr = Math.sqrt(okS.reduce((a, i) => a + (S[i] - St[i]) ** 2, 0) / okS.length);
+      const cor = (lo, hi) => { const ii = ok.filter(i => i >= lo && i < hi && !OU.includes(i)), a = ii.map(i => D.R[i]), b = ii.map(i => D.S[i]); if (a.length < 4) return NaN; const ma2 = a.reduce((x, v) => x + v, 0) / a.length, mb = b.reduce((x, v) => x + v, 0) / b.length; let sab = 0, saa = 0, sbb = 0; a.forEach((v, j) => { sab += (v - ma2) * (b[j] - mb); saa += (v - ma2) ** 2; sbb += (b[j] - mb) ** 2; }); return sab / Math.sqrt(saa * sbb + 1e-12); };
+      const c1 = cor(0, 30), c2 = cor(66, 96);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(Ft, 2), L('trend gücü F<sub>T</sub>', 'trend strength F<sub>T</sub>')) + tile('', fmt(Fs, 2), L('mevsim gücü F<sub>S</sub>', 'seasonal strength F<sub>S</sub>'))
+        + tile('a', fmt(sErr, 1), L('mevsim hatası: bulunan ile gerçek arasındaki RMSE', 'seasonal error: RMSE between found and true')) + tile('x', `${fmt(c1, 2)} → ${fmt(c2, 2)}`, L('artık ile mevsim arasındaki korelasyon: ilk yıllar → son yıllar', 'correlation of residual with seasonal: early years → late years'));
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üst grafikte mavi çizgi gözlenen seridir, turuncu çizgi yöntemin bulduğu trend, gri kesikli çizgi ise gerçek trenddir. Ortadaki grafik yöntemin bulduğu mevsimsel bileşeni (yeşil) gerçeğiyle (gri) karşılaştırır. Alttaki çubuklar artıklardır; iyi bir ayrıştırmada desensiz, sıfır etrafında küçük çubuklar görürsün. Kırmızı daireler ve kırmızı çubuklar eklediğin aykırı değerlerdir. ', 'In the top chart the blue line is the observed series, the orange line is the trend found by the method and the grey dashed line is the true trend. The middle chart compares the seasonal component found (green) with the true one (grey). The bottom bars are the residuals; a good decomposition leaves small bars around zero with no pattern. Red circles and red bars are the outliers you added. ');
+      if (P.me === 'cls') msg += L('Klasik yöntem 13 aylık ağırlıklı ortalama kullandığı için ilk ve son altı ayın trendi yoktur ve mevsim deseni her yıl aynı kabul edilir. ', 'Because the classical method uses a 13-month weighted average, the first and last six months have no trend, and the seasonal pattern is assumed to be the same every year. ');
+      if (P.ou > 0 && P.me !== 'rob') msg += L('Aykırı değerler mevsimsel bileşeni bozuyor: aynı aya düşen diğer yıllarda da yeşil çizgi gerçekten sapıyor. Yöntemi "STL robust" yap ve sapmanın kaybolduğunu, aykırı değerin artıkta tek başına kaldığını gör. ', 'The outliers distort the seasonal component: in other years, in the same month, the green line also drifts from the truth. Switch the method to "robust STL" and see the drift vanish while the outlier stays alone in the residual. ');
+      if (mul && !useLog && P.am >= 8 && P.me === 'cls') msg += L('Veri çarpımsal ama ayrıştırma toplamsal ve klasik yöntem her yıl aynı mevsim desenini kullanıyor: ilk yıllarda desen gerçek dalgadan büyük, son yıllarda küçük kalır. Artık bu yüzden mevsimle birlikte hareket eder; korelasyon ilk yıllarda negatif, son yıllarda pozitiftir. Dönüşümü log yap: çarpımsal ilişki toplamsala döner ve iki korelasyon da sıfıra yaklaşır. STL\'yi seçmek de işe yarar: STL her ayın değerlerini yıllar boyunca ayrı ayrı loess ile düzleştirdiği için büyüyen bir genliği izleyebilir.', 'The data is multiplicative but the decomposition is additive, and the classical method uses the same seasonal pattern every year: in early years the pattern is larger than the true wave and in late years smaller. So the residual moves with the season; the correlation is negative in early years and positive in late years. Set the transform to log: the multiplicative relation becomes additive and both correlations move towards zero. Choosing STL also helps: because STL smooths each month\'s values across the years separately with loess, it can follow a growing amplitude.');
+      else if (P.tr === 'brk') msg += L('Trenddeki ani düşüşü hareketli ortalama ve loess yumuşatarak yayar; kırılmanın çevresindeki artıklar bu yüzden büyür. Gerçek bir kırılma varsa onu ayrı bir değişken ya da değişim noktası olarak modellemek gerekir.', 'The moving average and loess smooth the sudden drop and spread it out, so the residuals around the break grow. If there is a real break it must be modelled as a separate variable or a change point.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    const ro = new ResizeObserver(draw); ro.observe(el);
+    draw();
+  }
+};
+// ================= Time series bölümü sonu =================
+
 // ================= 5.3 Tip I / Tip II hata ve güç =================
 SIMS.power = {
   sec: '5.3', get title() { return L('α, β ve power: kaydır ve gör', 'α, β and power: move the sliders and see'); },

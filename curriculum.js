@@ -191,7 +191,7 @@ window.CURRICULUM = [
   { id: 'counterfactual', t: ['Counterfactual explanations', 'Counterfactual explanations'], n: [], c: true, sim: 'cflab', k: [] },
  ]},
  { p: ['Time series', 'Time series'], d: ['Zamana bağlı data\'yı modellemek ve forecast etmek.', 'Modelling and forecasting time-dependent data.'], topics: [
-  { id: 'ts-bilesenler', t: ['Time series components ve decomposition', 'Time series components and decomposition'], n: ['15.1'], k: ['Trend, seasonality, residual'] },
+  { id: 'ts-bilesenler', t: ['Time series components ve decomposition', 'Time series components and decomposition'], n: ['15.1'], c: true, sim: 'decomplab', k: [] },
   { id: 'duraganlik', t: ['Stationarity ve unit root tests', 'Stationarity and unit root tests'], n: ['15.2'], k: ['ADF, KPSS', 'Differencing'] },
   { id: 'acf-pacf', t: ['Autocorrelation: ACF ve PACF', 'Autocorrelation: ACF and PACF'], n: ['15.3'], k: [] },
   { id: 'smoothing', t: ['Moving average ve exponential smoothing', 'Moving averages and exponential smoothing'], n: ['15.4'], k: ['Holt-Winters'] },
