@@ -8128,6 +8128,101 @@ SIMS.luckylab = {
   }
 };
 
+SIMS.nbspam = {
+  get title() { return L('Naive Bayes ile spam filtresi: her kelime oyu nasıl değiştiriyor?', 'A Naive Bayes spam filter: how does each word shift the vote?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const MSG = [['bedava toplantı', 'bedava toplanti'], ['bedava kazandınız tıkla', 'bedava kazandiniz tikla'], ['toplantı rapor', 'toplanti rapor'], ['fatura bedava', 'fatura bedava'], ['bedava bedava bedava toplantı', 'bedava bedava bedava toplanti']];
+    const C = [
+      { id: 'm', label: L('gelen mesaj', 'incoming message'), opts: MSG.map((m, i) => [String(i), '"' + m[0] + '"']), val: '0' },
+      { id: 'a', label: L('Laplace smoothing α', 'Laplace smoothing α'), min: 0, max: 2, step: 0.5, val: 0, f: x => fmt(x, 1) },
+      { id: 'pr', label: L('spam\'in önsel oranı P(spam)', 'prior share of spam P(spam)'), min: 0.1, max: 0.9, step: 0.1, val: 0.4, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Eğitim verisinde spam mesajlarda toplam 50, normal (ham) mesajlarda toplam 80 kelime sayılmış. Bir mesaj geldiğinde Naive Bayes her kelime için "bu kelime spam\'de mi, normal mesajda mı daha sık?" diye bakar ve bunu bir oy gibi toplar. Grafikte her çubuk bir oy: sağa (kırmızı) spam lehine, sola (mavi) normal mesaj lehine. Çubuğun uzunluğu, olasılık oranının logaritması.', 'In the training data, 50 words in total were counted in spam messages and 80 in normal (ham) messages. When a message arrives, Naive Bayes asks for each word "is this word more frequent in spam or in normal mail?" and adds this up like a vote. In the chart each bar is one vote: to the right (red) for spam, to the left (blue) for normal mail. The bar\'s length is the logarithm of the probability ratio.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><div data-k="tb" style="overflow-x:auto"></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const W = ['bedava', 'kazandiniz', 'tikla', 'toplanti', 'rapor', 'fatura'], WT = { bedava: 'bedava', kazandiniz: 'kazandınız', tikla: 'tıkla', toplanti: 'toplantı', rapor: 'rapor', fatura: 'fatura' };
+    const S = { bedava: 20, kazandiniz: 15, tikla: 10, toplanti: 2, rapor: 3, fatura: 0 }, H = { bedava: 2, kazandiniz: 1, tikla: 7, toplanti: 30, rapor: 25, fatura: 15 }, TS = 50, TH = 80;
+    const draw = v => {
+      const words = MSG[+v.m][1].split(' '), a = v.a, V = W.length;
+      const ps = w => (S[w] + a) / (TS + a * V), ph = w => (H[w] + a) / (TH + a * V);
+      const items = [[L('önsel (prior)', 'prior'), Math.log(v.pr / (1 - v.pr))]].concat(words.map(w => [WT[w], ps(w) === 0 ? -Infinity : ph(w) === 0 ? Infinity : Math.log(ps(w) / ph(w))]));
+      const tot = items.reduce((s, it) => s + it[1], 0), post = Number.isFinite(tot) ? 1 / (1 + Math.exp(-tot)) : tot > 0 ? 1 : 0;
+      const rows = items.concat([[L('toplam (log odds)', 'total (log odds)'), tot]]);
+      const lim = 6, fa = frame(q('a'), { x0: -lim, x1: lim, y0: 0, y1: rows.length, h: 40 + rows.length * 34, l: 130, yt: false, tf: t => fmt(t, 0), xl: L('← normal mesaj lehine · spam lehine →', '← for normal mail · for spam →') });
+      const cl = t => Math.max(-lim, Math.min(lim, t));
+      q('a').innerHTML = fa.ax + `<line x1="${fa.X(0)}" x2="${fa.X(0)}" y1="${fa.T}" y2="${fa.Y(0)}" stroke="var(--ink)" opacity=".5"/>` + rows.map((r, i) => {
+        const y = fa.Y(rows.length - i - 0.5), val = r[1], last = i === rows.length - 1, inf = !Number.isFinite(val);
+        const x0 = fa.X(0), x1 = fa.X(cl(inf ? (val > 0 ? lim : -lim) : val)), col = last ? '#7048e8' : val >= 0 ? '#e0115f' : '#1c7ed6';
+        return `<text x="${fa.L - 8}" y="${y + 4}" text-anchor="end" font-size="12.5"${last ? ' font-weight="700"' : ''}>${r[0]}</text><rect x="${Math.min(x0, x1)}" y="${y - 10}" width="${Math.max(1, Math.abs(x1 - x0))}" height="20" fill="${col}" opacity="${last ? 0.9 : 0.7}"/><text x="${x1 + (val >= 0 ? 4 : -4)}" y="${y + 4}" text-anchor="${val >= 0 ? 'start' : 'end'}" font-size="11.5">${inf ? (val > 0 ? '+∞' : '−∞') : fmt(val, 2)}</text>`; }).join('');
+      q('tb').innerHTML = `<table><thead><tr><th>${L('kelime', 'word')}</th><th>${L('spam\'de sayı', 'count in spam')}</th><th>P(${L('kelime', 'word')} | spam)</th><th>${L('normalde sayı', 'count in ham')}</th><th>P(${L('kelime', 'word')} | ${L('normal', 'ham')})</th></tr></thead><tbody>${W.map(w => `<tr${words.includes(w) ? ' style="font-weight:700"' : ''}><td>${WT[w]}</td><td>${S[w]}</td><td>${fmt(ps(w), 3)}</td><td>${H[w]}</td><td>${fmt(ph(w), 3)}</td></tr>`).join('')}</tbody></table>`;
+      const tile = (c, x, y) => `<div class="${c}"><b>${x}</b><span>${y}</span></div>`;
+      q('kp').innerHTML = tile(post > 0.5 ? 'x' : 'a', pct(post, 1), L('P(spam | mesaj)', 'P(spam | message)')) + tile('', post > 0.5 ? L('spam', 'spam') : L('normal', 'normal'), L('karar (eşik %50)', 'decision (50% threshold)'));
+      let T = '';
+      if (+v.m === 3 && a === 0) T = L('"fatura" kelimesi eğitimde hiç spam mesajda görülmemiş: P(fatura | spam) = 0. Çarpımın içinde tek bir sıfır bütün sonucu sıfırlıyor ve "bedava" ne kadar güçlü bir spam işareti olursa olsun mesaj kesinlikle normal sayılıyor. α\'yı 1 yaparak Laplace smoothing\'i aç: hiç görülmemiş kelimeye küçük ama sıfır olmayan bir olasılık verilir ve karar yeniden kelimelerin toplamına göre verilir.', 'The word "fatura" (invoice) was never seen in a spam message in training: P(invoice | spam) = 0. A single zero inside the product wipes out the whole result, and the message is called normal with certainty, however strong a spam signal "bedava" (free) is. Turn on Laplace smoothing by setting α to 1: an unseen word gets a small but non-zero probability, and the decision again comes from the sum of the words.');
+      else if (+v.m === 4) T = L(`"bedava" üç kez geçiyor ve Naive Bayes her tekrarı ayrı, bağımsız bir kanıt gibi sayıyor; spam olasılığı ${pct(post, 0)}'e fırlıyor. Oysa aynı kelimenin tekrarı, üç ayrı şüpheli kelime kadar bilgi taşımaz. Bu, bağımsızlık varsayımının bozulmasının tipik bir sonucudur: karar çoğu zaman yine doğrudur ama olasılık fazla kendinden emin çıkar.`, `"bedava" (free) appears three times, and Naive Bayes counts each repetition as separate, independent evidence; the spam probability shoots up to ${pct(post, 0)}. But repeating the same word doesn't carry as much information as three different suspicious words. This is a typical result of a broken independence assumption: the decision is often still right, but the probability comes out overconfident.`);
+      else T = L(`Her kelimenin çubuğu, o kelimenin spam'de normal mesaja göre kaç kat sık geçtiğinin logaritması. Çubuklar toplanıyor (çarpmak yerine logaritma toplamak, çok küçük sayılarla uğraşmayı önler), toplam log odds ${fmt(tot, 2)} ve bu da ${pct(post, 1)} spam olasılığına karşılık geliyor. Önsel oranı değiştir: aynı kelimeler, spam'in genel olarak ne kadar yaygın olduğuna göre farklı bir sonuca götürür.`, `Each word's bar is the logarithm of how many times more often that word appears in spam than in normal mail. The bars add up (adding logarithms instead of multiplying avoids dealing with tiny numbers); the total log odds is ${fmt(tot, 2)}, which corresponds to a ${pct(post, 1)} spam probability. Change the prior: the same words lead to a different result depending on how common spam is overall.`);
+      q('t').innerHTML = T;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
+SIMS.nbgauss = {
+  get title() { return L('Bağımsızlık varsayımı bozulunca: Naive Bayes ne kaybeder?', 'When independence breaks: what does Naive Bayes lose?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'r', label: L('iki özellik arasındaki korelasyon ρ (sınıf içinde)', 'correlation ρ between the two features (within class)'), opts: [['0', '0'], ['0.5', '0,5'], ['0.8', '0,8'], ['0.95', '0,95']], val: '0.8' },
+      { id: 'n', label: L('eğitim örneği (sınıf başına)', 'training examples (per class)'), opts: [['15', '15'], ['100', '100'], ['1000', '1.000']], val: '100' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki sınıf, iki sürekli özellik. Her sınıfın içinde özellikler birbiriyle ρ kadar ilişkili (örneğin bir müşterinin aylık geliri ve aylık harcaması). Gaussian Naive Bayes özellikleri bağımsız sayıyor; logistic regression ise ilişkiyi hesaba katan bir sınır öğreniyor. Sol: eğitim verisi, Naive Bayes\'in sınırı (turuncu) ve logistic regression\'ın sınırı (yeşil, kesikli). Sağ: test verisinde, modelin "%x eminim" dediği tahminlerin gerçekte yüzde kaçının doğru çıktığı (kalibrasyon).', 'Two classes, two continuous features. Within each class the features are related to each other by ρ (say, a customer\'s monthly income and monthly spending). Gaussian Naive Bayes treats the features as independent; logistic regression learns a boundary that accounts for the relationship. Left: the training data, Naive Bayes\'s boundary (orange) and logistic regression\'s boundary (green, dashed). Right: on test data, what share of the predictions where the model said "I\'m x% sure" actually turned out right (calibration).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const MU = [[0, 0], [1.6, 0.4]];
+    const draw = v => {
+      const R = mk(v.seed * 41 + 3), rho = +v.r, n = +v.n;
+      const gen = (k, cnt) => { const o = []; for (let i = 0; i < cnt; i++) { const z1 = R.g(), z2 = R.g(); o.push([MU[k][0] + z1, MU[k][1] + rho * z1 + Math.sqrt(1 - rho * rho) * z2, k]); } return o; };
+      const tr = gen(0, n).concat(gen(1, n)), te = gen(0, 2000).concat(gen(1, 2000));
+      // Gaussian NB
+      const st = [0, 1].map(k => { const d = tr.filter(t => t[2] === k); return [0, 1].map(j => { const m = d.reduce((s, t) => s + t[j], 0) / d.length, v2 = d.reduce((s, t) => s + (t[j] - m) ** 2, 0) / d.length; return [m, v2]; }); });
+      const nbLogit = (x, y) => { let l = 0; [x, y].forEach((val, j) => { const [m1, v1] = st[1][j], [m0, v0] = st[0][j]; l += -0.5 * Math.log(v1) - (val - m1) ** 2 / (2 * v1) + 0.5 * Math.log(v0) + (val - m0) ** 2 / (2 * v0); }); return l; };
+      // logistic regression (Newton)
+      let w = [0, 0, 0];
+      for (let it = 0; it < 25; it++) { const g = [0, 0, 0], Hm = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; tr.forEach(t => { const xv = [1, t[0], t[1]], pr = 1 / (1 + Math.exp(-(w[0] + w[1] * t[0] + w[2] * t[1]))); for (let a = 0; a < 3; a++) { g[a] += (t[2] - pr) * xv[a]; for (let b = 0; b < 3; b++) Hm[a][b] += pr * (1 - pr) * xv[a] * xv[b] + (a === b ? 1e-6 : 0); } });
+        const M = Hm.map((r, i) => [...r, g[i]]); for (let c = 0; c < 3; c++) { let pv = c; for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[pv][c])) pv = r; [M[c], M[pv]] = [M[pv], M[c]]; for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k]; } } const d = M.map((r, i) => r[3] / r[i]); w = w.map((x, i) => x + d[i]); }
+      const lrLogit = (x, y) => w[0] + w[1] * x + w[2] * y;
+      const evalM = f => { let acc = 0; const bins = Array.from({ length: 5 }, () => [0, 0, 0]); let conf = 0; te.forEach(t => { const pp = 1 / (1 + Math.exp(-f(t[0], t[1]))), pred = pp > 0.5 ? 1 : 0, c = Math.max(pp, 1 - pp); const ok = pred === t[2] ? 1 : 0; acc += ok; conf += c; const b = Math.min(4, Math.floor((c - 0.5) / 0.1)); bins[b][0] += c; bins[b][1] += ok; bins[b][2]++; }); return { acc: acc / te.length, conf: conf / te.length, bins }; };
+      const eN = evalM(nbLogit), eL = evalM(lrLogit);
+      // sol / left
+      const fa = frame(q('a'), { x0: -3, x1: 4.6, y0: -3.3, y1: 3.8, h: 300, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('özellik 1', 'feature 1'), yl: L('özellik 2', 'feature 2') });
+      const show = tr.slice(0, Math.min(tr.length, 400)).concat(n > 200 ? tr.slice(n, n + 200) : []);
+      const contour = f => { const segs = []; const G = 60; for (let i = 0; i < G; i++) { const x = -3 + 7.6 * i / G; let prev = null; for (let j = 0; j <= G; j++) { const y = -3.3 + 7.1 * j / G, s = f(x, y) > 0; if (prev !== null && s !== prev) segs.push([x, y]); prev = s; } } return segs; };
+      const dots = pts => pts.map(pt => `<circle cx="${fa.X(pt[0]).toFixed(1)}" cy="${fa.Y(pt[1]).toFixed(1)}" r="2.4"/>`).join('');
+      q('a').innerHTML = fa.ax + `<g fill="#1c7ed6" opacity=".45">${dots(show.filter(t => t[2] === 0))}</g><g fill="#e0115f" opacity=".45">${dots(show.filter(t => t[2] === 1))}</g>` +
+        `<g fill="#f08c00">${contour(nbLogit).map(s => `<circle cx="${fa.X(s[0]).toFixed(1)}" cy="${fa.Y(s[1]).toFixed(1)}" r="1.8"/>`).join('')}</g>` +
+        `<line x1="${fa.X(-3)}" y1="${fa.Y((-w[0] - w[1] * -3) / w[2])}" x2="${fa.X(4.6)}" y2="${fa.Y((-w[0] - w[1] * 4.6) / w[2])}" stroke="#0a9f6e" stroke-width="2.4" stroke-dasharray="7 4"/>`;
+      // sağ: kalibrasyon / right: calibration
+      const fb = frame(q('b'), { x0: 0.5, x1: 1, y0: 0.4, y1: 1, h: 300, tf: t => pct(t, 0), yf: t => pct(t, 0), xl: L('modelin söylediği güven', 'confidence the model states'), yl: L('gerçekte doğru çıkma oranı', 'share actually correct') });
+      const pts = (e, c) => e.bins.filter(b => b[2] >= 20).map(b => [b[0] / b[2], b[1] / b[2]]);
+      q('b').innerHTML = fb.ax + `<line x1="${fb.X(0.5)}" y1="${fb.Y(0.5)}" x2="${fb.X(1)}" y2="${fb.Y(1)}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".6"/>` +
+        [[eN, '#f08c00', 'Naive Bayes'], [eL, '#0a9f6e', 'logistic regression']].map(([e, c, nm], i) => { const P = pts(e); return `<path d="${path(P, fb.X, fb.Y)}" fill="none" stroke="${c}" stroke-width="2.4"/>` + P.map(pt => `<circle cx="${fb.X(pt[0])}" cy="${fb.Y(pt[1])}" r="3.5" fill="${c}"/>`).join('') + `<text x="${fb.X(0.52)}" y="${fb.T + 14 + 15 * i}" font-size="11.5" fill="${c}">${nm}</text>`; }).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', `${pct(eN.acc, 1)} / ${pct(eL.acc, 1)}`, L('test doğruluğu: NB / logistic', 'test accuracy: NB / logistic')) + tile(eN.conf - eN.acc > 0.04 ? 'x' : 'a', `${pct(eN.conf, 1)}`, L('NB\'nin ortalama güveni', 'NB\'s average confidence')) + tile('a', `${pct(eL.conf, 1)}`, L('logistic\'in ortalama güveni', 'logistic\'s average confidence'));
+      q('t').innerHTML = rho === 0 ? L('ρ = 0: özellikler sınıf içinde gerçekten bağımsız, yani Naive Bayes\'in varsayımı doğru. İki modelin sınırı ve kalibrasyonu birbirine çok yakın.', 'ρ = 0: the features really are independent within each class, so Naive Bayes\'s assumption is true. The two models\' boundaries and calibration are very close.')
+        : L(`ρ = ${fmt(rho, 2)}: iki özellik büyük ölçüde aynı bilgiyi taşıyor, ama Naive Bayes onları iki ayrı kanıt gibi sayıyor. Ortalama güveni ${pct(eN.conf, 1)}, gerçek doğruluğu ise ${pct(eN.acc, 1)}: söylediğinden daha az doğru. Sağdaki turuncu eğri köşegenin altına sarkıyor. Sınır da yanlış yere kayıyor; logistic regression ilişkiyi hesaba kattığı için daha doğru bir sınır veriyor.${n <= 15 ? ' Sınıf başına 15 örnekle logistic regression da fazla kendinden emin olabiliyor: az veride her modelin olasılıklarına temkinli yaklaşmak gerekir.' : ' Kalibrasyonu da köşegene yakın.'}`, `ρ = ${fmt(rho, 2)}: the two features carry largely the same information, but Naive Bayes counts them as two separate pieces of evidence. Its average confidence is ${pct(eN.conf, 1)}, while its real accuracy is ${pct(eN.acc, 1)}: it's less right than it claims. The orange curve on the right sags below the diagonal. The boundary also shifts to the wrong place; logistic regression accounts for the relationship, so it gives a more accurate boundary.${n <= 15 ? ' With 15 examples per class, logistic regression can be overconfident too: with little data, every model\'s probabilities deserve caution.' : ' Its calibration is also close to the diagonal.'}`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

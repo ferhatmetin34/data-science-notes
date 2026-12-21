@@ -114,7 +114,7 @@ window.CURRICULUM = [
  { p: ['Classification', 'Classification'], d: ['Categorical bir target\'ı tahmin etmek.', 'Predicting a categorical target.'], topics: [
   { id: 'lojistik', t: ['Logistic regression', 'Logistic regression'], n: ['8.1'], c: true, sim: 'logitlab', k: [] },
   { id: 'multiclass', t: ['Multiclass classification: softmax, one-vs-rest', 'Multiclass classification: softmax, one-vs-rest'], n: [], c: true, sim: 'softmaxlab', k: [] },
-  { id: 'naive-bayes', t: ['Naive Bayes', 'Naive Bayes'], n: ['8.2'], k: [] },
+  { id: 'naive-bayes', t: ['Naive Bayes', 'Naive Bayes'], n: ['8.2'], c: true, sim: 'nbspam', k: [] },
   { id: 'knn', t: ['k-NN ve distance metrics', 'k-NN and distance metrics'], n: ['8.3'], k: ['Curse of dimensionality: in high dimensions all points are far apart and distances look alike', 'A simulation: the share of a cube near its edges as dimension grows', 'How to detect it and fix it: feature selection, PCA, metric learning'] },
   { id: 'svm', t: ['Support Vector Machines ve kernels', 'Support Vector Machines and kernels'], n: [], k: ['Maximum margin', 'Kernel trick'] },
   { id: 'karar-agaci', t: ['Decision trees', 'Decision trees'], n: ['8.4'], k: ['Entropy, Gini, gain ratio', 'Pruning'] },
