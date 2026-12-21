@@ -10124,6 +10124,74 @@ SIMS.hclab = {
   }
 };
 
+SIMS.salab = {
+  get title() { return L('Simulated annealing adım adım: fırın minibüsünün sabah rotası', 'Simulated annealing step by step: the bakery van\'s morning route'); },
+  mount(el) {
+    const PT = [[10, 10], [15.3, 12], [14, 2.2], [12.5, 19.1], [8.5, 2.6], [18.7, 13.3], [4.2, 13.3], [19.4, 4.5], [16.7, 13.8], [4.7, 4], [18.6, 7], [8.9, 13], [8.9, 0.5], [5.4, 9.5], [15.4, 4.1], [14.3, 10], [11, 7.8], [12.7, 5.7], [0.8, 4.2], [12.5, 0.7], [18, 0.8], [0.7, 2.3], [6.9, 17.3], [11.2, 13.1], [8.5, 5.4], [14.9, 17.5], [15.5, 0.8], [13.6, 12.7], [19.2, 8.7], [18, 15.2]];
+    const n = PT.length, BEST = 95.83, D = PT.map(a => PT.map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))), MAXM = 30000, BLK = 100;
+    const pre = 'sa' + (uid++) + '_';
+    const C = [
+      { id: 't0', label: L('başlangıç sıcaklığı T₀ (km)', 'starting temperature T₀ (km)'), min: 0, max: 20, step: 0.5, val: 4, f: x => fmt(x, 1) },
+      { id: 'a', label: L('soğuma katsayısı α (her 100 hamlede T ← α·T)', 'cooling factor α (every 100 moves T ← α·T)'), min: 0.5, max: 0.995, step: 0.005, val: 0.99, f: x => fmt(x, 3) },
+      { id: 'sch', label: L('soğuma planı', 'cooling schedule'), opts: [['geo', L('geometrik: T her blokta α ile çarpılır', 'geometric: T is multiplied by α every block')], ['lin', L('doğrusal: T, 30.000 hamlede sıfıra iner', 'linear: T falls to zero over 30,000 moves')], ['con', L('sabit: T hiç değişmez', 'constant: T never changes')]], val: 'geo' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Fırın (ortadaki kare) sabah 29 markete ekmek dağıtıyor. Rastgele bir rotayla başlıyoruz. Her hamlede rotadan iki kenar rastgele seçilip çaprazlanır (2-opt). Rota kısalırsa hamle her zaman kabul edilir; uzarsa Δ km uzama, e<sup>−Δ/T</sup> olasılıkla yine de kabul edilir. Sıcaklık T başta yüksektir (kötü hamleler sık kabul edilir) ve giderek düşer. "Bir hamle" ile önerilen değişikliği, olasılığı ve kararı tek tek gör; "100 hamle" ya da "Oynat" ile hızlan. T₀ = 0 yaparsan yöntem hill climbing olur.', 'The bakery (the square in the middle) delivers bread to 29 shops in the morning. We start with a random route. In each move two edges of the route are picked at random and crossed (2-opt). If the route gets shorter the move is always accepted; if it gets longer by Δ km, it is still accepted with probability e<sup>−Δ/T</sup>. The temperature T starts high (bad moves are often accepted) and falls step by step. Use "One move" to see the proposed change, its probability and the decision one at a time; speed up with "100 moves" or "Play". Set T₀ = 0 and the method becomes hill climbing.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="m1">${L('Bir hamle', 'One move')}</button><button data-k="m100">${L('100 hamle', '100 moves')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<div class="kp" data-k="kp"></div>
+<svg class="ch" data-k="map" style="max-width:460px;display:block;margin:auto"></svg>
+<p class="note" data-k="t" style="min-height:3em"></p>
+<svg class="ch" data-k="g1"></svg><svg class="ch" data-k="g2"></svg>
+<p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const mul = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    let rng, tour, len, best, bestTour, k, hist, last, worse, timer = null;
+    const tlen = t => t.reduce((s, a, i) => s + D[a][t[(i + 1) % n]], 0);
+    const temp = () => P.sch === 'con' ? P.t0 : P.sch === 'lin' ? Math.max(0, P.t0 * (1 - k / MAXM)) : P.t0 * P.a ** Math.floor(k / BLK);
+    const reset = () => { stop(); rd(); rng = mul(P.seed * 977 + 3); tour = [...Array(n).keys()]; for (let i = n - 1; i > 1; i--) { const j = 1 + Math.floor(rng() * i); [tour[i], tour[j]] = [tour[j], tour[i]]; }
+      len = tlen(tour); best = len; bestTour = tour.slice(); k = 0; hist = [[0, len, best, temp()]]; last = null; worse = []; draw(); };
+    const move = () => { if (k >= MAXM) return false; let i = Math.floor(rng() * n), j = Math.floor(rng() * n); if (i > j) [i, j] = [j, i]; if (j - i < 2 || (i === 0 && j === n - 1)) { j = (i + 2 + Math.floor(rng() * (n - 3))) % n; if (i > j) [i, j] = [j, i]; if (j - i < 2 || (i === 0 && j === n - 1)) { i = 0; j = 2; } }
+      const a = tour[i], b = tour[i + 1], c = tour[j], d = tour[(j + 1) % n], dl = D[a][c] + D[b][d] - D[a][b] - D[c][d], T = temp();
+      let p = dl <= 0 ? 1 : T > 0 ? Math.exp(-dl / T) : 0, u = rng(), acc = dl <= 0 || u < p;
+      if (dl > 1e-9) { worse.push(acc ? 1 : 0); if (worse.length > 300) worse.shift(); }
+      if (acc) { const seg = tour.slice(i + 1, j + 1).reverse(); tour.splice(i + 1, seg.length, ...seg); len += dl; if (len < best - 1e-9) { best = len; bestTour = tour.slice(); } }
+      k++; if (k % 20 === 0) hist.push([k, len, best, T]); last = { a, b, c, d, dl, T, p, u, acc }; return true; };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const draw = () => {
+      const svg = q('map'), W = Math.max(280, Math.min(460, svg.clientWidth || 460)), H = W, pad = 14, S = (W - 2 * pad) / 20, X = x => pad + x * S, Y = y => pad + (20 - y) * S;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let s = `<rect x="${pad}" y="${pad}" width="${W - 2 * pad}" height="${H - 2 * pad}" fill="none" stroke="var(--line, #ced4da)"/>`;
+      s += `<polygon points="${tour.map(i => X(PT[i][0]).toFixed(1) + ',' + Y(PT[i][1]).toFixed(1)).join(' ')}" fill="none" stroke="#1c7ed6" stroke-width="2.2" stroke-linejoin="round"/>`;
+      const ln = (u, v, c, w, da) => `<line x1="${X(PT[u][0])}" y1="${Y(PT[u][1])}" x2="${X(PT[v][0])}" y2="${Y(PT[v][1])}" stroke="${c}" stroke-width="${w}" ${da ? 'stroke-dasharray="5 4"' : ''}/>`;
+      if (last && single) { if (last.acc) s += ln(last.a, last.c, '#2f9e44', 4) + ln(last.b, last.d, '#2f9e44', 4) + ln(last.a, last.b, '#e03131', 2.5, 1) + ln(last.c, last.d, '#e03131', 2.5, 1);
+        else s += ln(last.a, last.b, '#1c7ed6', 4) + ln(last.c, last.d, '#1c7ed6', 4) + ln(last.a, last.c, '#e03131', 2.5, 1) + ln(last.b, last.d, '#e03131', 2.5, 1); }
+      PT.forEach((p, i) => { s += i ? `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="#fff" stroke="#212529" stroke-width="1.6"/>` : `<rect x="${X(p[0]) - 7}" y="${Y(p[1]) - 7}" width="14" height="14" fill="#e8590c" stroke="#212529" stroke-width="1.6"/>`; });
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, wr = worse.length ? worse.reduce((x, y) => x + y, 0) / worse.length : NaN;
+      q('kp').innerHTML = tile('', fmt(temp(), 2), L('sıcaklık T (km)', 'temperature T (km)')) + tile('', fmt(len, 1) + ' km', L('şu anki rota', 'current route')) + tile(best <= BEST + 0.01 ? 'a' : '', fmt(best, 1) + ' km', L(`en iyi rota (bilinen en iyi ${fmt(BEST, 1)})`, `best route (best known ${fmt(BEST, 1)})`)) + tile('', Number.isFinite(wr) ? pct(wr, 0) : '–', L('son kötü hamlelerin kabul oranı', 'acceptance rate of recent worse moves')) + tile('', fmt(k, 0), L('hamle', 'moves'));
+      if (last && single) { const L1 = `${fmt(D[last.a][last.b], 2)} + ${fmt(D[last.c][last.d], 2)}`, L2 = `${fmt(D[last.a][last.c], 2)} + ${fmt(D[last.b][last.d], 2)}`;
+        q('t').innerHTML = last.dl <= 0 ? L(`Önerilen hamle iki kenarı (${L1} km) çıkarıp yerine çaprazını (${L2} km) koyuyor: Δ = ${fmt(last.dl, 2)} km. Rota kısalıyor, hamle <b>kabul edildi</b> (yeşil yeni kenarlar, kırmızı kesikli eski kenarlar).`, `The proposed move removes two edges (${L1} km) and puts in their crossed pair (${L2} km): Δ = ${fmt(last.dl, 2)} km. The route gets shorter, so the move is <b>accepted</b> (green new edges, dashed red old edges).`)
+          : L(`Önerilen hamle iki kenarı (${L1} km) çıkarıp yerine çaprazını (${L2} km) koyuyor: Δ = +${fmt(last.dl, 2)} km, rota uzuyor. Kabul olasılığı e<sup>−Δ/T</sup> = e<sup>−${fmt(last.dl, 2)}/${fmt(last.T, 2)}</sup> = ${fmt(last.p, 3)}. Çekilen rastgele sayı u = ${fmt(last.u, 3)} ${last.acc ? '&lt; p, yani kötü hamle <b>kabul edildi</b>' : '≥ p, yani hamle <b>reddedildi</b> (kırmızı kesikli çizgiler önerilen ama yapılmayan kenarlar)'}.`, `The proposed move removes two edges (${L1} km) and puts in their crossed pair (${L2} km): Δ = +${fmt(last.dl, 2)} km, the route gets longer. The acceptance probability is e<sup>−Δ/T</sup> = e<sup>−${fmt(last.dl, 2)}/${fmt(last.T, 2)}</sup> = ${fmt(last.p, 3)}. The random number drawn is u = ${fmt(last.u, 3)} ${last.acc ? '&lt; p, so the worse move is <b>accepted</b>' : '≥ p, so the move is <b>rejected</b> (dashed red lines are the proposed edges that were not made)'}.`);
+      } else q('t').innerHTML = k === 0 ? L(`Rastgele rota ${fmt(len, 1)} km. Bilinen en iyi rota ${fmt(BEST, 1)} km (OR-Tools ile bulundu).`, `The random route is ${fmt(len, 1)} km. The best known route is ${fmt(BEST, 1)} km (found with OR-Tools).`) : k >= MAXM ? L(`${fmt(MAXM, 0)} hamle bitti. En iyi rota ${fmt(best, 1)} km, bilinen en iyiden %${fmt(100 * (best / BEST - 1), 1)} uzun.`, `${fmt(MAXM, 0)} moves done. The best route is ${fmt(best, 1)} km, ${fmt(100 * (best / BEST - 1), 1)}% longer than the best known.`) : L('Mavi çizgi şu anki rota. Yüksek sıcaklıkta rota sık sık kötüleşir ve çapraz kenarlar görünür; sıcaklık düştükçe kötü hamleler nadirleşir ve rota düzgünleşir.', 'The blue line is the current route. At high temperature the route often gets worse and crossing edges appear; as the temperature falls, bad moves become rare and the route tidies up.');
+      const g1 = q('g1'), ymax = Math.max(...hist.map(h => h[1])) * 1.02, f1 = frame(g1, { x0: 0, x1: Math.max(1000, k), y0: Math.min(80, BEST * 0.9), y1: ymax, h: 200, xl: L('hamle', 'moves'), yl: L('rota uzunluğu (km)', 'route length (km)') });
+      g1.innerHTML = f1.ax + `<line x1="${f1.X(0)}" x2="${f1.X(Math.max(1000, k))}" y1="${f1.Y(BEST)}" y2="${f1.Y(BEST)}" stroke="#868e96" stroke-dasharray="5 4"/>` + `<path d="${path(hist.map(h => [h[0], h[1]]), f1.X, f1.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.8"/><path d="${path(hist.map(h => [h[0], h[2]]), f1.X, f1.Y)}" fill="none" stroke="#2f9e44" stroke-width="2.6"/>`;
+      const g2 = q('g2'), f2 = frame(g2, { x0: 0, x1: Math.max(1000, k), y0: 0, y1: Math.max(0.5, P.t0), h: 150, xl: L('hamle', 'moves'), yl: L('sıcaklık T', 'temperature T') });
+      g2.innerHTML = f2.ax + `<path d="${path(hist.map(h => [h[0], h[3]]), f2.X, f2.Y)}" fill="none" stroke="#ae3ec9" stroke-width="2.4"/>`;
+      q('t2').innerHTML = L('<b>Grafikler:</b> üstte mavi çizgi şu anki rotanın uzunluğu, yeşil çizgi o ana kadarki en iyi rota, gri kesikli çizgi bilinen en iyi rota (95,8 km). Altta sıcaklık. Başta mavi çizgi zikzak çizer, çünkü kötü hamleler sık kabul edilir; sıcaklık düştükçe zikzak söner ve çizgi aşağı oturur. T₀ = 0 yap: kötü hamle hiç kabul edilmez, rota hızla kısalır ama bir yerel optimumda takılır. T₀\'ı 20 yap ve soğumayı sabit seç: rota hiç düzelmez, çünkü kötü hamleler hep kabul edilir.', '<b>Charts:</b> at the top, the blue line is the current route length, the green line the best route so far, and the dashed grey line the best known route (95.8 km). Below is the temperature. At first the blue line zigzags because bad moves are often accepted; as the temperature falls the zigzag dies down and the line settles low. Set T₀ = 0: no bad move is ever accepted, the route shortens fast but gets stuck in a local optimum. Set T₀ to 20 and choose constant cooling: the route never tidies up, because bad moves are always accepted.');
+    };
+    let single = false;
+    q('m1').addEventListener('click', () => { stop(); single = true; move(); draw(); });
+    q('m100').addEventListener('click', () => { stop(); single = false; for (let i = 0; i < 100; i++) move(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); single = false; q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { let ok = true; for (let i = 0; i < 150 && ok; i++) ok = move(); draw(); if (!ok) stop(); }, 50); });
+    q('rs').addEventListener('click', () => { single = false; reset(); });
+    el.addEventListener('input', () => { rd(); draw(); }); el.addEventListener('change', ev => { rd(); if (/_seed$/.test(ev.target.id || '')) reset(); else draw(); });
+    el._sa = { reset, run: m => { for (let i = 0; i < m; i++) move(); }, set: (kk, v) => { el.querySelector('#' + pre + kk).value = v; rd(); }, st: () => ({ best, len, k }) };
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
