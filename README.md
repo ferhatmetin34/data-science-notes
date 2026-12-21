@@ -88,7 +88,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 ### 8. Causal inference
 
 1. ✅ [Causal inference temelleri: potential outcomes ve DAG](https://ferhatmetin34.github.io/data-science-notes/#nedensellik) / Foundations: potential outcomes and DAGs
-2. ⏳ [Propensity score: matching ve weighting (IPW)](https://ferhatmetin34.github.io/data-science-notes/#propensity) / Propensity scores: matching and weighting (IPW)
+2. ✅ [Propensity score: matching ve weighting (IPW)](https://ferhatmetin34.github.io/data-science-notes/#propensity) / Propensity scores: matching and weighting (IPW)
 3. ⏳ [Difference-in-differences ve synthetic control](https://ferhatmetin34.github.io/data-science-notes/#did) / Difference-in-differences and synthetic control
 4. ⏳ [Instrumental variables ve regression discontinuity](https://ferhatmetin34.github.io/data-science-notes/#iv-rdd) / Instrumental variables and regression discontinuity
 5. ⏳ [Double/Debiased Machine Learning (DML)](https://ferhatmetin34.github.io/data-science-notes/#double-ml)

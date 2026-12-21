@@ -4938,6 +4938,60 @@ SIMS.dagadjust = {
   }
 };
 
+// ================= 8.2 Propensity score: matching ve IPW =================
+SIMS.pslab = {
+  get title() { return L('Propensity score: overlap, matching ve IPW', 'Propensity scores: overlap, matching and IPW'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'g', label: L('seçimin X\'e bağlılığı (confounding gücü)', 'how much selection depends on X (confounding)'), min: 0, max: 4, step: 0.25, val: 1.5, f: x => fmt(x, 2) },
+      { id: 'tau', label: L('gerçek etki', 'true effect'), min: 0, max: 3, step: 0.5, val: 1, f: x => fmt(x, 1) },
+      { id: 'c', label: L('trimming: e(x) bu aralığın dışındakileri at', 'trimming: drop units with e(x) outside'), min: 0, max: 0.2, step: 0.01, val: 0, f: x => x ? `[${fmt(x, 2)}, ${fmt(1 - x, 2)}]` : L('yok', 'none') }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her birimin bir X değeri var (ör. sadakat skoru). X büyüdükçe treatment alma ihtimali artıyor ve X sonucu da artırıyor: klasik confounding. Propensity score e(x) logistic regression ile tahmin ediliyor. Üstte treatment alanların, altta almayanların e(x) dağılımı var. Confounding\'i artır: iki dağılım birbirinden uzaklaşır, overlap azalır, ağırlıklar büyür.', 'Each unit has a value X (say, a loyalty score). Higher X makes treatment more likely and also raises the outcome: classic confounding. The propensity score e(x) is estimated with logistic regression. Above: the e(x) distribution of the treated; below: of the untreated. Raise the confounding: the two distributions drift apart, overlap shrinks and the weights grow.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni data', 'New data')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), sig = z => 1 / (1 + Math.exp(-z));
+    const draw = v => {
+      const N = 2000, X = [], T = [], Y = [];
+      for (let i = 0; i < N; i++) { const x = randn(), t = Math.random() < sig(-0.3 + v.g * x) ? 1 : 0; X.push(x); T.push(t); Y.push(v.tau * t + 2 * x + randn()); }
+      // logistic regression (Newton) for e(x)
+      let a = 0, b = 0;
+      for (let it = 0; it < 25; it++) { let g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0; for (let i = 0; i < N; i++) { const pr = sig(a + b * X[i]), r = T[i] - pr, w = pr * (1 - pr) + 1e-9; g0 += r; g1 += r * X[i]; h00 += w; h01 += w * X[i]; h11 += w * X[i] * X[i]; } const det = h00 * h11 - h01 * h01; if (!det) break; a += (h11 * g0 - h01 * g1) / det; b += (h00 * g1 - h01 * g0) / det; }
+      const E = X.map(x => Math.min(1 - 1e-6, Math.max(1e-6, sig(a + b * x)))), keep = E.map(e => e >= v.c && e <= 1 - v.c);
+      const mean = (f, w) => { let s = 0, sw = 0; for (let i = 0; i < N; i++) if (keep[i] && w(i)) { s += w(i) * f(i); sw += w(i); } return s / sw; };
+      const naive = mean(i => Y[i], i => T[i]) - mean(i => Y[i], i => 1 - T[i]);
+      const ipw = mean(i => Y[i], i => T[i] / E[i]) - mean(i => Y[i], i => (1 - T[i]) / (1 - E[i]));
+      let maxw = 0; for (let i = 0; i < N; i++) if (keep[i]) maxw = Math.max(maxw, T[i] ? 1 / E[i] : 1 / (1 - E[i]));
+      // 1-NN matching on e(x), with replacement, ATT
+      const ctrl = []; for (let i = 0; i < N; i++) if (keep[i] && !T[i]) ctrl.push([E[i], Y[i]]); ctrl.sort((u, w) => u[0] - w[0]);
+      let ms = 0, mc = 0;
+      for (let i = 0; i < N; i++) if (keep[i] && T[i] && ctrl.length) { let lo = 0, hi = ctrl.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (ctrl[m][0] < E[i]) lo = m + 1; else hi = m; } let j = lo; if (j > 0 && Math.abs(ctrl[j - 1][0] - E[i]) < Math.abs(ctrl[j][0] - E[i])) j--; ms += Y[i] - ctrl[j][1]; mc++; }
+      const match = ms / mc;
+      // SMD of X raw vs IPW-weighted
+      const smd = w1 => { const m1 = mean(i => X[i], i => T[i] * w1(i, 1)), m0 = mean(i => X[i], i => (1 - T[i]) * w1(i, 0)), v1 = mean(i => (X[i] - m1) ** 2, i => T[i] * w1(i, 1)), v0 = mean(i => (X[i] - m0) ** 2, i => (1 - T[i]) * w1(i, 0)); return (m1 - m0) / Math.sqrt((v1 + v0) / 2); };
+      const smd0 = smd(() => 1), smd1 = smd((i, t) => t ? 1 / E[i] : 1 / (1 - E[i])), dropped = keep.filter(k => !k).length;
+      // mirrored histogram
+      const g = q('g'), B = 25, h1 = new Array(B).fill(0), h0 = new Array(B).fill(0);
+      for (let i = 0; i < N; i++) { const k = Math.min(B - 1, Math.floor(E[i] * B)); (T[i] ? h1 : h0)[k]++; }
+      const mx = Math.max(...h1, ...h0), F = frame(g, { x0: 0, x1: 1, y0: -mx, y1: mx, h: 250, l: 44, t: 22, tf: x => fmt(x, 1), yf: y => fmt(Math.abs(y), 0), xl: L('propensity score e(x)', 'propensity score e(x)'), yl: L('↑ treatment alan · ↓ almayan', '↑ treated · ↓ untreated') });
+      let s = F.ax;
+      if (v.c > 0) s += `<rect x="${F.X(0)}" y="${F.Y(mx)}" width="${F.X(v.c) - F.X(0)}" height="${F.Y(-mx) - F.Y(mx)}" fill="#adb5bd" opacity=".25"/><rect x="${F.X(1 - v.c)}" y="${F.Y(mx)}" width="${F.X(1) - F.X(1 - v.c)}" height="${F.Y(-mx) - F.Y(mx)}" fill="#adb5bd" opacity=".25"/>`;
+      const bw = F.X(1 / B) - F.X(0);
+      for (let k = 0; k < B; k++) { const x = F.X(k / B) + 1; s += `<rect x="${x}" y="${F.Y(h1[k])}" width="${bw - 2}" height="${F.Y(0) - F.Y(h1[k])}" fill="#e0115f" opacity=".8"/><rect x="${x}" y="${F.Y(0)}" width="${bw - 2}" height="${F.Y(-h0[k]) - F.Y(0)}" fill="#2457c5" opacity=".8"/>`; }
+      g.innerHTML = s + `<line x1="${F.X(0)}" x2="${F.X(1)}" y1="${F.Y(0)}" y2="${F.Y(0)}" stroke="var(--ink)"/>`;
+      const tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('x', fmt(v.tau, 2), L('gerçek etki', 'true effect')) + tile('', fmt(naive, 2), 'naive') + tile('a', fmt(ipw, 2), 'IPW (ATE)') + tile('a', fmt(match, 2), L('1-NN matching (ATT)', '1-NN matching (ATT)')) + tile('', `${fmt(smd0, 2)} → ${fmt(smd1, 2)}`, L('X\'in SMD\'si: önce → IPW sonrası', 'SMD of X: before → after IPW')) + tile(maxw > 50 ? 'x' : '', fmt(maxw, 0), L('en büyük ağırlık', 'largest weight')) + (v.c > 0 ? tile('', fmt(dropped, 0), L('trimming ile atılan birim', 'units dropped by trimming')) : '');
+      q('t').innerHTML = v.g < 0.3 ? L('Confounding yok denecek kadar az: iki dağılım üst üste, naive fark bile doğru. Confounding gücünü artır.', 'There is almost no confounding: the two distributions sit on top of each other and even the naive difference is right. Turn the confounding up.')
+        : maxw > 50 ? L(`Overlap zayıf: bazı birimlerin e(x) değeri 0 ya da 1\'e çok yakın, en büyük ağırlık ${fmt(maxw, 0)}. Birkaç birim tahmini tek başına sürüklüyor, <b>"Yeni data"</b>ya birkaç kez bas ve IPW\'nin ne kadar oynadığını gör. Trimming\'i artırmak variance\'ı düşürür, ama artık etki sadece overlap olan bölgedeki birimler için geçerli olur.`, `Overlap is poor: some units have e(x) very close to 0 or 1 and the largest weight is ${fmt(maxw, 0)}. A handful of units drag the estimate; press <b>"New data"</b> a few times and see how much IPW jumps. More trimming lowers the variance, but the effect then only holds for units in the region of overlap.`)
+        : L(`Naive fark (${fmt(naive, 2)}), X\'in sonuca etkisini treatment\'a yüklüyor. IPW ve matching, X\'i dengeleyerek gerçek etkiye (${fmt(v.tau, 1)}) yaklaşıyor. Dengeyi SMD\'den kontrol et: ağırlıklandırmadan sonra 0,1\'in altında olmalı.`, `The naive difference (${fmt(naive, 2)}) credits X's effect on the outcome to the treatment. IPW and matching balance X and land near the true effect (${fmt(v.tau, 1)}). Check balance with the SMD: after weighting it should be below 0.1.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => draw(w.read()));
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
