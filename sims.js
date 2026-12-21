@@ -729,6 +729,63 @@ SIMS.kalmanlab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:hmmlab ----
+SIMS.hmmlab = {
+  get title() { return L('İki durumlu gizli Markov modeli: süzme, düzleştirme ve Viterbi', 'A two-state hidden Markov model: filtering, smoothing and Viterbi'); },
+  mount(el) {
+    const pre = 'hm' + (uid++) + '_';
+    const C = [
+      { id: 'p1', label: L('sakin rejimde kalma olasılığı a₁₁', 'probability of staying calm a₁₁'), min: 0.5, max: 0.995, step: 0.005, val: 0.98, f: x => fmt(x, 3) },
+      { id: 'p2', label: L('çalkantılı rejimde kalma olasılığı a₂₂', 'probability of staying turbulent a₂₂'), min: 0.5, max: 0.995, step: 0.005, val: 0.95, f: x => fmt(x, 3) },
+      { id: 'r', label: L('çalkantılı σ / sakin σ', 'turbulent σ / calm σ'), min: 1, max: 5, step: 0.1, val: 3, f: x => fmt(x, 1) },
+      { id: 'T', label: L('gün sayısı', 'number of days'), min: 100, max: 400, step: 10, val: 250 },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir endeksin günlük getirisi iki gizli rejimden birinden geliyor: sakin (küçük oynaklık) ya da çalkantılı (büyük oynaklık). Rejim bir Markov zinciriyle değişiyor ve biz yalnızca getirileri görüyoruz. Gerçek parametrelerle ileri algoritma (süzme, yalnızca geçmişi kullanır), ileri-geri algoritması (düzleştirme, bütün veriyi kullanır) ve Viterbi (en olası tek yol) hesaplanıyor.', 'The daily return of an index comes from one of two hidden regimes: calm (small volatility) or turbulent (large volatility). The regime changes according to a Markov chain and we see only the returns. With the true parameters we compute the forward algorithm (filtering, uses only the past), the forward-backward algorithm (smoothing, uses all the data) and Viterbi (the single most likely path).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><svg class="ch" data-k="p"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = +e.value; el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const r = mulb(P.sd * 4441 + 7), T = P.T, A = [[P.p1, 1 - P.p1], [1 - P.p2, P.p2]], sg = [1, P.r], mu = [0.05, -0.1];
+      const pi0 = [(1 - P.p2) / (2 - P.p1 - P.p2), (1 - P.p1) / (2 - P.p1 - P.p2)];
+      const s = [r() < pi0[0] ? 0 : 1], x = [];
+      for (let t = 1; t < T; t++) s.push(r() < A[s[t - 1]][0] ? 0 : 1);
+      for (let t = 0; t < T; t++) x.push(mu[s[t]] + sg[s[t]] * nr(r));
+      const em = x.map(v => [0, 1].map(k => Math.exp(-0.5 * ((v - mu[k]) / sg[k]) ** 2) / sg[k]));
+      // ileri (ölçekli), geri, Viterbi (log)
+      const f = [], c = []; let a = [pi0[0] * em[0][0], pi0[1] * em[0][1]];
+      for (let t = 0; t < T; t++) { if (t) a = [0, 1].map(j => (f[t - 1][0] * A[0][j] + f[t - 1][1] * A[1][j]) * em[t][j]); const z = a[0] + a[1]; c.push(z); f.push([a[0] / z, a[1] / z]); }
+      const b = new Array(T); b[T - 1] = [1, 1];
+      for (let t = T - 2; t >= 0; t--) { const v = [0, 1].map(i => A[i][0] * em[t + 1][0] * b[t + 1][0] + A[i][1] * em[t + 1][1] * b[t + 1][1]); const z = v[0] + v[1]; b[t] = [v[0] / z, v[1] / z]; }
+      const g = f.map((fv, t) => { const u = fv[0] * b[t][0], w = fv[1] * b[t][1]; return w / (u + w); });
+      const lA = A.map(rw => rw.map(Math.log)); let d = [Math.log(pi0[0] * em[0][0]), Math.log(pi0[1] * em[0][1])]; const bp = [];
+      for (let t = 1; t < T; t++) { const nd = [], bb = []; for (let j = 0; j < 2; j++) { const c0 = d[0] + lA[0][j], c1 = d[1] + lA[1][j]; bb.push(c0 >= c1 ? 0 : 1); nd.push(Math.max(c0, c1) + Math.log(em[t][j])); } bp.push(bb); d = nd; }
+      const vp = new Array(T); vp[T - 1] = d[0] >= d[1] ? 0 : 1; for (let t = T - 1; t > 0; t--) vp[t - 1] = bp[t - 1][vp[t]];
+      const acc = a2 => a2.filter((v, t) => v === s[t]).length / T;
+      const accF = acc(f.map(v => v[1] > 0.5 ? 1 : 0)), accS = acc(g.map(v => v > 0.5 ? 1 : 0)), accV = acc(vp);
+      const ll = c.reduce((u, z) => u + Math.log(z) - Math.log(Math.sqrt(2 * Math.PI)), 0);
+      const mx = Math.max(...x.map(Math.abs)) * 1.05;
+      const F = frame(q('f'), { x0: 0, x1: T - 1, y0: -mx, y1: mx, h: 220, xl: L('gün', 'day'), yl: L('getiri (%): turuncu bölgeler gerçek çalkantılı rejim', 'return (%): orange areas are the true turbulent regime'), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+      let sv = F.ax; for (let t = 0; t < T; t++) if (s[t]) sv += `<rect x="${F.X(t - 0.5)}" y="${F.Y(mx)}" width="${Math.max(1, F.X(1) - F.X(0))}" height="${F.Y(-mx) - F.Y(mx)}" fill="#fd7e14" opacity=".15"/>`;
+      q('f').innerHTML = sv + `<path d="${path(x.map((v, t) => [t, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1"/>`;
+      const G = frame(q('p'), { x0: 0, x1: T - 1, y0: -0.05, y1: 1.2, h: 190, xl: L('gün', 'day'), yl: L('P(çalkantılı): süzme (kırmızı), düzleştirme (mor), Viterbi (siyah)', 'P(turbulent): filtering (red), smoothing (purple), Viterbi (black)'), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+      q('p').innerHTML = G.ax + `<path d="${path(f.map((v, t) => [t, v[1]]), G.X, G.Y)}" fill="none" stroke="#e03131" stroke-width="1.2" opacity=".8"/><path d="${path(g.map((v, t) => [t, v]), G.X, G.Y)}" fill="none" stroke="#7048e8" stroke-width="1.6"/><path d="${path(vp.map((v, t) => [t, 1.1 * v + 0.0]), G.X, G.Y)}" fill="none" stroke="#212529" stroke-width="1.2" opacity=".7"/>`;
+      const tile = (cl, v, t) => `<div class="${cl}"><b>${v}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile('', `${pct(accF)} · ${pct(accS)} · ${pct(accV)}`, L('doğru rejim oranı: süzme · düzleştirme · Viterbi', 'share of correct regimes: filtering · smoothing · Viterbi'))
+        + tile('', `${fmt(1 / (1 - P.p1), 1)} · ${fmt(1 / (1 - P.p2), 1)}`, L('beklenen rejim süresi (gün): sakin · çalkantılı', 'expected regime duration (days): calm · turbulent'))
+        + tile('', fmt(ll, 1), L('log-olabilirlik (ileri algoritmanın ölçek çarpanlarından)', 'log-likelihood (from the scaling factors of the forward algorithm)'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Kırmızı çizgi her gün yalnızca o güne kadarki getirilerle hesaplanan olasılıktır; rejim değişiminden sonra birkaç gün gecikmeyle yükselir. Mor çizgi sonraki günleri de kullandığı için değişimi daha keskin ve zamanında gösterir. Siyah çizgi Viterbi\'nin seçtiği tek yoldur (1,1 yüksekliğinde çalkantılı). ', 'The red line is the probability computed each day from the returns up to that day only; it rises a few days late after a regime change. The purple line also uses later days, so it shows the change more sharply and on time. The black line is the single path chosen by Viterbi (turbulent at height 1.1). ');
+      if (P.r < 1.5) m += L('İki rejimin oynaklığı birbirine çok yakın: tek bir getiri hangi rejimden geldiği hakkında neredeyse bilgi vermez ve bütün yöntemlerin doğruluğu düşer.', 'The volatilities of the two regimes are very close: a single return says almost nothing about which regime it came from, and the accuracy of all methods drops.');
+      else if (P.p1 < 0.8 || P.p2 < 0.8) m += L('Kalma olasılıkları düşük: rejimler çok kısa sürer. Viterbi kısa rejimleri çoğu zaman atlar, çünkü her geçiş yolun olasılığını düşürür.', 'The stay probabilities are low: regimes are very short. Viterbi often skips short regimes, because every switch lowers the probability of the path.');
+      else m += L('Kalma olasılıkları yüksek olduğu için model, tek bir büyük getiriyi hemen rejim değişimi saymaz; ardışık birkaç büyük getiri gerekir. Bu, eşik kuralına göre daha az yanlış alarm demektir.', 'Because the stay probabilities are high, the model does not immediately count a single large return as a regime change; several consecutive large returns are needed. This means fewer false alarms than a threshold rule.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================

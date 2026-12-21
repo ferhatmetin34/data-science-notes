@@ -199,7 +199,7 @@ window.CURRICULUM = [
   { id: 'prophet', t: ['Prophet: trend, mevsimsellik ve tatil etkileri', 'Prophet: trend, seasonality and holiday effects'], n: [], c: true, sim: 'prophetlab', k: [] },
   { id: 'var-granger', t: ['VAR ve Granger nedenselliği', 'VAR and Granger causality'], n: [], c: true, sim: 'varlab', k: [] },
   { id: 'kalman', t: ['Kalman filtresi ve durum uzayı modelleri', 'Kalman filter and state space models'], n: [], c: true, sim: 'kalmanlab', k: [] },
-  { id: 'hmm', t: ['Hidden Markov modelleri', 'Hidden Markov models'], n: [], k: ['Hidden states and emissions', 'Forward algorithm', 'Viterbi decoding', 'Baum-Welch (EM) training'] },
+  { id: 'hmm', t: ['Gizli Markov modelleri', 'Hidden Markov models'], n: [], c: true, sim: 'hmmlab', k: [] },
   { id: 'sinyal', t: ['Signal transformations: Fourier ve wavelet', 'Signal transformations: Fourier and wavelets'], n: [], k: ['Frequency domain', 'Periodogram'] },
   { id: 'ts-ml', t: ['ML ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], k: ['Lag features', 'Forecasting with RNN and LSTM'] },
   { id: 'ts-backtest', t: ['Time series cross-validation ve backtesting', 'Time series cross-validation and backtesting'], n: [], k: ['Walk-forward validation'] },
