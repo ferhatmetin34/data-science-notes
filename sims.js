@@ -6248,6 +6248,76 @@ SIMS.initlab = {
   }
 };
 
+SIMS.reglab = {
+  get title() { return L('Overfitting ve regularization: dropout, weight decay, early stopping, augmentation', 'Overfitting and regularization: dropout, weight decay, early stopping, augmentation'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'dp', label: L('dropout oranı (gizli katmanlar)', 'dropout rate (hidden layers)'), min: 0, max: 0.5, step: 0.05, val: 0, f: x => fmt(x, 2) },
+      { id: 'wd', label: L('weight decay λ (AdamW)', 'weight decay λ (AdamW)'), opts: [['0', '0'], ['0.01', '0,01'], ['0.1', '0,1'], ['0.3', '0,3'], ['1', '1']], val: '0' },
+      { id: 'es', label: 'early stopping', opts: [['0', L('kapalı', 'off')], ['50', 'patience 50'], ['150', 'patience 150']], val: '0' },
+      { id: 'au', label: 'data augmentation', opts: [['0', L('yok', 'none')], ['0.08', L('x\'e küçük gürültü (σ = 0,08)', 'small noise on x (σ = 0.08)')]], val: '0' },
+      { id: 'n', label: L('eğitim örneği sayısı', 'number of training examples'), min: 8, max: 80, step: 4, val: 16, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek ilişki y = sin(3x) (kesikli çizgi), üstüne gürültü ekli. 32-32 nöronlu, tanh\'lı küçük bir MLP, az sayıda eğitim noktasıyla (mavi) Adam ile 1.500 epoch eğitiliyor. Gri noktalar modelin hiç görmediği validation verisi. Sağda: eğitim ve validation loss\'u epoch\'lara göre (log ölçek). Hiç regularization yokken eğitim loss\'u düşmeye devam ediyor ama validation loss\'u bir noktadan sonra yükseliyor: overfitting.', 'The true relationship is y = sin(3x) (dashed line) plus noise. A small MLP with 32-32 tanh neurons is trained with Adam for 1,500 epochs on a few training points (blue). Grey points are validation data the model never sees. Right: training and validation loss by epoch (log scale). With no regularization the training loss keeps falling but the validation loss starts rising at some point: overfitting.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), H = 32, EP = 1500, lr = 0.01;
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const truth = x => Math.sin(3 * x), D = mk(11), XT = [], YT = [];
+    for (let i = 0; i < 80; i++) { const x = D.u() * 2 - 1; XT.push(x); YT.push(truth(x) + 0.3 * D.g()); }
+    const XV = [], YV = []; for (let i = 0; i < 120; i++) { const x = D.u() * 2 - 1; XV.push(x); YV.push(truth(x) + 0.3 * D.g()); }
+    const run = v => {
+      const R = mk(5), n = v.n, X = XT.slice(0, n), Y = YT.slice(0, n), dp = v.dp, wd = +v.wd, pat = +v.es, au = +v.au;
+      const P = { W1: Float64Array.from({ length: H }, () => R.g() * 1.5), b1: Float64Array.from({ length: H }, () => R.g() * 0.5), W2: Float64Array.from({ length: H * H }, () => R.g() / Math.sqrt(H)), b2: new Float64Array(H), W3: Float64Array.from({ length: H }, () => R.g() / Math.sqrt(H)), b3: new Float64Array(1) };
+      const keys = Object.keys(P), M = {}, V = {}; keys.forEach(k => { M[k] = new Float64Array(P[k].length); V[k] = new Float64Array(P[k].length); });
+      const fwd = (x, drop, m1, m2) => { const a1 = new Float64Array(H), a2 = new Float64Array(H);
+        for (let j = 0; j < H; j++) { a1[j] = Math.tanh(P.W1[j] * x + P.b1[j]); if (drop) a1[j] *= m1[j]; }
+        for (let k = 0; k < H; k++) { let s = P.b2[k]; for (let j = 0; j < H; j++) s += a1[j] * P.W2[j * H + k]; a2[k] = Math.tanh(s); if (drop) a2[k] *= m2[k]; }
+        let o = P.b3[0]; for (let k = 0; k < H; k++) o += a2[k] * P.W3[k]; return { a1, a2, o }; };
+      const pred = x => fwd(x, false).o, mse = (xs, ys) => xs.reduce((s, x, i) => s + (pred(x) - ys[i]) ** 2, 0) / xs.length;
+      const tr = [], va = []; let best = Infinity, bestE = 0, bestP = null, stop = EP;
+      for (let e = 1; e <= EP; e++) {
+        const G = {}; keys.forEach(k => G[k] = new Float64Array(P[k].length));
+        for (let i = 0; i < n; i++) {
+          const x = X[i] + (au ? au * R.g() : 0), keep = 1 - dp;
+          const m1 = dp ? Float64Array.from({ length: H }, () => R.u() < keep ? 1 / keep : 0) : null, m2 = dp ? Float64Array.from({ length: H }, () => R.u() < keep ? 1 / keep : 0) : null;
+          const { a1, a2, o } = fwd(x, !!dp, m1, m2), d = 2 * (o - Y[i]) / n;
+          G.b3[0] += d; const g2 = new Float64Array(H);
+          for (let k = 0; k < H; k++) { G.W3[k] += d * a2[k]; let t = d * P.W3[k]; if (dp) t *= m2[k]; const raw = dp ? (m2[k] ? a2[k] / m2[k] : 0) : a2[k]; g2[k] = t * (1 - raw * raw); G.b2[k] += g2[k]; }
+          for (let j = 0; j < H; j++) { let s = 0; for (let k = 0; k < H; k++) { G.W2[j * H + k] += a1[j] * g2[k]; s += g2[k] * P.W2[j * H + k]; } if (dp) s *= m1[j]; const raw = dp ? (m1[j] ? a1[j] / m1[j] : 0) : a1[j]; const g1 = s * (1 - raw * raw); G.W1[j] += g1 * x; G.b1[j] += g1; }
+        }
+        const b1c = 1 - 0.9 ** e, b2c = 1 - 0.999 ** e;
+        keys.forEach(k => { const w = P[k], g = G[k], m = M[k], s = V[k], dec = wd && k[0] === 'W' ? wd : 0; for (let t = 0; t < w.length; t++) { m[t] = 0.9 * m[t] + 0.1 * g[t]; s[t] = 0.999 * s[t] + 0.001 * g[t] * g[t]; w[t] -= lr * (m[t] / b1c / (Math.sqrt(s[t] / b2c) + 1e-8) + dec * w[t]); } });
+        if (e % 5 === 0 || e === 1) { const tl = mse(X, Y), vl = mse(XV, YV); tr.push([e, tl]); va.push([e, vl]);
+          if (vl < best) { best = vl; bestE = e; if (pat) bestP = keys.map(k => P[k].slice()); }
+          if (pat && e - bestE >= pat) { stop = e; break; } }
+      }
+      if (pat && bestP) keys.forEach((k, i) => P[k] = bestP[i]);
+      return { tr, va, best, bestE, stop, X, Y, pred, fin: va[va.length - 1][1], ftr: mse(X, Y), fva: mse(XV, YV) };
+    };
+    const draw = v => {
+      const r = run(v), g = q('g'), fr = frame(g, { x0: -1, x1: 1, y0: -2, y1: 2, h: 300, tf: x => fmt(x, 1), xl: 'x', yl: 'y' });
+      let s = fr.ax; XV.forEach((x, i) => s += `<circle cx="${fr.X(x)}" cy="${fr.Y(Math.max(-2, Math.min(2, YV[i])))}" r="2.5" fill="#868e96" opacity=".45"/>`);
+      s += `<path d="${path(curve(truth, -1, 1, 120), fr.X, fr.Y)}" fill="none" stroke="var(--ink)" stroke-dasharray="5 4" opacity=".6"/><path d="${path(curve(x => Math.max(-2, Math.min(2, r.pred(x))), -1, 1, 240), fr.X, fr.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/>`;
+      r.X.forEach((x, i) => s += `<circle cx="${fr.X(x)}" cy="${fr.Y(Math.max(-2, Math.min(2, r.Y[i])))}" r="4.5" fill="#1c7ed6"/>`);
+      g.innerHTML = s + `<text x="${fr.W - fr.R}" y="${fr.T + 12}" text-anchor="end" font-size="12" style="fill:#e0115f">${L('model', 'model')}${+v.es ? L(' (en iyi epoch\'taki ağırlıklar)', ' (weights from the best epoch)') : ''}</text>`;
+      const all = r.tr.concat(r.va).map(t => Math.log10(Math.max(1e-4, t[1]))), lo = Math.floor(Math.min(...all) * 2) / 2, hi = Math.max(lo + 0.5, Math.ceil(Math.max(...all) * 2) / 2);
+      const h = q('h'), fh = frame(h, { x0: 0, x1: EP, y0: lo, y1: hi, h: 300, tf: x => fmt(x, 0), yf: y => '10^' + fmt(y, 1), xl: 'epoch', yl: 'MSE' });
+      const lp = (a, c) => `<path d="${path(a.map(t => [t[0], Math.log10(Math.max(1e-4, t[1]))]), fh.X, fh.Y)}" fill="none" stroke="${c}" stroke-width="2.2"/>`;
+      h.innerHTML = fh.ax + `<line x1="${fh.X(r.bestE)}" x2="${fh.X(r.bestE)}" y1="${fh.Y(lo)}" y2="${fh.Y(hi)}" stroke="#0a9f6e" stroke-dasharray="4 3"/>` + (+v.es ? `<line x1="${fh.X(r.stop)}" x2="${fh.X(r.stop)}" y1="${fh.Y(lo)}" y2="${fh.Y(hi)}" stroke="#f08c00" stroke-width="2"/>` : '') + lp(r.tr, '#1c7ed6') + lp(r.va, '#868e96') +
+        `<text x="${fh.W - fh.R}" y="${fh.T + 12}" text-anchor="end" font-size="12" style="fill:#1c7ed6">${L('eğitim', 'training')}</text><text x="${fh.W - fh.R}" y="${fh.T + 28}" text-anchor="end" font-size="12" style="fill:#868e96">validation</text><text x="${fh.W - fh.R}" y="${fh.T + 44}" text-anchor="end" font-size="12" style="fill:#0a9f6e">${L('en iyi validation', 'best validation')}</text>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(r.ftr, 3), L('eğitim MSE (gösterilen model)', 'training MSE (model shown)')) + tile(r.fva > 0.17 ? 'x' : 'a', fmt(r.fva, 3), L('validation MSE (gösterilen model)', 'validation MSE (model shown)')) + tile('', fmt(r.best, 3) + ' @ ' + r.bestE, L('en iyi validation MSE @ epoch', 'best validation MSE @ epoch')) + (+v.es ? tile('', fmt(r.stop, 0), L('durdurulan epoch', 'epoch stopped at')) : '');
+      const gap = r.fva - r.ftr, none = !v.dp && v.wd === '0' && v.es === '0' && v.au === '0';
+      q('t').innerHTML = (none ? L(`Regularization yok: model eğitim noktalarının içinden geçmeye çalışıyor (eğitim MSE ${fmt(r.ftr, 3)}), gürültüyü ezberliyor; validation MSE ${fmt(r.fva, 3)}. Gürültünün kendi varyansı 0,09: bunun altındaki eğitim hatası ezberin işareti. Bir regularization aç ya da eğitim örneği sayısını artır.`, `No regularization: the model tries to pass through the training points (training MSE ${fmt(r.ftr, 3)}) and memorizes the noise; validation MSE ${fmt(r.fva, 3)}. The noise variance itself is 0.09: a training error below that is a sign of memorization. Turn on a regularizer or add training examples.`) :
+        L(`Eğitim ve validation hatası arasındaki fark ${fmt(gap, 3)}. Gürültünün varyansı 0,09 olduğu için iyi bir modelin validation MSE'si 0,09'un biraz üstünde olur. Ayarları tek tek açıp hangisinin farkı kapattığına bak; çok güçlü regularization (λ = 0,05 ya da dropout 0,5) ise modeli fazla düzleştirip underfitting'e yol açabilir.`, `The gap between training and validation error is ${fmt(gap, 3)}. Since the noise variance is 0.09, a good model's validation MSE is a little above 0.09. Turn the settings on one at a time and see which one closes the gap; very strong regularization (λ = 0.05 or dropout 0.5) can over-smooth the model and cause underfitting.`));
+    };
+    let tm, first = true; wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 150); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
