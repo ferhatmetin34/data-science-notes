@@ -10256,6 +10256,73 @@ SIMS.psolab = {
   }
 };
 
+SIMS.acolab = {
+  get title() { return L('Karınca kolonisi optimizasyonu: geri dönüşüm kamyonunun rotası', 'Ant colony optimization: the recycling truck\'s route'); },
+  mount(el) {
+    const PT = [[10, 10], [15.8, 15.9], [10.3, 5.9], [1.5, 7.8], [8.3, 1.4], [1.4, 19.5], [12.9, 5], [8.8, 19], [13.4, 1.7], [17.2, 1.7], [13.4, 17], [4.8, 17.5], [4.4, 6.7], [15.8, 6.5], [3.3, 13.8], [9, 15.7]];
+    const n = PT.length, OPT = 73.01, D = PT.map(a => PT.map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))), pre = 'ac' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('karınca sayısı (her turda)', 'ants (per iteration)'), min: 1, max: 30, step: 1, val: 10 },
+      { id: 'al', label: L('α: feromona verilen önem', 'α: weight given to pheromone'), min: 0, max: 3, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'be', label: L('β: yakınlığa (1/mesafe) verilen önem', 'β: weight given to closeness (1/distance)'), min: 0, max: 6, step: 0.5, val: 3, f: x => fmt(x, 1) },
+      { id: 'rho', label: L('ρ: buharlaşma oranı (her turda)', 'ρ: evaporation rate (per iteration)'), min: 0.02, max: 0.9, step: 0.02, val: 0.3, f: x => pct(x, 0) },
+      { id: 'el', label: L('feromon kim bırakır?', 'who deposits pheromone?'), opts: [['as', L('her karınca (Ant System)', 'every ant (Ant System)')], ['eli', L('her karınca + o ana kadarki en iyi rota ekstra', 'every ant + extra on the best route so far')]], val: 'as' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Belediyenin geri dönüşüm kamyonu depodan (turuncu kare) çıkıp 15 konteyneri boşaltacak ve geri dönecek. Her turda karıncalar birer rota kurar: bir konteynerden sonrakine geçerken, yolun feromonu (kalınlık) ne kadar çok ve konteyner ne kadar yakınsa o kadar büyük olasılıkla onu seçer. Tur bitince feromonun bir kısmı buharlaşır ve her karınca kendi rotasına, rota ne kadar kısaysa o kadar çok feromon bırakır. "Bir seçim" ile tek bir karıncanın kararlarını olasılıklarıyla izle, "1 tur" ile bütün koloniyi çalıştır.', 'The city\'s recycling truck leaves the depot (orange square), empties 15 containers and comes back. In each iteration the ants build one route each: when moving from one container to the next, an ant picks it with higher probability the more pheromone the road has (thickness) and the closer the container is. When the iteration ends, part of the pheromone evaporates and each ant leaves pheromone on its route, more for shorter routes. Use "One choice" to follow a single ant\'s decisions with their probabilities, and "1 iteration" to run the whole colony.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="c1">${L('Bir seçim', 'One choice')}</button><button data-k="i1">${L('1 tur', '1 iteration')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<div class="kp" data-k="kp"></div>
+<svg class="ch" data-k="map" style="max-width:460px;display:block;margin:auto"></svg>
+<p class="note" data-k="t" style="min-height:3em"></p><svg class="ch" data-k="g"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    let rng, tau, it, best, bestT, hist, ant, lastIt, timer = null; const T0 = 1 / (n * 80);
+    const tlen = t => t.reduce((s, a, i) => s + D[a][t[(i + 1) % n]], 0);
+    const reset = () => { stop(); rd(); rng = mulb(P.seed * 6151 + 29); tau = PT.map(() => PT.map(() => T0)); it = 0; best = Infinity; bestT = null; hist = []; ant = null; lastIt = null; draw(); };
+    const probs = (cur, vis) => { const w = []; let s = 0; for (let j = 0; j < n; j++) if (!vis.has(j)) { const v = tau[cur][j] ** P.al * (1 / D[cur][j]) ** P.be; w.push([j, v]); s += v; } return w.map(([j, v]) => [j, v / s]); };
+    const choose = pr => { let r = rng(); for (const [j, p] of pr) { r -= p; if (r <= 0) return j; } return pr.at(-1)[0]; };
+    const build = () => { const t = [0], vis = new Set([0]); while (t.length < n) { const j = choose(probs(t.at(-1), vis)); t.push(j); vis.add(j); } return t; };
+    const deposit = (t, amt) => { for (let i = 0; i < n; i++) { const a = t[i], b = t[(i + 1) % n]; tau[a][b] += amt; tau[b][a] += amt; } };
+    const iterate = () => { const tours = Array.from({ length: P.m }, build), ls = tours.map(tlen);
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) tau[a][b] *= 1 - P.rho;
+      tours.forEach((t, k) => deposit(t, 1 / ls[k]));
+      const kb = ls.indexOf(Math.min(...ls)); if (ls[kb] < best) { best = ls[kb]; bestT = tours[kb].slice(); }
+      if (P.el === 'eli') deposit(bestT, 3 / best);
+      it++; lastIt = { t: tours[kb], l: ls[kb], mean: ls.reduce((x, y) => x + y, 0) / ls.length }; hist.push([it, best, lastIt.l, lastIt.mean]); ant = null; };
+    const choiceStep = () => { if (!ant || ant.t.length === n) ant = { t: [0], vis: new Set([0]), pr: null };
+      const pr = probs(ant.t.at(-1), ant.vis).sort((a, b) => b[1] - a[1]); const j = choose(pr); ant.pr = pr; ant.from = ant.t.at(-1); ant.t.push(j); ant.vis.add(j); ant.pick = j; };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const draw = () => {
+      const svg = q('map'), W = Math.max(280, Math.min(460, svg.clientWidth || 460)), pad = 16, S = (W - 2 * pad) / 20, X = x => pad + x * S, Y = y => pad + (20 - y) * S;
+      svg.setAttribute('viewBox', `0 0 ${W} ${W}`); svg.style.height = W + 'px'; let s = '';
+      let tm = 0; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) tm = Math.max(tm, tau[a][b]);
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const r = tau[a][b] / tm; if (r < 0.06 || it === 0) continue; s += `<line x1="${X(PT[a][0])}" y1="${Y(PT[a][1])}" x2="${X(PT[b][0])}" y2="${Y(PT[b][1])}" stroke="#7048e8" stroke-width="${(1 + 9 * r).toFixed(1)}" opacity="${(0.15 + 0.6 * r).toFixed(2)}" stroke-linecap="round"/>`; }
+      if (bestT && !ant) s += `<polygon points="${bestT.map(i => X(PT[i][0]) + ',' + Y(PT[i][1])).join(' ')}" fill="none" stroke="#2f9e44" stroke-width="2.2" stroke-dasharray="6 4"/>`;
+      if (ant) { s += `<polyline points="${ant.t.map(i => X(PT[i][0]) + ',' + Y(PT[i][1])).join(' ')}" fill="none" stroke="#e8590c" stroke-width="3"/>`;
+        ant.pr.slice(0, 3).forEach(([j, p]) => { s += `<text x="${X(PT[j][0]) + 9}" y="${Y(PT[j][1]) - 7}" font-size="12" font-weight="700" fill="#212529" stroke="#fff" stroke-width="3" paint-order="stroke">${pct(p, 0)}</text>`; }); }
+      PT.forEach((p, i) => { const on = ant && ant.vis.has(i); s += i ? `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5.5" fill="${on ? '#ffd8a8' : '#fff'}" stroke="#212529" stroke-width="1.6"/>` : `<rect x="${X(p[0]) - 7}" y="${Y(p[1]) - 7}" width="14" height="14" fill="#e8590c" stroke="#212529" stroke-width="1.6"/>`; });
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', it, L('tur', 'iteration')) + tile(best <= OPT + 0.01 ? 'a' : '', Number.isFinite(best) ? fmt(best, 1) + ' km' : '–', L(`en iyi rota (en kısa mümkün ${fmt(OPT, 1)})`, `best route (shortest possible ${fmt(OPT, 1)})`)) + tile('', lastIt ? fmt(lastIt.mean, 1) + ' km' : '–', L('son turdaki ortalama rota', 'average route last iteration')) + tile('', fmt(it * P.m, 0), L('kurulan rota', 'routes built'));
+      if (ant) { const pk = ant.pr.find(x => x[0] === ant.pick)[1], top = ant.pr[0];
+        q('t').innerHTML = L(`Karınca ${ant.from === 0 ? 'depoda' : ant.from + '. konteynerde'}; ${ant.pr.length} konteyner kaldı. Her aday için ağırlık τ<sup>α</sup> × (1/d)<sup>β</sup> hesaplanıp olasılığa çevrildi; en olası üç aday haritada yüzdeleriyle yazılı (en olası: ${top[0]}. konteyner, ${pct(top[1], 0)}). Rastgele çekilişle ${ant.pick}. konteyner seçildi (olasılığı ${pct(pk, 0)}). Turuncu çizgi karıncanın şimdiye kadarki yolu.`, `The ant is ${ant.from === 0 ? 'at the depot' : 'at container ' + ant.from}; ${ant.pr.length} containers are left. For each candidate the weight τ<sup>α</sup> × (1/d)<sup>β</sup> was computed and turned into a probability; the three most likely candidates are labelled on the map (most likely: container ${top[0]}, ${pct(top[1], 0)}). A random draw picked container ${ant.pick} (probability ${pct(pk, 0)}). The orange line is the ant\'s path so far.`);
+      } else q('t').innerHTML = it === 0 ? L('Başta bütün yollarda feromon eşit; karıncalar sadece yakınlığa göre seçim yapar. "Bir seçim" ya da "1 tur" ile başla.', 'At first every road has equal pheromone; ants choose by closeness only. Start with "One choice" or "1 iteration".')
+        : L(`Mor çizgilerin kalınlığı feromon miktarı, yeşil kesikli çizgi o ana kadarki en iyi rota. ${it} turda ${fmt(it * P.m, 0)} rota kuruldu; olası rota sayısı ise 15!/2 ≈ 654 milyar.`, `The thickness of the purple lines is the amount of pheromone, the dashed green line the best route so far. ${fmt(it * P.m, 0)} routes were built in ${it} iterations; the number of possible routes is 15!/2 ≈ 654 billion.`);
+      const g = q('g'), x1 = Math.max(30, it), ym = hist.length ? Math.max(...hist.map(h => h[3])) : 120, fr = frame(g, { x0: 0, x1, y0: Math.floor(OPT * 0.9), y1: Math.max(ym * 1.03, OPT * 1.3), h: 200, xl: L('tur', 'iteration'), yl: 'km' });
+      g.innerHTML = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(x1)}" y1="${fr.Y(OPT)}" y2="${fr.Y(OPT)}" stroke="#868e96" stroke-dasharray="5 4"/>` + (hist.length ? `<path d="${path(hist.map(h => [h[0], h[3]]), fr.X, fr.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/><path d="${path(hist.map(h => [h[0], h[2]]), fr.X, fr.Y)}" fill="none" stroke="#f08c00" stroke-width="1.6"/><path d="${path(hist.map(h => [h[0], h[1]]), fr.X, fr.Y)}" fill="none" stroke="#2f9e44" stroke-width="3"/>` : '');
+      q('t2').innerHTML = L('<b>Grafik:</b> yeşil çizgi o ana kadarki en iyi rota, turuncu çizgi her turun en iyisi, mavi çizgi her turdaki karıncaların ortalaması, gri kesikli çizgi mümkün olan en kısa rota (73,0 km). Ortalama düştükçe koloni iyi yollarda "anlaşmaya" varıyor demektir. β\'yı 0 yap: karıncalar mesafeye bakmaz, sadece feromonu izler ve çok yavaş öğrenir. α\'yı 0 yap: feromon önemsizleşir ve her tur, yakınlığa dayalı rastgele bir açgözlü aramaya döner. Buharlaşmayı %2\'ye indir: eski ve kötü izler uzun süre silinmez. %90\'a çıkar: koloni neredeyse sadece son turu hatırlar ve birkaç turda tek bir rotaya kilitlenir.', '<b>Chart:</b> the green line is the best route so far, the orange line each iteration\'s best, the blue line the ants\' average per iteration, and the dashed grey line the shortest possible route (73.0 km). As the average falls, the colony is "agreeing" on good roads. Set β to 0: ants ignore distance, follow only pheromone and learn very slowly. Set α to 0: pheromone stops mattering and every iteration becomes a random greedy search based on closeness. Lower evaporation to 2%: old, bad trails take a long time to fade. Raise it to 90%: the colony remembers almost only the last iteration and locks onto one route within a few iterations.');
+    };
+    q('c1').addEventListener('click', () => { stop(); choiceStep(); draw(); });
+    q('i1').addEventListener('click', () => { stop(); iterate(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { iterate(); draw(); if (it >= 150) stop(); }, 120); });
+    q('rs').addEventListener('click', reset);
+    el.addEventListener('input', ev => { rd(); if (/_seed$/.test(ev.target.id || '')) reset(); else draw(); }); el.addEventListener('change', ev => { rd(); if (/_seed$/.test(ev.target.id || '')) reset(); else draw(); });
+    el._ac = { reset, run: m => { for (let i = 0; i < m; i++) iterate(); }, set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, st: () => ({ best, it, mean: lastIt && lastIt.mean }) };
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
