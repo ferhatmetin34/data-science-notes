@@ -56,7 +56,7 @@ window.CURRICULUM = [
   { id: 'veri-tuzaklari', t: ['Data\'dan gelen tuzaklar: bias ve paradoxes', 'Data pitfalls: biases and paradoxes'], n: ['1.5'], c: true, sim: 'simpson', k: [] },
  ]},
  { p: ['Inferential statistics', 'Inferential statistics'], d: ['Sample\'dan population hakkında konuşmak.', 'Saying something about a population from a sample.'], topics: [
-  { id: 'ornekleme', t: ['Sampling methods', 'Sampling methods'], n: ['4.1'], k: ['Simple random, stratified, cluster sampling', 'Sampling bias'] },
+  { id: 'ornekleme', t: ['Sampling methods', 'Sampling methods'], n: ['4.1'], c: true, sim: 'sampdesign', k: [] },
   { id: 'merkezi-limit', t: ['Law of large numbers ve Central Limit Theorem', 'Law of large numbers and the Central Limit Theorem'], n: ['4.2'], k: ['Sampling distribution of the mean'] },
   { id: 'standart-hata', t: ['Standard deviation ve standard error', 'Standard deviation and standard error'], n: ['4.3'], k: [] },
   { id: 'tahmin', t: ['Point estimation: MLE ve estimator properties', 'Point estimation: MLE and estimator properties'], n: [], k: ['Unbiasedness, consistency, efficiency', 'Maximum likelihood'] },
@@ -100,7 +100,7 @@ window.CURRICULUM = [
  { p: ['Regression', 'Regression'], d: ['Continuous bir target\'ı tahmin etmek.', 'Predicting a continuous target.'], topics: [
   { id: 'dogrusal-regresyon', t: ['Simple ve multiple linear regression', 'Simple and multiple linear regression'], n: ['7.1', '7.2'], k: ['Least squares', 'Interpreting coefficients'] },
   { id: 'regresyon-varsayimlari', t: ['Regression assumptions ve OLS output', 'Regression assumptions and reading OLS output'], n: ['7.3', '7.5'], k: ['Residual plots', 'Normality and heteroscedasticity tests'] },
-  { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], k: ['Multicollinearity'] },
+  { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], k: ['Multicollinearity: why coefficients jump and flip sign', 'VIF = 1 / (1 − R²_j): worked example, thresholds 5 and 10, and a sim where correlated features make coefficients unstable', 'Fixes: drop, combine, Ridge, PCA'] },
   { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], k: ['Coefficient shrinkage', 'Why L1 gives sparse weights (exact zeros) and L2 does not: the diamond vs circle picture', 'Feature selection with Lasso', 'Sparsity as a goal: simpler, faster, more interpretable models'] },
   { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], k: ['MAE, RMSE, MAPE'] },
   { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], k: ['Poisson regression', 'Non-linear relationships'] },
@@ -122,7 +122,7 @@ window.CURRICULUM = [
   { id: 'stacking', t: ['Stacking ve blending', 'Stacking and blending'], n: [], k: [] },
  ]},
  { p: ['Model evaluation', 'Model evaluation'], d: ['Modelin gerçekten işe yarayıp yaramadığını ölçmek.', 'Measuring whether a model really works.'], topics: [
-  { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], k: ['A memory trick for TP/FP/TN/FN: the second word is the prediction, the first says if it was right', 'Many worked scenarios: medical test, spam filter, fraud alarm, airport security, court verdict, smoke alarm', 'Interactive confusion matrix with a threshold slider', 'Precision, recall, specificity, F1, MCC', 'Which error is more costly in each scenario', 'Accuracy paradox on imbalanced data', 'A practice quiz: classify cases into TP/FP/TN/FN'] },
+  { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], k: ['A memory trick for TP/FP/TN/FN: the second word is the prediction, the first says if it was right', 'Many worked scenarios: medical test, spam filter, fraud alarm, airport security, court verdict, smoke alarm', 'Interactive confusion matrix with a threshold slider', 'Precision, recall, specificity, F1', 'Matthews correlation coefficient (MCC) in depth: formula, MCC = phi, a worked imbalanced example where accuracy and F1 mislead but MCC does not', 'Which error is more costly in each scenario', 'Accuracy paradox on imbalanced data', 'A practice quiz: classify cases into TP/FP/TN/FN'] },
   { id: 'roc-pr', t: ['ROC ve precision-recall curves', 'ROC and precision-recall curves'], n: ['10.4'], k: ['Threshold selection', 'PR-AUC on imbalanced data'] },
   { id: 'ranking-metrics', t: ['Ranking ve recommendation metrics: MRR, NDCG, MAP', 'Ranking and recommendation metrics: MRR, NDCG, MAP'], n: [], k: ['Why order matters: a search page and a Netflix row', 'Precision@k, Recall@k and Hit rate', 'MRR: where is the first right answer?', 'MAP: average precision over all right answers', 'DCG and NDCG with graded relevance', 'An interactive list: drag items and watch MRR, MAP and NDCG change', 'Offline vs online metrics, coverage, diversity and novelty', 'Worked example by hand plus Python'] },
   { id: 'kalibrasyon', t: ['Calibration ve Brier score', 'Calibration and the Brier score'], n: ['10.5'], k: [] },
@@ -282,7 +282,7 @@ window.CURRICULUM = [
   { id: 'mlops', t: ['MLOps nedir, ML lifecycle', 'What MLOps is, the ML lifecycle'], n: ['16.1'], k: ['Roles and process'] },
   { id: 'reproducibility', t: ['Reproducibility, versioning ve experiment tracking (MLflow)', 'Reproducibility, versioning and experiment tracking (MLflow)'], n: ['16.2'], k: ['Logging parameters, metrics and artifacts', 'Comparing runs: is the difference real?', 'Model registry'] },
   { id: 'deployment', t: ['Deployment architectures, Docker ve cloud', 'Deployment architectures, Docker and the cloud'], n: ['16.3', '16.5', '16.6'], k: [] },
-  { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], k: ['Data drift and concept drift', 'Retraining'] },
+  { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], k: ['Data drift and concept drift', 'PSI (Population Stability Index): binning, formula, 0.1 / 0.25 thresholds, worked example and a drift sim', 'CSI per feature, KS statistic and Jensen-Shannon divergence', 'Retraining'] },
  ]},
  { p: ['Araçlar ve tekrar', 'Tools and review'], d: ['Günlük işte gereken teknik notlar ve kendini sınama.', 'Technical notes for daily work, and self-testing.'], topics: [
   { id: 'kavramlar', t: ['Temel kavramlar sözlüğü', 'Glossary of core concepts'], n: [], k: ['Short, plain definitions with a real-life example and a link to the full topic', 'Sparsity and density, dimensionality and the curse of dimensionality', 'Bias, variance, overfitting, underfitting, generalization', 'i.i.d., distribution shift, data leakage, class imbalance', 'Convexity, smoothness, regularization, inductive bias', 'Embedding, latent variable, feature space, manifold', 'Searchable list, TR and EN'] },

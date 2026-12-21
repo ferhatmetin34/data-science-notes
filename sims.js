@@ -3387,6 +3387,65 @@ FIGS.baserate = el => {
 <p class="note">${L(`Hastalık %1 sıklıkta; test hastaların %90'ını yakalıyor, sağlıklıların %5'ine yanlışlıkla pozitif diyor. Pozitif çıkan ${tp + fp} kişinin sadece ${tp}'u gerçekten hasta: <b>%${fmt(100 * tp / (tp + fp), 0)}</b>. Sağlıklı insanlar o kadar çok ki, küçük bir yanlış alarm oranı bile gerçek vakaları gölgede bırakıyor.`, `The disease affects 1%; the test catches 90% of the sick and wrongly flags 5% of the healthy. Of the ${tp + fp} people who test positive, only ${tp} are actually sick: <b>${fmt(100 * tp / (tp + fp), 0)}%</b>. There are so many healthy people that even a small false-alarm rate swamps the real cases.`)}</p></div>`;
 };
 
+SIMS.sampdesign = {
+  get title() { return L('Dört sampling yöntemi, aynı şehir: hangisi daha isabetli?', 'Four sampling methods, one city: which one is most precise?'); },
+  mount(el) {
+    const p = 'd' + (uid++) + '_';
+    let sd = 53; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    const GW = 50, GH = 40, N = GW * GH;
+    const stratum = x => x < 17 ? 0 : x < 35 ? 1 : 2, SBASE = [18, 32, 60];
+    const ceff = Array.from({ length: 80 }, () => z());
+    const cl = (x, y) => Math.floor(y / 5) * 10 + Math.floor(x / 5);
+    const H = []; for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) H.push({ x, y, s: stratum(x), c: cl(x, y), v: Math.max(5, SBASE[stratum(x)] * Math.exp(0.18 * ceff[cl(x, y)] + 0.25 * z())) });
+    const mu = H.reduce((a, h) => a + h.v, 0) / N, SS = [0, 1, 2].map(s => H.filter(h => h.s === s)), CL = Array.from({ length: 80 }, (_, c) => H.filter(h => h.c === c));
+    const pickK = (arr, k) => { const a = arr.slice(); for (let i = 0; i < k; i++) { const j = i + Math.floor(rnd() * (a.length - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, k); };
+    const M = {
+      srs: n => pickK(H, n),
+      str: n => SS.flatMap(g => pickK(g, Math.round(n * g.length / N))),
+      clu: n => pickK(CL, Math.max(1, Math.round(n / 25))).flat(),
+      sys: n => { const k = N / n, st = rnd() * k; return Array.from({ length: n }, (_, i) => H[Math.floor(st + i * k)]); }
+    };
+    const NM = { srs: L('Simple random', 'Simple random'), str: L('Stratified (bölgeye göre)', 'Stratified (by district)'), clu: L('Cluster (mahalle seç, hepsini al)', 'Cluster (pick blocks, take all)'), sys: L('Systematic (her k.\'sı)', 'Systematic (every k-th)') };
+    const COL = { srs: 'var(--h0)', str: 'var(--ok)', clu: '#e0115f', sys: '#f59e0b' };
+    const C = [{ id: 'm', label: L('haritada gösterilen yöntem', 'method shown on the map'), opts: Object.keys(M).map(k => [k, NM[k]]), val: 'srs' }, { id: 'n', label: L('örneklem büyüklüğü n', 'sample size n'), opts: [['50', '50'], ['100', '100'], ['200', '200']], val: '100' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('2.000 hanelik bir şehir, 80 mahalle (5×5 bloklar), 3 bölge: batı düşük, orta orta, doğu yüksek gelirli. Amaç ortalama hane gelirini (bin TL) tahmin etmek. Haritada seçilen haneler siyah çerçeveli. Altta: her yöntemle 400 kez örneklem çekilince tahminlerin nasıl dağıldığı.', 'A city of 2,000 households, 80 blocks (5×5), 3 districts: west low, middle medium, east high income. The goal is to estimate the mean household income (thousand TL). On the map, sampled households have a black outline. Below: how the estimates spread when each method draws 400 samples.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-a="new">${L('Yeni örneklem çek', 'Draw a new sample')}</button></div>
+<svg data-k="map" style="width:100%;display:block"></svg><div class="kp"><div class="a"><b data-k="est"></b><span>${L('bu örneklemin tahmini', 'this sample\'s estimate')}</span></div><div><b>${fmt(mu, 1)}</b><span>${L('gerçek ortalama (μ)', 'true mean (μ)')}</span></div></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const vmin = 8, vmax = 90, colr = v => { const t = Math.max(0, Math.min(1, Math.log(v / vmin) / Math.log(vmax / vmin))); return `hsl(${215 - t * 190},${55 + t * 20}%,${88 - t * 45}%)`; };
+    let cache = {}, cur = null;
+    const sims = n => { if (cache[n]) return cache[n]; const R = {}; Object.keys(M).forEach(k => { R[k] = Array.from({ length: 400 }, () => { const s = M[k](n); return s.reduce((a, h) => a + h.v, 0) / s.length; }); }); return cache[n] = R; };
+    const est = s => s.reduce((a, h) => a + h.v, 0) / s.length;
+    const drawMap = (m, n) => {
+      const svg = q('map'), W = Math.max(300, svg.clientWidth || 600), cs = Math.min(8, (W - 10) / GW), HH = cs * GH + 22; svg.setAttribute('viewBox', `0 0 ${W} ${HH}`); svg.style.height = HH + 'px';
+      const ox = (W - cs * GW) / 2, sel = new Set(M[m](n));
+      let g = H.map(h => `<rect x="${(ox + h.x * cs).toFixed(1)}" y="${(h.y * cs).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="${colr(h.v)}"/>`).join('');
+      for (let i = 0; i <= 10; i++) g += `<line x1="${ox + i * 5 * cs}" x2="${ox + i * 5 * cs}" y1="0" y2="${GH * cs}" stroke="#fff" stroke-width="1.2"/>`; for (let j = 0; j <= 8; j++) g += `<line x1="${ox}" x2="${ox + GW * cs}" y1="${j * 5 * cs}" y2="${j * 5 * cs}" stroke="#fff" stroke-width="1.2"/>`;
+      [17, 35].forEach(x => g += `<line x1="${ox + x * cs}" x2="${ox + x * cs}" y1="0" y2="${GH * cs}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/>`);
+      g += [...sel].map(h => `<rect x="${(ox + h.x * cs + 1).toFixed(1)}" y="${(h.y * cs + 1).toFixed(1)}" width="${(cs - 2).toFixed(1)}" height="${(cs - 2).toFixed(1)}" fill="none" stroke="#111" stroke-width="1.6"/>`).join('');
+      [[8.5, L('batı', 'west')], [26, L('orta', 'middle')], [42.5, L('doğu', 'east')]].forEach(([x, t]) => g += `<text x="${ox + x * cs}" y="${GH * cs + 15}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${t}</text>`);
+      svg.innerHTML = g; q('est').textContent = fmt(est([...sel]), 1);
+    };
+    const draw = v => {
+      const n = +v.n, R = sims(n), all = Object.values(R).flat(), lo = Math.min(...all), hi = Math.max(...all);
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 600), keys = Object.keys(M), HH = 40 + keys.length * 62; svg.setAttribute('viewBox', `0 0 ${W} ${HH}`); svg.style.height = HH + 'px';
+      const L0 = Math.min(190, W * 0.34), X = t => L0 + (t - lo) / (hi - lo) * (W - L0 - 14), B = 40, bw = (hi - lo) / B;
+      let g = `<line x1="${X(mu)}" x2="${X(mu)}" y1="6" y2="${HH - 22}" stroke="var(--ink)" stroke-width="2"/><text x="${X(mu)}" y="${HH - 6}" text-anchor="middle" font-size="11" style="fill:var(--ink)">μ = ${fmt(mu, 1)}</text>`;
+      const se = {};
+      keys.forEach((k, i) => { const a = R[k], m = a.reduce((s, x) => s + x, 0) / a.length; se[k] = Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); const c = Array(B).fill(0); a.forEach(x => c[Math.min(B - 1, Math.floor((x - lo) / bw))]++); const cm = Math.max(...c), y0 = 10 + i * 62 + 50;
+        g += `<text x="${L0 - 8}" y="${y0 - 26}" text-anchor="end" font-size="12" font-weight="${k === v.m ? 700 : 400}" style="fill:${COL[k]}">${NM[k]}</text><text x="${L0 - 8}" y="${y0 - 10}" text-anchor="end" font-size="11" style="fill:var(--mute)">SE = ${fmt(se[k], 2)}</text>` + c.map((h, j) => `<rect x="${X(lo + j * bw) + 0.4}" y="${y0 - h / cm * 44}" width="${Math.max(0.8, X(lo + (j + 1) * bw) - X(lo + j * bw) - 0.8)}" height="${h / cm * 44}" fill="${COL[k]}" fill-opacity="${k === v.m ? .8 : .45}"/>`).join('') + `<line x1="${L0}" x2="${W - 14}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>`; });
+      svg.innerHTML = g;
+      q('t').innerHTML = L(`n = ${n} için 400 tekrar. Hepsi ortalamada doğru yere (μ) nişan alıyor (unbiased), ama yayılımları farklı. <b>Stratified</b> en dar (SE ${fmt(se.str, 2)}): bölgeler arasındaki büyük fark şansa bırakılmıyor. <b>Cluster</b> en geniş (SE ${fmt(se.clu, 2)}): aynı mahalledeki haneler birbirine benziyor, yani ${Math.round(n / 25)} mahalle aslında ${n} bağımsız hane kadar bilgi taşımıyor. Ama cluster sahada en ucuz yöntem: anketör sadece ${Math.round(n / 25)} mahalleye gidiyor. <b>Systematic</b> (SE ${fmt(se.sys, 2)}) burada SRS'ten bile kötü: liste satır satır sıralı ve adım (k = ${2000 / n}) satır uzunluğuyla (50) çakışıyor, yani örneklem hep aynı birkaç sütuna, yani aynı bölgelere düşüyor. Periyodiklik tuzağı!`, `400 repeats with n = ${n}. They all aim at the right place on average (unbiased), but they spread differently. <b>Stratified</b> is the narrowest (SE ${fmt(se.str, 2)}): the big difference between districts isn't left to chance. <b>Cluster</b> is the widest (SE ${fmt(se.clu, 2)}): households in the same block are alike, so ${Math.round(n / 25)} blocks carry much less information than ${n} independent households. But cluster sampling is the cheapest in the field: the interviewer visits only ${Math.round(n / 25)} blocks. <b>Systematic</b> (SE ${fmt(se.sys, 2)}) is even worse than SRS here: the list is ordered row by row and the step (k = ${2000 / n}) lines up with the row length (50), so the sample always falls on the same few columns, i.e. the same districts. The periodicity trap!`);
+    };
+    let last = null;
+    wire(el.querySelector('.ctl'), C, p, v => { last = v; drawMap(v.m, +v.n); draw(v); });
+    el.querySelector('[data-a=new]').addEventListener('click', () => last && drawMap(last.m, +last.n));
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
