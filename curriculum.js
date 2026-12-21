@@ -146,7 +146,7 @@ window.CURRICULUM = [
   { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], c: true, sim: 'centlab', k: [] },
   { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], c: true, sim: 'netmodels', k: [] },
   { id: 'community', t: ['Community detection', 'Community detection'], n: [], c: true, sim: 'commlab', k: [] },
-  { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], k: ['Fraud rings in payment networks', 'Link prediction', 'Graph features for tabular models'] },
+  { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], c: true, sim: 'fraudprop', k: [] },
   { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], k: [] },
  ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [

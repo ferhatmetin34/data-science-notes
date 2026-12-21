@@ -5168,6 +5168,54 @@ SIMS.commlab = {
   }
 };
 
+// ================= 16.8 Network analysis: fraud risk propagation =================
+SIMS.fraudprop = {
+  get title() { return L('Fraud riskini ağda yaymak: Personalized PageRank', 'Spreading fraud risk through the network: Personalized PageRank'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir transfer ağı: her node bir hesap, edge\'ler para transferi. İçinde gizli bir dolandırıcılık halkası var ama algoritma sadece <b>bilinen</b> dolandırıcıları (siyah çerçeveli kırmızılar) biliyor. Risk, bilinen dolandırıcılardan başlayan rastgele yürüyüşlerle (Personalized PageRank) yayılıyor; renk ne kadar koyuysa risk o kadar yüksek. Bir hesaba tıklayarak onu "bilinen dolandırıcı" yap ya da listeden çıkar. "Gizli halkayı göster" ile gerçeği aç.', 'A transfer network: each node is an account, edges are money transfers. A fraud ring hides inside, but the algorithm only knows the <b>known</b> fraudsters (red with a black ring). Risk spreads by random walks that restart at the known fraudsters (Personalized PageRank); the darker the colour, the higher the risk. Click an account to mark it as a known fraudster or remove it. "Reveal the hidden ring" shows the truth.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px"><label><span>${L('yayılma (d): rastgele yürüyüşün devam etme olasılığı', 'spread (d): probability the walk continues')}: <b data-k="dv"></b></span><input type="range" min="0.1" max="0.95" step="0.05" value="0.7" data-k="d"></label><label class="chk"><input type="checkbox" data-k="rv"> ${L('Gizli halkayı göster', 'Reveal the hidden ring')}</label></div>
+<div class="btns"><button data-k="nw">${L('Yeni ağ', 'New network')}</button></div>
+<svg class="ch" data-k="g" style="cursor:pointer"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    let n, P, E, adj, fraud, known;
+    const gen = () => {
+      P = []; E = []; fraud = []; const NN = 30, S = new Set(), add = (a, b) => { if (a !== b && !S.has(Math.min(a, b) + ',' + Math.max(a, b))) { S.add(Math.min(a, b) + ',' + Math.max(a, b)); E.push([a, b]); } };
+      for (let i = 0; i < NN; i++) { P.push([0.04 + 0.6 * Math.random(), 0.06 + 0.88 * Math.random()]); fraud.push(false); }
+      for (let i = 0; i < NN; i++) { const d = P.map((p, j) => [Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), j]).sort((a, b) => a[0] - b[0]); add(i, d[1][1]); if (Math.random() < 0.7) add(i, d[2][1]); if (Math.random() < 0.15) add(i, d[3 + Math.floor(Math.random() * 5)][1]); }
+      const R = 7, c0 = NN; for (let i = 0; i < R; i++) { const a = 2 * Math.PI * i / R; P.push([0.83 + 0.1 * Math.cos(a), 0.42 + 0.17 * Math.sin(a)]); fraud.push(true); }
+      for (let i = 0; i < R; i++) for (let j = i + 1; j < R; j++) if (Math.random() < 0.5 || j === i + 1) add(c0 + i, c0 + j);
+      const mule = P.length; P.push([0.72, 0.85]); fraud.push(true); add(mule, c0); add(mule, c0 + 3); for (let k = 0; k < 4; k++) add(mule, Math.floor(Math.random() * NN));
+      for (let k = 0; k < 3; k++) add(c0 + Math.floor(Math.random() * R), Math.floor(Math.random() * NN));
+      n = P.length; adj = Array.from({ length: n }, () => []); E.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+      known = new Set([c0, c0 + 4]); draw();
+    };
+    const ppr = d => { const s = new Array(n).fill(0); known.forEach(i => s[i] = 1 / known.size); let x = s.slice(); for (let it = 0; it < 100; it++) { const y = s.map(v => (1 - d) * v); for (let i = 0; i < n; i++) if (adj[i].length) adj[i].forEach(j => y[j] += d * x[i] / adj[i].length); x = y; } return x; };
+    const draw = () => {
+      const d = +q('d').value; q('dv').textContent = fmt(d, 2);
+      const W = Math.max(300, svg.clientWidth || 600), H = 340, pad = 16, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad), rv = q('rv').checked;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const r = known.size ? ppr(d) : new Array(n).fill(0), cand = [...Array(n).keys()].filter(i => !known.has(i)), adjR = cand.map(i => [r[i], i]).sort((a, b) => b[0] - a[0]);
+      const top = adjR.slice(0, 5).map(x => x[1]), mx = Math.max(1e-9, ...cand.map(i => r[i]));
+      let s = E.map(([a, b]) => `<line x1="${X(P[a][0])}" y1="${Y(P[a][1])}" x2="${X(P[b][0])}" y2="${Y(P[b][1])}" stroke="var(--mute)" stroke-width="1.2" opacity=".5"/>`).join('');
+      for (let i = 0; i < n; i++) { const k = known.has(i), t = k ? 1 : Math.min(1, r[i] / mx), col = `rgb(${Math.round(255 - 31 * t)},${Math.round(255 - 238 * t)},${Math.round(255 - 160 * t)})`;
+        s += `<circle data-i="${i}" cx="${X(P[i][0])}" cy="${Y(P[i][1])}" r="${k ? 9 : 7.5}" fill="${k ? '#e0115f' : col}" stroke="${k ? '#000' : rv && fraud[i] ? '#e0115f' : '#868e96'}" stroke-width="${k ? 3 : rv && fraud[i] ? 3 : 1}"${rv && fraud[i] && !k ? ' stroke-dasharray="3 2"' : ''}/>`;
+        if (top.includes(i)) s += `<text x="${X(P[i][0]) + 10}" y="${Y(P[i][1]) - 8}" font-size="11" font-weight="700" style="fill:var(--ink)">#${top.indexOf(i) + 1}</text>`; }
+      svg.innerHTML = s;
+      const hidden = cand.filter(i => fraud[i]), hit = top.filter(i => fraud[i]).length, degTop = cand.slice().sort((a, b) => adj[b].length - adj[a].length).slice(0, 5), degHit = degTop.filter(i => fraud[i]).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('x', known.size, L('bilinen dolandırıcı', 'known fraudsters')) + tile('', hidden.length, L('gizli dolandırıcı (algoritma bilmiyor)', 'hidden fraudsters (unknown to the algorithm)')) + tile('a', `${hit} / 5`, L('PPR\'ye göre en riskli 5 hesapta gerçek dolandırıcı', 'real fraudsters among PPR\'s top 5')) + tile('', `${degHit} / 5`, L('karşılaştırma: degree\'si en yüksek 5 hesapta', 'baseline: among the 5 highest-degree accounts'));
+      q('t').innerHTML = !known.size ? L('Hiç bilinen dolandırıcı yok: Personalized PageRank\'in başlayacağı nokta kalmadı. Bir hesaba tıkla.', 'No known fraudsters: Personalized PageRank has nowhere to start. Click an account.')
+        : d < 0.3 ? L(`d küçük: yürüyüş neredeyse her adımda bilinen dolandırıcılara geri dönüyor, risk sadece onların <b>doğrudan komşularına</b> ulaşıyor. Bu "1 adım uzaklık" kuralına eşdeğer.`, `d is small: the walk jumps back to the known fraudsters almost every step, so risk only reaches their <b>direct neighbours</b>. This is like a "one step away" rule.`)
+        : d > 0.85 ? L('d büyük: risk ağın her yerine yayılıyor ve çok bağlantılı sıradan hesaplar da yüksek skor almaya başlıyor. Pratikte skor çoğu zaman degree\'ye bölünür ya da d orta seviyede tutulur.', 'd is large: risk spreads all over the network and ordinary but well-connected accounts start scoring high too. In practice the score is often divided by degree, or d is kept moderate.')
+        : L(`Risk, bilinen dolandırıcılardan halkanın içine yayılıyor: halka sıkı bağlı olduğu için yürüyüş içeride dolaşıp duruyor. PPR\'nin ilk 5 hesabında ${hit} gerçek dolandırıcı var; sadece degree\'ye bakmak ${degHit} buluyor. "Gizli halkayı göster"i işaretle ve aradaki köprü hesabı (mule) bul.`, `Risk spreads from the known fraudsters into the ring: the ring is tightly knit, so the walk keeps circling inside it. PPR's top 5 contains ${hit} real fraudsters; looking at degree alone finds ${degHit}. Tick "Reveal the hidden ring" and find the bridge account (the mule).`);
+    };
+    svg.addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; const i = +c.dataset.i; known.has(i) ? known.delete(i) : known.add(i); draw(); });
+    q('d').addEventListener('input', draw); q('rv').addEventListener('change', draw); q('nw').addEventListener('click', gen);
+    new ResizeObserver(() => n && draw()).observe(el); gen();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
