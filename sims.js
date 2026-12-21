@@ -3659,6 +3659,74 @@ FIGS.dartboard = el => {
 <p class="note">${L('Merkez gerçek parametre, her pembe nokta farklı bir örneklemden çıkan bir tahmin. Bias: noktaların ortalamasının merkezden uzaklığı. Variance: noktaların birbirinden ne kadar dağınık olduğu. MSE = bias² + variance, ikisini birden ölçer.', 'The center is the true parameter; each pink dot is an estimate from a different sample. Bias: how far the average of the dots is from the center. Variance: how scattered the dots are. MSE = bias² + variance measures both.')}</p></div>`;
 };
 
+const tPdf = (x, nu) => Math.exp(lgamma((nu + 1) / 2) - lgamma(nu / 2) - 0.5 * Math.log(nu * Math.PI) - (nu + 1) / 2 * Math.log(1 + x * x / nu));
+const tCdf = (x, nu) => { if (x < 0) return 1 - tCdf(-x, nu); const m = 400, h = x / m; let s = tPdf(0, nu) + tPdf(x, nu); for (let i = 1; i < m; i++) s += (i % 2 ? 4 : 2) * tPdf(i * h, nu); return 0.5 + s * h / 3; };
+const tQ = (p, nu) => { let a = 0, b = 1; while (tCdf(b, nu) < p) b *= 2; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (tCdf(m, nu) < p) a = m; else b = m; } return (a + b) / 2; };
+
+SIMS.cicover = {
+  get title() { return L('Confidence interval\'ları yakala: 100 örneklem, 100 aralık', 'Catch the confidence intervals: 100 samples, 100 intervals'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('örneklem büyüklüğü n', 'sample size n'), min: 3, max: 100, step: 1, val: 8 },
+      { id: 'lv', label: L('güven düzeyi', 'confidence level'), opts: ['80', '90', '95', '99'].map(x => [x, L('%' + x, x + '%')]), val: '95' },
+      { id: 'me', label: L('yöntem', 'method'), opts: [['t', L('s ve t değeri (doğru)', 's and the t value (correct)')], ['zs', L('s ve z değeri (küçük n\'de yanlış)', 's and the z value (wrong at small n)')], ['zk', L('σ biliniyor, z değeri', 'σ known, z value')]], val: 't' },
+      { id: 'po', label: 'population', opts: [['norm', L('Normal (μ = 50, σ = 10)', 'Normal (μ = 50, σ = 10)')], ['exp', L('Çok çarpık (exponential, μ = 50)', 'Very skewed (exponential, μ = 50)')]], val: 'norm' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek μ = 50 (siyah çizgi), normalde bilinmez. Her satır bir örneklem ve ondan kurulan bir confidence interval. Mavi: μ\'yü yakaladı. Pembe: kaçırdı. Uzun vadede yakalama oranı güven düzeyine eşit olmalı. Yöntemi ve n\'i değiştir, ne zaman tutmadığına bak.', 'The true μ = 50 (black line), normally unknown. Each row is one sample and the confidence interval built from it. Blue: it caught μ. Pink: it missed. In the long run the catch rate should equal the confidence level. Change the method and n, and see when it fails.')}</p>
+<div class="ctl" style="max-width:560px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-a="1">${L('+1 aralık', '+1 interval')}</button><button class="p" data-a="100">${L('+100 aralık', '+100 intervals')}</button><button class="p" data-a="1000">${L('+1000 aralık', '+1000 intervals')}</button><button data-a="r">${L('Sıfırla', 'Reset')}</button></div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp"><div><b data-k="tot"></b><span>${L('kurulan aralık', 'intervals built')}</span></div><div class="a"><b data-k="cov"></b><span>${L('μ\'yü yakalayan', 'that caught μ')}</span></div><div><b data-k="tg"></b><span>${L('hedef', 'target')}</span></div><div class="x"><b data-k="w"></b><span>${L('ortalama genişlik', 'average width')}</span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let v, hist = [], tot = 0, hit = 0, wsum = 0, crit = 1.96;
+    const one = () => {
+      const n = v.n, xs = Array.from({ length: n }, () => v.po === 'norm' ? 50 + 10 * randn() : -50 * Math.log(1 - Math.random()));
+      const m = xs.reduce((a, b) => a + b, 0) / n, s = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1));
+      const sig = v.po === 'norm' ? 10 : 50, e = crit * (v.me === 'zk' ? sig : s) / Math.sqrt(n), ok = m - e <= 50 && 50 <= m + e;
+      tot++; if (ok) hit++; wsum += 2 * e; hist.push([m - e, m + e, ok]); if (hist.length > 100) hist.shift();
+    };
+    const draw = () => {
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 600), H = 360; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const span = v.po === 'norm' ? 30 : 90, X = x => 20 + (x - (50 - span)) / (2 * span) * (W - 40), cl = x => Math.max(20, Math.min(W - 20, X(x)));
+      let g = hist.map(([a, b, ok], i) => `<line x1="${cl(a).toFixed(1)}" x2="${cl(b).toFixed(1)}" y1="${12 + i * 3.1}" y2="${12 + i * 3.1}" stroke="${ok ? 'var(--h0)' : '#e0115f'}" stroke-width="${ok ? 1.6 : 2.4}" stroke-opacity="${ok ? 0.7 : 1}"/>`).join('');
+      g += `<line x1="${X(50)}" x2="${X(50)}" y1="4" y2="326" stroke="var(--ink)" stroke-width="2"/><line x1="20" x2="${W - 20}" y1="330" y2="330" stroke="var(--line)"/>`;
+      const st = span / 3; for (let t = 50 - span; t <= 50 + span + 1e-9; t += st) g += `<text x="${X(t)}" y="346" text-anchor="middle" font-size="11" style="fill:var(--mute)">${fmt(t, 0)}</text>`;
+      g += `<text x="${X(50) + 4}" y="358" font-size="11" style="fill:var(--ink)">μ = 50</text>`;
+      if (!hist.length) g += `<text x="${W / 2}" y="160" text-anchor="middle" font-size="13" style="fill:var(--mute)">${L('Aralık eklemek için bir butona bas', 'Press a button to add intervals')}</text>`;
+      svg.innerHTML = g;
+      const lv = +v.lv;
+      q('tot').textContent = tot.toLocaleString(L('tr-TR', 'en-US')); q('cov').textContent = tot ? pct(hit / tot, 1) : '–'; q('tg').textContent = L('%' + lv, lv + '%'); q('w').textContent = tot ? fmt(wsum / tot, 1) : '–';
+      const cv = tot ? hit / tot * 100 : 0, bad = tot >= 300 && cv < lv - 2;
+      const cn = v.me === 't' ? `t* = ${fmt(crit, 3)} (df = ${v.n - 1})` : `z* = ${fmt(crit, 3)}`;
+      q('t').innerHTML = L(`Kritik değer ${cn}. `, `Critical value ${cn}. `) + (tot < 300 ? L('Yakalama oranının oturması için en az birkaç yüz aralık ekle.', 'Add at least a few hundred intervals for the catch rate to settle.')
+        : bad ? (v.me === 'zs' ? L(`<b>Yakalama oranı %${fmt(cv, 1)}, hedef %${lv}.</b> Küçük n'de s, σ'yı tahmin ederken ek belirsizlik getirir; z değeri bunu hesaba katmaz, aralıklar çok dar kalır. t değerine geç ya da n'i büyüt.`, `<b>Catch rate ${fmt(cv, 1)}%, target ${lv}%.</b> At small n, s adds extra uncertainty in estimating σ; the z value ignores it and the intervals are too narrow. Switch to the t value or increase n.`)
+          : L(`<b>Yakalama oranı %${fmt(cv, 1)}, hedef %${lv}.</b> Population çok çarpık ve n küçük: sample mean henüz normal değil (CLT'ye zaman lazım), t aralığı bile tutmuyor. n'i büyüt ya da bootstrap kullan.`, `<b>Catch rate ${fmt(cv, 1)}%, target ${lv}%.</b> The population is very skewed and n is small: the sample mean isn't normal yet (the CLT needs time), so even the t interval fails. Increase n or use the bootstrap.`))
+          : L(`Yakalama oranı %${fmt(cv, 1)}, hedefe yakın: yöntem bu ayarlarda dürüst. "Güven" tek bir aralığın değil, <b>yöntemin</b> özelliği: her aralık ya yakaladı ya kaçırdı.`, `Catch rate ${fmt(cv, 1)}%, close to the target: the method is honest at these settings. The "confidence" belongs to the <b>method</b>, not to one interval: each interval either caught μ or missed.`));
+    };
+    const reset = val => { v = { ...val }; hist = []; tot = hit = wsum = 0; const a = 1 - (1 - +v.lv / 100) / 2; crit = v.me === 't' ? tQ(a, v.n - 1) : invPhi(a); draw(); };
+    wire(el.querySelector('.ctl'), C, p, val => { if (!v || ['n', 'lv', 'me', 'po'].some(k => v[k] !== val[k])) reset(val); else draw(); });
+    el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') { reset(v); return; } for (let i = 0; i < +a; i++) one(); draw(); }));
+  }
+};
+
+FIGS.tdist = el => {
+  const p = 'v' + (uid++) + '_';
+  const C = [{ id: 'df', label: 'degrees of freedom (df = n − 1)', min: 1, max: 40, step: 1, val: 4 }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('t-distribution: kalın kuyruklu normal', 'The t-distribution: a normal with heavier tails')}</h3>
+<div class="ctl" style="max-width:480px">${controls(C, p)}</div><svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  wire(el.querySelector('.ctl'), C, p, v => {
+    const nu = v.df, ts = tQ(0.975, nu);
+    const F = frame(q('g'), { x0: -5, x1: 5, y0: 0, y1: 0.42, h: 230, l: 40, tf: t => fmt(t, 0), yf: t => fmt(t, 1), xl: '', yl: L('yoğunluk', 'density') });
+    const tail = (a, b) => `<path d="${area(curve(x => tPdf(x, nu), a, b, 60), F.X, F.Y)}" fill="#e0115f" fill-opacity=".3"/>`;
+    q('g').innerHTML = F.ax + (ts < 5 ? tail(ts, 5) + tail(-5, -ts) : '') + `<path d="${path(curve(pdf, -5, 5, 200), F.X, F.Y)}" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><path d="${path(curve(x => tPdf(x, nu), -5, 5, 200), F.X, F.Y)}" stroke="var(--h0)" stroke-width="2.5" fill="none"/>` +
+      [[1.96, 'var(--mute)', '±1,96'], [Math.min(ts, 5), '#e0115f', '±' + fmt(ts, 2)]].map(([x, c, lb], i) => `<line x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(0)}" y2="${F.Y(0.3 - i * 0.06)}" stroke="${c}" stroke-width="1.5"/><line x1="${F.X(-x)}" x2="${F.X(-x)}" y1="${F.Y(0)}" y2="${F.Y(0.3 - i * 0.06)}" stroke="${c}" stroke-width="1.5"/><text x="${F.X(x) + 3}" y="${F.Y(0.3 - i * 0.06) + 10}" font-size="11" style="fill:${c}">${L(lb, lb.replace(',', '.'))}</text>`).join('') +
+      `<text x="${F.X(4.9)}" y="${F.Y(0.39)}" text-anchor="end" font-size="12" style="fill:var(--h0)">— t (df = ${nu})</text><text x="${F.X(4.9)}" y="${F.Y(0.35)}" text-anchor="end" font-size="12" style="fill:var(--mute)">- - normal</text>`;
+    q('t').innerHTML = L(`df = ${nu} (yani n = ${nu + 1}): %95 aralık için ±1,96 yerine <b>±${fmt(ts, 3)}</b> gerekiyor, aralık z'ye göre <b>%${fmt((ts / 1.96 - 1) * 100, 0)}</b> daha geniş. Pembe alan: t'nin kuyruklarındaki %5. df büyüdükçe t normale yapışır; df = 30 civarında fark yaklaşık %4'e iner.`, `df = ${nu} (so n = ${nu + 1}): a 95% interval needs <b>±${fmt(ts, 3)}</b> instead of ±1.96, so it is <b>${fmt((ts / 1.96 - 1) * 100, 0)}%</b> wider than with z. Pink area: the 5% in the tails of t. As df grows, t hugs the normal; around df = 30 the difference is down to about 4%.`);
+  });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
