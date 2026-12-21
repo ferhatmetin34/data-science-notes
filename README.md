@@ -104,7 +104,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
 5. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
 6. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
-7. ⏳ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
+7. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
 
 ### 10. ML temelleri / ML fundamentals
 

@@ -91,7 +91,7 @@ window.CURRICULUM = [
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
   { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },
   { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], c: true, sim: 'imblab', k: [] },
-  { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], k: ['Target leakage', 'Preventing it with pipelines'] },
+  { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], c: true, sim: 'leaklab', k: [] },
  ]},
  { p: ['ML temelleri', 'ML fundamentals'], d: ['Her modelde geçerli olan fikirler.', 'Ideas that hold for every model.'], topics: [
   { id: 'ogrenme-turleri', t: ['Learning paradigms ve loss functions', 'Learning paradigms and loss functions'], n: [], k: ['Supervised, unsupervised, reinforcement learning', 'Empirical risk minimization'] },

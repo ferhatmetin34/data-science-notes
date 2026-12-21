@@ -5937,6 +5937,53 @@ SIMS.imblab = {
   }
 };
 
+SIMS.leaklab = {
+  get title() { return L('Aynı müşteri hem train\'de hem test\'te: group leakage', 'The same customer in train and test: group leakage'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('müşteri başına kayıt sayısı (aylık snapshot)', 'records per customer (monthly snapshots)'), min: 1, max: 15, step: 1, val: 10, f: x => fmt(x, 0) },
+      { id: 's', label: L('feature\'ların hedefle gerçek ilişkisi', 'real relationship between the features and the target'), min: 0, max: 2, step: 0.1, val: 0.8, f: x => fmt(x, 1) },
+      { id: 'k', label: L('kNN\'de komşu sayısı k', 'neighbours k in kNN'), min: 1, max: 25, step: 2, val: 5, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('200 müşteri, her birinin birkaç aylık kaydı var. Hedef müşteri düzeyinde (örneğin "1 yıl içinde temerrüde düştü mü") ve bir müşterinin bütün kayıtlarında aynı. Kayıtlar arasında küçük farklar var, ama aynı müşterinin kayıtları feature uzayında birbirine çok yakın (limit, hesap yaşı gibi değişmeyen özellikler). Bir kNN modeli üç şekilde değerlendiriliyor: kayıtları rastgele 5 fold\'a bölen CV, müşterileri bölen <b>GroupKFold</b>, ve modelin hiç görmediği 200 yeni müşteri (canlıdaki gerçek performans).', '200 customers, each with several monthly records. The target is at customer level (say, "defaulted within a year") and is the same in all of a customer\'s records. Records differ slightly, but the same customer\'s records sit very close together in feature space (stable attributes such as limit and account age). A kNN model is evaluated three ways: CV that splits records randomly into 5 folds, <b>GroupKFold</b> that splits customers, and 200 brand-new customers the model never saw (the real performance in production).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni veri', 'New data')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), NC = 200;
+    let base = null;
+    const mkCust = s => { const z = randn(), y = z * s + randn() > 0 ? 1 : 0; return { z, f1: 2 * randn(), f2: 2 * randn(), y }; };
+    const gen = () => { base = { a: Array.from({ length: NC }, () => [randn(), randn(), randn(), randn()]), b: Array.from({ length: NC }, () => [randn(), randn(), randn(), randn()]), e: Array.from({ length: 2 * NC * 20 }, () => [randn(), randn(), randn()]), sh: Array.from({ length: NC * 20 }, () => Math.random()) }; };
+    gen();
+    const draw = v => {
+      const cust = (arr) => arr.map(r => ({ z: r[0], f1: 2 * r[1], f2: 2 * r[2], y: r[0] * v.s + r[3] > 0 ? 1 : 0 }));
+      const A = cust(base.a), B = cust(base.b);
+      const recs = (cs, off) => { const out = []; cs.forEach((c, i) => { for (let t = 0; t < v.m; t++) { const e = base.e[off + i * 20 + t]; out.push({ x: [c.z + 0.6 * e[0], c.f1 + 0.15 * e[1], c.f2 + 0.15 * e[2]], y: c.y, g: i }); } }); return out; };
+      const R = recs(A, 0), T = recs(B, NC * 20);
+      const knnAcc = (tr, te) => { const n = tr.length, X0_ = new Float64Array(n), X1_ = new Float64Array(n), X2_ = new Float64Array(n), Y_ = new Uint8Array(n); tr.forEach((r, i) => { X0_[i] = r.x[0]; X1_[i] = r.x[1]; X2_[i] = r.x[2]; Y_[i] = r.y; }); const K = Math.min(v.k, n), bd = new Float64Array(K), by = new Uint8Array(K); let ok = 0;
+        te.forEach(d => { bd.fill(Infinity); const a0 = d.x[0], a1 = d.x[1], a2 = d.x[2]; for (let i = 0; i < n; i++) { const dd = (X0_[i] - a0) ** 2 + (X1_[i] - a1) ** 2 + (X2_[i] - a2) ** 2; if (dd < bd[K - 1]) { let j = K - 1; while (j > 0 && bd[j - 1] > dd) { bd[j] = bd[j - 1]; by[j] = by[j - 1]; j--; } bd[j] = dd; by[j] = Y_[i]; } } let s = 0; for (let j = 0; j < K; j++) s += by[j]; ok += ((s / K) > 0.5 ? 1 : 0) === d.y ? 1 : 0; }); return ok / te.length; };
+      const foldR = R.map((_, i) => Math.floor(base.sh[i % base.sh.length] * 5)), foldG = R.map(r => r.g % 5);
+      const cv = fold => { let s = 0, n = 0; for (let f = 0; f < 5; f++) { const tr = R.filter((_, i) => fold[i] !== f), te = R.filter((_, i) => fold[i] === f); if (!te.length) continue; s += knnAcc(tr, te) * te.length; n += te.length; } return s / n; };
+      const sub = a => a.length > 600 ? a.filter((_, i) => i % Math.ceil(a.length / 600) === 0) : a;
+      const accR = cv(foldR), accG = cv(foldG), accT = knnAcc(R, sub(T));
+      const rows = [[L('rastgele K-fold CV (kayıtlar)', 'random K-fold CV (records)'), accR, '#e0115f'], ['GroupKFold CV', accG, '#0a9f6e'], [L('yeni müşteriler (canlı)', 'new customers (production)'), accT, '#868e96']];
+      const g = q('g'), W = Math.max(300, g.clientWidth || 600), H = 170, Lm = 210, X0 = x => Lm + x * (W - Lm - 50), rh = (H - 30) / 3;
+      g.setAttribute('viewBox', `0 0 ${W} ${H}`); g.style.height = H + 'px';
+      let s = '';
+      [0, 0.25, 0.5, 0.75, 1].forEach(t => s += `<line x1="${X0(t)}" x2="${X0(t)}" y1="4" y2="${H - 22}" stroke="var(--line)"/><text x="${X0(t)}" y="${H - 6}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${pct(t, 0)}</text>`);
+      rows.forEach(([n, a, c], r) => { const y0 = 8 + r * rh; s += `<text x="${Lm - 8}" y="${y0 + rh / 2 + 2}" text-anchor="end" font-size="12" style="fill:var(--ink)">${n}</text><rect x="${X0(0)}" y="${y0 + 4}" width="${X0(a) - X0(0)}" height="${rh - 12}" fill="${c}" rx="3"/><text x="${X0(a) + 6}" y="${y0 + rh / 2 + 2}" font-size="12" style="fill:var(--ink);font-weight:600">${pct(a, 0)}</text>`; });
+      g.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(accR - accT > 0.08 ? 'x' : '', pct(accR, 0), L('rastgele CV\'nin raporladığı', 'reported by random CV')) + tile('a', pct(accG, 0), L('GroupKFold\'un raporladığı', 'reported by GroupKFold')) + tile('', pct(accT, 0), L('gerçekte', 'in reality'));
+      q('t').innerHTML = v.m === 1 ? L('Müşteri başına tek kayıt var: rastgele CV ile GroupKFold aynı şey, ikisi de gerçeği doğru tahmin ediyor. Kayıt sayısını artır.', 'One record per customer: random CV and GroupKFold are the same thing, and both estimate reality correctly. Raise the number of records.')
+        : L(`Rastgele CV'de bir kaydın test fold'unda, aynı müşterinin diğer ${v.m - 1} kaydı büyük ihtimalle train'de. kNN en yakın komşu olarak müşterinin kendi kayıtlarını buluyor ve etiketini kopyalıyor: %${fmt(100 * accR, 0)}. Model müşteriyi tanımayı öğrendi, temerrüdü tahmin etmeyi değil. GroupKFold aynı müşterinin bütün kayıtlarını aynı fold'a koyuyor ve gerçeğe (%${fmt(100 * accT, 0)}) yakın bir sonuç veriyor. k'yı artırmak ezberi azaltır ama sızıntıyı gidermez.`, `In random CV, when a record is in the test fold, the same customer's other ${v.m - 1} records are most likely in train. kNN finds the customer's own records as nearest neighbours and copies the label: ${pct(accR, 0)}. The model learned to recognize the customer, not to predict default. GroupKFold puts all of a customer's records in the same fold and gives a result close to reality (${pct(accT, 0)}). Raising k reduces the memorization but doesn't remove the leak.`);
+    };
+    let timer = null, first = true; const drawD = v => { clearTimeout(timer); if (first) { first = false; return draw(v); } timer = setTimeout(() => draw(v), 120); };
+    const w = wire(el.querySelector('.ctl'), C, p, drawD);
+    q('nw').addEventListener('click', () => { gen(); draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
