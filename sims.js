@@ -10458,6 +10458,76 @@ SIMS.abclab = {
   }
 };
 
+SIMS.fzlab = {
+  get title() { return L('Bulanık mantıkla klima kontrolü: kurallar canlı olarak ateşleniyor', 'Fuzzy air conditioning control: watch the rules fire live'); },
+  mount(el) {
+    const trap = (x, a, b, c, d) => { const up = b === a ? (x >= a ? 1 : 0) : (x - a) / (b - a), dn = d === c ? (x <= d ? 1 : 0) : (d - x) / (d - c); return x < a || x > d ? 0 : Math.max(0, Math.min(1, up, dn)); };
+    const tri = (x, a, b, c) => trap(x, a, b, b, c);
+    const TEMP = [['soğuk', 'cold', x => trap(x, 15, 15, 18, 22)], ['ılık', 'mild', x => tri(x, 18, 23, 28)], ['sıcak', 'warm', x => tri(x, 24, 29, 34)], ['çok sıcak', 'hot', x => trap(x, 30, 35, 40, 40)]];
+    const HUM = [['kuru', 'dry', x => trap(x, 20, 20, 35, 50)], ['normal', 'normal', x => tri(x, 35, 55, 75)], ['nemli', 'humid', x => trap(x, 60, 75, 90, 90)]];
+    const POW = [['kapalı', 'off', x => tri(x, 0, 0, 20), 0], ['düşük', 'low', x => tri(x, 10, 30, 50), 30], ['orta', 'medium', x => tri(x, 35, 55, 75), 55], ['yüksek', 'high', x => tri(x, 60, 80, 100), 80], ['maksimum', 'max', x => tri(x, 85, 100, 100), 100]];
+    const RULES = [[0, -1, 0], [1, 0, 0], [1, 1, 1], [1, 2, 2], [2, 0, 1], [2, 1, 2], [2, 2, 3], [3, 0, 3], [3, 1, 3], [3, 2, 4]];
+    const CT = ['#1c7ed6', '#2f9e44', '#f08c00', '#e03131'], CH = ['#f08c00', '#2f9e44', '#1c7ed6'], CP = ['#868e96', '#1c7ed6', '#2f9e44', '#f08c00', '#e03131'];
+    const pre = 'fz' + (uid++) + '_';
+    const C = [
+      { id: 't', label: L('oda sıcaklığı (°C)', 'room temperature (°C)'), min: 15, max: 40, step: 0.5, val: 27, f: x => fmt(x, 1) + ' °C' },
+      { id: 'h', label: L('bağıl nem (%)', 'relative humidity (%)'), min: 20, max: 90, step: 1, val: 65, f: x => pct(x / 100, 0) },
+      { id: 'and', label: L('VE işlemi', 'AND operator'), opts: [['min', L('minimum (Zadeh)', 'minimum (Zadeh)')], ['prod', L('çarpım', 'product')]], val: 'min' },
+      { id: 'def', label: L('netleştirme yöntemi', 'defuzzification method'), opts: [['cen', L('Mamdani: ağırlık merkezi', 'Mamdani: centroid')], ['mom', L('Mamdani: maksimumların ortası', 'Mamdani: mean of maxima')], ['sug', L('Sugeno: sabitlerin ağırlıklı ortalaması', 'Sugeno: weighted average of constants')]], val: 'cen' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Klimanın kompresör gücünü (%0-100) oda sıcaklığı ve neme göre belirleyen 10 kurallı bir bulanık kontrolcü. Kaydırıcıları oynat: üstteki grafiklerde girişlerin hangi kümeye ne derecede ait olduğunu, ortadaki tabloda her kuralın ne kadar "ateşlendiğini", alttaki grafikte de kuralların çıktılarının birleşip tek bir sayıya nasıl indirildiğini gör.', 'A 10-rule fuzzy controller that sets an air conditioner\'s compressor power (0-100%) from room temperature and humidity. Move the sliders: the top charts show to what degree each input belongs to each set, the table shows how strongly each rule "fires", and the bottom chart shows how the rules\' outputs are combined and reduced to a single number.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="kp" data-k="kp"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px"><svg class="ch" data-k="gt"></svg><svg class="ch" data-k="gh"></svg></div>
+<div data-k="rt" style="overflow-x:auto"></div>
+<svg class="ch" data-k="go"></svg>
+<p class="note" data-k="t"></p>
+<svg class="ch" data-k="gs" style="max-width:420px;display:block;margin:auto"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const infer = (t, h, P) => { const AND = P.and === 'min' ? Math.min : (a, b) => a * b, w = RULES.map(([a, b]) => b < 0 ? TEMP[a][2](t) : AND(TEMP[a][2](t), HUM[b][2](h)));
+      const lvl = POW.map((_, k) => Math.max(0, ...RULES.map((r, i) => r[2] === k ? w[i] : 0)));
+      const agg = x => Math.max(...POW.map((p, k) => Math.min(lvl[k], p[2](x))));
+      let out;
+      if (P.def === 'sug') { const sw = w.reduce((a, b) => a + b, 0); out = sw ? RULES.reduce((s, r, i) => s + w[i] * POW[r[2]][3], 0) / sw : 0; }
+      else { let num = 0, den = 0, mx = 0; const xs = []; for (let x = 0; x <= 100; x += 0.25) { const m = agg(x); num += m * x; den += m; if (m > mx + 1e-9) { mx = m; xs.length = 0; } if (Math.abs(m - mx) < 1e-9 && m > 0) xs.push(x); }
+        out = P.def === 'cen' ? (den ? num / den : 0) : (xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : 0); }
+      return { w, lvl, agg, out }; };
+    const mfPlot = (svg, sets, x0, x1, val, cols, xl, unit) => { const fr = frame(svg, { x0, x1, y0: 0, y1: 1.05, h: 170, xl, yf: v => fmt(v, 1) }); let s = fr.ax;
+      sets.forEach((st, k) => { const pts = []; for (let i = 0; i <= 200; i++) { const x = x0 + (x1 - x0) * i / 200; pts.push([x, st[2](x)]); } s += `<path d="${path(pts, fr.X, fr.Y)}" fill="none" stroke="${cols[k]}" stroke-width="2.4"/>`;
+        const m = st[2](val); if (m > 0) s += `<circle cx="${fr.X(val)}" cy="${fr.Y(m)}" r="4.5" fill="${cols[k]}" stroke="#fff" stroke-width="1.5"/><text x="${fr.X(val) + 7}" y="${fr.Y(m) - 4}" font-size="11" font-weight="700" fill="${cols[k]}" stroke="#fff" stroke-width="3" paint-order="stroke">${fmt(m, 2)}</text>`; });
+      s += `<line x1="${fr.X(val)}" x2="${fr.X(val)}" y1="${fr.Y(0)}" y2="${fr.Y(1.05)}" stroke="var(--ink, #212529)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      s += sets.map((st, k) => `<text x="${fr.X(x0 + (x1 - x0) * (k + 0.5) / sets.length)}" y="12" text-anchor="middle" font-size="11" font-weight="700" fill="${cols[k]}">${L(st[0], st[1])}</text>`).join('');
+      svg.innerHTML = s; };
+    let surf = null, surfKey = '';
+    const draw = P => {
+      const r = infer(P.t, P.h, P);
+      mfPlot(q('gt'), TEMP, 15, 40, P.t, CT, L('sıcaklık °C', 'temperature °C')); mfPlot(q('gh'), HUM, 20, 90, P.h, CH, L('nem %', 'humidity %'));
+      const nm = (a, i) => L(a[i][0], a[i][1]);
+      q('rt').innerHTML = `<table style="border-collapse:collapse;font-size:12.5px;width:100%;min-width:320px"><tr><th style="text-align:left;padding:2px 6px">${L('kural', 'rule')}</th><th style="text-align:left;padding:2px 6px">${L('ateşlenme', 'firing')}</th></tr>${RULES.map(([a, b, o], i) => `<tr style="${r.w[i] > 0 ? '' : 'opacity:.4'}"><td style="padding:2px 6px">${L('EĞER', 'IF')} ${L('sıcaklık', 'temp')} <b style="color:${CT[a]}">${nm(TEMP, a)}</b>${b < 0 ? '' : ` ${L('VE', 'AND')} ${L('nem', 'humidity')} <b style="color:${CH[b]}">${nm(HUM, b)}</b>`} → ${L('güç', 'power')} <b style="color:${CP[o]}">${nm(POW, o)}</b></td><td style="padding:2px 6px;white-space:nowrap"><span style="display:inline-block;width:${Math.round(70 * r.w[i])}px;height:9px;background:${CP[o]};border-radius:2px;vertical-align:middle"></span> ${fmt(r.w[i], 2)}</td></tr>`).join('')}</table>`;
+      const go = q('go'), fr = frame(go, { x0: 0, x1: 100, y0: 0, y1: 1.05, h: 190, xl: L('kompresör gücü %', 'compressor power %'), yf: v => fmt(v, 1) }); let s = fr.ax;
+      POW.forEach((p, k) => { const pts = []; for (let x = 0; x <= 100; x += 0.5) pts.push([x, p[2](x)]); s += `<path d="${path(pts, fr.X, fr.Y)}" fill="none" stroke="${CP[k]}" stroke-width="1.2" stroke-dasharray="3 3" opacity=".8"/>`; });
+      if (P.def !== 'sug') { const pts = []; for (let x = 0; x <= 100; x += 0.5) pts.push([x, r.agg(x)]); s += `<path d="${area(pts, fr.X, fr.Y)}" fill="#7048e8" opacity=".35"/><path d="${path(pts, fr.X, fr.Y)}" fill="none" stroke="#7048e8" stroke-width="2.2"/>`; }
+      else POW.forEach((p, k) => { if (r.lvl[k] > 0) s += `<line x1="${fr.X(p[3])}" x2="${fr.X(p[3])}" y1="${fr.Y(0)}" y2="${fr.Y(r.lvl[k])}" stroke="${CP[k]}" stroke-width="6"/>`; });
+      s += `<line x1="${fr.X(r.out)}" x2="${fr.X(r.out)}" y1="${fr.Y(0)}" y2="${fr.Y(1.05)}" stroke="#e03131" stroke-width="2.5"/><text x="${fr.X(r.out) + 5}" y="${fr.Y(0.98)}" font-size="12" font-weight="700" fill="#e03131" stroke="#fff" stroke-width="3" paint-order="stroke">${pct(r.out / 100, 1)}</text>`;
+      s += POW.map((p, k) => `<text x="${fr.X(p[3])}" y="12" text-anchor="middle" font-size="11" font-weight="700" fill="${CP[k]}">${L(p[0], p[1])}</text>`).join('');
+      go.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(r.out / 100, 1), L('kompresör gücü', 'compressor power')) + tile('', r.w.filter(x => x > 0).length + ' / 10', L('ateşlenen kural', 'rules firing'));
+      q('t').innerHTML = P.def === 'sug' ? L('<b>Sugeno:</b> her kuralın çıktısı bir küme değil, tek bir sayıdır (kapalı 0, düşük 30, orta 55, yüksek 80, maksimum 100). Sonuç, bu sayıların kuralların ateşlenme dereceleriyle ağırlıklı ortalamasıdır; dikey çubukların boyu her çıktının ağırlığıdır. Hesabı çok hızlıdır ve sonuç sürekli değişir.', '<b>Sugeno:</b> each rule\'s output is a single number rather than a set (off 0, low 30, medium 55, high 80, max 100). The result is the weighted average of these numbers with the rules\' firing strengths as weights; the height of each vertical bar is that output\'s weight. It is very fast to compute and the result changes smoothly.')
+        : L(`<b>Mamdani:</b> her kuralın çıktı kümesi (kesikli çizgiler) kuralın ateşlenme derecesinde kesilir ve hepsi birleştirilir (mor alan). ${P.def === 'cen' ? 'Ağırlık merkezi bu alanın denge noktasıdır (kırmızı çizgi).' : 'Maksimumların ortası, mor alanın en yüksek olduğu bölgenin ortasıdır; alanın geri kalanını yok sayar ve çıktı kademeli sıçrayabilir.'} Sıcaklığı 20 °C'ye, nemi %30'a getir: tek ateşlenen çıktı "kapalı" olduğu halde ağırlık merkezi %0 değil, yaklaşık %8 verir; çünkü üçgen bir kümenin ağırlık merkezi asla kenarında olamaz.`, `<b>Mamdani:</b> each rule\'s output set (dashed lines) is cut at the rule\'s firing strength and all are combined (purple area). ${P.def === 'cen' ? 'The centroid is the balance point of this area (red line).' : 'The mean of maxima is the middle of the region where the purple area is highest; it ignores the rest of the area and the output can jump in steps.'} Set the temperature to 20 °C and humidity to 30%: even though the only output firing is "off", the centroid gives about 8%, not 0%, because the centroid of a triangular set can never be at its edge.`);
+      const key = P.and + P.def; if (key !== surfKey) { surfKey = key; surf = []; for (let i = 0; i <= 25; i++) { surf.push([]); for (let j = 0; j <= 35; j++) surf[i].push(infer(15 + i, 20 + 2 * j, P).out); } }
+      const gs = q('gs'), W = Math.max(280, Math.min(420, gs.clientWidth || 420)), H = Math.round(W * 0.75), l = 34, b = 30, cw = (W - l - 8) / 26, ch = (H - b - 8) / 36; gs.setAttribute('viewBox', `0 0 ${W} ${H}`); gs.style.height = H + 'px';
+      let ss = ''; for (let i = 0; i <= 25; i++) for (let j = 0; j <= 35; j++) ss += `<rect x="${(l + i * cw).toFixed(1)}" y="${(H - b - (j + 1) * ch).toFixed(1)}" width="${(cw + 0.5).toFixed(1)}" height="${(ch + 0.5).toFixed(1)}" fill="${TERR.col(surf[i][j] / 100)}"/>`;
+      const px = l + (P.t - 15 + 0.5) * cw, py = H - b - ((P.h - 20) / 2 + 0.5) * ch; ss += `<circle cx="${px}" cy="${py}" r="6" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${px}" cy="${py}" r="6" fill="none" stroke="#212529" stroke-width="1"/>`;
+      for (const t of [15, 20, 25, 30, 35, 40]) ss += `<text x="${l + (t - 15 + 0.5) * cw}" y="${H - b + 14}" text-anchor="middle" font-size="10">${t}</text>`; for (const hh of [20, 40, 60, 80]) ss += `<text x="${l - 4}" y="${H - b - ((hh - 20) / 2 + 0.5) * ch + 3}" text-anchor="end" font-size="10">${hh}</text>`;
+      ss += `<text x="${W - 8}" y="${H - 3}" text-anchor="end" font-size="11">${L('sıcaklık °C', 'temperature °C')}</text><text x="${l}" y="10" font-size="11">${L('nem %', 'humidity %')}</text>`; gs.innerHTML = ss;
+      q('t2').innerHTML = L('<b>Kontrol yüzeyi:</b> her nokta, o sıcaklık ve nem için kontrolcünün verdiği güç (mor %0, sarı %100); halka şu anki giriş. On kural, girişler değiştikçe yumuşakça değişen bir yüzey üretiyor; klasik "eğer 26 °C\'nin üstündeyse aç" kuralının aksine ani sıçrama yok. Yöntemi "maksimumların ortası"na çevir: yüzeyde basamaklar belirir.', '<b>Control surface:</b> each point is the power the controller gives for that temperature and humidity (purple 0%, yellow 100%); the ring is the current input. Ten rules produce a surface that changes smoothly as the inputs change; unlike the classic rule "switch on above 26 °C", there are no sudden jumps. Switch the method to "mean of maxima": steps appear on the surface.');
+    };
+    wire(el, C, pre, draw);
+    el._fz = { infer };
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
