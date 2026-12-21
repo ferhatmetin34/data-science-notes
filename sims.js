@@ -2779,6 +2779,133 @@ FIGS.skew3 = el => {
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;justify-items:center">${D.map(cell).join('')}</div></div>`;
 };
 
+SIMS.distview = {
+  get title() { return L('Aynı veri, dört bakış: histogram, KDE, ECDF, QQ plot', 'One dataset, four views: histogram, KDE, ECDF, QQ plot'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const gen = (key) => {
+      let sd = { bi: 3, norm: 7, right: 9, left: 13, heavy: 21 }[key];
+      const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+      return Array.from({ length: 1000 }, () => {
+        if (key === 'bi') return rnd() < 0.55 ? 8.6 + 0.7 * z() : 13 + 0.9 * z();
+        if (key === 'norm') return 172 + 8 * z();
+        if (key === 'right') return Math.exp(Math.log(320) + 0.75 * z());
+        if (key === 'left') return Math.min(100, 100 - Math.exp(Math.log(12) + 0.6 * z()));
+        const k = 3; let c = 0; for (let i = 0; i < k; i++) c += z() ** 2; return 1.0 * z() / Math.sqrt(c / k);
+      });
+    };
+    const INFO = {
+      bi: [L('Kafeye giriş saati (iki tepe: sabah + öğle)', 'Café arrival time (two peaks: morning + lunch)'), L('saat', 'hour')],
+      norm: [L('Yetişkin boyu (cm), yaklaşık normal', 'Adult height (cm), roughly normal'), 'cm'],
+      right: [L('Sepet tutarı (TL), sağa çarpık', 'Basket value (TL), right-skewed'), 'TL'],
+      left: [L('Kolay sınav notu, sola çarpık', 'Easy exam score, left-skewed'), L('not', 'score')],
+      heavy: [L('Günlük hisse getirisi (%), ağır kuyruklu', 'Daily stock return (%), heavy-tailed'), '%']
+    };
+    const C = [
+      { id: 'd', label: L('veri', 'data'), opts: Object.entries(INFO).map(([k, v]) => [k, v[0]]), val: 'bi' },
+      { id: 'n', label: L('örnek sayısı n', 'sample size n'), opts: [['30', '30'], ['100', '100'], ['300', '300'], ['1000', '1000']], val: '300' },
+      { id: 'b', label: L('histogram bin sayısı', 'histogram number of bins'), min: 2, max: 80, step: 1, val: 20 },
+      { id: 'h', label: L('KDE bandwidth (Silverman\'ın katı)', 'KDE bandwidth (× Silverman)'), min: 0.1, max: 4, step: 0.05, val: 1, f: x => fmt(x, 2) + '×' }
+    ];
+    const box = t => `<div style="min-width:0"><div style="font-weight:700;font-size:14px;margin:6px 0 0">${t}</div><svg class="ch" data-k="${t.split(' ')[0].replace(/\W/g, '')}"></svg></div>`;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir veri seç ve dört grafiği birlikte izle. Bin sayısını 3\'e indir: iki tepeli veri tek tepeli görünür. 80\'e çıkar ve n = 30 seç: her şey gürültü olur. Bandwidth\'te de aynı tuzak var. ECDF ve QQ plot\'un ayarı yok: o yüzden yalan söylemeleri zor.', 'Pick a dataset and watch the four charts together. Drop the bins to 3: the two-peaked data looks one-peaked. Raise them to 80 with n = 30: it all turns to noise. Bandwidth has the same trap. ECDF and QQ plot have no knob, which is why they are hard to fool.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 18px">${box('Histogram')}${box('KDE')}${box('ECDF')}${box(L('QQ plot (normal\'e karşı)', 'QQ plot (vs normal)'))}</div>
+<div class="kp"><div><b data-k="m"></b><span>mean · median</span></div><div class="a"><b data-k="sk"></b><span>skewness</span></div><div><b data-k="ku"></b><span>excess kurtosis</span></div><div class="x"><b data-k="bw"></b><span>bin width · bandwidth</span></div></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const cache = {};
+    wire(el, C, p, v => {
+      const all = cache[v.d] || (cache[v.d] = gen(v.d)), n = +v.n, xs = all.slice(0, n), s = xs.slice().sort((a, b) => a - b), unit = INFO[v.d][1];
+      const m = xs.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1));
+      const qt = pp => { const h = (n - 1) * pp, lo = Math.floor(h); return s[lo] + (h - lo) * ((s[lo + 1] ?? s[lo]) - s[lo]); };
+      const iqr = qt(0.75) - qt(0.25), m2 = sd * sd * (n - 1) / n;
+      const sk = xs.reduce((a, b) => a + (b - m) ** 3, 0) / n / m2 ** 1.5, ku = xs.reduce((a, b) => a + (b - m) ** 4, 0) / n / m2 ** 2 - 3;
+      const lo = s[0], hi = s[n - 1], pad = (hi - lo) * 0.06, x0 = lo - pad, x1 = hi + pad, dg = Math.abs(hi - lo) < 30 ? 1 : 0, tf = t => fmt(t, dg);
+      // histogram (density scale)
+      const B = v.b, w = (hi - lo) / B || 1, cnt = Array(B).fill(0); xs.forEach(x => cnt[Math.min(B - 1, Math.floor((x - lo) / w))]++);
+      const dens = cnt.map(c => c / n / w);
+      const h0 = 0.9 * Math.min(sd, iqr / 1.34) * n ** -0.2, h = h0 * v.h;
+      const kde = curve(x => { let t = 0; for (let i = 0; i < n; i++) t += Math.exp(-0.5 * ((x - xs[i]) / h) ** 2); return t / (n * h * Math.sqrt(2 * Math.PI)); }, x0, x1, 180);
+      const ymax = Math.max(Math.max(...dens), ...kde.map(d => d[1])) * 1.12;
+      let F = frame(q('Histogram'), { x0, x1, y0: 0, y1: ymax, h: 210, l: 46, tf, yf: t => t === 0 ? '0' : fmt(t, t < 0.01 ? 4 : t < 0.1 ? 3 : 2), xl: unit, yl: 'density' });
+      q('Histogram').innerHTML = F.ax + dens.map((d, i) => `<rect x="${F.X(lo + i * w) + 0.5}" y="${F.Y(d)}" width="${Math.max(0.8, F.X(lo + (i + 1) * w) - F.X(lo + i * w) - 1)}" height="${F.Y(0) - F.Y(d)}" fill="var(--h0)" fill-opacity=".55"/>`).join('');
+      F = frame(q('KDE'), { x0, x1, y0: 0, y1: ymax, h: 210, l: 46, tf, yf: t => t === 0 ? '0' : fmt(t, t < 0.01 ? 4 : t < 0.1 ? 3 : 2), xl: unit, yl: 'density' });
+      const rug = n <= 300 ? xs.map(x => `<line x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(0)}" y2="${F.Y(0) - 7}" stroke="var(--ink)" opacity=".35"/>`).join('') : '';
+      q('KDE').innerHTML = F.ax + `<path d="${area(kde, F.X, F.Y)}" fill="var(--ha)" fill-opacity=".15" stroke="var(--ha)" stroke-width="2.5"/>` + rug;
+      // ECDF
+      F = frame(q('ECDF'), { x0, x1, y0: 0, y1: 1, h: 210, l: 46, tf, yf: t => pct(t, 0), xl: unit, yl: 'F(x) = P(X ≤ x)' });
+      let d = `M${F.X(x0)},${F.Y(0)}`; s.forEach((x, i) => d += `H${F.X(x).toFixed(1)}V${F.Y((i + 1) / n).toFixed(1)}`); d += `H${F.X(x1)}`;
+      let g = F.ax + `<path d="${d}" fill="none" stroke="var(--h0)" stroke-width="2.2"/>`;
+      [[0.5, 'median'], [0.9, 'P90']].forEach(([pp, nm]) => { const xv = qt(pp); g += `<line x1="${F.X(x0)}" x2="${F.X(xv)}" y1="${F.Y(pp)}" y2="${F.Y(pp)}" stroke="var(--ok)" stroke-dasharray="4 3"/><line x1="${F.X(xv)}" x2="${F.X(xv)}" y1="${F.Y(pp)}" y2="${F.Y(0)}" stroke="var(--ok)" stroke-dasharray="4 3"/><text x="${F.X(xv) + 4}" y="${F.Y(pp) - 5}" font-size="11" style="fill:var(--ok)">${nm} = ${tf(xv)}</text>`; });
+      q('ECDF').innerHTML = g;
+      // QQ
+      const zq = s.map((_, i) => invPhi((i + 0.5) / n)), za = invPhi(0.25), zb = invPhi(0.75), sl = iqr / (zb - za), ic = qt(0.25) - sl * za;
+      const zr = Math.max(Math.abs(zq[0]), zq[n - 1]) * 1.08, qk = q('QQplot') || el.querySelectorAll('svg.ch')[3];
+      F = frame(qk, { x0: -zr, x1: zr, y0: x0, y1: x1, h: 210, l: 46, tf: t => fmt(t, 0), yf: tf, xl: L('normal\'in quantile\'ı (z)', 'normal quantile (z)'), yl: unit });
+      const dot = n > 300 ? 1.6 : 2.6;
+      qk.innerHTML = F.ax + `<clipPath id="${p}c"><rect x="${F.L}" y="${F.T}" width="${F.W - F.L - F.R}" height="${F.H - F.T - F.B}"/></clipPath><g clip-path="url(#${p}c)"><line x1="${F.X(-zr)}" x2="${F.X(zr)}" y1="${F.Y(ic - sl * zr)}" y2="${F.Y(ic + sl * zr)}" stroke="var(--ha)" stroke-width="2" stroke-dasharray="6 4"/>` + s.map((y, i) => `<circle cx="${F.X(zq[i]).toFixed(1)}" cy="${F.Y(y).toFixed(1)}" r="${dot}" fill="var(--h0)" fill-opacity=".7"/>`).join('') + '</g>';
+      q('m').textContent = tf(m) + ' · ' + tf(qt(0.5)); q('sk').textContent = fmt(sk, 2); q('ku').textContent = fmt(ku, 2); q('bw').textContent = fmt(w, dg + 1) + ' · ' + fmt(h, dg + 1);
+      const msg = {
+        bi: L(`İki tepe var (sabah kahvesi ve öğle arası). Histogram ve KDE bunu ancak bin/bandwidth uygunsa gösterir. ECDF\'te iki dik bölge, QQ plot\'ta ortada bir "basamak" görürsün. Mean (${tf(m)}) neredeyse kimsenin gelmediği bir saate düşer!`, `There are two peaks (morning coffee and lunch break). The histogram and KDE show this only if bins/bandwidth fit. In the ECDF you see two steep parts, in the QQ plot a "step" in the middle. The mean (${tf(m)}) lands on an hour when almost nobody comes!`),
+        norm: L('Normal\'e yakın: histogram simetrik çan, QQ plot\'taki noktalar kesikli çizginin üstünde. n = 30\'da bile QQ noktaları düz çizgiye yakın kalır, ama uçlarda biraz oynar: bu normal.', 'Close to normal: a symmetric bell, and the QQ points sit on the dashed line. Even at n = 30 the QQ points stay near the line, wiggling a bit at the ends: that is normal.'),
+        right: L('Sağa çarpık: uzun sağ kuyruk, mean > median. QQ plot\'ta noktalar yukarı kıvrılan bir yay (banana) çizer: sağ uçtaki değerler normal\'in beklediğinden çok daha büyük.', 'Right-skewed: a long right tail, mean > median. In the QQ plot the points bend upward like a banana: the values on the right end are far larger than a normal would expect.'),
+        left: L('Sola çarpık: çoğu öğrenci yüksek almış, birkaç kişi çok düşük. QQ plot\'ta yay ters yöne kıvrılır: sol uçtaki değerler normal\'in beklediğinden çok daha küçük.', 'Left-skewed: most students scored high, a few very low. In the QQ plot the curve bends the other way: values on the left end are far smaller than a normal would expect.'),
+        heavy: L('Ağır kuyruk: histogram normal gibi görünebilir ama QQ plot gerçeği söyler: iki uç da çizgiden uzaklaşır (S şekli). Sağ uç yukarı, sol uç aşağı kaçar: "imkânsız" günler beklenenden sık.', 'Heavy tails: the histogram may look normal, but the QQ plot tells the truth: both ends peel away from the line (an S shape). The right end goes up, the left end goes down: "impossible" days happen more often than expected.')
+      }[v.d];
+      const warn = B <= 4 ? L(' <b>Uyarı:</b> bin sayısı çok az, şekil kayboluyor (oversmoothing).', ' <b>Warning:</b> too few bins, the shape disappears (oversmoothing).') : B > 2.5 * Math.sqrt(n) ? L(' <b>Uyarı:</b> bu n için bin çok fazla, gördüğün dişler gürültü (undersmoothing).', ' <b>Warning:</b> too many bins for this n, the spikes you see are noise (undersmoothing).') : '';
+      const wk = v.h < 0.35 ? L(' KDE bandwidth çok küçük: her noktanın etrafında ayrı tepe.', ' The KDE bandwidth is too small: a separate bump around each point.') : v.h > 2.5 ? L(' KDE bandwidth çok büyük: her şey tek bir yumuşak tepeye eriyor.', ' The KDE bandwidth is too large: everything melts into one smooth hill.') : '';
+      q('t').innerHTML = msg + warn + wk + L(` Kural: Sturges ≈ ${Math.ceil(Math.log2(n) + 1)} bin, Freedman-Diaconis bin genişliği ≈ ${fmt(2 * iqr * n ** (-1 / 3), dg + 1)}.`, ` Rules of thumb: Sturges ≈ ${Math.ceil(Math.log2(n) + 1)} bins, Freedman-Diaconis bin width ≈ ${fmt(2 * iqr * n ** (-1 / 3), dg + 1)}.`);
+    });
+  }
+};
+
+FIGS.qqzoo = el => {
+  let sd = 4; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const N = 200;
+  const D = [
+    [L('Normal', 'Normal'), L('düz çizgi', 'straight line'), () => z()],
+    [L('Sağa çarpık', 'Right-skewed'), L('yukarı kıvrılan yay', 'bends upward'), () => Math.exp(0.7 * z())],
+    [L('Sola çarpık', 'Left-skewed'), L('aşağı kıvrılan yay', 'bends downward'), () => -Math.exp(0.7 * z())],
+    [L('Ağır kuyruk', 'Heavy tails'), L('S: uçlar dışarı kaçar', 'S: ends fly outward'), () => { let c = 0; for (let i = 0; i < 3; i++) c += z() ** 2; return z() / Math.sqrt(c / 3); }],
+    [L('Hafif kuyruk (uniform)', 'Light tails (uniform)'), L('ters S: uçlar içe kıvrılır', 'reverse S: ends curl inward'), () => rnd()],
+    [L('İki tepeli', 'Bimodal'), L('ortada basamak', 'a step in the middle'), () => rnd() < 0.5 ? -2 + 0.5 * z() : 2 + 0.5 * z()]
+  ];
+  const cell = ([t, sub, f]) => {
+    const s = Array.from({ length: N }, f).sort((a, b) => a - b), q = pp => s[Math.floor((N - 1) * pp)];
+    const za = invPhi(0.25), zb = invPhi(0.75), sl = (q(0.75) - q(0.25)) / (zb - za), ic = q(0.25) - sl * za;
+    const W = 200, lo = s[0], hi = s[N - 1], X = x => 12 + (x - lo) / (hi - lo) * (W - 24);
+    const B = 16, w = (hi - lo) / B, c = Array(B).fill(0); s.forEach(x => c[Math.min(B - 1, Math.floor((x - lo) / w))]++); const cm = Math.max(...c);
+    let g = c.map((k, i) => `<rect x="${X(lo + i * w) + 0.5}" y="${84 - k / cm * 46}" width="${Math.max(1, X(lo + (i + 1) * w) - X(lo + i * w) - 1)}" height="${k / cm * 46}" fill="var(--h0)" fill-opacity=".45"/>`).join('');
+    const zr = 2.9, QX = zz => 18 + (zz + zr) / (2 * zr) * (W - 36), QY = y => 250 - (y - lo) / (hi - lo) * 140;
+    g += `<rect x="18" y="104" width="${W - 36}" height="152" fill="none" stroke="var(--line)"/><clipPath id="qz${t.length}${sub.length}"><rect x="18" y="104" width="${W - 36}" height="152"/></clipPath><g clip-path="url(#qz${t.length}${sub.length})"><line x1="${QX(-zr)}" x2="${QX(zr)}" y1="${QY(ic - sl * zr)}" y2="${QY(ic + sl * zr)}" stroke="var(--ha)" stroke-width="1.8" stroke-dasharray="5 3"/>`;
+    g += s.map((y, i) => `<circle cx="${QX(invPhi((i + 0.5) / N)).toFixed(1)}" cy="${QY(y).toFixed(1)}" r="1.8" fill="var(--h0)"/>`).join('') + '</g>';
+    return `<svg viewBox="0 0 ${W} 290" style="width:100%;max-width:220px"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${t}</text><text x="${W / 2}" y="31" text-anchor="middle" font-size="10" style="fill:var(--mute)">histogram</text>${g}<text x="${W / 2}" y="98" text-anchor="middle" font-size="10" style="fill:var(--mute)">QQ plot</text><text x="${W / 2}" y="276" text-anchor="middle" font-size="12" style="fill:var(--ha)">${sub}</text></svg>`;
+  };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('QQ plot sözlüğü: altı şekil, altı imza', 'A QQ plot dictionary: six shapes, six signatures')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;justify-items:center">${D.map(cell).join('')}</div></div>`;
+};
+
+FIGS.violin = el => {
+  let sd = 8; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const N = 70, A = Array.from({ length: N }, (_, i) => (i % 2 ? 30 : 70) + 5.5 * z()).sort((a, b) => a - b), Bv = Array.from({ length: N }, (_, i) => 10 + 80 * (i + rnd()) / N).sort((a, b) => a - b);
+  const G = [[L('Ekip A', 'Team A'), A], [L('Ekip B', 'Team B'), Bv]];
+  const qt = (s, pp) => { const h = (s.length - 1) * pp, lo = Math.floor(h); return s[lo] + (h - lo) * ((s[lo + 1] ?? s[lo]) - s[lo]); };
+  const W = 300, X = x => 50 + x / 100 * (W - 64), rowY = [62, 142];
+  const axis = `<line x1="${X(0)}" x2="${X(100)}" y1="186" y2="186" stroke="var(--line)"/>` + [0, 25, 50, 75, 100].map(t => `<text x="${X(t)}" y="200" text-anchor="middle" font-size="10" style="fill:var(--mute)">${t}</text>`).join('') + G.map(([nm], k) => `<text x="44" y="${rowY[k] + 4}" text-anchor="end" font-size="11" style="fill:var(--ink)">${nm}</text>`).join('');
+  const kinds = {
+    box: s => { const q1 = qt(s, .25), md = qt(s, .5), q3 = qt(s, .75); return (y) => `<line x1="${X(s[0])}" x2="${X(s.at(-1))}" y1="${y}" y2="${y}" stroke="var(--ink)" stroke-width="1.5"/><rect x="${X(q1)}" y="${y - 18}" width="${X(q3) - X(q1)}" height="36" fill="#dbe7f7" stroke="var(--h0)" stroke-width="2"/><line x1="${X(md)}" x2="${X(md)}" y1="${y - 18}" y2="${y + 18}" stroke="var(--h0)" stroke-width="3"/>`; },
+    violin: s => { const sdv = Math.sqrt(s.reduce((a, b) => a + (b - 50) ** 2, 0) / s.length), h = 0.9 * sdv * s.length ** -0.2 * 0.5; const ks = curve(x => s.reduce((a, b) => a + Math.exp(-0.5 * ((x - b) / h) ** 2), 0), 0, 100, 120); const mx = Math.max(...ks.map(k => k[1])); return y => { const up = ks.map(([x, d]) => `${X(x).toFixed(1)},${(y - d / mx * 30).toFixed(1)}`), dn = ks.slice().reverse().map(([x, d]) => `${X(x).toFixed(1)},${(y + d / mx * 30).toFixed(1)}`); return `<path d="M${up.join('L')}L${dn.join('L')}Z" fill="var(--ha)" fill-opacity=".2" stroke="var(--ha)" stroke-width="1.8"/><line x1="${X(qt(s, .5))}" x2="${X(qt(s, .5))}" y1="${y - 8}" y2="${y + 8}" stroke="var(--ink)" stroke-width="2.5"/>`; }; },
+    strip: s => { const jit = s.map(() => (rnd() - 0.5) * 34); return y => s.map((x, i) => `<circle cx="${X(x).toFixed(1)}" cy="${(y + jit[i]).toFixed(1)}" r="3" fill="var(--h0)" fill-opacity=".55"/>`).join(''); },
+    swarm: s => { const r = 3.2, pl = []; s.forEach(x => { const px = X(x); let off = 0; for (let k = 0; k < 60; k++) { const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (r * 1.9); if (pl.every(([a, b]) => (a - px) ** 2 + (b - o) ** 2 >= (2 * r) ** 2)) { off = o; break; } } pl.push([px, off]); }); return y => pl.map(([a, b]) => `<circle cx="${a.toFixed(1)}" cy="${(y + b).toFixed(1)}" r="${r}" fill="var(--ok)" fill-opacity=".7"/>`).join(''); }
+  };
+  const names = { box: 'Boxplot', violin: 'Violin plot', strip: 'Strip plot (jitter)', swarm: 'Swarm plot' };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Aynı iki ekip, dört grafik: boxplot neyi saklıyor?', 'The same two teams, four charts: what does the boxplot hide?')}</h3>
+<p class="lead">${L('İki ekibin 70 müşteri memnuniyet skoru (0-100). Boxplot\'ları neredeyse aynı. Ama A ekibinde müşteriler ikiye bölünmüş (ya çok mutlu ya mutsuz), B\'de her seviye eşit sıklıkta.', 'Satisfaction scores (0–100) from 70 customers for each of two teams. Their boxplots are almost identical. But Team A\'s customers are split in two (either very happy or unhappy), while in Team B every level is equally common.')}</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 14px">${Object.keys(kinds).map(k => `<svg viewBox="0 0 ${W} 208" style="width:100%"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${names[k]}</text>${axis}${G.map(([, s], i) => kinds[k](s)(rowY[i])).join('')}</svg>`).join('')}</div></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
