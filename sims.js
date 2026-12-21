@@ -9725,6 +9725,62 @@ SIMS.roclab = {
   }
 };
 
+SIMS.rankmetlab = {
+  get title() { return L('Sıralamayı değiştir: MRR, AP ve NDCG nasıl tepki verir?', 'Reorder the list: how do MRR, AP and NDCG react?'); },
+  mount(el) {
+    const items = [
+      { n: L('Fırında elmalı yulaf', 'Baked apple oats'), g: 3 }, { n: L('Çikolatalı mus', 'Chocolate mousse'), g: 0 },
+      { n: L('Hurmalı toplar', 'Date balls'), g: 2 }, { n: L('Kremalı pasta', 'Cream cake'), g: 0 },
+      { n: L('Muzlu dondurma', 'Banana ice cream'), g: 1 }, { n: L('Sütlaç', 'Rice pudding'), g: 0 },
+      { n: L('Baklava', 'Baklava'), g: 0 }, { n: L('Chia puding', 'Chia pudding'), g: 2 }];
+    let order = items.map((_, i) => i), K = 3, hidden = 1;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('"Kolay vegan tatlı" araması için bir tarif sitesinin gösterdiği 8 sonuç. Her tarifin yanındaki sayı, uzmanların verdiği ilgililik derecesidir: 3 tam aradığı, 2 iyi, 1 kısmen uygun, 0 ilgisiz (vegan değil). Okları kullanarak sıralamayı değiştir ve metriklerin nasıl tepki verdiğini izle. Katalogda listede görünmeyen ve derecesi 1 olan bir tarif daha var; bu yüzden en iyi sıralamada bile recall 1\'e ulaşmayabilir.', 'Eight results a recipe site shows for the search "easy vegan dessert". The number next to each recipe is the relevance grade experts gave: 3 exactly what was wanted, 2 good, 1 partly fitting, 0 irrelevant (not vegan). Use the arrows to reorder the list and watch how the metrics react. The catalogue has one more grade-1 recipe that isn\'t in the list, so even the best order may not reach recall 1.')}</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0"><button data-a="ideal">${L('En iyi sıralama', 'Best order')}</button><button data-a="worst">${L('En kötü sıralama', 'Worst order')}</button><button data-a="orig">${L('Başlangıç sıralaması', 'Starting order')}</button><button data-a="shuf">${L('Karıştır', 'Shuffle')}</button>
+<label style="margin-left:8px">k = <select data-k="kk"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><div data-k="list"></div><svg class="ch" data-k="a"></svg></div>
+<div data-k="lg" style="font-size:13px;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const col = ['#dee2e6', '#d3f9d8', '#8ce99a', '#2f9e44'];
+    const box = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="14" height="12"><rect width="14" height="12" fill="${c}"/></svg>${txt}</span>`;
+    let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const draw = () => {
+      const g = order.map(i => items[i].g), rel = g.map(x => x > 0), totalRel = g.filter(x => x > 0).length + hidden;
+      const disc = i => 1 / Math.log2(i + 2);
+      const dcg = (arr, k) => arr.slice(0, k).reduce((s, x, i) => s + x * disc(i), 0);
+      const ideal = items.map(x => x.g).concat([1]).sort((a, b) => b - a);
+      const firstRel = rel.indexOf(true), rr = firstRel < 0 ? 0 : 1 / (firstRel + 1);
+      let hits = 0, ap = 0; rel.forEach((r, i) => { if (r) { hits++; ap += hits / (i + 1); } }); ap /= totalRel;
+      const pk = rel.slice(0, K).filter(Boolean).length / K, rk = rel.slice(0, K).filter(Boolean).length / totalRel;
+      const ndk = dcg(g, K) / dcg(ideal, K), nd8 = dcg(g, 8) / dcg(ideal, 8);
+      q('list').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px">` + order.map((ix, pos) => `<tr style="border-bottom:1px solid #e9ecef;${pos === K - 1 ? 'border-bottom:2px dashed #e8590c' : ''}"><td style="width:28px;color:#868e96">${pos + 1}.</td><td style="padding:5px 4px">${items[ix].n}</td><td style="width:34px"><span style="display:inline-block;width:26px;text-align:center;border-radius:4px;background:${col[items[ix].g]};color:#1c1c1c;font-weight:600">${items[ix].g}</span></td><td style="width:66px;text-align:right"><button data-u="${pos}" ${pos === 0 ? 'disabled' : ''} aria-label="up">▲</button> <button data-d="${pos}" ${pos === 7 ? 'disabled' : ''} aria-label="down">▼</button></td></tr>`).join('') + `</table>`;
+      q('list').querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const i = +b.dataset.u; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); });
+      q('list').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const i = +b.dataset.d; [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); });
+      const fa = frame(q('a'), { x0: 0.5, x1: 8.5, y0: 0, y1: 3.2, h: 280, l: 40, tf: t => Number.isInteger(t) ? fmt(t, 0) : '', yf: t => fmt(t, 1), xl: L('sıra', 'rank'), yl: L('NDCG\'ye katkı (derece × indirim)', 'contribution to DCG (grade × discount)') });
+      let s = fa.ax; const bw = (fa.X(1) - fa.X(0)) * 0.6;
+      g.forEach((x, i) => { const v = x * disc(i); s += `<rect x="${fa.X(i + 1) - bw / 2}" y="${fa.Y(Math.max(v, 0))}" width="${bw}" height="${fa.Y(0) - fa.Y(Math.max(v, 0))}" fill="${col[x]}" stroke="#495057" stroke-width=".6"/>`; if (x) s += `<rect x="${fa.X(i + 1) - bw / 2}" y="${fa.Y(x)}" width="${bw}" height="${fa.Y(v) - fa.Y(x)}" fill="none" stroke="#868e96" stroke-dasharray="3 2"/>`; });
+      s += `<path d="${path(Array.from({ length: 8 }, (_, i) => [i + 1, 3 * disc(i)]), fa.X, fa.Y)}" fill="none" stroke="#e8590c" stroke-width="2"/>`;
+      s += `<line x1="${fa.X(K + 0.5)}" x2="${fa.X(K + 0.5)}" y1="${fa.Y(0)}" y2="${fa.Y(3.2)}" stroke="#e8590c" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+      q('a').innerHTML = s;
+      q('lg').innerHTML = box(col[3], L('derece 3', 'grade 3')) + box(col[2], L('derece 2', 'grade 2')) + box(col[1], L('derece 1', 'grade 1')) + `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="#e8590c" stroke-width="2"/></svg>${L('3 dereceli bir sonucun o sıradaki katkısı (1/log₂(sıra+1) indirimi)', 'contribution of a grade-3 result at that rank (1/log₂(rank+1) discount)')}</span><span style="display:inline-flex;align-items:center;gap:5px"><svg width="16" height="10"><rect x="1" y="1" width="14" height="8" fill="none" stroke="#868e96" stroke-dasharray="3 2"/></svg>${L('indirim yüzünden kaybedilen kısım', 'part lost to the discount')}</span>`;
+      const f = x => fmt(x, 3);
+      q('kp').innerHTML = tile('', f(pk) + ' · ' + f(rk), `P@${K} · R@${K}`) + tile('', f(rr), L('RR (ilk ilgili sonucun sırasının tersi)', 'RR (1 / rank of first relevant)')) + tile('', f(ap), 'AP') + tile('a', f(ndk) + ' · ' + f(nd8), `NDCG@${K} · NDCG@8`);
+      q('t').innerHTML = L(`Başlangıç sıralamasında P@3 0,667, RR 1, AP 0,553, NDCG@3 0,760. "En iyi sıralama" ile NDCG@8 1'e yaklaşır ama tam 1 olmaz, çünkü katalogdaki bir ilgili tarif listede yok; AP de aynı nedenle 0,8'de kalır. Sütlacı birinci sıraya taşı: RR 0,5'e düşer, NDCG@3 de belirgin biçimde düşer; ama P@8 ve R@8 değişmez, çünkü onlar sıranın içindeki düzene bakmaz. Derecesi 3 olan elmalı yulafı bir derecesi 2 olan tariften sonraya al: P, R, RR ve AP neredeyse hiç değişmezken NDCG düşer, çünkü sadece NDCG derecelerin farkını görür.`, `In the starting order, P@3 is 0.667, RR 1, AP 0.553, NDCG@3 0.760. With "Best order" NDCG@8 gets close to 1 but not exactly 1, because one relevant recipe in the catalogue is missing from the list; for the same reason AP stays at 0.8. Move the rice pudding to first place: RR drops to 0.5 and NDCG@3 falls clearly, but P@8 and R@8 don't change, because they ignore the order within the list. Move the grade-3 baked oats below a grade-2 recipe: P, R, RR and AP barely change while NDCG drops, because only NDCG sees the difference between grades.`);
+    };
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === 'ideal') order.sort((x, y) => items[y].g - items[x].g);
+      else if (a === 'worst') order.sort((x, y) => items[x].g - items[y].g);
+      else if (a === 'orig') order = items.map((_, i) => i);
+      else for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      draw(); });
+    q('kk').onchange = e => { K = +e.target.value; draw(); };
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
