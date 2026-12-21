@@ -282,7 +282,7 @@ window.CURRICULUM = [
   { id: 'oltp-olap', t: ['OLTP vs OLAP, row vs columnar storage', 'OLTP vs OLAP, row vs columnar storage'], n: [], k: ['Transactional vs analytical workloads', 'Columnar layout and compression'] },
   { id: 'iliskisel-model', t: ['Relational modeling: ER diagram, normalization, ACID', 'Relational modeling: ER diagrams, normalization, ACID'], n: [], k: ['Keys and relationships', '1NF, 2NF, 3NF and denormalization', 'Transactions, ACID, isolation levels'] },
   { id: 'nosql', t: ['NoSQL databases', 'NoSQL databases'], n: [], k: ['Key-value, document, wide-column, graph', 'Schema-on-write vs schema-on-read'] },
-  { id: 'arama-motorlari', t: ['Elasticsearch ve arama motorları', 'Elasticsearch and search engines'], n: [], k: ['Inverted index', 'BM25 scoring by hand', 'Index, shard and replica', 'Full-text vs keyword fields, analyzers', 'Link to hybrid search in RAG'] },
+  { id: 'arama-motorlari', t: ['Elasticsearch ve arama motorları', 'Elasticsearch and search engines'], n: [], c: true, sim: 'esclab', k: [] },
   { id: 'boyutsal-model', t: ['Dimensional modeling: star schema, snowflake, SCD', 'Dimensional modeling: star schema, snowflake, SCDs'], n: [], k: ['Fact and dimension tables, grain', 'Slowly changing dimensions (Type 1, 2)', 'Data Vault and One Big Table'] },
   { id: 'veri-formatlari', t: ['Data formats: CSV, JSON, Avro, Parquet', 'Data formats: CSV, JSON, Avro, Parquet'], n: [], k: ['Serialization and compression', 'Schema evolution', 'Parquet row groups and predicate pushdown'] },
  ]},

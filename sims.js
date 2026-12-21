@@ -13340,6 +13340,68 @@ SIMS.dplab = {
   }
 };
 
+SIMS.esclab = {
+  get title() { return L('Elasticsearch kümesi: shard, replica ve düğüm kaybı', 'An Elasticsearch cluster: shards, replicas and node loss'); },
+  mount(el) {
+    const pre = 'es' + (uid++) + '_';
+    const C = [
+      { id: 'p', label: L('birincil shard sayısı', 'number of primary shards'), min: 1, max: 12, step: 1, val: 5 },
+      { id: 'r', label: L('her shard için replica sayısı', 'replicas per shard'), min: 0, max: 3, step: 1, val: 1 },
+      { id: 'nd', label: L('düğüm (sunucu) sayısı', 'number of nodes (servers)'), min: 1, max: 8, step: 1, val: 3 },
+      { id: 'f', label: L('çöken düğüm sayısı', 'number of failed nodes'), min: 0, max: 7, step: 1, val: 0 },
+      { id: 'n', label: L('belge sayısı (bin)', 'number of documents (thousands)'), min: 10, max: 500, step: 10, val: 100 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir indeks birincil shard\'lara bölünür; her belge, kimliğinin özetinin shard sayısına bölümünden kalana göre bir shard\'a yerleşir. Her birincil shard\'ın replica kopyaları başka düğümlere konur. Düğümleri çökertince birincil kopyası kaybolan shard\'larda bir replica birincil olur; hiçbir kopyası kalmayan shard\'ın belgeleri aranamaz.', 'An index is split into primary shards; each document goes to the shard given by the remainder of its id\'s hash divided by the number of shards. Replica copies of each primary shard are placed on other nodes. When you fail nodes, a replica is promoted for shards whose primary was lost; the documents of a shard with no copy left cannot be searched.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    // belge kimliklerinin özeti: tamsayı karıştırma (gerçekte murmur3)
+    const h32 = x => { x = Math.imul(x ^ (x >>> 16), 0x85ebca6b); x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35); return (x ^ (x >>> 16)) >>> 0; };
+    const draw = P => {
+      const nf = Math.min(P.f, P.nd), N = P.n * 1000, M = Math.min(N, 20000), cnt = new Array(P.p).fill(0);
+      let move = 0; for (let i = 0; i < M; i++) { const hv = h32(i + 1); cnt[hv % P.p]++; if (hv % P.p !== hv % (P.p + 1)) move++; }
+      const sizes = cnt.map(c => c * N / M);
+      // yerleşim: aynı shard'ın iki kopyası aynı düğüme konmaz; kopyalar döngüsel dağıtılır
+      const nodes = Array.from({ length: P.nd }, () => []), unassigned = [];
+      let k = 0;
+      for (let c = 0; c <= P.r; c++) for (let s = 0; s < P.p; s++) {
+        let placed = false;
+        for (let t = 0; t < P.nd; t++) { const nd = (k + t) % P.nd; if (!nodes[nd].some(x => x.s === s)) { nodes[nd].push({ s, c }); k = nd + 1; placed = true; break; } }
+        if (!placed) unassigned.push({ s, c }); }
+      const alive = i => i >= nf;
+      let lost = 0, primaryOk = 0, replicaMissing = unassigned.length;
+      const live = Array.from({ length: P.p }, (_, s) => nodes.reduce((a, nd, i) => a + (alive(i) ? nd.filter(x => x.s === s).length : 0), 0));
+      live.forEach((c, s) => { if (c === 0) lost++; else primaryOk++; replicaMissing += Math.max(0, (P.r + 1) - c - unassigned.filter(u => u.s === s).length); });
+      const status = lost > 0 ? 'red' : replicaMissing > 0 ? 'yellow' : 'green';
+      const searchable = sizes.reduce((a, v, s) => a + (live[s] > 0 ? v : 0), 0) / N;
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), cw = (W - 20) / P.nd, bh = 22, rows = Math.max(...nodes.map(x => x.length), 1), H = 40 + rows * (bh + 4) + 40;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const hue = s => `hsl(${(s * 360 / P.p) | 0},55%,${s % 2 ? 62 : 50}%)`;
+      let g = '';
+      nodes.forEach((nd, i) => { const x = 10 + i * cw, dead = !alive(i);
+        g += `<rect x="${x + 2}" y="22" width="${cw - 4}" height="${H - 34}" rx="6" fill="${dead ? '#fff5f5' : 'var(--soft)'}" stroke="${dead ? '#c92a2a' : 'var(--line)'}"/>`;
+        g += `<text x="${x + cw / 2}" y="15" text-anchor="middle" font-size="12" fill="${dead ? '#c92a2a' : 'currentColor'}">${L('düğüm', 'node')} ${i + 1}${dead ? ' ✕' : ''}</text>`;
+        nd.forEach((c, j) => { const y = 28 + j * (bh + 4), prim = c.c === 0;
+          g += `<rect x="${x + 8}" y="${y}" width="${cw - 16}" height="${bh}" rx="4" fill="${prim ? hue(c.s) : 'none'}" stroke="${hue(c.s)}" stroke-width="2" opacity="${dead ? 0.3 : 1}"/>`;
+          g += `<text x="${x + cw / 2}" y="${y + 15}" text-anchor="middle" font-size="11.5" fill="${prim ? '#fff' : 'currentColor'}" opacity="${dead ? 0.4 : 1}">${prim ? 'P' : 'R'}${c.s}</text>`; }); });
+      if (unassigned.length) g += `<text x="10" y="${H - 6}" font-size="12" fill="#e8590c">${L('atanamayan kopyalar', 'unassigned copies')}: ${unassigned.map(u => 'R' + u.s).join(', ')}</text>`;
+      svg.innerHTML = g;
+      const col = { green: '#2f9e44', yellow: '#f08c00', red: '#c92a2a' }[status];
+      const tile = (c, a, b) => `<div class="${c}"><b${c === 'st' ? ` style="color:${col}"` : ''}>${a}</b><span>${b}</span></div>`;
+      const mn = Math.min(...sizes), mx = Math.max(...sizes);
+      q('kp').innerHTML = tile('st', status, L('küme durumu', 'cluster health')) + tile('a', pct(searchable, 1), L('aranabilir belge', 'searchable documents')) + tile('', `${fmt(mn / 1000, 1)}–${fmt(mx / 1000, 1)}k`, L('shard başına belge (en az–en çok)', 'documents per shard (min–max)')) + tile('', P.p, L('bir aramanın sorduğu shard sayısı', 'shards one search asks')) + tile('x', pct(move / M, 1), L('bir shard eklense yer değiştirecek belge', 'documents that would move if one shard were added'));
+      let msg;
+      if (status === 'red') msg = L(`${lost} shard'ın hiçbir kopyası çalışan bir düğümde kalmadı; o shard'lardaki belgeler (${pct(1 - searchable, 1)}) aranamaz ve yazılamaz. Replica sayısını artırmak ya da düğümleri farklı makinelere ve bölgelere dağıtmak bu riski azaltır.`, `No copy of ${lost} shard(s) is left on a working node; their documents (${pct(1 - searchable, 1)}) cannot be searched or written. More replicas, or spreading nodes across machines and zones, reduces this risk.`);
+      else if (status === 'yellow' && unassigned.length) msg = L('Bir shard\'ın iki kopyası aynı düğüme konmaz; düğüm sayısı replica sayısı + 1\'den az olduğunda bazı replica\'lar atanamaz ve küme sarı kalır. Tek düğümlü bir geliştirme kümesinin her zaman sarı olmasının nedeni budur.', 'Two copies of a shard are never put on the same node; when there are fewer nodes than replicas + 1, some replicas cannot be assigned and the cluster stays yellow. This is why a single-node development cluster is always yellow.');
+      else if (status === 'yellow') msg = L('Bütün birincil shard\'lar çalışıyor (çökenlerin yerine replica\'lar birincil oldu), ama bazı replica kopyaları eksik. Veri aranabilir; Elasticsearch eksik kopyaları kalan düğümlerde yeniden oluşturana kadar bir düğüm daha kaybedilirse veri kaybı olabilir.', 'All primary shards are working (replicas were promoted in place of the failed ones), but some replica copies are missing. Data is searchable; until Elasticsearch rebuilds the missing copies on the remaining nodes, losing one more node could lose data.');
+      else msg = L(`Bütün kopyalar yerinde. Bir shard eklense belgelerin ${pct(move / M, 0)}'i başka bir shard'a taşınmak zorunda kalırdı, çünkü yerleşim kimlik özetinin shard sayısına göre kalanına bağlıdır; n'den n + 1'e geçişte bu oran yaklaşık n/(n + 1)'dir. Birincil shard sayısının indeks oluşturulduktan sonra değiştirilememesinin nedeni budur.`, `All copies are in place. If a shard were added, ${pct(move / M, 0)} of documents would have to move to another shard, because placement depends on the remainder of the id hash divided by the shard count; going from n to n + 1 this share is about n/(n + 1). That is why the number of primary shards cannot be changed after an index is created.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her sütun bir düğümdür; içi dolu kutular birincil shard\'lar (P), çerçeveli kutular replica\'lardır (R). Aynı renk aynı shard\'ın kopyalarıdır. Kırmızı çerçeveli düğümler çökmüştür. Küme durumu yeşil (bütün kopyalar var), sarı (bütün birincil shard\'lar var ama bazı replica\'lar eksik) ya da kırmızı (en az bir shard\'ın hiç kopyası yok) olur. ', 'Each column is a node; filled boxes are primary shards (P), outlined boxes are replicas (R). The same colour marks copies of the same shard. Nodes with a red frame have failed. Cluster health is green (all copies present), yellow (all primaries present but some replicas missing) or red (at least one shard has no copy at all). ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
