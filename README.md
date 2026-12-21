@@ -133,10 +133,11 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 1. ✅ [Logistic regression](https://ferhatmetin34.github.io/data-science-notes/#lojistik)
 2. ✅ [Multiclass classification: softmax, one-vs-rest](https://ferhatmetin34.github.io/data-science-notes/#multiclass)
 3. ✅ [Naive Bayes](https://ferhatmetin34.github.io/data-science-notes/#naive-bayes)
-4. ✅ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
-5. ✅ [Support Vector Machines ve kernels](https://ferhatmetin34.github.io/data-science-notes/#svm) / Support Vector Machines and kernels
-6. ✅ [Decision trees](https://ferhatmetin34.github.io/data-science-notes/#karar-agaci)
-7. ✅ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
+4. ⏳ [LDA ve QDA: Gaussian discriminant analysis](https://ferhatmetin34.github.io/data-science-notes/#lda-qda) / LDA and QDA: Gaussian discriminant analysis
+5. ✅ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
+6. ✅ [Support Vector Machines ve kernels](https://ferhatmetin34.github.io/data-science-notes/#svm) / Support Vector Machines and kernels
+7. ✅ [Decision trees](https://ferhatmetin34.github.io/data-science-notes/#karar-agaci)
+8. ✅ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
 
 ### 13. Ensemble methods
 
@@ -222,9 +223,10 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 6. ⏳ [Prophet: trend, mevsimsellik ve tatil etkileri](https://ferhatmetin34.github.io/data-science-notes/#prophet) / Prophet: trend, seasonality and holiday effects
 7. ⏳ [VAR ve Granger causality](https://ferhatmetin34.github.io/data-science-notes/#var-granger) / VAR and Granger causality
 8. ⏳ [Kalman filter](https://ferhatmetin34.github.io/data-science-notes/#kalman)
-9. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
-10. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
-11. ⏳ [Time series cross-validation ve backtesting](https://ferhatmetin34.github.io/data-science-notes/#ts-backtest) / Time series cross-validation and backtesting
+9. ⏳ [Hidden Markov modelleri](https://ferhatmetin34.github.io/data-science-notes/#hmm) / Hidden Markov models
+10. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
+11. ⏳ [ML ve deep learning ile time series forecasting](https://ferhatmetin34.github.io/data-science-notes/#ts-ml) / Time series forecasting with ML and deep learning
+12. ⏳ [Time series cross-validation ve backtesting](https://ferhatmetin34.github.io/data-science-notes/#ts-backtest) / Time series cross-validation and backtesting
 
 ### 21. Deep learning
 
@@ -255,9 +257,11 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ✅ [Semi-supervised ve active learning](https://ferhatmetin34.github.io/data-science-notes/#semi-supervised) / Semi-supervised and active learning
 3. ✅ [Transfer learning ve self-supervised learning](https://ferhatmetin34.github.io/data-science-notes/#transfer) / Transfer learning and self-supervised learning
 4. ⏳ [Recommender systems](https://ferhatmetin34.github.io/data-science-notes/#recsys)
-5. ⏳ [Reinforcement learning](https://ferhatmetin34.github.io/data-science-notes/#rl)
-6. ⏳ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)
-7. ⏳ [Generative models: VAE, GAN, diffusion](https://ferhatmetin34.github.io/data-science-notes/#generative)
+5. ⏳ [Learning to rank: pointwise, pairwise, listwise, LambdaMART](https://ferhatmetin34.github.io/data-science-notes/#learning-to-rank)
+6. ⏳ [Reinforcement learning](https://ferhatmetin34.github.io/data-science-notes/#rl)
+7. ⏳ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)
+8. ⏳ [Generative models: VAE, GAN, diffusion](https://ferhatmetin34.github.io/data-science-notes/#generative)
+9. ⏳ [Bayesian networks ve CRF: genel bakış](https://ferhatmetin34.github.io/data-science-notes/#bayesian-networks) / Bayesian networks and CRFs: an overview
 
 ### 24. Privacy ve trustworthy ML / Privacy and trustworthy ML
 

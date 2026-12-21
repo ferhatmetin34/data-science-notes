@@ -10944,7 +10944,7 @@ SIMS.hdblab = {
       { id: 'k', label: L('dendrogramı kaç kümede kes', 'cut the dendrogram into how many clusters'), min: 1, max: 6, step: 1, val: 2 },
       { id: 'eps', label: L('DBSCAN eps (komşuluk yarıçapı)', 'DBSCAN eps (neighbourhood radius)'), min: 0.1, max: 1.5, step: 0.05, val: 0.5 },
       { id: 'mp', label: L('DBSCAN minPts (kendisi dahil)', 'DBSCAN minPts (including itself)'), min: 2, max: 15, step: 1, val: 5 },
-      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 3 }];
     el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
 <p class="lead">${L('Hiyerarşik kümeleme en yakın iki kümeyi adım adım birleştirir ve bu birleşmeleri bir dendrogramda gösterir; dendrogramı bir yükseklikten kesmek kümeleri verir. DBSCAN ise yoğun bölgeleri küme, seyrek bölgelerdeki noktaları gürültü sayar. Yöntemi ve veriyi değiştirerek hangisinin hangi şekilde başarılı olduğunu görebilirsin.', 'Hierarchical clustering merges the two closest clusters step by step and shows these merges in a dendrogram; cutting the dendrogram at a height gives the clusters. DBSCAN instead treats dense regions as clusters and points in sparse regions as noise. Change the method and the data to see which succeeds on which shape.')}</p>
 <div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
@@ -11037,6 +11037,79 @@ SIMS.hdblab = {
     };
     el.addEventListener('input', draw); el.addEventListener('change', draw);
     draw();
+  }
+};
+
+SIMS.gmmlab = {
+  get title() { return L('Gaussian karışım modeli: EM adım adım', 'Gaussian mixture model: EM step by step'); },
+  mount(el) {
+    const pre = 'gm' + (uid++) + '_', CL = [[28, 126, 214], [232, 89, 12], [47, 158, 68], [174, 62, 201], [245, 159, 0]];
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['long', L('eğik ve uzamış kümeler', 'tilted, elongated clusters')], ['size', L('boyutları farklı kümeler', 'clusters of different sizes')], ['over', L('üst üste binen iki küme', 'two overlapping clusters')], ['blob', L('üç yuvarlak küme', 'three round clusters')]], val: 'long' },
+      { id: 'k', label: L('bileşen sayısı k', 'number of components k'), min: 1, max: 5, step: 1, val: 3 },
+      { id: 'cv', label: L('kovaryans türü', 'covariance type'), opts: [['full', L('full: her bileşen kendi eğik elipsi', 'full: each component its own tilted ellipse')], ['diag', L('diag: eksenlere paralel elips', 'diag: axis-aligned ellipse')], ['sph', L('spherical: daire', 'spherical: circle')]], val: 'full' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her bileşen bir ortalama (çarpı), bir kovaryans (elips) ve bir ağırlıkla tanımlanır. "1 EM adımı" önce her noktanın her bileşene ait olma olasılığını hesaplar (E adımı), sonra bileşenleri bu olasılıklarla ağırlıklandırılmış noktalara göre günceller (M adımı). Noktaların rengi bu olasılıkların karışımıdır: iki rengin arasında kalan noktalar iki bileşen arasında kararsızdır.', 'Each component is defined by a mean (cross), a covariance (ellipse) and a weight. "1 EM step" first computes each point\'s probability of belonging to each component (E step), then updates the components using the points weighted by these probabilities (M step). A point\'s colour is the mix of these probabilities: points with a colour between two others are undecided between two components.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="b1">${L('1 EM adımı', '1 EM step')}</button><button data-k="b2">${L('Yakınsayana kadar', 'Run to convergence')}</button><button data-k="b3">${L('Yeni başlangıç', 'New start')}</button></div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="ll" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="bic"></p><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gen = (ds, r) => { const o = [], add = (cx, cy, sx, sy, th, n, g) => { const c = Math.cos(th), s = Math.sin(th); for (let i = 0; i < n; i++) { const a = nr(r) * sx, b = nr(r) * sy; o.push([cx + c * a - s * b, cy + s * a + c * b, g]); } };
+      if (ds === 'long') { add(2.5, 3, 1.8, 0.3, 0.6, 70, 0); add(5, 2.5, 1.8, 0.3, 0.6, 70, 1); add(6.5, 7, 1.2, 0.35, -0.5, 60, 2); }
+      if (ds === 'size') { add(3, 4, 1.5, 1.5, 0, 130, 0); add(7.3, 7, 0.3, 0.3, 0, 25, 1); add(7.3, 1.6, 0.3, 0.3, 0, 25, 2); }
+      if (ds === 'over') { add(3.5, 4, 1.4, 0.8, 0.3, 110, 0); add(5.8, 5, 0.7, 1.3, 0.3, 90, 1); }
+      if (ds === 'blob') { add(2, 2, 0.6, 0.6, 0, 60, 0); add(6.5, 2.5, 0.6, 0.6, 0, 60, 1); add(4.2, 6.5, 0.6, 0.6, 0, 60, 2); }
+      return o; };
+    let X, G, comp, resp, llHist, it, done, initSeed = 0, bicCache = '';
+    const pdf = (x, c) => { const [a, b, d] = c.S, det = a * d - b * b, dx = x[0] - c.m[0], dy = x[1] - c.m[1], qf = (d * dx * dx - 2 * b * dx * dy + a * dy * dy) / det; return Math.exp(-qf / 2) / (2 * Math.PI * Math.sqrt(det)); };
+    const estep = cs => { let ll = 0; const R = X.map(x => { const p = cs.map(c => c.w * pdf(x, c)), s = p.reduce((a, b) => a + b, 0) || 1e-300; ll += Math.log(s); return p.map(v => v / s); }); return { R, ll }; };
+    const mstep = (R, cv) => { const n = X.length; return R[0].map((_, k) => { const Nk = R.reduce((a, r) => a + r[k], 0) + 1e-10, m = [0, 1].map(j => R.reduce((a, r, i) => a + r[k] * X[i][j], 0) / Nk);
+      let sxx = 0, sxy = 0, syy = 0; R.forEach((r, i) => { const dx = X[i][0] - m[0], dy = X[i][1] - m[1]; sxx += r[k] * dx * dx; sxy += r[k] * dx * dy; syy += r[k] * dy * dy; }); sxx /= Nk; sxy /= Nk; syy /= Nk;
+      if (cv === 'diag') sxy = 0; if (cv === 'sph') { const v = (sxx + syy) / 2; sxx = syy = v; sxy = 0; }
+      return { m, S: [sxx + 1e-3, sxy, syy + 1e-3], w: Nk / n }; }); };
+    const init = (k, r) => { const n = X.length, mx = [0, 1].map(j => X.reduce((a, x) => a + x[j], 0) / n), v = [0, 1].map(j => X.reduce((a, x) => a + (x[j] - mx[j]) ** 2, 0) / n);
+      const c = [X[Math.floor(r() * n)]]; while (c.length < k) { const w = X.map(x => Math.min(...c.map(m => (x[0] - m[0]) ** 2 + (x[1] - m[1]) ** 2))), t = w.reduce((a, b) => a + b, 0); let u = r() * t, i = 0; while (u > w[i] && i < n - 1) { u -= w[i]; i++; } c.push(X[i]); }
+      const s = (v[0] + v[1]) / 2 / k; return c.map(m => ({ m: [m[0], m[1]], S: [s, 0, s], w: 1 / k })); };
+    const nPar = (k, cv) => k * (2 + (cv === 'full' ? 3 : cv === 'diag' ? 2 : 1)) + k - 1;
+    const fit = (k, cv, r) => { let cs = init(k, r), prev = -Infinity, ll = 0; for (let t = 0; t < 300; t++) { const e = estep(cs); ll = e.ll; cs = mstep(e.R, cv); if (ll - prev < 1e-6) break; prev = ll; } return ll; };
+    const reset = () => { comp = init(P.k, mulb(P.seed * 131 + initSeed * 17 + 3)); const e = estep(comp); resp = e.R; llHist = [e.ll]; it = 0; done = false; };
+    const step = () => { if (done) return; comp = mstep(resp, P.cv); const e = estep(comp); resp = e.R; it++; if (e.ll - llHist[llHist.length - 1] < 1e-6) done = true; llHist.push(e.ll); };
+    const ellipse = (c, F, s) => { const [a, b, d] = c.S, tr = a + d, det = a * d - b * b, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = tr / 2 - Math.sqrt(Math.max(0, tr * tr / 4 - det)), th = Math.abs(b) < 1e-12 ? (a >= d ? 0 : Math.PI / 2) : Math.atan2(l1 - a, b), pts = [];
+      for (let i = 0; i <= 48; i++) { const t = 2 * Math.PI * i / 48, u = s * Math.sqrt(l1) * Math.cos(t), v = s * Math.sqrt(Math.max(l2, 0)) * Math.sin(t); pts.push([c.m[0] + u * Math.cos(th) - v * Math.sin(th), c.m[1] + u * Math.sin(th) + v * Math.cos(th)]); } return path(pts, F.X, F.Y) + 'Z'; };
+    const ari = (g, p) => { const c2 = x => x * (x - 1) / 2, tab = {}, ra = {}, cb = {}; g.forEach((a, i) => { const b = p[i]; tab[a + '|' + b] = (tab[a + '|' + b] || 0) + 1; ra[a] = (ra[a] || 0) + 1; cb[b] = (cb[b] || 0) + 1; });
+      const sij = Object.values(tab).reduce((s, v) => s + c2(v), 0), sa = Object.values(ra).reduce((s, v) => s + c2(v), 0), sb = Object.values(cb).reduce((s, v) => s + c2(v), 0), e = sa * sb / c2(g.length), mx = (sa + sb) / 2; return mx === e ? 1 : (sij - e) / (mx - e); };
+    const draw = () => {
+      const svg = q('g'), F = frame(svg, { x0: -0.5, x1: 9.5, y0: -0.5, y1: 9.5, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: L('özellik 1', 'feature 1'), yl: L('özellik 2', 'feature 2'), tf: v => fmt(v, 0) });
+      let s = F.ax;
+      X.forEach((x, i) => { const r = resp[i], col = [0, 1, 2].map(j => Math.round(r.reduce((a, v, k) => a + v * CL[k % CL.length][j], 0))); s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="3.4" fill="rgb(${col.join(',')})" opacity=".85"/>`; });
+      comp.forEach((c, k) => { const cc = `rgb(${CL[k % CL.length].join(',')})`; s += `<path d="${ellipse(c, F, 1)}" fill="none" stroke="${cc}" stroke-width="2"/><path d="${ellipse(c, F, 2)}" fill="none" stroke="${cc}" stroke-width="1.2" stroke-dasharray="4,3"/>`;
+        const [cx, cy] = [F.X(c.m[0]), F.Y(c.m[1])]; s += `<path d="M${cx - 7},${cy - 7}L${cx + 7},${cy + 7}M${cx - 7},${cy + 7}L${cx + 7},${cy - 7}" stroke="#fff" stroke-width="5"/><path d="M${cx - 7},${cy - 7}L${cx + 7},${cy + 7}M${cx - 7},${cy + 7}L${cx + 7},${cy - 7}" stroke="${cc}" stroke-width="3"/>`; });
+      svg.innerHTML = s;
+      const s2 = q('ll'), n = llHist.length, lo = Math.min(...llHist), hi = Math.max(...llHist), G2 = frame(s2, { x0: 0, x1: Math.max(5, n - 1), y0: lo - (hi - lo) * 0.05 - 1e-6, y1: hi + (hi - lo) * 0.05 + 1e-6, h: 170, xl: L('EM adımı', 'EM step'), yl: L('log-olabilirlik', 'log-likelihood'), tf: v => fmt(v, 0), yf: v => fmt(v, 0) });
+      s2.innerHTML = G2.ax + `<path d="${path(llHist.map((v, i) => [i, v]), G2.X, G2.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/>` + llHist.map((v, i) => `<circle cx="${G2.X(i)}" cy="${G2.Y(v)}" r="2.5" fill="#1c7ed6"/>`).join('');
+      const hard = resp.map(r => r.indexOf(Math.max(...r))), unsure = resp.filter(r => Math.max(...r) < 0.8).length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', it + (done ? ' ✓' : ''), L('EM adımı (✓ yakınsadı)', 'EM steps (✓ converged)')) + tile('', fmt(llHist[n - 1], 1), L('log-olabilirlik', 'log-likelihood')) + tile('', unsure, L('kararsız nokta (en yüksek olasılık < 0,8)', 'undecided points (highest probability < 0.8)')) + tile('a', fmt(ari(G, hard), 2), L('ARI: gerçek gruplarla uyum', 'ARI: agreement with the true groups'));
+      const nt = { long: L('Kümeler eğik ve uzun. "full" kovaryans her bileşene kendi eğik elipsini verir ve kümeleri bulur; "spherical" seçilince bileşenler daire olmak zorunda kalır ve K-Means\'e benzer biçimde uzun kümeleri böler.', 'The clusters are tilted and long. A "full" covariance gives each component its own tilted ellipse and finds the clusters; with "spherical" the components must be circles, and like K-Means they cut the long clusters.'),
+        size: L('Bir büyük ve dağınık, iki küçük ve sıkı küme var. GMM her bileşenin yayılımını ayrı öğrendiği için büyük kümenin kenarındaki noktaları küçük kümelere vermez; K-Means ise verebilir.', 'There is one large, spread-out cluster and two small, tight ones. Because a GMM learns each component\'s spread separately, it does not give the points on the edge of the large cluster to the small clusters; K-Means can.'),
+        over: L('İki küme üst üste biniyor. Kesişim bölgesindeki noktalar iki renk arasında kalır: GMM onlar için kesin bir küme yerine olasılık verir. Kararsız nokta sayısı bu belirsizliği ölçer. k = 2 ile dene.', 'The two clusters overlap. Points in the overlap stay between two colours: the GMM gives them probabilities instead of a definite cluster. The number of undecided points measures this uncertainty. Try k = 2.'),
+        blob: L('Kümeler yuvarlak ve ayrık. Burada GMM ile K-Means neredeyse aynı sonucu verir; "spherical" kovaryanslı ve eşit ağırlıklı bir GMM, yumuşak atamalı bir K-Means\'tir.', 'The clusters are round and separate. Here a GMM and K-Means give almost the same result; a GMM with spherical covariance and equal weights is a K-Means with soft assignments.') };
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstte çarpılar bileşenlerin ortalaması, düz elipsler 1 standart sapma, kesikli elipsler 2 standart sapma sınırıdır; bir bileşenin noktalarının büyük bölümü kesikli elipsin içinde kalır. Alttaki eğri her EM adımından sonraki log-olabilirliktir: EM bu değeri hiçbir adımda düşürmez, eğri düzleşince algoritma yakınsamıştır. BIC satırı, aynı kovaryans türüyle k = 1–5 için yakınsamaya kadar çalıştırılan modellerin BIC değerini verir; en küçük BIC kalın yazılır. ', 'At the top the crosses are the component means, the solid ellipses the 1-standard-deviation boundary and the dashed ellipses the 2-standard-deviation boundary; most of a component\'s points fall inside the dashed ellipse. The lower curve is the log-likelihood after each EM step: EM never lowers this value at any step, and when the curve flattens the algorithm has converged. The BIC line gives the BIC of models run to convergence for k = 1–5 with the same covariance type; the smallest BIC is in bold. ') + nt[P.ds];
+      const key = P.ds + '|' + P.seed + '|' + P.cv;
+      if (key !== bicCache) { bicCache = key; const b = [1, 2, 3, 4, 5].map(k => { let best = -Infinity; for (let t = 0; t < 3; t++) best = Math.max(best, fit(k, P.cv, mulb(P.seed * 977 + k * 31 + t * 7))); return -2 * best + nPar(k, P.cv) * Math.log(X.length); }), mn = Math.min(...b);
+        q('bic').innerHTML = 'BIC: ' + b.map((v, i) => { const t = `k = ${i + 1}: ${fmt(v, 0)}`; return v === mn ? `<b>${t}</b>` : t; }).join(' · '); }
+    };
+    const newData = () => { rd(); const D = gen(P.ds, mulb(P.seed * 7919 + 29)); X = D.map(d => [d[0], d[1]]); G = D.map(d => d[2]); initSeed = 0; reset(); draw(); };
+    q('b1').onclick = () => { step(); draw(); };
+    q('b2').onclick = () => { let g = 0; while (!done && g++ < 300) step(); draw(); };
+    q('b3').onclick = () => { initSeed++; reset(); draw(); };
+    const onIn = e => { if (e.target.tagName === 'BUTTON') return; const id = e.target.id.slice(pre.length); if (id === 'ds' || id === 'seed') newData(); else { rd(); reset(); draw(); } };
+    el.addEventListener('input', onIn); el.addEventListener('change', onIn);
+    newData();
   }
 };
 
