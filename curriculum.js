@@ -89,7 +89,7 @@ window.CURRICULUM = [
   { id: 'aykiri-deger', t: ['Outlier handling', 'Outlier handling'], n: [], c: true, sim: 'outlierlab', k: [] },
   { id: 'olcekleme', t: ['Feature scaling ve transformations', 'Feature scaling and transformations'], n: ['6.3'], c: true, sim: 'scaleknn', k: [] },
   { id: 'discretization', t: ['Discretization (binning)', 'Discretization (binning)'], n: [], c: true, sim: 'binlab', k: [] },
-  { id: 'seyrek-veri', t: ['Seyrek veriyle çalışmak (sparsity)', 'Working with sparse data (sparsity)'], n: [], k: ['Types of sparsity: structural zeros vs missing values, one-hot, TF-IDF, transactions, user-item matrices', 'Storage: CSR/CSC/COO and memory arithmetic', 'Preprocessing that keeps sparsity: why centring breaks it, MaxAbsScaler, with_mean=False, rare columns', 'Which models work on sparse data and why: linear + L1/L2, Naive Bayes, trees and LightGBM EFB, kNN and cosine', 'Dimensionality reduction: TruncatedSVD/LSA, feature hashing, random projection, sparse PCA', 'Sparse matrices and cold start in recommender systems'] },
+  { id: 'seyrek-veri', t: ['Seyrek veriyle çalışmak (sparsity)', 'Working with sparse data (sparsity)'], n: [], c: true, sim: 'sparselab', k: [] },
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
   { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },
   { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], c: true, sim: 'imblab', k: [] },

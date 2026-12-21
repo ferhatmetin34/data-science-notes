@@ -11757,6 +11757,80 @@ SIMS.ldalab = {
   }
 };
 
+SIMS.sparselab = {
+  get title() { return L('Seyrek veri: bellek ve komşuluk', 'Sparse data: memory and neighbours'); },
+  mount(el) {
+    const pre = 'sp' + (uid++) + '_';
+    const C = [
+      { id: 'v', label: L('görünüm', 'view'), opts: [['mem', L('bellek: yoğun mu, seyrek mi?', 'memory: dense or sparse?')], ['knn', L('komşuluk: Öklid, kosinüs, Jaccard', 'neighbours: Euclidean, cosine, Jaccard')]], val: 'mem' },
+      { id: 'lr', label: L('satır sayısı (10 üzeri)', 'number of rows (power of 10)'), min: 3, max: 7, step: 0.5, val: 6, f: v => fmt(10 ** v, 0), g: 'mem' },
+      { id: 'lc', label: L('sütun sayısı (10 üzeri)', 'number of columns (power of 10)'), min: 2, max: 6, step: 0.5, val: 4.5, f: v => fmt(Math.round(10 ** v), 0), g: 'mem' },
+      { id: 'nz', label: L('satır başına sıfır olmayan değer', 'non-zero values per row'), min: 1, max: 500, step: 1, val: 10, g: 'mem' },
+      { id: 'dt', label: L('veri ve indeks tipi', 'value and index types'), opts: [['84', 'float64 + int32'], ['88', 'float64 + int64'], ['44', 'float32 + int32']], val: '84', g: 'mem' },
+      { id: 'np', label: L('ürün sayısı', 'number of products'), min: 50, max: 400, step: 10, val: 200, g: 'knn' },
+      { id: 'bs', label: L('ortalama sepet büyüklüğü', 'average basket size'), min: 2, max: 30, step: 1, val: 8, g: 'knn' },
+      { id: 'sd', label: L('sepet büyüklüğü farkı (log-normal σ)', 'spread of basket sizes (log-normal σ)'), min: 0, max: 1.5, step: 0.1, val: 1, f: v => fmt(v, 1), g: 'knn' },
+      { id: 'mt', label: L('grafikteki ölçü', 'measure in the chart'), opts: [['e', L('Öklid uzaklığı', 'Euclidean distance')], ['c', L('kosinüs benzerliği', 'cosine similarity')], ['j', L('Jaccard benzerliği', 'Jaccard similarity')]], val: 'e', g: 'knn' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1, g: 'knn' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bellek görünümünde bir müşteri × ürün matrisinin yoğun ve seyrek biçimlerde ne kadar yer kapladığını görürsün. Komşuluk görünümünde 240 müşteri dört farklı alışveriş zevkinden birine sahiptir; her müşterinin en yakın 10 komşusunun kaçının aynı zevkten olduğu (saflık) üç farklı ölçüyle hesaplanır.', 'The memory view shows how much space a customer × product matrix takes in dense and sparse formats. In the neighbours view, 240 customers each have one of four shopping tastes; for every customer, the share of their 10 nearest neighbours with the same taste (purity) is computed with three different measures.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const size = b => b >= 1e12 ? fmt(b / 1e12, 1) + ' TB' : b >= 1e9 ? fmt(b / 1e9, 1) + ' GB' : b >= 1e6 ? fmt(b / 1e6, 1) + ' MB' : b >= 1e3 ? fmt(b / 1e3, 1) + ' KB' : fmt(b, 0) + ' B';
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    let cache = '', D = null;
+    const knnData = P => {
+      const key = [P.np, P.bs, P.sd, P.seed].join('|'); if (key === cache) return D; cache = key;
+      const r = mulb(P.seed * 4099 + 17), n = 240, p = P.np, G = 4, own = Array.from({ length: p }, (_, j) => j % G);
+      const X = [], g = [], len = [];
+      for (let i = 0; i < n; i++) { const gi = i % G, Lb = Math.max(1, Math.round(P.bs * Math.exp(P.sd * nr(r) - P.sd * P.sd / 2))), row = new Float64Array(p);
+        for (let t = 0; t < Lb; t++) { let j; if (r() < 0.75) { do { j = Math.floor(r() * p); } while (own[j] !== gi); } else j = Math.floor(r() * p); row[j] += 1; }
+        X.push(row); g.push(gi); len.push(Lb); }
+      const nrm = X.map(x => Math.sqrt(x.reduce((a, v) => a + v * v, 0))), sup = X.map(x => x.reduce((a, v) => a + (v > 0), 0));
+      const dot = (a, b) => { let s = 0; for (let j = 0; j < p; j++) if (a[j] && b[j]) s += a[j] * b[j]; return s; };
+      const inter = (a, b) => { let s = 0; for (let j = 0; j < p; j++) if (a[j] && b[j]) s++; return s; };
+      const sc = { e: [], c: [], j: [] };
+      for (let i = 0; i < n; i++) { const se = [], scs = [], sj = [];
+        for (let k = 0; k < n; k++) { if (k === i) continue; const d = dot(X[i], X[k]), it = inter(X[i], X[k]);
+          se.push([-(nrm[i] ** 2 + nrm[k] ** 2 - 2 * d), k]); scs.push([d / (nrm[i] * nrm[k]), k]); sj.push([it / (sup[i] + sup[k] - it), k]); }
+        for (const [m, arr] of [['e', se], ['c', scs], ['j', sj]]) { arr.sort((a, b) => b[0] - a[0] || a[1] - b[1]); const nb = arr.slice(0, 10).map(x => x[1]); sc[m].push({ pur: nb.filter(k => g[k] === g[i]).length / 10, nbLen: nb.reduce((a, k) => a + len[k], 0) / 10 }); } }
+      let nnz = 0; X.forEach(x => x.forEach(v => { if (v) nnz++; }));
+      D = { n, p, g, len, sc, dens: nnz / (n * p) }; return D; };
+    const draw = P => {
+      for (const c of C) if (c.g) el.querySelector('#' + pre + c.id).closest('label').style.display = c.g === P.v ? '' : 'none';
+      const svg = q('g');
+      if (P.v === 'mem') {
+        const n = Math.round(10 ** P.lr), p = Math.round(10 ** P.lc), k = Math.min(P.nz, p), nnz = n * k, sv = +P.dt[0], si = +P.dt[1];
+        const dense = n * p * sv, coo = nnz * (sv + 2 * si), csr = nnz * (sv + si) + (n + 1) * si, csc = nnz * (sv + si) + (p + 1) * si;
+        const bars = [[L('yoğun (her hücre)', 'dense (every cell)'), dense, '#c92a2a'], ['COO', coo, '#1c7ed6'], ['CSR', csr, '#2f9e44'], ['CSC', csc, '#5f3dc4'], [L('ortalaması çıkarılmış (yoğunlaşır)', 'mean-centred (becomes dense)'), dense, '#e8590c']];
+        const lo = 3, hi = Math.max(6, Math.ceil(Math.log10(dense) + 0.5)), W = Math.max(280, svg.clientWidth || 600), H = 230, Lm = 150, R = 90;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        const X = v => Lm + (Math.log10(Math.max(v, 10 ** lo)) - lo) / (hi - lo) * (W - Lm - R);
+        let s = ''; for (let e = lo; e <= hi; e++) s += `<line class="ax" x1="${X(10 ** e)}" x2="${X(10 ** e)}" y1="8" y2="${H - 28}" opacity=".45"/><text x="${X(10 ** e)}" y="${H - 10}" text-anchor="middle">${size(10 ** e)}</text>`;
+        bars.forEach(([lab, v, col], i) => { const y = 14 + i * 38; s += `<text x="${Lm - 8}" y="${y + 17}" text-anchor="end">${lab}</text><rect x="${Lm}" y="${y}" width="${Math.max(2, X(v) - Lm)}" height="24" rx="4" fill="${col}" opacity=".85"/><text x="${X(v) + 6}" y="${y + 17}" class="lb">${size(v)}</text>`; });
+        s += `<text x="${W - R}" y="${H - 10}" text-anchor="end">${L('bellek (logaritmik eksen)', 'memory (log axis)')}</text>`;
+        svg.innerHTML = s;
+        const dens = k / p, be = sv / (sv + si);
+        q('kp').innerHTML = tile('', pct(dens, dens < 0.001 ? 4 : 2), L('yoğunluk (sıfır olmayan oranı)', 'density (share of non-zeros)')) + tile('', size(dense), L('yoğun matris', 'dense matrix')) + tile('a', size(csr), 'CSR') + tile('', fmt(dense / csr, 0) + '×', L('yoğun / CSR', 'dense / CSR')) + tile('x', pct(be, 0), L('CSR\'nin yoğuna eşitlendiği yoğunluk', 'density at which CSR equals dense'));
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Çubuklar aynı matrisin farklı biçimlerde kapladığı belleği logaritmik eksende gösterir; her dikey çizgi 10 kat demektir. Yoğun biçim her hücreyi saklar; COO her sıfır olmayan değer için değer, satır ve sütun numarasını; CSR değer ve sütun numarasını ve her satırın nereden başladığını saklar. Turuncu çubuk, matristen sütun ortalamalarının çıkarıldığı durumdur: sıfırlar −ortalama olur ve seyrek saklamanın hiçbir faydası kalmaz. Son kutucuk, seyrek biçimin yoğun biçimle aynı yeri kapladığı yoğunluğu verir; pratikte seyrek işlemler daha yavaş olduğu için bu eşiğin çok altında (%10 civarı) seyrek biçim tercih edilir.', 'The bars show, on a log axis, the memory the same matrix takes in different formats; every vertical line is a factor of 10. The dense format stores every cell; COO stores the value, row and column of each non-zero; CSR stores the value and column of each non-zero plus where each row starts. The orange bar is the case where the column means have been subtracted: the zeros become −mean and sparse storage no longer helps at all. The last tile gives the density at which the sparse format takes as much space as the dense one; because sparse operations are slower, in practice the sparse format is preferred well below this threshold (around 10%).');
+        return;
+      }
+      const d = knnData(P), sel = d.sc[P.mt], lo = Math.log10(0.8), hi = Math.log10(Math.max(...d.len) * 1.2);
+      const F = frame(svg, { x0: lo, x1: hi, y0: 0, y1: 1.05, h: 290, xl: L('müşterinin sepet büyüklüğü (ürün adedi, log)', 'customer basket size (items, log)'), yl: L('10 komşudan aynı zevkte olanların oranı', 'share of the 10 neighbours with the same taste'), tf: v => fmt(10 ** v, 0), yf: v => pct(v, 0) });
+      const cols = ['#1c7ed6', '#e8590c', '#2f9e44', '#ae3ec9'], r = mulb(7);
+      let s = F.ax + `<line x1="${F.X(lo)}" x2="${F.X(hi)}" y1="${F.Y(0.25)}" y2="${F.Y(0.25)}" stroke="var(--ink)" stroke-dasharray="5,4" opacity=".6"/><text x="${F.X(hi) - 4}" y="${F.Y(0.25) - 6}" text-anchor="end">${L('şans düzeyi %25', 'chance level 25%')}</text>`;
+      sel.forEach((o, i) => { s += `<circle cx="${F.X(Math.log10(d.len[i])) + (r() - 0.5) * 6}" cy="${F.Y(o.pur) + (r() - 0.5) * 6}" r="3.6" fill="${cols[d.g[i]]}" opacity=".7"/>`; });
+      svg.innerHTML = s;
+      const avg = m => d.sc[m].reduce((a, o) => a + o.pur, 0) / d.n, nb = m => d.sc[m].reduce((a, o) => a + o.nbLen, 0) / d.n, ml = d.len.reduce((a, b) => a + b, 0) / d.n;
+      q('kp').innerHTML = tile('', pct(d.dens, 1), L('yoğunluk', 'density')) + tile(P.mt === 'e' ? 'a' : '', pct(avg('e'), 0), L('saflık: Öklid', 'purity: Euclidean')) + tile(P.mt === 'c' ? 'a' : '', pct(avg('c'), 0), L('saflık: kosinüs', 'purity: cosine')) + tile(P.mt === 'j' ? 'a' : '', pct(avg('j'), 0), L('saflık: Jaccard', 'purity: Jaccard')) + tile('', fmt(nb('e'), 1) + ' / ' + fmt(ml, 1), L('Öklid komşularının ort. sepeti / genel ort.', 'mean basket of Euclidean neighbours / overall mean'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her nokta bir müşteridir; renk müşterinin gerçek alışveriş zevkini, yatay eksen sepetindeki ürün adedini, dikey eksen seçilen ölçüye göre en yakın 10 komşusunun kaçının aynı zevkte olduğunu gösterir. Kesikli çizgi rastgele komşu seçmenin beklenen değeridir (dört zevk olduğu için %25). Öklid uzaklığında iki müşterinin ortak ürünü yoksa uzaklıkları sadece sepetlerinin büyüklüğüne bağlıdır; bu yüzden küçük sepetli müşterilerin komşuları zevke göre değil, sepeti küçük olanlardan seçilir ve son kutucuktaki ortalama sepet genel ortalamanın altına düşer. Kosinüs ve Jaccard sepet büyüklüğünü ölçekten çıkarır.', 'Each point is a customer; the colour is the customer\'s true shopping taste, the horizontal axis the number of items in the basket, and the vertical axis how many of the 10 nearest neighbours under the chosen measure share that taste. The dashed line is the expected value of choosing neighbours at random (25%, since there are four tastes). Under Euclidean distance, if two customers share no product their distance depends only on the sizes of their baskets; so the neighbours of small-basket customers are chosen by small basket size rather than by taste, and the mean basket in the last tile falls below the overall mean. Cosine and Jaccard take basket size out of the comparison.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
