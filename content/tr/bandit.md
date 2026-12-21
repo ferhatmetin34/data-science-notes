@@ -130,7 +130,7 @@ def ucb1(T=30_000):
         r = rng.random() < true_rates[k]; n[k] += 1; x[k] += r; clicks += r
     return clicks, n.astype(int)
 
-thompson()   # ≈ 2.050 tıklama; gösterimlerin büyük çoğunluğu %7'lik afişte
+thompson()   # ≈ 2.000-2.050 tıklama; gösterimlerin %90'ından fazlası %7'lik afişte
 # A/B (eşit bölme): ≈ 1.600 tıklama. En iyi afişi bilseydik: 2.100.
 
 # Thompson'da B'nin A'dan iyi olma olasılığı

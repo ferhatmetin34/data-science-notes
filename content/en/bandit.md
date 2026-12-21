@@ -130,7 +130,7 @@ def ucb1(T=30_000):
         r = rng.random() < true_rates[k]; n[k] += 1; x[k] += r; clicks += r
     return clicks, n.astype(int)
 
-thompson()   # ≈ 2,050 clicks; the great majority of impressions on the 7% banner
+thompson()   # ≈ 2,000-2,050 clicks; over 90% of impressions on the 7% banner
 # A/B (even split): ≈ 1,600 clicks. Knowing the best banner: 2,100.
 
 # In Thompson, the probability that B beats A
