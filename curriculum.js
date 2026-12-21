@@ -221,6 +221,12 @@ window.CURRICULUM = [
   { id: 'ajanlar', t: ['Function calling, agents, MCP ve security', 'Function calling, agents, MCP and security'], n: ['17.4'], k: ['Function calling step by step', 'RAG + function calling', 'Agent loops and tool use', 'MCP', 'Prompt injection and guardrails'] },
   { id: 'llmops', t: ['LLMOps: evaluation, monitoring ve maliyet', 'LLMOps: evaluation, monitoring and cost'], n: [], k: ['Test sets and LLM-as-a-judge', 'Logging prompts, versions, retrieved documents and tool calls', 'Tokens, cost, latency (p95)', 'Drift in user questions and "not found" rates'] },
  ]},
+ { p: ['Kredi riski modellemesi', 'Credit risk modelling'], d: ['Bir kredinin ne kadar kayıp getirebileceğini ölçmek: PD, LGD, EAD ve düzenleyici çerçeve.', 'Measuring how much a loan can lose: PD, LGD, EAD and the regulatory framework.'], topics: [
+  { id: 'kredi-risk-temel', t: ['Kredi riskinin temelleri: PD, LGD, EAD ve beklenen kayıp', 'Credit risk basics: PD, LGD, EAD and expected loss'], n: [], k: ['EL = PD × LGD × EAD by hand', 'Expected vs unexpected loss', 'Basel IRB framework and the logic of the capital formula (Vasicek one-factor model)'] },
+  { id: 'pd-scorecard', t: ['PD modelleme ve scorecard', 'PD modelling and scorecards'], n: [], k: ['Binning, WoE and IV', 'Logistic regression scorecard', 'Score scaling: PDO, base odds', 'Reject inference', 'Calibration: master scale, TTC vs PIT'] },
+  { id: 'lgd-ead', t: ['LGD ve EAD modelleme', 'LGD and EAD modelling'], n: [], k: ['Workout LGD', 'Two-stage and beta regression models', 'EAD with the credit conversion factor (CCF)', 'Downturn LGD'] },
+  { id: 'ifrs9-dogrulama', t: ['IFRS 9 ve kredi risk modeli doğrulama', 'IFRS 9 and credit risk model validation'], n: [], k: ['12-month vs lifetime ECL', 'Stage 1/2/3 and SICR', 'Macroeconomic scenarios', 'Validation: Gini/AUC, KS, PSI/CSI', 'Backtesting: binomial test, Hosmer-Lemeshow'] },
+ ]},
  { p: ['Advanced ML', 'Advanced ML'], d: ['Temel modellerin ötesi: label noise, semi-supervised, RL, recommender systems, generative models.', 'Beyond the core models: label noise, semi-supervised learning, RL, recommender systems, generative models.'], topics: [
   { id: 'confident-learning', t: ['Confident learning ve label noise', 'Confident learning and label noise'], n: [], c: true, sim: 'cllab', k: [] },
   { id: 'semi-supervised', t: ['Semi-supervised ve active learning', 'Semi-supervised and active learning'], n: [], c: true, sim: 'sslab', k: [] },

@@ -11113,6 +11113,79 @@ SIMS.gmmlab = {
   }
 };
 
+SIMS.silab = {
+  get title() { return L('Kaç küme? Dirsek, silhouette ve diğer ölçütler', 'How many clusters? Elbow, silhouette and other criteria'); },
+  mount(el) {
+    const pre = 'sl' + (uid++) + '_', CL = ['#1c7ed6', '#e8590c', '#2f9e44', '#ae3ec9', '#f59f00', '#0ca678', '#d6336c', '#5c940d'];
+    const C = [
+      { id: 'tc', label: L('verideki gerçek grup sayısı', 'true number of groups in the data'), min: 2, max: 6, step: 1, val: 4 },
+      { id: 'sp', label: L('grupların yayılımı (büyüdükçe iç içe geçer)', 'spread of the groups (larger = more overlap)'), min: 0.3, max: 1.6, step: 0.1, val: 0.6 },
+      { id: 'k', label: L('K-Means için seçilen k', 'k chosen for K-Means'), min: 2, max: 8, step: 1, val: 4 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek grup sayısını ve grupların ne kadar iç içe olduğunu sen belirliyorsun; K-Means\'i seçtiğin k ile çalıştırıp her noktanın silhouette değerini çiziyoruz. Alttaki iki grafik k = 2–8 için dirsek eğrisini ve ortalama silhouette değerini gösterir. Gruplar iç içe geçtikçe ölçütlerin doğru k\'yı bulmakta nasıl zorlandığını izleyebilirsin.', 'You set the true number of groups and how much they overlap; we run K-Means with the k you choose and draw each point\'s silhouette value. The two lower charts show the elbow curve and the mean silhouette for k = 2–8. You can watch how the criteria struggle to find the right k as the groups overlap.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="s" style="max-width:520px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="e" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = +e.value; el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.step < 1 ? 1 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const CEN = [[2, 2], [7, 2.5], [4.5, 7], [1.5, 6.5], [7.5, 7], [4.5, 4.3]];
+    const gen = (tc, sp, r) => { const o = []; for (let g = 0; g < tc; g++) for (let i = 0; i < 40; i++) o.push([CEN[g][0] + nr(r) * sp, CEN[g][1] + nr(r) * sp, g]); return o; };
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const kmeans = (X, k, r) => { let best = null; for (let t = 0; t < 5; t++) { const c = [X[Math.floor(r() * X.length)].slice()];
+        while (c.length < k) { const w = X.map(x => Math.min(...c.map(m => d2(x, m)))), tot = w.reduce((a, b) => a + b, 0); let u = r() * tot, i = 0; while (u > w[i] && i < X.length - 1) { u -= w[i]; i++; } c.push(X[i].slice()); }
+        let lab = X.map(() => -1); for (let it = 0; it < 100; it++) { let ch = 0; X.forEach((x, i) => { let b = 0; for (let j = 1; j < k; j++) if (d2(x, c[j]) < d2(x, c[b])) b = j; if (b !== lab[i]) { lab[i] = b; ch++; } }); if (!ch) break;
+          for (let j = 0; j < k; j++) { const m = X.filter((_, i) => lab[i] === j); if (m.length) c[j] = [m.reduce((a, x) => a + x[0], 0) / m.length, m.reduce((a, x) => a + x[1], 0) / m.length]; } }
+        const E = X.reduce((a, x, i) => a + d2(x, c[lab[i]]), 0); if (!best || E < best.E) best = { lab, c, E }; } return best; };
+    const sil = (X, lab, k) => { const n = X.length, s = new Array(n); for (let i = 0; i < n; i++) { const sum = new Array(k).fill(0), cnt = new Array(k).fill(0);
+        for (let j = 0; j < n; j++) if (j !== i) { sum[lab[j]] += Math.sqrt(d2(X[i], X[j])); cnt[lab[j]]++; }
+        if (!cnt[lab[i]]) { s[i] = 0; continue; } const a = sum[lab[i]] / cnt[lab[i]]; let b = Infinity; for (let c = 0; c < k; c++) if (c !== lab[i] && cnt[c]) b = Math.min(b, sum[c] / cnt[c]); s[i] = (b - a) / Math.max(a, b); } return s; };
+    const ch = (X, lab, c, k) => { const n = X.length, m = [0, 1].map(j => X.reduce((a, x) => a + x[j], 0) / n); let W = 0, B = 0;
+      X.forEach((x, i) => { W += d2(x, c[lab[i]]); }); for (let j = 0; j < k; j++) { const nj = lab.filter(l => l === j).length; B += nj * d2(c[j], m); } return (B / (k - 1)) / (W / (n - k)); };
+    const db = (X, lab, c, k) => { const S = c.map((cc, j) => { const m = X.filter((_, i) => lab[i] === j); return m.length ? m.reduce((a, x) => a + Math.sqrt(d2(x, cc)), 0) / m.length : 0; });
+      let t = 0; for (let i = 0; i < k; i++) { let mx = 0; for (let j = 0; j < k; j++) if (j !== i) mx = Math.max(mx, (S[i] + S[j]) / Math.sqrt(d2(c[i], c[j]))); t += mx; } return t / k; };
+    const ari = (g, p) => { const c2 = x => x * (x - 1) / 2, tab = {}, ra = {}, cb = {}; g.forEach((a, i) => { const b = p[i]; tab[a + '|' + b] = (tab[a + '|' + b] || 0) + 1; ra[a] = (ra[a] || 0) + 1; cb[b] = (cb[b] || 0) + 1; });
+      const sij = Object.values(tab).reduce((s, v) => s + c2(v), 0), sa = Object.values(ra).reduce((s, v) => s + c2(v), 0), sb = Object.values(cb).reduce((s, v) => s + c2(v), 0), e = sa * sb / c2(g.length), mx = (sa + sb) / 2; return mx === e ? 1 : (sij - e) / (mx - e); };
+    let cacheKey = '', D, X, G, R;
+    const draw = () => { rd();
+      const key = P.tc + '|' + P.sp + '|' + P.seed;
+      if (key !== cacheKey) { cacheKey = key; D = gen(P.tc, P.sp, mulb(P.seed * 7919 + 41)); X = D.map(d => [d[0], d[1]]); G = D.map(d => d[2]); R = {};
+        for (let k = 1; k <= 8; k++) { const f = kmeans(X, k, mulb(P.seed * 131 + k * 17)); const o = { ...f, k }; if (k > 1) { o.s = sil(X, f.lab, k); o.sm = o.s.reduce((a, b) => a + b, 0) / o.s.length; o.ch = ch(X, f.lab, f.c, k); o.db = db(X, f.lab, f.c, k); o.ari = ari(G, f.lab); } R[k] = o; } }
+      const cur = R[P.k];
+      // saçılım
+      const svg = q('g'), F = frame(svg, { x0: -1, x1: 10, y0: -1, y1: 10, h: Math.max(240, Math.min(360, (svg.clientWidth || 500) * 0.7)), xl: L('özellik 1', 'feature 1'), yl: L('özellik 2', 'feature 2'), tf: v => fmt(v, 0) });
+      let s = F.ax; X.forEach((x, i) => { const sv = cur.s[i]; s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="${sv < 0 ? 4.5 : 3.4}" fill="${CL[cur.lab[i]]}" opacity=".85" ${sv < 0 ? 'stroke="#212529" stroke-width="1.5"' : ''}/>`; });
+      cur.c.forEach((c, j) => { const [cx, cy] = [F.X(c[0]), F.Y(c[1])]; s += `<path d="M${cx - 7},${cy - 7}L${cx + 7},${cy + 7}M${cx - 7},${cy + 7}L${cx + 7},${cy - 7}" stroke="#fff" stroke-width="5"/><path d="M${cx - 7},${cy - 7}L${cx + 7},${cy + 7}M${cx - 7},${cy + 7}L${cx + 7},${cy - 7}" stroke="${CL[j]}" stroke-width="3"/>`; });
+      svg.innerHTML = s;
+      // silhouette grafiği
+      const sv = q('s'), n = X.length, ord = []; for (let j = 0; j < P.k; j++) { const idx = X.map((_, i) => i).filter(i => cur.lab[i] === j).sort((a, b) => cur.s[b] - cur.s[a]); ord.push(...idx.map(i => [i, j]), null, null, null); }
+      const S2 = frame(sv, { x0: -0.4, x1: 1, y0: 0, y1: ord.length, h: 230, xl: L('silhouette değeri s(i)', 'silhouette value s(i)'), yl: L('noktalar (kümelere göre)', 'points (by cluster)'), yt: false, tf: v => fmt(v, 1) });
+      let s2 = S2.ax; const bh = Math.max(0.6, (S2.Y(0) - S2.Y(1)));
+      ord.forEach((o, y) => { if (!o) return; const [i, j] = o, v = cur.s[i]; s2 += `<rect x="${Math.min(S2.X(0), S2.X(v))}" y="${S2.Y(y + 1)}" width="${Math.abs(S2.X(v) - S2.X(0))}" height="${bh + 0.3}" fill="${CL[j]}"/>`; });
+      s2 += `<line x1="${S2.X(0)}" x2="${S2.X(0)}" y1="${S2.Y(0)}" y2="${S2.Y(ord.length)}" stroke="#495057"/><line x1="${S2.X(cur.sm)}" x2="${S2.X(cur.sm)}" y1="${S2.Y(0)}" y2="${S2.Y(ord.length)}" stroke="#e03131" stroke-dasharray="5,3" stroke-width="1.5"/><text x="${S2.X(cur.sm) + 4}" y="${S2.Y(ord.length) + 12}" fill="#e03131">${L('ortalama', 'mean')} ${fmt(cur.sm, 2)}</text>`;
+      sv.innerHTML = s2;
+      // k'ya göre ölçütler
+      const ev = q('e'), ks = [1, 2, 3, 4, 5, 6, 7, 8], Es = ks.map(k => R[k].E), smax = Math.max(...ks.slice(1).map(k => R[k].sm));
+      const E2 = frame(ev, { x0: 0.6, x1: 8.4, y0: 0, y1: 1.05, h: 200, xl: 'k', yl: L('mavi: E / E(k=1) · turuncu: ortalama silhouette', 'blue: E / E(k=1) · orange: mean silhouette'), tf: v => Number.isInteger(v) ? fmt(v, 0) : '', yf: v => fmt(v, 1) });
+      let s3 = E2.ax + `<path d="${path(ks.map(k => [k, R[k].E / Es[0]]), E2.X, E2.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/>` + ks.map(k => `<circle cx="${E2.X(k)}" cy="${E2.Y(R[k].E / Es[0])}" r="3" fill="#1c7ed6"/>`).join('');
+      s3 += `<path d="${path(ks.slice(1).map(k => [k, Math.max(0, R[k].sm)]), E2.X, E2.Y)}" fill="none" stroke="#e8590c" stroke-width="2"/>` + ks.slice(1).map(k => `<circle cx="${E2.X(k)}" cy="${E2.Y(Math.max(0, R[k].sm))}" r="${R[k].sm === smax ? 5.5 : 3}" fill="#e8590c"/>`).join('');
+      s3 += `<line x1="${E2.X(P.k)}" x2="${E2.X(P.k)}" y1="${E2.Y(0)}" y2="${E2.Y(1.05)}" stroke="#868e96" stroke-dasharray="3,3"/>`;
+      ev.innerHTML = s3;
+      const best = (f, dir) => ks.slice(1).reduce((a, k) => (dir * R[k][f] > dir * R[a][f] ? k : a), 2), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(cur.sm, 2), L('ortalama silhouette (büyük iyi)', 'mean silhouette (higher is better)')) + tile('', fmt(cur.ch, 0), L('Calinski-Harabasz (büyük iyi)', 'Calinski-Harabasz (higher is better)')) + tile('', fmt(cur.db, 2), L('Davies-Bouldin (küçük iyi)', 'Davies-Bouldin (lower is better)')) + tile('a', fmt(cur.ari, 2), L('ARI: gerçek gruplarla uyum', 'ARI: agreement with the true groups'))
+        + tile('', `${best('sm', 1)} · ${best('ch', 1)} · ${best('db', -1)}`, L('seçilen k: silhouette · CH · DB', 'chosen k: silhouette · CH · DB'));
+      const neg = cur.s.filter(v => v < 0).length;
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L(`Üstte K-Means kümeleri var; siyah çerçeveli büyük noktaların silhouette değeri negatiftir, yani başka bir kümeye daha yakındırlar (şu an ${neg} nokta). Ortadaki grafikte her yatay çubuk bir noktadır; çubuklar kümelere göre gruplanıp büyükten küçüğe sıralanmıştır. Bir kümenin çubukları uzun ve dolgunsa küme sıkı ve ayrıktır; kısa ya da sola taşan çubuklar kararsız noktalardır. Kesikli kırmızı çizgi ortalamadır. Alttaki grafikte mavi eğri k arttıkça küme içi kareler toplamının (E) nasıl düştüğünü gösterir; eğrinin kırıldığı "dirsek" bir k adayıdır. Turuncu eğri ortalama silhouette değeridir; en büyük nokta iri çizilmiştir. Gri kesikli çizgi seçtiğin k'dır. `, `At the top are the K-Means clusters; the large points with a black outline have a negative silhouette, meaning they are closer to another cluster (currently ${neg} points). In the middle chart each horizontal bar is a point; the bars are grouped by cluster and sorted from large to small. If a cluster's bars are long and full, the cluster is tight and separate; short bars or bars crossing to the left are undecided points. The dashed red line is the mean. In the lower chart the blue curve shows how the within-cluster sum of squares (E) falls as k grows; the "elbow" where the curve bends is a candidate for k. The orange curve is the mean silhouette; its highest point is drawn larger. The grey dashed line is the k you chose. `)
+        + (P.sp >= 1.1 ? L('Gruplar çok iç içe: ölçütler artık gerçek grup sayısında anlaşmayabilir ve dirsek belirsizleşir. Bu, verinin kendisinde net bir küme yapısı kalmadığını gösterir.', 'The groups overlap heavily: the criteria may no longer agree on the true number of groups and the elbow blurs. This shows that the data itself no longer has a clear cluster structure.') : L('Gruplar belirgin: üç ölçüt de genellikle gerçek grup sayısını seçer ve dirsek nettir. Yayılımı artırarak bu uyumun ne zaman bozulduğunu dene.', 'The groups are clear: all three criteria usually choose the true number of groups and the elbow is sharp. Increase the spread to see when this agreement breaks down.'));
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
