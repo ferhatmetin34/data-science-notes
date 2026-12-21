@@ -4054,6 +4054,173 @@ SIMS.ttestlab = {
   }
 };
 
+// ---------- assumption tests: Shapiro-Wilk (Royston 1995), incomplete beta/gamma, F and chi-square CDFs ----------
+const swTest = xs => {
+  const n = xs.length, x = [...xs].sort((a, b) => a - b), m = [];
+  for (let i = 1; i <= n; i++) m.push(invPhi((i - 0.375) / (n + 0.25)));
+  const mm = m.reduce((s, v) => s + v * v, 0), u = 1 / Math.sqrt(n), a = new Array(n);
+  const an = m[n - 1] / Math.sqrt(mm) + 0.221157 * u - 0.147981 * u ** 2 - 2.07119 * u ** 3 + 4.434685 * u ** 4 - 2.706056 * u ** 5;
+  if (n > 5) {
+    const an1 = m[n - 2] / Math.sqrt(mm) + 0.042981 * u - 0.293762 * u ** 2 - 1.752461 * u ** 3 + 5.682633 * u ** 4 - 3.582633 * u ** 5;
+    const phi = (mm - 2 * m[n - 1] ** 2 - 2 * m[n - 2] ** 2) / (1 - 2 * an ** 2 - 2 * an1 ** 2);
+    for (let i = 0; i < n; i++) a[i] = m[i] / Math.sqrt(phi);
+    a[n - 1] = an; a[0] = -an; a[n - 2] = an1; a[1] = -an1;
+  } else {
+    const phi = (mm - 2 * m[n - 1] ** 2) / (1 - 2 * an ** 2);
+    for (let i = 0; i < n; i++) a[i] = m[i] / Math.sqrt(phi);
+    a[n - 1] = an; a[0] = -an;
+  }
+  const mu = x.reduce((s, v) => s + v, 0) / n, ss = x.reduce((s, v) => s + (v - mu) ** 2, 0);
+  const W = Math.min(1, x.reduce((s, v, i) => s + a[i] * v, 0) ** 2 / ss);
+  let z;
+  if (n <= 11) {
+    const g = -2.273 + 0.459 * n, mn = 0.544 - 0.39978 * n + 0.025054 * n ** 2 - 0.0006714 * n ** 3, sg = Math.exp(1.3822 - 0.77857 * n + 0.062767 * n ** 2 - 0.0020322 * n ** 3);
+    z = (-Math.log(g - Math.log(1 - W)) - mn) / sg;
+  } else {
+    const ln = Math.log(n), mn = 0.0038915 * ln ** 3 - 0.083751 * ln ** 2 - 0.31082 * ln - 1.5861, sg = Math.exp(0.0030302 * ln ** 2 - 0.082676 * ln - 0.4803);
+    z = (Math.log(1 - W) - mn) / sg;
+  }
+  return { W, p: W >= 1 ? 1 : 1 - Phi(z) };
+};
+const betacf = (x, a, b) => {
+  let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del;
+    if (Math.abs(del - 1) < 1e-12) break;
+  }
+  return h;
+};
+const incBeta = (x, a, b) => {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(x, a, b) / a : 1 - bt * betacf(1 - x, b, a) / b;
+};
+const fSf = (f, d1, d2) => f <= 0 ? 1 : incBeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2);
+const gammaP = (a, x) => {
+  if (x <= 0) return 0;
+  if (x < a + 1) { let s = 1 / a, t = s; for (let k = 1; k < 500; k++) { t *= x / (a + k); s += t; if (t < s * 1e-14) break; } return s * Math.exp(-x + a * Math.log(x) - lgamma(a)); }
+  let b = x + 1 - a, c = 1e30, d = 1 / b, h = d;
+  for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-30) d = 1e-30; c = b + an / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break; }
+  return 1 - Math.exp(-x + a * Math.log(x) - lgamma(a)) * h;
+};
+const chiSf = (x, k) => 1 - gammaP(k / 2, x / 2);
+
+SIMS.qqlab = {
+  get title() { return L('Normality laboratuvarı: histogram, Q-Q plot ve Shapiro-Wilk', 'Normality lab: histogram, Q-Q plot and Shapiro-Wilk'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_', NS = [10, 20, 30, 50, 100, 300, 1000, 3000, 5000];
+    const SH = [['norm', L('Normal (gerçekten)', 'Normal (truly)')], ['near', L('Neredeyse normal (hafif kalın kuyruk, t10)', 'Almost normal (slightly heavy tails, t10)')], ['skew', L('Sağa çarpık (lognormal: gelir, süre)', 'Right-skewed (lognormal: income, durations)')], ['heavy', L('Kalın kuyruklu (t3: finansal getiriler)', 'Heavy-tailed (t3: financial returns)')], ['unif', L('Uniform (ince kuyruklu)', 'Uniform (light tails)')], ['bimod', L('İki tepeli (iki grup karışmış)', 'Bimodal (two groups mixed)')], ['outl', L('Normal + 2 outlier', 'Normal + 2 outliers')]];
+    const C = [{ id: 'sh', label: L('verinin şekli', 'shape of the data'), opts: SH, val: 'skew' }, { id: 'ni', label: 'n', min: 0, max: 8, step: 1, val: 2, f: i => fmt(NS[i], 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir şekil ve örneklem büyüklüğü seç. Solda histogram ve üstünde normal eğri, sağda Q-Q plot: noktalar kesikli çizginin üstündeyse veri normal gibi davranıyor. Altta Shapiro-Wilk testi. n\'yi büyütüp küçültürken p-value\'nun ve grafiğin ne dediğini karşılaştır.', 'Pick a shape and a sample size. Left: the histogram with a normal curve on top. Right: the Q-Q plot: if the points sit on the dashed line, the data behaves like a normal. Below: the Shapiro-Wilk test. Change n and compare what the p-value says with what the plot says.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="new">${L('Yeni örneklem', 'New sample')}</button></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px"><svg class="ch" data-k="h"></svg><svg class="ch" data-k="q"></svg></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tdraw = nu => { let s = 0; for (let i = 0; i < nu; i++) s += randn() ** 2; return randn() / Math.sqrt(s / nu); };
+    const gen = sh => sh === 'norm' ? randn() : sh === 'near' ? tdraw(10) : sh === 'skew' ? Math.exp(0.6 * randn()) : sh === 'heavy' ? tdraw(3) : sh === 'unif' ? Math.random() : sh === 'bimod' ? randn() + (Math.random() < 0.5 ? -1.6 : 1.6) : randn();
+    let v, X = [];
+    const sample = () => { const n = NS[v.ni]; X = Array.from({ length: n }, () => gen(v.sh)); if (v.sh === 'outl') { X[0] = 4.8; X[1] = 5.6; } draw(); };
+    const fp = x => x < 0.0001 ? (en() ? '< 0.0001' : '< 0,0001') : fmt(x, 4);
+    const draw = () => {
+      const n = X.length, mu = X.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(X.reduce((a, b) => a + (b - mu) ** 2, 0) / (n - 1)), Z = X.map(x => (x - mu) / sd).sort((a, b) => a - b);
+      const sk = Z.reduce((a, z) => a + z ** 3, 0) / n, ku = Z.reduce((a, z) => a + z ** 4, 0) / n - 3, sw = swTest(X);
+      // histogram
+      const bw = n < 50 ? 0.8 : n < 300 ? 0.5 : 0.25, lo = -4, hi = 4.4, nb = Math.round((hi - lo) / bw), cnt = new Array(nb).fill(0);
+      Z.forEach(z => { const b = Math.floor((Math.min(Math.max(z, lo), hi - 1e-9) - lo) / bw); cnt[b]++; });
+      const dens = cnt.map(c => c / (n * bw)), ym = Math.max(0.5, ...dens) * 1.08;
+      const sh = q('h'); const F = frame(sh, { x0: lo, x1: hi, y0: 0, y1: ym, h: 230, l: 38, yf: y => fmt(y, 1), xl: L('standartlaştırılmış değer z', 'standardized value z') });
+      sh.innerHTML = F.ax + dens.map((d, i) => `<rect x="${F.X(lo + i * bw) + 0.5}" y="${F.Y(d)}" width="${Math.max(0.5, F.X(lo + (i + 1) * bw) - F.X(lo + i * bw) - 1)}" height="${F.Y(0) - F.Y(d)}" fill="var(--h0)" fill-opacity=".45"/>`).join('') + `<path d="${path(curve(x => pdf(x), lo, hi), F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/><text x="${F.X(1.3)}" y="${F.Y(pdf(1.3)) - 8}" font-size="11" style="fill:#e0115f">${L('normal eğri', 'normal curve')}</text>`;
+      // Q-Q
+      const sq = q('q'), th = Z.map((_, i) => invPhi((i + 1 - 0.375) / (n + 0.25))), lim = Math.min(7, Math.max(3.2, Math.abs(Z[0]), Z[n - 1], Math.abs(th[0])) + 0.3);
+      const G = frame(sq, { x0: -lim, x1: lim, y0: -lim, y1: lim, h: 230, l: 38, tf: v => fmt(v, 0), xl: L('normal olsaydı beklenen (teorik quantile)', 'expected if normal (theoretical quantile)'), yl: L('veri (sıralı)', 'data (sorted)') });
+      const step = Math.max(1, Math.floor(n / 500)); let pts = '';
+      for (let i = 0; i < n; i += step) { const out = Math.abs(Z[i] - th[i]) > 0.5 + 0.1 * Math.abs(th[i]); pts += `<circle cx="${G.X(th[i])}" cy="${G.Y(Math.max(-lim, Math.min(lim, Z[i])))}" r="${n > 300 ? 2.2 : 3.6}" fill="${out ? '#e0115f' : 'var(--h0)'}" fill-opacity=".8"/>`; }
+      sq.innerHTML = G.ax + `<line x1="${G.X(-lim)}" y1="${G.Y(-lim)}" x2="${G.X(lim)}" y2="${G.Y(lim)}" stroke="var(--ink)" stroke-dasharray="6 4" stroke-width="1.5"/>` + pts;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(sw.W, 3), 'Shapiro-Wilk W') + tile(sw.p < 0.05 ? 'x' : '', fp(sw.p), 'p-value') + tile('', fmt(sk, 2), L('skewness (normal: 0)', 'skewness (normal: 0)')) + tile('', fmt(ku, 2), L('excess kurtosis (normal: 0)', 'excess kurtosis (normal: 0)'));
+      const desc = {
+        norm: L('Noktalar çizginin üstünde, uçlarda hafif titreme normaldir.', 'The points sit on the line; a little wobble at the ends is normal.'),
+        near: L('Çizgiye çok yakın, sadece en uçtaki birkaç nokta hafifçe kaçıyor: kuyruklar normalden azıcık kalın.', 'Very close to the line; only the last few points drift a little: the tails are slightly heavier than normal.'),
+        skew: L('Muz şekli: sol uç çizginin üstünde, sağ uç yukarı kaçıyor. Sağda uzun kuyruk var (sağa çarpık). Log transform genelde düzeltir.', 'A banana shape: the left end is above the line and the right end shoots up. There is a long right tail (right-skewed). A log transform usually fixes it.'),
+        heavy: L('Ters S şekli: sol uç aşağı, sağ uç yukarı kaçıyor. İki kuyruk da normalden kalın: aşırı değerler normalin söylediğinden çok daha sık.', 'An inverted S: the left end drops below and the right end rises above the line. Both tails are heavier than normal: extreme values are far more common than a normal says.'),
+        unif: L('S şekli: uçlar çizgiye doğru düzleşiyor. Kuyruk neredeyse yok (ince kuyruk). t-test buna genelde dayanıklıdır.', 'An S shape: the ends flatten towards the middle. There are almost no tails (light tails). The t-test is usually robust to this.'),
+        bimod: L('Ortada bir basamak: iki grup karışmış. Burada asıl soru normality değil, "neden iki grup var?" sorusudur.', 'A step in the middle: two groups are mixed. The real question here is not normality but "why are there two groups?"'),
+        outl: L('Noktaların neredeyse hepsi çizgide, sağ uçta iki nokta tek başına kaçıyor: bunlar outlier. Önce ne olduklarını araştır.', 'Almost every point is on the line, but two points break away at the right end: outliers. Find out what they are first.') }[v.sh];
+      let verdict;
+      if (sw.p < 0.05 && Math.abs(sk) < 0.35 && Math.abs(ku) < 1.2 && n >= 300) verdict = L(`Dikkat: n = ${fmt(n, 0)} iken test, pratikte önemsiz küçük sapmaları bile "significant" bulur. Grafiğe bak: t-test ve regression için bu sapma büyük ihtimalle sorun değil.`, `Careful: with n = ${fmt(n, 0)} the test flags even tiny deviations that don't matter in practice. Look at the plot: for a t-test or regression this deviation is most likely harmless.`);
+      else if (sw.p >= 0.05 && v.sh !== 'norm' && v.sh !== 'near' && n <= 30) verdict = L(`Dikkat: veri normal değil ama n = ${n} iken test bunu göremeyebilir (düşük power). "Reddedilemedi", "normal" demek değildir.`, `Careful: the data is not normal, but with n = ${n} the test may not see it (low power). "Not rejected" does not mean "normal".`);
+      else verdict = sw.p < 0.05 ? L('H0 (veri normal bir dağılımdan geliyor) reddedildi.', 'H0 (the data comes from a normal distribution) is rejected.') : L('H0 reddedilemedi: veri normal ile uyumlu görünüyor.', 'H0 is not rejected: the data looks consistent with a normal.');
+      q('t').innerHTML = `<b>Q-Q:</b> ${desc} <b>Test:</b> ${verdict}`;
+    };
+    wire(el.querySelector('.ctl'), C, p, val => { v = { ...val }; sample(); });
+    el.querySelector('[data-a=new]').addEventListener('click', sample);
+  }
+};
+
+FIGS.qqbuild = el => {
+  const D = { a: [22, 25, 27, 28, 30, 33, 35], b: [21, 22, 23, 24, 26, 31, 45] };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Q-Q plot nasıl çizilir?', 'How is a Q-Q plot drawn?')}</h3>
+<p class="lead">${L('7 teslimat süresi (dakika). Üstte normal eğri 8 eşit alanlı dilime bölünmüş: dilim sınırları, normal bir dağılımdan 7 değer çekseydik "beklenen" 1., 2., …, 7. en küçük değerler. Sonra her sıralı gerçek değeri, kendi sırasındaki beklenen değerle eşleştiririz: bu çiftler Q-Q plot\'un noktalarıdır.', '7 delivery times (minutes). At the top, the normal curve is cut into 8 slices of equal area: the slice borders are the "expected" 1st, 2nd, …, 7th smallest values if we drew 7 values from a normal. Then each sorted real value is paired with the expected value of the same rank: those pairs are the points of the Q-Q plot.')}</p>
+<div class="ctl"><label><span>${L('veri', 'data')}</span><select data-k="d"><option value="a">${L('simetrik: 22, 25, 27, 28, 30, 33, 35', 'symmetric: 22, 25, 27, 28, 30, 33, 35')}</option><option value="b">${L('sağa çarpık: 21, 22, 23, 24, 26, 31, 45', 'right-skewed: 21, 22, 23, 24, 26, 31, 45')}</option></select></label></div>
+<svg class="ch" data-k="c"></svg><svg class="ch" data-k="q"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), cols = ['#2a6fdb', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0b7285', '#c2255c'];
+  const draw = () => {
+    const x = D[q('d').value], n = 7, th = x.map((_, i) => invPhi((i + 1) / (n + 1)));
+    const sc = q('c'); const F = frame(sc, { x0: -3, x1: 3, y0: 0, y1: 0.42, h: 150, l: 14, yt: false, tf: v => fmt(v, 0), xl: L('standart normal (z)', 'standard normal (z)') });
+    let g = F.ax; const bd = [-3, ...th, 3];
+    for (let i = 0; i < 8; i++) g += `<path d="${area(curve(pdf, bd[i], bd[i + 1], 30), F.X, F.Y)}" fill="${i % 2 ? 'var(--h0)' : '#9bb7e8'}" fill-opacity=".35"/>`;
+    g += `<path d="${path(curve(pdf, -3, 3), F.X, F.Y)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+    th.forEach((t, i) => g += `<line x1="${F.X(t)}" x2="${F.X(t)}" y1="${F.Y(0)}" y2="${F.Y(pdf(t))}" stroke="${cols[i]}" stroke-width="2.5"/><text x="${F.X(t)}" y="${F.Y(pdf(t)) - 5}" text-anchor="middle" font-size="11" style="fill:${cols[i]}">${fmt(t, 2)}</text>`);
+    g += `<text x="${F.X(-2.9)}" y="${F.Y(0.36)}" font-size="11" style="fill:var(--mute)">${L('her dilim alanı = 1/8', 'each slice has area 1/8')}</text>`;
+    sc.innerHTML = g;
+    const sq = q('q'), mu = x.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(x.reduce((a, b) => a + (b - mu) ** 2, 0) / (n - 1));
+    const G = frame(sq, { x0: -1.6, x1: 1.6, y0: 18, y1: 47, h: 240, l: 40, tf: v => fmt(v, 1), yf: v => fmt(v, 0), xl: L('beklenen z (üstteki çizgiler)', 'expected z (the lines above)'), yl: L('gerçek değer (dk)', 'real value (min)') });
+    let h = G.ax + `<line x1="${G.X(-1.6)}" y1="${G.Y(mu - 1.6 * sd)}" x2="${G.X(1.6)}" y2="${G.Y(mu + 1.6 * sd)}" stroke="var(--ink)" stroke-dasharray="6 4"/>`;
+    x.forEach((v, i) => h += `<circle cx="${G.X(th[i])}" cy="${G.Y(v)}" r="6" fill="${cols[i]}"/><text x="${G.X(th[i]) + (i > 4 ? -9 : 9)}" y="${G.Y(v) + 4}" text-anchor="${i > 4 ? 'end' : 'start'}" font-size="11" style="fill:var(--ink)">${v}</text>`);
+    sq.innerHTML = h;
+    q('t').innerHTML = q('d').value === 'a' ? L(`Noktalar kesikli çizgiye (ortalama ${fmt(mu, 1)}, SD ${fmt(sd, 1)} olan normal) yakın: veri normal ile uyumlu.`, `The points are close to the dashed line (a normal with mean ${fmt(mu, 1)} and SD ${fmt(sd, 1)}): the data is consistent with a normal.`) : L('İlk 5 nokta birbirine çok yakın ve çizginin üstünde, son nokta (45 dk) çizginin çok üstünde: tipik sağa çarpık "muz" şekli. Çoğu teslimat hızlı, birkaçı çok uzun sürüyor.', 'The first 5 points are bunched together above the line and the last point (45 min) is far above it: the typical right-skewed "banana". Most deliveries are quick, a few take very long.');
+  };
+  q('d').addEventListener('change', draw); draw();
+};
+
+FIGS.levene = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Equal variance testleri: Levene, Brown-Forsythe ve Bartlett', 'Equal variance tests: Levene, Brown-Forsythe and Bartlett')}</h3>
+<p class="lead">${L('Üç şubede müşterinin bekleme süresi (dakika). H0: üç şubenin variance\'ı eşit. 3. şubenin yayılımını değiştir, kuyrukları kalınlaştır ve üç testin nasıl tepki verdiğine bak.', 'Customer waiting time at three branches (minutes). H0: the three branches have equal variance. Change the spread of branch 3, make the tails heavy, and watch how the three tests react.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px"><label><span>${L('3. şubenin SD oranı', 'SD ratio of branch 3')}</span><output data-k="ro"></output><input type="range" data-k="r" min="0.5" max="3" step="0.1" value="1"></label><label><span>${L('n (şube başına)', 'n (per branch)')}</span><output data-k="no"></output><input type="range" data-k="n" min="5" max="100" step="1" value="20"></label><label><span>${L('veri', 'data')}</span><select data-k="sh"><option value="norm">${L('normal', 'normal')}</option><option value="heavy">${L('kalın kuyruklu (t3)', 'heavy-tailed (t3)')}</option></select></label></div>
+<div class="btns"><button class="p" data-k="b">${L('Yeni örneklem', 'New sample')}</button><button data-k="b2">${L('1000 kez tekrarla', 'Repeat 1000 times')}</button></div>
+<svg class="ch" data-k="s"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), colr = ['var(--h0)', '#0a9f6e', '#e0115f'];
+  const tdraw = nu => { let s = 0; for (let i = 0; i < nu; i++) s += randn() ** 2; return randn() / Math.sqrt(s / nu); };
+  let G = [], rate = null;
+  const gen = () => { const r = +q('r').value, n = +q('n').value, h = q('sh').value === 'heavy'; return [1, 1, r].map(s => Array.from({ length: n }, () => 25 + 3 * s * (h ? tdraw(3) / Math.sqrt(3) : randn()))); };
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, med = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const lev = (G, c) => { const Zs = G.map(g => { const k = c(g); return g.map(x => Math.abs(x - k)); }), N = Zs.flat().length, k = G.length, gm = mean(Zs.flat());
+    const sb = Zs.reduce((a, z) => a + z.length * (mean(z) - gm) ** 2, 0), sw = Zs.reduce((a, z) => { const m = mean(z); return a + z.reduce((b, x) => b + (x - m) ** 2, 0); }, 0), F = (N - k) / (k - 1) * sb / sw; return { F, p: fSf(F, k - 1, N - k) }; };
+  const bart = G => { const k = G.length, ni = G.map(g => g.length), N = ni.reduce((a, b) => a + b, 0), vi = G.map(g => { const m = mean(g); return g.reduce((a, x) => a + (x - m) ** 2, 0) / (g.length - 1); });
+    const sp = vi.reduce((a, v, i) => a + (ni[i] - 1) * v, 0) / (N - k), T = ((N - k) * Math.log(sp) - vi.reduce((a, v, i) => a + (ni[i] - 1) * Math.log(v), 0)) / (1 + (ni.reduce((a, n) => a + 1 / (n - 1), 0) - 1 / (N - k)) / (3 * (k - 1))); return { T, p: chiSf(T, k - 1) }; };
+  const fp = x => x < 0.0001 ? (en() ? '< 0.0001' : '< 0,0001') : fmt(x, 4);
+  const draw = () => {
+    q('ro').textContent = fmt(+q('r').value, 1); q('no').textContent = q('n').value;
+    const s = q('s'), W = Math.max(300, s.clientWidth || 600), H = 200; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const X = v => 40 + (Math.max(-5, Math.min(55, v)) + 5) / 60 * (W - 55);
+    let g = nice(-5, 55, 6).map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="10" y2="${H - 24}" stroke="var(--line)" opacity=".5"/><text x="${X(t)}" y="${H - 8}" text-anchor="middle" font-size="10" style="fill:var(--mute)">${fmt(t, 0)}</text>`).join('');
+    G.forEach((grp, j) => { const y0 = 35 + j * 55; g += `<text x="4" y="${y0 + 4}" font-size="11" style="fill:var(--ink)">${L('Ş', 'B')}${j + 1}</text>` + grp.map((x, i) => `<circle cx="${X(x)}" cy="${y0 + ((i * 37) % 17 - 8)}" r="3.2" fill="${colr[j]}" fill-opacity=".7"/>`).join(''); });
+    s.innerHTML = g;
+    const a = lev(G, mean), b = lev(G, med), c = bart(G), tile = (cl, x, y) => `<div class="${cl}"><b>${x}</b><span>${y}</span></div>`;
+    q('kp').innerHTML = tile(a.p < 0.05 ? 'x' : 'a', fp(a.p), 'Levene p (mean)') + tile(b.p < 0.05 ? 'x' : 'a', fp(b.p), 'Brown-Forsythe p (median)') + tile(c.p < 0.05 ? 'x' : 'a', fp(c.p), 'Bartlett p') + (rate ? tile('', rate.map(r => pct(r, 0)).join(' / '), L('1000 tekrarda "reddet" oranı (L / BF / B)', 'rejection rate over 1000 runs (L / BF / B)')) : '');
+    const r = +q('r').value, h = q('sh').value === 'heavy';
+    q('t').innerHTML = (r === 1 ? L('Şu an variance\'lar gerçekten eşit: her "reddet" bir false positive. ', 'Right now the variances really are equal: every "reject" is a false positive. ') : L(`Şu an 3. şubenin SD'si ${fmt(r, 1)} kat: her "reddet" doğru karar. `, `Right now branch 3 has ${fmt(r, 1)}× the SD: every "reject" is a correct call. `)) + (h ? L('Kalın kuyruklarda Bartlett yanılır: oran 1 iken bile sık sık "variance farklı" der. Brown-Forsythe (median ile) bu yüzden varsayılan seçim. "1000 kez tekrarla" ile oranları gör.', 'With heavy tails Bartlett is fooled: it often says "variances differ" even at ratio 1. That\'s why Brown-Forsythe (median-based) is the default. Use "Repeat 1000 times" to see the rates.') : L('Veri normalken üç test de benzer çalışır; Bartlett biraz daha güçlüdür. Şimdi veriyi "kalın kuyruklu" yap.', 'With normal data the three tests behave alike, and Bartlett is a bit more powerful. Now switch the data to "heavy-tailed".'));
+  };
+  const fresh = () => { rate = null; G = gen(); draw(); };
+  q('b').addEventListener('click', fresh);
+  q('b2').addEventListener('click', () => { const c = [0, 0, 0]; for (let i = 0; i < 1000; i++) { const H = gen(); if (lev(H, mean).p < 0.05) c[0]++; if (lev(H, med).p < 0.05) c[1]++; if (bart(H).p < 0.05) c[2]++; } rate = c.map(x => x / 1000); G = gen(); draw(); });
+  ['r', 'n', 'sh'].forEach(k => q(k).addEventListener(k === 'sh' ? 'change' : 'input', fresh));
+  fresh();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
