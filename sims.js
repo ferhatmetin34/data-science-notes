@@ -5577,6 +5577,59 @@ SIMS.fedlab = {
   }
 };
 
+SIMS.misslab = {
+  get title() { return L('Eksik veri: mekanizma ve doldurma yöntemi', 'Missing data: mechanism and imputation method'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'mech', label: L('eksiklik mekanizması', 'missingness mechanism'), opts: [['mcar', L('MCAR: tamamen rastgele', 'MCAR: completely at random')], ['mar', L('MAR: yaşlılar geliri daha çok boş bırakıyor', 'MAR: older people skip income more')], ['mnar', L('MNAR: yüksek gelirliler geliri boş bırakıyor', 'MNAR: high earners skip income')]], val: 'mar' },
+      { id: 'meth', label: L('doldurma yöntemi', 'imputation method'), opts: [['cc', L('satırı sil (complete case)', 'drop rows (complete case)')], ['mean', L('ortalama ile doldur', 'fill with the mean')], ['reg', L('regression ile doldur (yaştan)', 'fill with regression (from age)')], ['sreg', L('regression + rastgele residual', 'regression + random residual')], ['knn', L('kNN (5 en yakın yaş)', 'kNN (5 nearest ages)')]], val: 'mean' },
+      { id: 'r', label: L('eksik oranı', 'missing rate'), min: 0.05, max: 0.6, step: 0.05, val: 0.3, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('300 müşteri: yaş her zaman biliniyor, aylık gelirin (bin TL) bir kısmı eksik. Gri noktalar gözlenen değerler, kırmızı halkalar eksik değerlerin <b>gerçek</b> yerleri (normalde göremeyiz), turuncu noktalar doldurulan değerler. Kutucuklar gelirin ortalamasını, standart sapmasını ve yaşla korelasyonunu gerçek değerle karşılaştırıyor.', '300 customers: age is always known, part of monthly income (thousand TL) is missing. Grey dots are observed values, red rings are the <b>true</b> positions of the missing values (normally invisible), orange dots are imputed values. The tiles compare the mean and standard deviation of income and its correlation with age to the truth.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni veri', 'New data')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 300;
+    let A = [], Y = [], U = [], E = [];
+    const gen = () => { A = []; Y = []; U = []; E = []; for (let i = 0; i < N; i++) { const a = 20 + 45 * Math.random(); A.push(a); Y.push(Math.max(8, 15 + 0.55 * (a - 20) + 6 * randn())); U.push(Math.random()); E.push(randn()); } };
+    gen();
+    const mean = v => v.reduce((s, x) => s + x, 0) / v.length, sd = v => { const m = mean(v); return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / (v.length - 1)); };
+    const corr = (x, y) => { const mx = mean(x), my = mean(y); let a = 0, b = 0, c = 0; for (let i = 0; i < x.length; i++) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; } return a / Math.sqrt(b * c); };
+    const draw = v => {
+      // missingness probability with average rate r
+      const z = v.mech === 'mcar' ? A.map(() => 0) : (() => { const s = v.mech === 'mar' ? A : Y, m = mean(s), d = sd(s); return s.map(x => (x - m) / d); })();
+      const w = z.map(x => Math.exp(1.6 * x)); let lo = 0, hi = 50; for (let it = 0; it < 40; it++) { const c = (lo + hi) / 2; if (mean(w.map(x => Math.min(0.97, c * x))) < v.r) lo = c; else hi = c; } const miss = w.map((x, i) => U[i] < Math.min(0.97, lo * x));
+      const oi = [...Array(N).keys()].filter(i => !miss[i]), mi = [...Array(N).keys()].filter(i => miss[i]);
+      const oa = oi.map(i => A[i]), oy = oi.map(i => Y[i]), mo = mean(oy);
+      const ma = mean(oa); let sxy = 0, sxx = 0; oi.forEach(i => { sxy += (A[i] - ma) * (Y[i] - mo); sxx += (A[i] - ma) ** 2; }); const b1 = sxy / sxx, b0 = mo - b1 * ma;
+      const rs = sd(oi.map(i => Y[i] - b0 - b1 * A[i]));
+      const fill = i => { if (v.meth === 'mean') return mo; if (v.meth === 'reg') return b0 + b1 * A[i]; if (v.meth === 'sreg') return b0 + b1 * A[i] + rs * E[i];
+        if (v.meth === 'knn') { const nn = oi.slice().sort((a, b) => Math.abs(A[a] - A[i]) - Math.abs(A[b] - A[i])).slice(0, 5); return mean(nn.map(j => Y[j])); } return null; };
+      const F = mi.map(fill), XA = v.meth === 'cc' ? oa : A, XY = v.meth === 'cc' ? oy : A.map((_, i) => miss[i] ? F[mi.indexOf(i)] : Y[i]);
+      const g = q('g'), f = frame(g, { x0: 20, x1: 65, y0: 0, y1: Math.max(60, ...Y) * 1.02, h: 320, tf: x => fmt(x, 0), xl: L('yaş', 'age'), yl: L('gelir (bin TL)', 'income (thousand TL)') });
+      let s = f.ax;
+      oi.forEach(i => s += `<circle cx="${f.X(A[i]).toFixed(1)}" cy="${f.Y(Y[i]).toFixed(1)}" r="2.6" fill="#868e96" opacity=".65"/>`);
+      mi.forEach((i, k) => { s += `<circle cx="${f.X(A[i]).toFixed(1)}" cy="${f.Y(Y[i]).toFixed(1)}" r="3.4" fill="none" stroke="#e0115f" stroke-width="1.2" opacity=".8"/>`; if (F[k] !== null) s += `<circle cx="${f.X(A[i]).toFixed(1)}" cy="${f.Y(F[k]).toFixed(1)}" r="2.8" fill="#f08c00"/>`; });
+      g.innerHTML = s;
+      const tm = mean(Y), ts = sd(Y), tc = corr(A, Y), em = mean(XY), es = sd(XY), ec = corr(XA, XY);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, ok = (e, t, tol) => Math.abs(e - t) <= tol ? 'a' : 'x';
+      q('kp').innerHTML = tile(ok(em, tm, 0.6), `${fmt(em, 1)} / ${fmt(tm, 1)}`, L('ortalama: tahmin / gerçek', 'mean: estimate / truth')) + tile(ok(es, ts, 0.6), `${fmt(es, 1)} / ${fmt(ts, 1)}`, L('std: tahmin / gerçek', 'sd: estimate / truth')) + tile(ok(ec, tc, 0.04), `${fmt(ec, 2)} / ${fmt(tc, 2)}`, L('yaş-gelir korelasyonu', 'age-income correlation')) + tile('', `${mi.length}`, L('eksik değer', 'missing values'));
+      const T = {
+        mcar: { cc: L('MCAR\'da satır silmek ortalamayı bozmaz; sadece veri kaybedersin.', 'Under MCAR dropping rows keeps the mean unbiased; you only lose data.'), mean: L('MCAR\'da ortalama doğru kalır, ama doldurulan değerlerin hepsi aynı olduğu için standart sapma ve korelasyon küçülür.', 'Under MCAR the mean stays right, but every filled value is the same, so the standard deviation and the correlation shrink.') },
+        mar: { cc: L('MAR: eksik olanlar daha yaşlı, yaşlılar daha çok kazanıyor. Sadece tam satırlara bakmak ortalamayı aşağı çeker.', 'MAR: the missing ones are older, and older people earn more. Looking only at complete rows pulls the mean down.'), mean: L('MAR\'da ortalama ile doldurmak hem ortalamayı aşağı çeker (doldurulan değer gözlenen, yani genç müşterilerin ortalaması) hem standart sapmayı ve korelasyonu küçültür. Turuncu noktaların yatay bir çizgi olduğuna bak.', 'Under MAR mean imputation pulls the mean down (the fill value is the mean of the observed, younger customers) and shrinks the standard deviation and the correlation. Look at the orange dots forming a flat line.') },
+        mnar: { all: L('MNAR: eksik olan, gelirin <b>kendisi</b> yüksek olanlar. Yaş, eksik geliri tam açıklayamaz; hiçbir yöntem ortalamayı tam düzeltemez. Burada eksiklik bilgidir: bir missing indicator feature\'ı ekle ve mümkünse veri toplama sürecini düzelt.', 'MNAR: the missing ones are those whose income <b>itself</b> is high. Age cannot fully explain the missing income, so no method fixes the mean completely. Here missingness is information: add a missing-indicator feature and, if possible, fix how the data is collected.') } };
+      let t = v.mech === 'mnar' ? T.mnar.all : (T[v.mech][v.meth] || '');
+      if (!t) t = v.meth === 'reg' ? L('Regression ile doldurma ortalamayı düzeltir (yaşı kullandığı için), ama doldurulan değerler tam olarak doğrunun üstünde: gerçek veride olan gürültüyü yok sayar ve korelasyonu olduğundan yüksek gösterir.', 'Regression imputation fixes the mean (because it uses age), but the filled values sit exactly on the line: it ignores the noise real data has and makes the correlation look higher than it is.')
+        : v.meth === 'sreg' ? L('Regression + rastgele residual: doldurulan değerler gerçek veri gibi dağılıyor. Ortalama, standart sapma ve korelasyon gerçeğe yakın. Multiple imputation bu fikri birkaç kez tekrarlayıp belirsizliği de ölçer.', 'Regression + random residual: the filled values scatter like real data. Mean, standard deviation and correlation are close to the truth. Multiple imputation repeats this several times and measures the uncertainty too.')
+        : L('kNN, yaşça en yakın 5 müşterinin gelir ortalamasını kullanır: ortalama düzelir, ama ortalama almak dağılımı biraz daraltır.', 'kNN uses the average income of the 5 customers closest in age: the mean is fixed, but averaging narrows the spread a little.');
+      q('t').innerHTML = t;
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { gen(); draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

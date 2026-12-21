@@ -85,7 +85,7 @@ window.CURRICULUM = [
   { id: 'uplift', t: ['Uplift modeling, meta-learners ve causal forests', 'Uplift modeling, meta-learners and causal forests'], n: [], c: true, sim: 'upliftlab', k: [] },
  ]},
  { p: ['Data preprocessing ve feature engineering', 'Data preprocessing and feature engineering'], d: ['Modelin kalitesini çoğu zaman burası belirler.', 'This is where model quality is usually decided.'], topics: [
-  { id: 'eksik-veri', t: ['Missing data: mechanisms ve imputation', 'Missing data: mechanisms and imputation'], n: ['6.1', '6.2'], k: ['MCAR, MAR, MNAR', 'Simple and model-based imputation'] },
+  { id: 'eksik-veri', t: ['Missing data: mechanisms ve imputation', 'Missing data: mechanisms and imputation'], n: ['6.1', '6.2'], c: true, sim: 'misslab', k: [] },
   { id: 'aykiri-deger', t: ['Outlier handling', 'Outlier handling'], n: [], k: ['IQR rule, z-score, robust z-score (MAD), Mahalanobis distance', 'Interactive: compare which points each rule flags', 'Error, rare event or the most interesting point?', 'Remove, cap (winsorize), transform or keep: a decision guide', 'Link to the Anomaly detection part'] },
   { id: 'olcekleme', t: ['Feature scaling ve transformations', 'Feature scaling and transformations'], n: ['6.3'], k: ['Standardization and min-max scaling', 'Log and Box-Cox'] },
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], k: ['One-hot, target encoding', 'Date and text features'] },
