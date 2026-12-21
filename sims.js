@@ -2477,6 +2477,61 @@ FIGS.restoran = el => {
   });
 };
 
+SIMS.markovchain = {
+  get title() { return L('Markov chain: adım adım nereye gidiyoruz?', 'Markov chain: where are we heading, step by step?'); },
+  mount(el) {
+    const p = 'm' + (uid++) + '_';
+    const CH = {
+      w: { s: [L('Güneşli', 'Sunny'), L('Bulutlu', 'Cloudy'), L('Yağmurlu', 'Rainy')], c: ['#f59e0b', '#64748b', '#2563eb'], P: [[0.7, 0.2, 0.1], [0.3, 0.4, 0.3], [0.2, 0.4, 0.4]] },
+      c: { s: [L('Aktif', 'Active'), L('Riskli', 'At risk'), L('Churn', 'Churned')], c: ['#16a34a', '#f59e0b', '#e0115f'], P: [[0.85, 0.12, 0.03], [0.3, 0.5, 0.2], [0, 0, 1]] },
+      g: { s: ['A', 'B', 'C', 'D'], c: ['#2563eb', '#16a34a', '#f59e0b', '#e0115f'], P: [[0.0375, 0.4625, 0.4625, 0.0375], [0.0375, 0.0375, 0.8875, 0.0375], [0.8875, 0.0375, 0.0375, 0.0375], [0.3208, 0.3208, 0.3208, 0.0375]] }
+    };
+    const C = [{ id: 'ch', label: L('zincir', 'chain'), opts: [['w', L('Hava durumu', 'Weather')], ['c', L('Müşteri durumu (churn emici)', 'Customer state (churn is absorbing)')], ['g', L('4 web sayfası (PageRank, damping 0,85)', '4 web pages (PageRank, damping 0.85)')]], val: 'w' },
+      { id: 'st', label: L('başlangıç durumu', 'starting state'), opts: [['0', '1.'], ['1', '2.'], ['2', '3.']], val: '2' },
+      { id: 'n', label: L('adım sayısı n', 'number of steps n'), min: 0, max: 30, step: 1, val: 3 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Okların üstündeki sayılar transition probability: bir sonraki adımda o duruma geçme olasılığı. Bir başlangıç durumu ve adım sayısı seç: n adım sonra her durumda olma olasılığı π₀Pⁿ ile hesaplanır. Sağdaki grafik bu olasılıkların zamanla nasıl bir dengeye (stationary distribution) oturduğunu gösterir.', 'The numbers on the arrows are transition probabilities: the probability of moving to that state at the next step. Pick a starting state and a number of steps: the probability of being in each state after n steps is π₀Pⁿ. The chart on the right shows how these probabilities settle into an equilibrium (the stationary distribution).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px"><svg data-k="gr" viewBox="0 0 360 340" style="flex:1 1 300px;max-width:420px"></svg><svg class="ch" data-k="ln" style="flex:1 1 320px;min-width:280px"></svg></div>
+<div class="btns"><button class="p" data-a="walk">${L('Rastgele yürüyüş: 1000 adım', 'Random walk: 1000 steps')}</button></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let walk = null, V;
+    const mul = (v, P) => P[0].map((_, j) => v.reduce((s, x, i) => s + x * P[i][j], 0));
+    const draw = v => {
+      V = v; const ch = CH[v.ch], P = ch.P, m = ch.s.length;
+      const stSel = el.querySelector('#' + p + 'st'); [...stSel.options].forEach((o, i) => { o.textContent = ch.s[i] || ''; o.hidden = i >= m; }); let s0 = Math.min(+v.st, m - 1);
+      const traj = [ch.s.map((_, i) => i === s0 ? 1 : 0)]; for (let t = 0; t < 30; t++) traj.push(mul(traj[t], P));
+      let pi = ch.s.map(() => 1 / m); for (let t = 0; t < 2000; t++) pi = mul(pi, P);
+      const pn = traj[v.n];
+      // graph
+      const R = 115, cx = 180, cy = 200, pos = ch.s.map((_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / m; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+      let g = `<defs><marker id="${p}ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--mute)"/></marker></defs>`;
+      for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { const w = P[i][j]; if (w < 0.01) continue;
+        if (i === j) { const [x, y] = pos[i], dx = x - cx, dy = y - cy, L0 = Math.hypot(dx, dy) || 1, ux = dx / L0, uy = dy / L0, bx = x + ux * 36, by = y + uy * 36;
+          g += `<path d="M${x + ux * 28 - uy * 14},${y + uy * 28 + ux * 14} C${bx + ux * 28 - uy * 22},${by + uy * 28 + ux * 22} ${bx + ux * 28 + uy * 22},${by + uy * 28 - ux * 22} ${x + ux * 28 + uy * 14},${y + uy * 28 - ux * 14}" fill="none" stroke="var(--mute)" stroke-width="${1 + 4 * w}" marker-end="url(#${p}ar)" opacity=".8"/><text x="${bx + ux * 34}" y="${by + uy * 34 + 4}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${fmt(w, 2)}</text>`; continue; }
+        const [x1, y1] = pos[i], [x2, y2] = pos[j], dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d, nx = -uy, ny = ux, off = 9;
+        const sx = x1 + ux * 35 + nx * off, sy = y1 + uy * 30 + ny * off, ex = x2 - ux * 37 + nx * off, ey = y2 - uy * 32 + ny * off, mx = (sx + ex) / 2 + nx * 10, my = (sy + ey) / 2 + ny * 10;
+        g += `<path d="M${sx},${sy} Q${mx},${my} ${ex},${ey}" fill="none" stroke="var(--mute)" stroke-width="${1 + 4 * w}" marker-end="url(#${p}ar)" opacity=".75"/><text x="${mx + nx * 9}" y="${my + ny * 9 + 4}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${fmt(w, 2)}</text>`; }
+      pos.forEach(([x, y], i) => { g += `<circle cx="${x}" cy="${y}" r="33" fill="${ch.c[i]}" fill-opacity="${0.15 + 0.85 * pn[i]}" stroke="${ch.c[i]}" stroke-width="3"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${ch.s[i]}</text>`; });
+      q('gr').innerHTML = g;
+      const T = frame(q('ln'), { x0: 0, x1: 30, y0: 0, y1: 1, h: 300, l: 40, yf: x => pct(x, 0), xl: L('adım', 'step') });
+      let s = T.ax + `<line x1="${T.X(v.n)}" x2="${T.X(v.n)}" y1="${T.Y(0)}" y2="${T.Y(1)}" stroke="var(--ink)" stroke-dasharray="3 4"/>`;
+      ch.s.forEach((_, i) => { s += `<line x1="${T.X(0)}" x2="${T.X(30)}" y1="${T.Y(pi[i])}" y2="${T.Y(pi[i])}" stroke="${ch.c[i]}" stroke-dasharray="2 5" opacity=".7"/><path d="${path(traj.map((r, t) => [t, r[i]]), T.X, T.Y)}" fill="none" stroke="${ch.c[i]}" stroke-width="3"/><circle cx="${T.X(v.n)}" cy="${T.Y(pn[i])}" r="5" fill="${ch.c[i]}"/>`; });
+      q('ln').innerHTML = s;
+      q('kp').innerHTML = ch.s.map((nm, i) => `<div><b style="color:${ch.c[i]}">${pct(pn[i], 1)}</b><span>P(${nm}) · n = ${v.n}<br>${L('denge', 'stationary')}: ${pct(pi[i], 1)}${walk ? `<br>${L('yürüyüşte', 'in the walk')}: ${pct(walk[i], 1)}` : ''}</span></div>`).join('');
+      let t = '';
+      if (v.ch === 'w') t = L('Başlangıç durumu ne olursa olsun, yaklaşık 10 adımdan sonra olasılıklar aynı dengeye oturur: zincir başlangıcını "unutur". Uzun vadede günlerin bu oranı güneşli, bulutlu ve yağmurludur.', 'Whatever the starting state, after about 10 steps the probabilities settle into the same equilibrium: the chain "forgets" where it started. In the long run, this share of days is sunny, cloudy and rainy.');
+      if (v.ch === 'c') t = L('Churn bir absorbing state: girildiğinde çıkılmaz (1,00\'lık kendi döngüsü). Uzun vadede bütün müşteriler oraya akar; asıl soru "ne kadar hızlı?". Riskli müşteriyi aktife döndüren bir kampanya, okun olasılığını artırır ve churn\'ü yavaşlatır.', 'Churn is an absorbing state: once in, never out (its self-loop is 1.00). In the long run every customer flows there; the real question is "how fast?". A campaign that brings at-risk customers back to active raises that arrow\'s probability and slows churn.');
+      if (v.ch === 'g') t = L('Rastgele link tıklayan bir kullanıcı (%15 ihtimalle rastgele bir sayfaya zıplıyor). Stationary distribution, her sayfada geçirilen zamanın payıdır: bu, PageRank skorudur. C\'ye en çok link geldiği için en yüksek skor onda.', 'A user who clicks random links (and jumps to a random page with 15% probability). The stationary distribution is the share of time spent on each page: that is the PageRank score. C gets the most links, so it has the highest score.');
+      q('t').innerHTML = t;
+    };
+    const W = wire(el, C, p, v => { draw(v); });
+    el.querySelector('#' + p + 'ch').addEventListener('change', () => { walk = null; el.querySelector('#' + p + 'st').value = '0'; draw(W.read()); });
+    el.querySelector('[data-a=walk]').addEventListener('click', () => { const P = CH[V.ch].P, m = P.length; let s = Math.min(+V.st, m - 1); const cnt = P.map(() => 0); for (let t = 0; t < 1000; t++) { const r = Math.random(); let c = 0, j = 0; for (; j < m - 1; j++) { c += P[s][j]; if (r < c) break; } s = j; cnt[s]++; } walk = cnt.map(c => c / 1000); draw(V); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
