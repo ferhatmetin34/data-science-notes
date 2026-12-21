@@ -3002,6 +3002,98 @@ FIGS.piebar = el => {
 <p class="note">${L('Pie chart\'ta B ile C\'yi (19 vs 18) ya da D ile E\'yi ayırt etmek neredeyse imkânsız: göz açıları ve alanları kötü karşılaştırır. Sıralı bar chart\'ta aynı fark hemen görünür, çünkü göz uzunlukları ortak bir başlangıç çizgisinden çok iyi karşılaştırır.', 'In the pie chart, telling B from C (19 vs 18) or D from E is almost impossible: the eye compares angles and areas badly. In the sorted bar chart the same difference is obvious, because the eye compares lengths from a common baseline very well.')}</p></div>`;
 };
 
+SIMS.corrlab = {
+  get title() { return L('Correlation laboratuvarı: noktaları sürükle, Pearson, Spearman ve Kendall\'ı izle', 'Correlation lab: drag points, watch Pearson, Spearman and Kendall'); },
+  mount(el) {
+    const p = 'k' + (uid++) + '_';
+    let sd = 23; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    const cl = v => Math.max(0.2, Math.min(9.8, v));
+    const PRE = {
+      lin: () => Array.from({ length: 30 }, () => { const x = 1 + 8 * rnd(); return [x, cl(1 + 0.8 * x + 0.9 * z())]; }),
+      neg: () => Array.from({ length: 30 }, () => { const x = 1 + 8 * rnd(); return [x, cl(9 - 0.7 * x + 1.4 * z())]; }),
+      mono: () => Array.from({ length: 30 }, (_, i) => { const x = 0.5 + 9 * (i + rnd()) / 30; return [x, cl(0.3 + 9.4 * (Math.exp(x / 2.2) - 1) / (Math.exp(9.5 / 2.2) - 1) + 0.15 * z())]; }),
+      out: () => { const a = Array.from({ length: 29 }, () => { const x = 1 + 5 * rnd(); return [x, cl(1 + 5 * rnd())]; }); a.push([9.5, 9.5]); return a; },
+      u: () => Array.from({ length: 30 }, (_, i) => { const x = 0.5 + 9 * (i + rnd()) / 30; return [x, cl(1 + 0.32 * (x - 5) ** 2 + 0.4 * z())]; }),
+      none: () => Array.from({ length: 30 }, () => [1 + 8 * rnd(), 1 + 8 * rnd()])
+    };
+    let pts = PRE.lin(), drag = -1, cur = null, W = 600;
+    const C = [{ id: 'pr', label: L('hazır veri', 'preset data'), opts: [['lin', L('Pozitif doğrusal', 'Positive linear')], ['neg', L('Negatif, gürültülü', 'Negative, noisy')], ['mono', L('Monoton ama eğri (üstel)', 'Monotonic but curved (exponential)')], ['out', L('İlişki yok + 1 outlier', 'No relation + 1 outlier')], ['u', L('U şekli', 'U shape')], ['none', L('Bağımsız', 'Independent')]], val: 'lin' },
+      { id: 'cv', label: L('covariance dikdörtgenleri', 'covariance rectangles'), opts: [['on', L('göster', 'show')], ['off', L('gizle', 'hide')]], val: 'on' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her nokta bir gözlem. Noktaları sürükle, boş yere tıklayarak ekle, çift tıklayarak sil. Kesikli çizgiler ortalamalar. Her noktadan ortalamaların kesişimine bir dikdörtgen çizilir: mavi = (x − x̄)(y − ȳ) pozitif (ikisi birlikte yukarıda ya da aşağıda), pembe = negatif. Covariance bu dikdörtgenlerin işaretli alanlarının ortalaması.', 'Each dot is one observation. Drag dots, click an empty spot to add one, double-click to delete. Dashed lines are the means. From each dot a rectangle is drawn to where the means cross: blue = (x − x̄)(y − ȳ) is positive (both above or both below), pink = negative. Covariance is the average signed area of these rectangles.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg data-k="g" style="width:100%;touch-action:none;user-select:none;display:block"></svg>
+<div class="kp"><div><b data-k="cov"></b><span>covariance</span></div><div class="a"><b data-k="r"></b><span>Pearson r</span></div><div class="x"><b data-k="rho"></b><span>Spearman ρ</span></div><div><b data-k="tau"></b><span>Kendall τ</span></div></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const rank = a => { const idx = a.map((v, i) => [v, i]).sort((u, v) => u[0] - v[0]), r = Array(a.length); for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; for (let k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2 + 1; i = j + 1; } return r; };
+    const pear = (a, b) => { const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n; let sab = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return [sab / Math.sqrt(sa * sb), sab / (n - 1)]; };
+    let show = true;
+    const H = 360, M = 34;
+    const draw = () => {
+      W = Math.max(300, svg.clientWidth || 600); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const S = Math.min(W - 2 * M, H - 2 * M), ox = (W - S) / 2, X = v => ox + v / 10 * S, Y = v => M + S - v / 10 * S;
+      const xs = pts.map(d => d[0]), ys = pts.map(d => d[1]), n = pts.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+      const [r, cov] = pear(xs, ys), [rho] = pear(rank(xs), rank(ys));
+      let con = 0, dis = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const s = (xs[i] - xs[j]) * (ys[i] - ys[j]); if (s > 0) con++; else if (s < 0) dis++; }
+      const tau = (con - dis) / (n * (n - 1) / 2);
+      let g = `<rect x="${ox}" y="${M}" width="${S}" height="${S}" fill="none" stroke="var(--line)"/>`;
+      [0, 2, 4, 6, 8, 10].forEach(t => g += `<text x="${X(t)}" y="${M + S + 16}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${t}</text><text x="${ox - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" style="fill:var(--mute)">${t}</text>`);
+      if (show) pts.forEach(([x, y]) => { const pr = (x - mx) * (y - my); g += `<rect x="${Math.min(X(x), X(mx))}" y="${Math.min(Y(y), Y(my))}" width="${Math.abs(X(x) - X(mx))}" height="${Math.abs(Y(y) - Y(my))}" fill="${pr >= 0 ? 'var(--h0)' : '#e0115f'}" fill-opacity=".07" stroke="${pr >= 0 ? 'var(--h0)' : '#e0115f'}" stroke-opacity=".25"/>`; });
+      g += `<line x1="${X(mx)}" x2="${X(mx)}" y1="${M}" y2="${M + S}" stroke="var(--ink)" stroke-dasharray="5 4" opacity=".5"/><line x1="${ox}" x2="${ox + S}" y1="${Y(my)}" y2="${Y(my)}" stroke="var(--ink)" stroke-dasharray="5 4" opacity=".5"/><text x="${X(mx) + 4}" y="${M + 12}" font-size="11" style="fill:var(--mute)">x̄</text><text x="${ox + S - 4}" y="${Y(my) - 5}" text-anchor="end" font-size="11" style="fill:var(--mute)">ȳ</text>`;
+      // OLS line
+      const sxx = xs.reduce((a, v) => a + (v - mx) ** 2, 0), b1 = cov * (n - 1) / sxx, b0 = my - b1 * mx;
+      g += `<clipPath id="${p}c"><rect x="${ox}" y="${M}" width="${S}" height="${S}"/></clipPath><line clip-path="url(#${p}c)" x1="${X(0)}" x2="${X(10)}" y1="${Y(b0)}" y2="${Y(b0 + 10 * b1)}" stroke="var(--ha)" stroke-width="2" opacity=".7"/>`;
+      g += pts.map(([x, y], i) => `<circle data-i="${i}" cx="${X(x)}" cy="${Y(y)}" r="7" fill="var(--ink)" fill-opacity=".75" stroke="#fff" stroke-width="1.5" style="cursor:move"/>`).join('');
+      svg.innerHTML = g; svg._map = { X, Y, S, ox };
+      q('cov').textContent = fmt(cov, 2); q('r').textContent = fmt(r, 2); q('rho').textContent = fmt(rho, 2); q('tau').textContent = fmt(tau, 2);
+      const st = a => { const v = Math.abs(a); return v < 0.1 ? L('yok', 'none') : v < 0.3 ? L('zayıf', 'weak') : v < 0.7 ? L('orta', 'moderate') : L('güçlü', 'strong'); };
+      let msg = L(`n = ${n}. Pearson r = ${fmt(r, 2)} (${st(r)}), Spearman ρ = ${fmt(rho, 2)}, Kendall τ = ${fmt(tau, 2)} (${con} concordant, ${dis} discordant çift). `, `n = ${n}. Pearson r = ${fmt(r, 2)} (${st(r)}), Spearman ρ = ${fmt(rho, 2)}, Kendall τ = ${fmt(tau, 2)} (${con} concordant, ${dis} discordant pairs). `);
+      if (Math.abs(rho) - Math.abs(r) > 0.12) msg += L('Spearman Pearson\'dan belirgin büyük: ilişki monoton ama doğrusal değil.', 'Spearman is clearly larger than Pearson: the relation is monotonic but not linear.');
+      else if (Math.abs(r) - Math.abs(rho) > 0.15) msg += L('Pearson Spearman\'dan belirgin büyük: birkaç uç nokta Pearson\'ı şişiriyor olabilir. Sağ üstteki noktayı sürükle ve izle.', 'Pearson is clearly larger than Spearman: a few extreme points may be inflating Pearson. Drag the top-right point and watch.');
+      else if (Math.abs(r) < 0.2 && cur === 'u') msg += L('r ≈ 0 ama ilişki çok güçlü (U şekli)! Pearson, Spearman ve Kendall sadece doğrusal/monoton ilişkiyi ölçer.', 'r ≈ 0 but the relationship is very strong (a U shape)! Pearson, Spearman and Kendall only measure linear/monotonic relations.');
+      q('t').innerHTML = msg;
+    };
+    const loc = ev => { const r = svg.getBoundingClientRect(), m = svg._map; const px = (ev.clientX - r.left) * W / r.width, py = (ev.clientY - r.top) * H / r.height; return [(px - m.ox) / m.S * 10, (M + m.S - py) / m.S * 10]; };
+    svg.addEventListener('pointerdown', ev => { const c = ev.target.closest('circle[data-i]'); if (c) { drag = +c.dataset.i; svg.setPointerCapture(ev.pointerId); return; } const [x, y] = loc(ev); if (x >= 0 && x <= 10 && y >= 0 && y <= 10 && pts.length < 80) { pts.push([x, y]); draw(); } });
+    svg.addEventListener('pointermove', ev => { if (drag < 0) return; const [x, y] = loc(ev); pts[drag] = [Math.max(0, Math.min(10, x)), Math.max(0, Math.min(10, y))]; draw(); });
+    svg.addEventListener('pointerup', () => drag = -1);
+    svg.addEventListener('dblclick', ev => { const c = ev.target.closest('circle[data-i]'); if (c && pts.length > 4) { pts.splice(+c.dataset.i, 1); draw(); } });
+    wire(el.querySelector('.ctl'), C, p, v => { if (v.pr !== cur) { pts = PRE[v.pr](); cur = v.pr; } show = v.cv === 'on'; draw(); });
+    new ResizeObserver(() => draw()).observe(svg);
+  }
+};
+
+FIGS.anscombe = el => {
+  const x = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5], x4 = [8, 8, 8, 8, 8, 8, 8, 19, 8, 8, 8];
+  const D = [[x, [8.04, 6.95, 7.58, 8.81, 8.33, 9.96, 7.24, 4.26, 10.84, 4.82, 5.68]], [x, [9.14, 8.14, 8.74, 8.77, 9.26, 8.10, 6.13, 3.10, 9.13, 7.26, 4.74]], [x, [7.46, 6.77, 12.74, 7.11, 7.81, 8.84, 6.08, 5.39, 8.15, 6.42, 5.73]], [x4, [6.58, 5.76, 7.71, 8.84, 8.47, 7.04, 5.25, 12.50, 5.56, 7.91, 6.89]]];
+  const nm = [L('I: doğrusal + gürültü', 'I: linear + noise'), L('II: eğri', 'II: curved'), L('III: tek outlier', 'III: one outlier'), L('IV: tek uç nokta', 'IV: one leverage point')];
+  const cell = ([a, b], k) => {
+    const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n; let sab = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; }
+    const r = sab / Math.sqrt(sa * sb), b1 = sab / sa, b0 = mb - b1 * ma, W = 220, X = v => 24 + (v - 3) / 17 * (W - 34), Y = v => 170 - (v - 2) / 12 * 140;
+    return `<svg viewBox="0 0 ${W} 210" style="width:100%;max-width:240px"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${nm[k]}</text><rect x="24" y="30" width="${W - 34}" height="140" fill="none" stroke="var(--line)"/><line x1="${X(3)}" x2="${X(20)}" y1="${Y(b0 + 3 * b1)}" y2="${Y(b0 + 20 * b1)}" stroke="var(--ha)" stroke-width="2" stroke-dasharray="5 3"/>${a.map((v, i) => `<circle cx="${X(v)}" cy="${Y(b[i])}" r="4.5" fill="var(--h0)" fill-opacity=".8"/>`).join('')}<text x="${W / 2}" y="192" text-anchor="middle" font-size="12" style="fill:var(--mute)">r = ${fmt(r, 3)} · ȳ = ${fmt(mb, 2)} · y = ${fmt(b0, 2)} + ${fmt(b1, 3)}x</text></svg>`;
+  };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Anscombe dörtlüsü: aynı istatistikler, dört farklı hikâye', 'Anscombe\'s quartet: the same statistics, four different stories')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;justify-items:center">${D.map(cell).join('')}</div>
+<p class="note">${L('Dördünde de mean, variance, correlation ve regression doğrusu (neredeyse) aynı. Ama sadece I. panelde "r = 0.82" doğru bir özet. Önce çiz, sonra hesapla.', 'All four have (almost) the same mean, variance, correlation and regression line. But only in panel I is "r = 0.82" an honest summary. Plot first, then compute.')}</p></div>`;
+};
+
+FIGS.corrheat = el => {
+  let sd = 31; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const N = 400, rows = Array.from({ length: N }, () => { const m2 = 60 + 50 * rnd() + 30 * z() ** 2, room = Math.max(1, Math.round(m2 / 35 + 0.6 * z())), age = Math.max(0, 25 + 15 * z()), dist = Math.max(0.5, 8 + 5 * z()), floor = Math.floor(rnd() * 12); const price = 20 * m2 - 40 * age - 150 * dist + 25 * floor + 400 * z() + 3000; return [m2, room, age, dist, floor, price]; });
+  const nm = [L('m²', 'm²'), L('oda', 'rooms'), L('bina yaşı', 'building age'), L('merkeze uzaklık', 'distance to centre'), L('kat', 'floor'), L('fiyat', 'price')], k = nm.length;
+  const col = j => rows.map(r => r[j]), cor = (a, b) => { const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n; let sab = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return sab / Math.sqrt(sa * sb); };
+  const R = nm.map((_, i) => nm.map((_, j) => cor(col(i), col(j))));
+  const cs = 56, L0 = 130, T0 = 20, W = L0 + k * cs + 10, H = T0 + k * cs + 100;
+  const color = r => r >= 0 ? `rgba(37,99,235,${Math.abs(r).toFixed(2)})` : `rgba(224,17,95,${Math.abs(r).toFixed(2)})`;
+  let g = '';
+  R.forEach((row, i) => { g += `<text x="${L0 - 8}" y="${T0 + i * cs + cs / 2 + 4}" text-anchor="end" font-size="12" style="fill:var(--ink)">${nm[i]}</text>`; row.forEach((r, j) => { if (j > i) return; g += `<rect x="${L0 + j * cs}" y="${T0 + i * cs}" width="${cs - 2}" height="${cs - 2}" fill="${color(r)}" rx="3"/><text x="${L0 + j * cs + cs / 2 - 1}" y="${T0 + i * cs + cs / 2 + 4}" text-anchor="middle" font-size="12" font-weight="600" style="fill:${Math.abs(r) > 0.55 ? '#fff' : 'var(--ink)'}">${fmt(r, 2)}</text>`; }); });
+  nm.forEach((t, j) => g += `<text transform="translate(${L0 + j * cs + cs / 2},${T0 + k * cs + 8}) rotate(40)" font-size="12" style="fill:var(--ink)">${t}</text>`);
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Correlation matrix ve heatmap: 400 satılık daire', 'Correlation matrix and heatmap: 400 flats for sale')}</h3>
+<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto">${g}</svg></div>
+<p class="note">${L(`Mavi pozitif, pembe negatif; renk ne kadar koyuysa |r| o kadar büyük. Matris simetrik olduğu için sadece alt üçgen gösterildi, köşegen hep 1. Fiyat en çok m² ile ilişkili (${fmt(R[5][0], 2)}), merkeze uzaklık ve bina yaşı fiyatı düşürüyor. m² ile oda sayısı arasında ${fmt(R[1][0], 2)}: ikisi neredeyse aynı bilgiyi taşıyor (multicollinearity adayı).`, `Blue is positive, pink negative; the darker, the larger |r|. The matrix is symmetric, so only the lower triangle is shown; the diagonal is always 1. Price relates most to m² (${fmt(R[5][0], 2)}); distance to centre and building age lower the price. m² and rooms have ${fmt(R[1][0], 2)}: they carry almost the same information (a multicollinearity candidate).`)}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
