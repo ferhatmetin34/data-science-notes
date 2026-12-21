@@ -9569,6 +9569,52 @@ SIMS.votelab = {
   }
 };
 
+SIMS.lblab = {
+  get title() { return L('AutoML liderlik tablosu: birinci sıradaki model gerçekten en iyisi mi?', 'The AutoML leaderboard: is the model in first place really the best?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'M', label: L('denenen model sayısı', 'number of models tried'), min: 2, max: 200, step: 1, val: 40, f: x => fmt(x, 0) },
+      { id: 'n', label: L('doğrulama verisindeki gözlem sayısı', 'observations in the validation data'), min: 200, max: 20000, step: 100, val: 1000, f: x => fmt(x, 0) },
+      { id: 'sp', label: L('modellerin gerçek doğruluk farkı (en iyi ile en kötü arası, puan)', 'true accuracy spread between models (best to worst, points)'), min: 0, max: 10, step: 0.5, val: 3, f: x => fmt(x, 1) },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir AutoML aracı çok sayıda model eğitir ve onları doğrulama verisindeki skora göre sıralar. Her modelin bilmediğimiz bir gerçek doğruluğu var (yeni veride göstereceği başarı); doğrulama skoru ise bu gerçek değer artı şanstır. Grafikte her nokta bir modeldir. Model sayısını artır, doğrulama verisini küçült ve birincinin skorunun ne kadar şişirildiğine bak.', 'An AutoML tool trains many models and ranks them by their score on validation data. Each model has an unknown true accuracy (its success on new data); its validation score is that true value plus luck. Each dot in the chart is a model. Increase the number of models, shrink the validation data, and see how inflated the leader\'s score gets.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const dot = (c, txt, ring) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="${ring ? 'none' : c}" stroke="${ring ? c : '#1c1c1c'}" stroke-width="${ring ? 2.2 : .8}"/></svg>${txt}</span>`;
+    const mk = s => { let a = s >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const draw = v => {
+      const R = mk(1000 + 37 * v.seed), N = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+      const top = 0.85, lo = top - v.sp / 100;
+      const ms = Array.from({ length: v.M }, (_, i) => { const t = v.M === 1 ? top : lo + (top - lo) * Math.pow(R(), 0.6); const sd = Math.sqrt(t * (1 - t) / v.n); return { t, val: Math.min(0.999, t + sd * N()) }; });
+      const lead = ms.reduce((a, b) => b.val > a.val ? b : a), bestT = ms.reduce((a, b) => b.t > a.t ? b : a);
+      const rankOfBest = ms.filter(m => m.val > bestT.val).length + 1;
+      const allv = ms.map(m => m.val).concat(ms.map(m => m.t)), x0 = Math.min(...ms.map(m => m.t)) - 0.005, x1 = top + 0.005;
+      const y0 = Math.min(...allv) - 0.005, y1 = Math.max(...allv) + 0.005;
+      const fa = frame(q('a'), { x0, x1, y0, y1, h: 320, l: 52, tf: t => pct(t, 1), yf: t => pct(t, 1), xl: L('gerçek doğruluk (yeni veride, bilinmez)', 'true accuracy (on new data, unknown)'), yl: L('doğrulama doğruluğu (liderlik tablosu)', 'validation accuracy (leaderboard)') });
+      let s = fa.ax + `<line x1="${fa.X(Math.max(x0, y0))}" y1="${fa.Y(Math.max(x0, y0))}" x2="${fa.X(Math.min(x1, y1))}" y2="${fa.Y(Math.min(x1, y1))}" stroke="#868e96" stroke-width="1.3" stroke-dasharray="4 3"/>`;
+      ms.forEach(m => { s += `<circle cx="${fa.X(m.t).toFixed(1)}" cy="${fa.Y(m.val).toFixed(1)}" r="4" fill="#1c7ed6" fill-opacity=".55"/>`; });
+      s += `<line x1="${fa.X(lead.t)}" x2="${fa.X(lead.t)}" y1="${fa.Y(lead.val)}" y2="${fa.Y(lead.t)}" stroke="#e8590c" stroke-width="2"/>`;
+      s += `<circle cx="${fa.X(lead.t)}" cy="${fa.Y(lead.val)}" r="7" fill="#e8590c" stroke="#1c1c1c"/>`;
+      s += `<circle cx="${fa.X(bestT.t)}" cy="${fa.Y(bestT.val)}" r="9" fill="none" stroke="#2f9e44" stroke-width="2.5"/>`;
+      q('a').innerHTML = s;
+      q('lg').innerHTML = dot('#1c7ed6', L('bir model', 'a model')) + dot('#e8590c', L('liderlik tablosunun birincisi', 'leaderboard leader')) + dot('#2f9e44', L('gerçekte en iyi model', 'truly best model'), true) + `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="#e8590c" stroke-width="2"/></svg>${L('birincinin şişirilmiş kısmı', 'the leader\'s inflation')}</span><span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="#868e96" stroke-dasharray="4 3" stroke-width="1.3"/></svg>${L('doğrulama = gerçek', 'validation = true')}</span>`;
+      const infl = (lead.val - lead.t) * 100, loss = (bestT.t - lead.t) * 100;
+      q('kp').innerHTML = tile('a', pct(lead.val, 1) + ' → ' + pct(lead.t, 1), L('birincinin tablodaki ve gerçek doğruluğu', 'leader\'s leaderboard and true accuracy')) +
+        tile(infl > 1 ? 'b' : '', fmt(infl, 1) + L(' puan', ' points'), L('şişirme (tablo eksi gerçek)', 'inflation (leaderboard minus true)')) +
+        tile('', L(rankOfBest + '. sırada', 'rank ' + rankOfBest) + ' · ' + fmt(loss, 2) + L(' puan', ' pts'), L('gerçekte en iyi modelin sırası · birinciyle gerçek farkı', 'truly best model\'s rank · true gap to the leader'));
+      q('t').innerHTML = L(`Doğrulama verisinde ${fmt(v.n, 0)} gözlem varken, gerçek doğruluğu %85 olan bir modelin doğrulama skoru şans yüzünden yaklaşık ±${fmt(100 * Math.sqrt(0.85 * 0.15 / v.n), 1)} puan oynar (bir standart sapma). Model sayısı arttıkça, birinci sıraya en şanslı modelin çıkma olasılığı artar; bu yüzden tablodaki skor gerçek başarıdan yüksektir. Varsayılan ayarlarda (40 model, 1.000 gözlem) birincinin skoru birkaç puan şişer. Doğrulama verisini 20.000'e çıkar: şişirme küçülür ve birinci gerçekten iyi modellerden biri olur. Model farkını 0'a indir: bütün modeller eşit iyiyken bile tablo bir "kazanan" ilan eder.`, `With ${fmt(v.n, 0)} observations in the validation data, the validation score of a model with true accuracy 85% moves by about ±${fmt(100 * Math.sqrt(0.85 * 0.15 / v.n), 1)} points through luck (one standard deviation). As the number of models grows, the chance that the luckiest model lands in first place grows, so the leaderboard score is higher than the true success. With the defaults (40 models, 1,000 observations), the leader's score is inflated by a few points. Raise the validation data to 20,000: the inflation shrinks and the leader becomes one of the truly good models. Bring the model spread to 0: even when all models are equally good, the leaderboard declares a "winner".`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 50); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

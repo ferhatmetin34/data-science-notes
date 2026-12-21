@@ -134,7 +134,7 @@ window.CURRICULUM = [
   { id: 'kalibrasyon', t: ['Calibration ve Brier score', 'Calibration and the Brier score'], n: ['10.5'], k: [] },
   { id: 'cost-sensitive', t: ['Cost-sensitive learning', 'Cost-sensitive learning'], n: ['10.6'], k: [] },
   { id: 'hiperparametre', t: ['Hiperparametre optimizasyonu ve Optuna', 'Hyperparameter optimization and Optuna'], n: ['10.7'], c: true, sim: 'optlab', k: [] },
-  { id: 'automl', t: ['AutoML: H2O, FLAML, AutoGluon', 'AutoML: H2O, FLAML, AutoGluon'], n: [], k: ['What AutoML automates: preprocessing, model search, tuning, ensembling', 'H2O AutoML and the leaderboard', 'FLAML (cost-aware search) and AutoGluon (multi-layer stacking)', 'When AutoML helps, its limits and how to check its output'] },
+  { id: 'automl', t: ['AutoML: H2O, FLAML, AutoGluon', 'AutoML: H2O, FLAML, AutoGluon'], n: [], c: true, sim: 'lblab', k: [] },
   { id: 'model-karsilastirma', t: ['İki modeli istatistiksel olarak kıyaslamak: McNemar test', 'Comparing two models statistically: McNemar test'], n: ['10.8'], k: [] },
  ]},
  { p: ['Unsupervised learning', 'Unsupervised learning'], d: ['Label\'sız data\'da yapı bulmak.', 'Finding structure in unlabelled data.'], topics: [
