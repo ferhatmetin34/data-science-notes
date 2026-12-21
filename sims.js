@@ -13402,6 +13402,70 @@ SIMS.esclab = {
   }
 };
 
+SIMS.proxlab = {
+  get title() { return L('Yakınlık tabanlı aykırılık: kNN uzaklığı, LOF ve kümeye uzaklık', 'Proximity-based outliers: kNN distance, LOF and distance to a cluster'); },
+  mount(el) {
+    const pre = 'px' + (uid++) + '_';
+    const C = [
+      { id: 'me', label: L('yöntem', 'method'), opts: [['knn', L('kNN uzaklığı (k. komşuya uzaklık)', 'kNN distance (distance to the k-th neighbour)')], ['lof', L('LOF (yerel aykırılık faktörü)', 'LOF (local outlier factor)')], ['cen', L('en yakın küme merkezine uzaklık', 'distance to the nearest cluster centre')], ['rel', L('küme merkezine göreli uzaklık', 'relative distance to the cluster centre')]], val: 'lof' },
+      { id: 'k', label: L('k: komşu sayısı (kNN ve LOF)', 'k: number of neighbours (kNN and LOF)'), min: 2, max: 40, step: 1, val: 10 },
+      { id: 'sp', label: L('seyrek kümenin yayılımı', 'spread of the sparse cluster'), min: 0.3, max: 1.4, step: 0.1, val: 0.9 },
+      { id: 'mc', label: L('aykırı noktalar', 'outliers'), opts: [['loc', L('yoğun kümenin yanında 4 yerel + 2 küresel', '4 local next to the dense cluster + 2 global')], ['mic', L('6 noktalık sıkı bir mikro küme + 2 küresel', 'a tight micro-cluster of 6 points + 2 global')]], val: 'loc' },
+      { id: 'm', label: L('işaretlenecek en yüksek skorlu nokta sayısı', 'number of top-scoring points to flag'), min: 1, max: 20, step: 1, val: 6 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Veride biri yoğun, biri seyrek iki küme var. Kırmızı halkalı noktalar gerçek aykırı değerlerdir. Seçilen yöntem her noktaya bir aykırılık skoru verir; skoru en yüksek m nokta turuncu ile işaretlenir ve nokta ne kadar büyükse skoru o kadar yüksektir. Yoğun kümenin hemen yanındaki noktalar, seyrek kümenin içindeki noktalar kadar uzaktadır; ama kendi komşuluklarına göre çok daha aykırıdır.', 'The data has two clusters, one dense and one sparse. Points with red rings are the true outliers. The chosen method gives each point an outlier score; the m points with the highest scores are flagged in orange, and the larger a point, the higher its score. The points right next to the dense cluster are about as far from their neighbours as points inside the sparse cluster, but relative to their own neighbourhood they are far more unusual.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'sp' ? 1 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 7919 + 11), X = [], out = [];
+      for (let i = 0; i < 110; i++) { X.push([-1.5 + 0.22 * nr(r), -1 + 0.22 * nr(r)]); out.push(false); }
+      for (let i = 0; i < 50; i++) { X.push([1.4 + P.sp * nr(r), 1.2 + P.sp * nr(r)]); out.push(false); }
+      const add = (a, b, s) => { X.push([a + s * nr(r), b + s * nr(r)]); out.push(true); };
+      if (P.mc === 'loc') { [[-0.6, -1], [-1.5, -0.1], [-2.4, -1.3], [-1.3, -1.95]].forEach(p => add(p[0], p[1], 0.05)); }
+      else { for (let i = 0; i < 6; i++) add(1.6, -2.2, 0.08); }
+      add(-3.2, 2.6, 0.1); add(3.5, -3.3, 0.1);
+      const N = X.length, D = X.map(a => X.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
+      const k = Math.min(P.k, N - 1), NB = D.map((row, i) => row.map((d, j) => [d, j]).filter(([, j]) => j !== i).sort((a, b) => a[0] - b[0]).slice(0, k));
+      const kd = NB.map(nb => nb[k - 1][0]);
+      let sc;
+      if (P.me === 'knn') sc = kd.slice();
+      else if (P.me === 'lof') { const lrd = NB.map(nb => 1 / (nb.reduce((s, [d, j]) => s + Math.max(kd[j], d), 0) / k + 1e-12)); sc = NB.map((nb, i) => nb.reduce((s, [, j]) => s + lrd[j], 0) / k / lrd[i]); }
+      else { let c = [X[0].slice(), X[115].slice()], lab = [];
+        for (let it = 0; it < 30; it++) { lab = X.map(p => Math.hypot(p[0] - c[0][0], p[1] - c[0][1]) <= Math.hypot(p[0] - c[1][0], p[1] - c[1][1]) ? 0 : 1);
+          c = [0, 1].map(g => { const m = X.filter((_, i) => lab[i] === g); return m.length ? [m.reduce((s, p) => s + p[0], 0) / m.length, m.reduce((s, p) => s + p[1], 0) / m.length] : c[g]; }); }
+        const dc = X.map((p, i) => Math.hypot(p[0] - c[lab[i]][0], p[1] - c[lab[i]][1]));
+        if (P.me === 'cen') sc = dc;
+        else { const mean = [0, 1].map(g => { const v = dc.filter((_, i) => lab[i] === g); return v.reduce((s, x) => s + x, 0) / Math.max(1, v.length); }); sc = dc.map((d, i) => d / mean[lab[i]]); } }
+      const ord = sc.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]), flag = new Array(N).fill(false); ord.slice(0, P.m).forEach(([, i]) => flag[i] = true);
+      const no = out.filter(Boolean).length; let auc = 0; const pos = sc.filter((_, i) => out[i]), neg = sc.filter((_, i) => !out[i]);
+      pos.forEach(a => neg.forEach(b => { auc += a > b ? 1 : a === b ? 0.5 : 0; })); auc /= pos.length * neg.length;
+      const smax = ord[0][0], smin = Math.min(...sc);
+      const svg = q('g'), lim = 4, F = frame(svg, { x0: -lim, x1: lim, y0: -lim, y1: lim, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: 'x₁', yl: 'x₂', tf: v2 => fmt(v2, 0) });
+      let s = F.ax;
+      X.forEach((p, i) => { const rr = 2.2 + 5 * (sc[i] - smin) / (smax - smin + 1e-12); s += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="${rr.toFixed(1)}" fill="${flag[i] ? '#fd7e14' : '#868e96'}" fill-opacity="${flag[i] ? 0.95 : 0.6}" stroke="${out[i] ? '#e03131' : '#fff'}" stroke-width="${out[i] ? 2 : 0.5}"/>`; });
+      svg.innerHTML = s;
+      const tp = flag.filter((f, i) => f && out[i]).length, fp = P.m - tp, sparseFlag = flag.slice(110, 160).filter(Boolean).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', tp + ' / ' + no, L('işaretlenenler arasında gerçek aykırı', 'true outliers among the flagged')) + tile(fp ? 'x' : '', fp, L('işaretlenen normal nokta', 'normal points flagged')) + tile('', sparseFlag, L('bunlardan seyrek kümede olan', 'of which in the sparse cluster')) + tile('', fmt(auc, 3), L('AUC (skor sıralamasının kalitesi)', 'AUC (quality of the score ranking)'));
+      let msg;
+      if (P.me === 'lof' && P.mc === 'mic' && P.k < 7) msg = L('k, mikro kümedeki nokta sayısından küçük: her mikro küme noktasının komşuları yine mikro küme noktalarıdır, yerel yoğunlukları birbirine benzer ve LOF 1\'e yakın çıkar. k\'yı mikro kümenin boyundan büyük seçince komşuluk normal veriye uzanır ve grup ortaya çıkar.', 'k is smaller than the micro-cluster: each micro-cluster point has only other micro-cluster points as neighbours, their local densities are alike and LOF comes out near 1. Choosing k larger than the micro-cluster lets the neighbourhood reach normal data and the group shows up.');
+      else if (P.me === 'lof' && P.mc === 'mic' && P.k < 20) msg = L('k mikro kümeden biraz büyük olunca komşuluk seyrek kümeye uzanır. Ama mikro küme çok sıkı olduğu için kendi yerel yoğunluğu, komşusu olan seyrek küme noktalarınınkinden yüksektir ve LOF yine düşük kalır. k\'yı 20–30\'a çıkarınca komşuluk yeterince genişler; aynı veride kNN uzaklığı k = 10\'da bile grubu bulur.', 'When k is a little larger than the micro-cluster, the neighbourhood reaches the sparse cluster. But the micro-cluster is so tight that its own local density is higher than that of its sparse-cluster neighbours, so LOF stays low. Raising k to 20–30 widens the neighbourhood enough; on the same data kNN distance finds the group even at k = 10.');
+      else if (P.me === 'knn') msg = L('kNN uzaklığı bütün veride tek bir ölçek kullanır: seyrek kümenin kenarındaki sıradan noktalar, yoğun kümenin hemen yanındaki aykırı noktalardan daha uzak komşulara sahiptir ve sıralamada önce gelir. Seyrek kümenin yayılımını artırınca bu daha da belirginleşir.', 'kNN distance uses one scale for the whole data: ordinary points at the edge of the sparse cluster have farther neighbours than the outliers right next to the dense cluster, and come first in the ranking. Increasing the spread of the sparse cluster makes this even clearer.');
+      else if (P.me === 'cen') msg = L('Merkeze ham uzaklık da tek bir ölçek kullanır: seyrek kümenin bütün noktaları kendi merkezinden uzaktır. Göreli uzaklık her uzaklığı kendi kümesinin ortalama uzaklığına bölerek bu sorunu giderir.', 'Raw distance to the centre also uses one scale: every point of the sparse cluster is far from its own centre. Relative distance fixes this by dividing each distance by its own cluster\'s average distance.');
+      else if (P.me === 'rel') msg = L('Göreli uzaklık küme içi ölçeği hesaba katar ve burada LOF kadar iyi çalışır. Ama kümelerin yuvarlak olduğunu ve küme sayısının doğru seçildiğini varsayar; uzamış ya da eğri kümelerde ve yanlış küme sayısında bu varsayım bozulur.', 'Relative distance accounts for the within-cluster scale and works as well as LOF here. But it assumes the clusters are round and that the number of clusters is right; with elongated or curved clusters or a wrong cluster count the assumption breaks.');
+      else msg = L('LOF bir noktanın yerel yoğunluğunu komşularının yerel yoğunluğuyla karşılaştırır. Küme içindeki noktalarda bu oran 1\'e yakındır, yoğun kümenin yanındaki seyrek noktalarda ise çok büyüktür; seyrek kümenin kendi noktaları da 1 civarında kalır.', 'LOF compares a point\'s local density with the local density of its neighbours. For points inside a cluster this ratio is near 1; for sparse points next to the dense cluster it is very large, while points of the sparse cluster stay around 1.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Sol alttaki sıkı grup yoğun küme, sağ üstteki dağınık grup seyrek kümedir. Nokta büyüklüğü skoru gösterir, turuncu noktalar en yüksek skorlu m noktadır, kırmızı halkalılar gerçek aykırı değerlerdir. AUC rastgele seçilen bir aykırı noktanın rastgele seçilen bir normal noktadan daha yüksek skor alma olasılığıdır; 1 kusursuz sıralama, 0,5 rastgele sıralamadır. ', 'The tight group at the lower left is the dense cluster, the scattered group at the upper right the sparse cluster. Point size shows the score, orange points are the m highest-scoring points and red-ringed points are the true outliers. AUC is the probability that a randomly chosen outlier scores higher than a randomly chosen normal point; 1 is a perfect ranking, 0.5 a random one. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
