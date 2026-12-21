@@ -8,7 +8,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ## İçindekiler / Contents
 
-36 bölüm, 239 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+36 bölüm, 243 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -164,7 +164,14 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 4. ⏳ [Number of clusters ve cluster validation](https://ferhatmetin34.github.io/data-science-notes/#kume-kalitesi) / Number of clusters and cluster validation
 5. ⏳ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
 6. ⏳ [t-SNE ve UMAP](https://ferhatmetin34.github.io/data-science-notes/#tsne-umap) / t-SNE and UMAP
-7. ⏳ [Association rules (Apriori)](https://ferhatmetin34.github.io/data-science-notes/#apriori)
+7. ⏳ [Association rules ve market basket analysis: Apriori, FP-growth](https://ferhatmetin34.github.io/data-science-notes/#apriori) / Association rules and market basket analysis: Apriori, FP-growth
+
+#### Müşteri analitiği / Customer analytics
+
+8. ⏳ [Müşteri analitiği: RFM analizi ve müşteri segmentasyonu](https://ferhatmetin34.github.io/data-science-notes/#rfm) / Customer analytics: RFM analysis and customer segmentation
+9. ⏳ [Müşteri analitiği: Customer lifetime value (CLV)](https://ferhatmetin34.github.io/data-science-notes/#clv) / Customer analytics: customer lifetime value (CLV)
+10. ⏳ [Müşteri analitiği: Cohort analizi ve retention](https://ferhatmetin34.github.io/data-science-notes/#cohort) / Customer analytics: cohort analysis and retention
+11. ⏳ [Müşteri analitiği: Churn modelleme](https://ferhatmetin34.github.io/data-science-notes/#churn) / Customer analytics: churn modelling
 
 ### 16. Graph theory ve network analysis / Graph theory and network analysis
 
