@@ -10056,7 +10056,7 @@ const TERR = (() => { // 40x40 hücrelik "rüzgâr haritası": birkaç tepe + k�
   const VIR = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
   const col = t => { t = Math.max(0, Math.min(1, t)) * (VIR.length - 1); const i = Math.min(VIR.length - 2, Math.floor(t)), u = t - i; return 'rgb(' + VIR[i].map((c, k) => Math.round(c + (VIR[i + 1][k] - c) * u)).join(',') + ')'; };
   let mn = 1e9; H.forEach(r => r.forEach(v => { if (v < mn) mn = v; }));
-  return { N, H, max: mx, min: mn, gx, gy, col, at: (x, y) => H[y][x] };
+  return { N, H, max: mx, min: mn, gx, gy, col, f, at: (x, y) => H[y][x] };
 })();
 const mulb = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const terrSvg = (W, H, pad) => { const N = TERR.N, cs = Math.min((W - 2 * pad) / N, (H - 2 * pad) / N), ox = (W - cs * N) / 2, oy = pad; let s = '';
@@ -10188,6 +10188,70 @@ SIMS.salab = {
     q('rs').addEventListener('click', () => { single = false; reset(); });
     el.addEventListener('input', () => { rd(); draw(); }); el.addEventListener('change', ev => { rd(); if (/_seed$/.test(ev.target.id || '')) reset(); else draw(); });
     el._sa = { reset, run: m => { for (let i = 0; i < m; i++) move(); }, set: (kk, v) => { el.querySelector('#' + pre + kk).value = v; rd(); }, st: () => ({ best, len, k }) };
+    reset();
+  }
+};
+
+SIMS.psolab = {
+  get title() { return L('Parçacık sürüsü optimizasyonu (PSO): drone sürüsü yangının en sıcak noktasını arıyor', 'Particle swarm optimization (PSO): a drone swarm searching for the hottest spot of a fire'); },
+  mount(el) {
+    const pre = 'ps' + (uid++) + '_', N = TERR.N, f = (x, y) => TERR.f(x, y);
+    let FM = -1e9; for (let x = 27; x <= 33; x += 0.02) for (let y = 25; y <= 31; y += 0.02) FM = Math.max(FM, f(x, y));
+    const C = [
+      { id: 'n', label: L('drone (parçacık) sayısı', 'drones (particles)'), min: 3, max: 40, step: 1, val: 12 },
+      { id: 'w', label: L('eylemsizlik w (önceki hızın ne kadarı korunur)', 'inertia w (how much of the previous velocity is kept)'), min: 0, max: 1.1, step: 0.05, val: 0.7, f: x => fmt(x, 2) },
+      { id: 'c1', label: L('bilişsel katsayı c₁ (kendi en iyisine çekim)', 'cognitive coefficient c₁ (pull to own best)'), min: 0, max: 3, step: 0.1, val: 1.5, f: x => fmt(x, 1) },
+      { id: 'c2', label: L('sosyal katsayı c₂ (sürünün en iyisine çekim)', 'social coefficient c₂ (pull to the swarm\'s best)'), min: 0, max: 3, step: 0.1, val: 1.5, f: x => fmt(x, 1) },
+      { id: 'top', label: L('iletişim (topoloji)', 'communication (topology)'), opts: [['g', L('global: herkes sürünün en iyisini bilir', 'global: everyone knows the swarm\'s best')], ['r', L('halka: herkes sadece iki komşusunu duyar', 'ring: everyone hears only two neighbours')]], val: 'g' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Harita bir orman yangınının ısı haritası (sarı en sıcak). Drone\'lar haritayı göremez; sadece bulundukları noktanın ısısını ölçer ve birbirleriyle konuşur. Her drone kendi gördüğü en sıcak noktayı (içi boş halka) hatırlar ve sürü o ana kadarki en sıcak noktayı (kırmızı yıldız) paylaşır. Her adımda drone\'un yeni hızı üç parçanın toplamıdır: önceki hızının bir kısmı (gri ok), kendi en iyisine doğru bir çekim (mavi ok) ve sürünün en iyisine doğru bir çekim (turuncu ok). Okları kalın çizilen drone için üç parça ayrı ayrı gösterilir.', 'The map is the heat map of a forest fire (yellow is hottest). The drones can\'t see the map; each only measures the heat where it is and talks to the others. Each drone remembers the hottest spot it has seen (hollow ring), and the swarm shares the hottest spot found so far (red star). At each step a drone\'s new velocity is the sum of three parts: part of its previous velocity (grey arrow), a pull towards its own best (blue arrow), and a pull towards the swarm\'s best (orange arrow). For the drone drawn with thick arrows, the three parts are shown separately.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p><svg class="ch" data-k="g2"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    let rng, sw, gb, it, hist, comp, timer = null; const VMAX = 4, LO = 0, HI = N - 1;
+    const reset = () => { stop(); rd(); rng = mulb(P.seed * 4099 + 11); it = 0; comp = null;
+      sw = Array.from({ length: P.n }, () => { const x = LO + rng() * (HI - LO), y = LO + rng() * (HI - LO); return { x, y, vx: (rng() - 0.5) * 2 * VMAX, vy: (rng() - 0.5) * 2 * VMAX, v: f(x, y), px: x, py: y, pv: f(x, y) }; });
+      gb = sw.reduce((a, s) => s.pv > a.v ? { x: s.px, y: s.py, v: s.pv } : a, { v: -1e9 }); hist = [[0, gb.v, sw.reduce((a, s) => a + s.v, 0) / sw.length, spread()]]; draw(); };
+    const spread = () => { const mx = sw.reduce((a, s) => a + s.x, 0) / sw.length, my = sw.reduce((a, s) => a + s.y, 0) / sw.length; return sw.reduce((a, s) => a + Math.hypot(s.x - mx, s.y - my), 0) / sw.length; };
+    const lbest = i => { if (P.top === 'g') return gb; const n = sw.length; let b = null; for (const j of [(i - 1 + n) % n, i, (i + 1) % n]) if (!b || sw[j].pv > b.v) b = { x: sw[j].px, y: sw[j].py, v: sw[j].pv }; return b; };
+    const step = () => { const L2 = sw.map((_, i) => lbest(i)); comp = null;
+      sw.forEach((s, i) => { const r1 = rng(), r2 = rng(), g = L2[i];
+        const ix = P.w * s.vx, iy = P.w * s.vy, cx = P.c1 * r1 * (s.px - s.x), cy = P.c1 * r1 * (s.py - s.y), sx = P.c2 * r2 * (g.x - s.x), sy = P.c2 * r2 * (g.y - s.y);
+        let vx = ix + cx + sx, vy = iy + cy + sy; const sp = Math.hypot(vx, vy); if (sp > VMAX) { vx *= VMAX / sp; vy *= VMAX / sp; }
+        if (i === 0) comp = { x: s.x, y: s.y, ix, iy, cx, cy, sx, sy, vx, vy };
+        s.vx = vx; s.vy = vy; s.x = Math.max(LO, Math.min(HI, s.x + vx)); s.y = Math.max(LO, Math.min(HI, s.y + vy)); s.v = f(s.x, s.y);
+        if (s.v > s.pv) { s.pv = s.v; s.px = s.x; s.py = s.y; } if (s.pv > gb.v) gb = { x: s.px, y: s.py, v: s.pv }; });
+      it++; hist.push([it, gb.v, sw.reduce((a, s) => a + s.v, 0) / sw.length, spread()]); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const arrow = (x1, y1, x2, y2, c, w) => { const a = Math.atan2(y2 - y1, x2 - x1), l = Math.hypot(x2 - x1, y2 - y1); if (l < 2) return ''; const h = Math.min(8, l * 0.4);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/><polygon points="${x2},${y2} ${x2 - h * Math.cos(a - 0.45)},${y2 - h * Math.sin(a - 0.45)} ${x2 - h * Math.cos(a + 0.45)},${y2 - h * Math.sin(a + 0.45)}" fill="${c}"/>`; };
+    const draw = () => {
+      const svg = q('g'), W = Math.max(280, Math.min(520, svg.clientWidth || 520)); svg.setAttribute('viewBox', `0 0 ${W} ${W}`); svg.style.height = W + 'px';
+      const T = terrSvg(W, W, 6), PX = (x, y) => [T.ox + (x + 0.5) * T.cs, T.oy + (y + 0.5) * T.cs]; let s = T.s;
+      sw.forEach((p, i) => { const [a, b] = PX(p.px, p.py); s += `<circle cx="${a}" cy="${b}" r="4" fill="none" stroke="#fff" stroke-width="1.6" opacity=".9"/>`; });
+      sw.forEach((p, i) => { const [a, b] = PX(p.x, p.y); if (i) s += arrow(a, b, a + p.vx * T.cs, b + p.vy * T.cs, '#fff', 1.6); });
+      if (comp) { const [a, b] = PX(comp.x, comp.y), k = T.cs; s += arrow(a, b, a + comp.ix * k, b + comp.iy * k, '#adb5bd', 3) + arrow(a, b, a + comp.cx * k, b + comp.cy * k, '#4dabf7', 3) + arrow(a, b, a + comp.sx * k, b + comp.sy * k, '#ff922b', 3); }
+      else { const p = sw[0], [a, b] = PX(p.x, p.y); s += arrow(a, b, a + p.vx * T.cs, b + p.vy * T.cs, '#fff', 3); }
+      sw.forEach((p, i) => { const [a, b] = PX(p.x, p.y); s += `<circle cx="${a}" cy="${b}" r="${i ? 4.5 : 6}" fill="#fff" stroke="#212529" stroke-width="${i ? 1.5 : 2.5}"/>`; });
+      const [gx, gy] = PX(gb.x, gb.y); s += `<text x="${gx}" y="${gy + 6}" text-anchor="middle" font-size="20" fill="#e03131" stroke="#fff" stroke-width="1.5" paint-order="stroke">★</text>`;
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, ok = gb.v >= FM - 0.5;
+      q('kp').innerHTML = tile('', it, L('adım', 'step')) + tile(ok ? 'a' : '', fmt(gb.v, 1) + ' / ' + fmt(FM, 1), L('sürünün en iyisi / haritanın en sıcağı', 'swarm best / hottest on the map')) + tile('', fmt(spread(), 1), L('sürünün dağınıklığı (ortalama uzaklık, hücre)', 'swarm spread (mean distance, cells)')) + tile('', fmt((it + 1) * sw.length, 0), L('yapılan ölçüm', 'measurements made'));
+      q('t').innerHTML = comp ? L(`Kalın drone\'un bu adımdaki hızı: gri ok eylemsizlik (w × önceki hız), mavi ok kendi en iyisine çekim (c₁ × r₁ × uzaklık), turuncu ok ${P.top === 'g' ? 'sürünün' : 'komşularının'} en iyisine çekim (c₂ × r₂ × uzaklık). Beyaz ok üçünün toplamıdır ve drone bu adımda bu kadar yer değiştirir (en fazla ${VMAX} hücre). r₁ ve r₂ her adımda 0 ile 1 arasında yeniden çekilen rastgele sayılardır; aramaya çeşitlilik katarlar.`, `The thick drone's velocity this step: the grey arrow is inertia (w × previous velocity), the blue arrow the pull to its own best (c₁ × r₁ × distance), the orange arrow the pull to ${P.top === 'g' ? 'the swarm\'s' : 'its neighbours\''} best (c₂ × r₂ × distance). The white arrow is the sum of the three, and the drone moves that far this step (at most ${VMAX} cells). r₁ and r₂ are random numbers between 0 and 1 drawn afresh each step; they add variety to the search.`)
+        : L('Beyaz noktalar drone\'lar, beyaz oklar hızları, içi boş halkalar her drone\'un kendi gördüğü en sıcak nokta, kırmızı yıldız sürünün en iyisidir. "Adım"a bas.', 'White dots are drones, white arrows their velocities, hollow rings each drone\'s own hottest spot, and the red star the swarm\'s best. Press "Step".');
+      const g2 = q('g2'), x1 = Math.max(30, it), fr = frame(g2, { x0: 0, x1, y0: 0, y1: FM + 5, h: 190, xl: L('adım', 'step'), yl: L('ısı', 'heat') });
+      g2.innerHTML = fr.ax + `<line x1="${fr.X(0)}" x2="${fr.X(x1)}" y1="${fr.Y(FM)}" y2="${fr.Y(FM)}" stroke="#868e96" stroke-dasharray="5 4"/><path d="${path(hist.map(h => [h[0], h[2]]), fr.X, fr.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.2"/><path d="${path(hist.map(h => [h[0], h[1]]), fr.X, fr.Y)}" fill="none" stroke="#2f9e44" stroke-width="3"/><path d="${path(hist.map(h => [h[0], Math.min(FM + 5, h[3] * 4)]), fr.X, fr.Y)}" fill="none" stroke="#ae3ec9" stroke-width="2" stroke-dasharray="3 3"/>`;
+      q('t2').innerHTML = L('<b>Grafik:</b> yeşil çizgi sürünün en iyisi, mavi çizgi drone\'ların o anki ortalama ölçümü, mor kesikli çizgi sürünün dağınıklığı (4 ile çarpılmış), gri kesikli çizgi haritanın en sıcak noktası. Dağınıklık sıfıra yaklaşınca sürü tek bir noktaya toplanmış demektir; artık yeni yer keşfetmez. Eylemsizliği 1\'in üstüne çıkar: drone\'lar uzun süre hızlı uçar ve sürü geç toparlanır. Eylemsizliği 0,2\'ye indir ve c₂\'yi 3 yap: sürü birkaç adımda ilk bulduğu tepeye toplanır. c₂\'yi 0 yap: herkes kendi başına arar, bilgi paylaşılmaz ve sürü hiçbir tepede toplanmaz. Halka topolojisinde bilgi yavaş yayılır, sürü daha uzun süre dağınık kalır. Drone sayısını 5 ile 40 arasında değiştir: bu haritada sonucu en çok o etkiler.', '<b>Chart:</b> the green line is the swarm\'s best, the blue line the drones\' current average measurement, the dashed purple line the swarm\'s spread (multiplied by 4), and the dashed grey line the hottest spot on the map. When the spread approaches zero the swarm has gathered at one point and no longer explores. Raise inertia above 1: the drones keep flying fast and the swarm settles late. Lower inertia to 0.2 and set c₂ to 3: within a few steps the swarm gathers on the first hill it finds. Set c₂ to 0: everyone searches alone, nothing is shared and the swarm never gathers on any hill. In the ring topology information spreads slowly and the swarm stays spread out longer. Change the number of drones between 5 and 40: on this map it affects the result most.');
+    };
+    q('st').addEventListener('click', () => { step(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { step(); comp = null; draw(); if (it >= 150) stop(); }, 160); });
+    q('rs').addEventListener('click', reset);
+    el.addEventListener('input', ev => { rd(); if (/_(n|seed)$/.test(ev.target.id || '')) reset(); else draw(); }); el.addEventListener('change', ev => { rd(); if (/_(n|seed|top)$/.test(ev.target.id || '')) reset(); else draw(); });
+    el._ps = { reset, run: m => { for (let i = 0; i < m; i++) step(); }, set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, st: () => ({ g: gb.v, FM, sp: spread(), it }) };
     reset();
   }
 };
