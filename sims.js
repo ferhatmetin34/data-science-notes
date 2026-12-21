@@ -9036,6 +9036,111 @@ SIMS.rfmlab = {
   }
 };
 
+SIMS.clvlab = {
+  get title() { return L('CLV: basit formül, BG/NBD ile "hâlâ müşteri mi?" ve Gamma-Gamma ile sepet tahmini', 'CLV: the simple formula, "still a customer?" with BG/NBD, and basket prediction with Gamma-Gamma'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('görünüm', 'view'), opts: [['simple', L('1) Basit formül: aylık katkı ve CLV', '1) Simple formula: monthly contribution and CLV')], ['alive', L('2) BG/NBD: müşteri hâlâ aktif mi?', '2) BG/NBD: is the customer still active?')], ['gg', L('3) Gamma-Gamma: ortalama sepet tahmini', '3) Gamma-Gamma: average basket prediction')]], val: 'simple' },
+      { id: 'm', label: L('aylık kâr marjı m (TL)', 'monthly margin m (TL)'), min: 10, max: 200, step: 5, val: 60, f: x => fmt(x, 0) },
+      { id: 'r', label: L('ortalama aylık elde tutma oranı r', 'average monthly retention r'), min: 0.5, max: 0.98, step: 0.005, val: 0.9, f: x => fmt(x, 3) },
+      { id: 'd', label: L('aylık iskonto oranı d', 'monthly discount rate d'), min: 0, max: 0.05, step: 0.005, val: 0.01, f: x => fmt(x, 3) },
+      { id: 's', label: L('müşteriler arası fark s (yarısı r+s, yarısı r−s)', 'spread between customers s (half r+s, half r−s)'), min: 0, max: 0.3, step: 0.005, val: 0, f: x => fmt(x, 3) },
+      { id: 'x', label: L('tekrar alışveriş sayısı x', 'repeat purchases x'), min: 0, max: 20, step: 1, val: 6, f: x => fmt(x, 0) },
+      { id: 'T', label: L('müşteri yaşı T (ilk alışverişten bu yana hafta)', 'customer age T (weeks since first purchase)'), min: 10, max: 80, step: 1, val: 40, f: x => fmt(x, 0) },
+      { id: 'gap', label: L('son alışverişten bu yana hafta (T − tₓ)', 'weeks since last purchase (T − tₓ)'), min: 0, max: 80, step: 1, val: 2, f: x => fmt(x, 0) },
+      { id: 'xg', label: L('tekrar alışveriş sayısı x', 'repeat purchases x'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) },
+      { id: 'mb', label: L('müşterinin kendi ortalama sepeti m̄ (TL)', 'customer\'s own average basket m̄ (TL)'), min: 50, max: 1500, step: 10, val: 600, f: x => fmt(x, 0) }];
+    const USE = { simple: ['view', 'm', 'r', 'd', 's'], alive: ['view', 'x', 'T', 'gap'], gg: ['view', 'xg', 'mb'] };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üç görünüm, CLV hesabının üç parçasını tek tek gösteriyor. Birincisi abonelik gibi işlerde kullanılan basit formül: her ay müşterinin bir kısmı ayrılır, kalanlardan marj kazanılır. İkincisi, ayrılışın görünmediği perakende gibi işlerde BG/NBD modelinin "bu müşteri hâlâ aktif mi?" sorusuna verdiği cevap. Üçüncüsü, Gamma-Gamma modelinin bir müşterinin gelecekteki ortalama sepetini nasıl tahmin ettiği.', 'Three views show the three parts of a CLV calculation one by one. The first is the simple formula used in businesses like subscriptions: each month some customers leave, and margin is earned from those who stay. The second is the answer the BG/NBD model gives to "is this customer still active?" in businesses like retail, where leaving is invisible. The third is how the Gamma-Gamma model predicts a customer\'s future average basket.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px"></div>
+<svg class="ch" data-k="tl" style="display:none"></svg><svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const box = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><rect width="12" height="12" fill="${c}" opacity=".75"/></svg>${txt}</span>`;
+    // BG/NBD parameters (hand example): r, alpha (weeks), a, b
+    const br = 0.5, ba = 8, aa = 0.6, bb = 2.5;
+    const palive = (x, tx, T) => x === 0 ? 1 : 1 / (1 + (aa / (bb + x - 1)) * Math.pow((ba + T) / (ba + tx), br + x));
+    const h2f1 = (a, b, c, z) => { let s = 1, t = 1; for (let n = 0; n < 2000; n++) { t *= (a + n) * (b + n) / ((c + n) * (n + 1)) * z; s += t; if (Math.abs(t) < 1e-12) break; } return s; };
+    const ey = (t, x, tx, T) => { const num = (aa + bb + x - 1) / (aa - 1) * (1 - Math.pow((ba + T) / (ba + T + t), br + x) * h2f1(br + x, bb + x, aa + bb + x - 1, t / (ba + T + t)));
+      const den = 1 + (x > 0 ? (aa / (bb + x - 1)) * Math.pow((ba + T) / (ba + tx), br + x) : 0); return num / den; };
+    // Gamma-Gamma parameters: p, q, gamma -> population mean p*gamma/(q-1) = 250
+    const gp = 6, gq = 4, gg = 125, popm = gp * gg / (gq - 1);
+    const emv = (x, mb) => gp * (gg + x * mb) / (gp * x + gq - 1);
+    const draw = v => {
+      C.forEach(c => { const lb = el.querySelector(`label[for="${p + c.id}"]`); if (lb) lb.style.display = USE[v.view].includes(c.id) ? '' : 'none'; });
+      q('tl').style.display = v.view === 'alive' ? '' : 'none';
+      if (v.view === 'simple') {
+        const r1 = Math.min(0.99, v.r + v.s), r2 = Math.max(0, v.r - v.s), N = 60;
+        const tru = t => v.m * (0.5 * r1 ** t + 0.5 * r2 ** t) / (1 + v.d) ** t, nai = t => v.m * v.r ** t / (1 + v.d) ** t;
+        let cT = 0, c12 = 0; for (let t = 1; t <= 2000; t++) { const c = tru(t); cT += c; if (t <= 12) c12 += c; }
+        const naive = v.m * v.r / (1 + v.d - v.r);
+        const ymax = Math.max(tru(1), nai(1)) * 1.1;
+        const f = frame(q('a'), { x0: 0, x1: N + 1, y0: 0, y1: ymax, h: 300, l: 50, tf: t => fmt(t, 0), xl: L('ay (t)', 'month (t)'), yl: L('o ayın bugünkü değerle beklenen katkısı (TL)', 'expected contribution of that month in today\'s money (TL)') });
+        const bw = Math.max(1.5, (f.X(1) - f.X(0)) * 0.75);
+        let svg = f.ax;
+        for (let t = 1; t <= N; t++) svg += `<rect x="${(f.X(t) - bw / 2).toFixed(1)}" y="${f.Y(tru(t)).toFixed(1)}" width="${bw.toFixed(1)}" height="${(f.Y(0) - f.Y(tru(t))).toFixed(1)}" fill="#1c7ed6" opacity=".7"/>`;
+        if (v.s > 0) svg += `<path d="${path(Array.from({ length: N }, (_, i) => [i + 1, nai(i + 1)]), f.X, f.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+        q('a').innerHTML = svg;
+        q('lg').innerHTML = box('#1c7ed6', L('gerçek beklenen katkı (müşteri karışımıyla)', 'true expected contribution (with the customer mix)')) + (v.s > 0 ? sw('#e0115f', L('herkes aynı r ile ayrılsaydı (ortalama müşteri varsayımı)', 'if everyone left at the same r (average-customer assumption)'), true) : '');
+        const obs = []; let al = [0.5, 0.5]; for (let t = 1; t <= 12; t++) { const nx = [al[0] * r1, al[1] * r2]; obs.push((nx[0] + nx[1]) / (al[0] + al[1])); al = nx; }
+        q('kp').innerHTML = tile('a', fmt(cT, 0) + ' TL', L('CLV: tüm ayların katkılarının toplamı', 'CLV: sum of all months\' contributions')) +
+          (v.s > 0 ? tile('', fmt(naive, 0) + ' TL', L('ortalama r ile formül m·r/(1+d−r)', 'formula with average r, m·r/(1+d−r)')) : tile('', fmt(1 / (1 - v.r), 1) + L(' ay', ' months'), L('beklenen müşteri ömrü 1/(1−r)', 'expected customer lifetime 1/(1−r)'))) +
+          tile('', pct(c12 / cT, 0), L('CLV\'nin ilk 12 ayda kazanılan kısmı', 'share of CLV earned in the first 12 months')) +
+          (v.s > 0 ? tile('', fmt(obs[0], 3) + ' → ' + fmt(obs[11], 3), L('gözlenen elde tutma: 1. ay → 12. ay', 'observed retention: month 1 → month 12')) : '');
+        q('t').innerHTML = v.s > 0 ? L(`Müşterilerin yarısı her ay ${fmt(r1, 3)}, yarısı ${fmt(r2, 3)} olasılıkla kalıyor. İlk ay ortalama elde tutma ${fmt(v.r, 3)} görünüyor ama zamanla gözlenen oran yükseliyor, çünkü kolay ayrılanlar erken gidiyor ve geriye sadıklar kalıyor. Mavi çubukların toplamı (gerçek CLV ${fmt(cT, 0)} TL), herkese ortalama r verilerek hesaplanan formülden (${fmt(naive, 0)} TL) farklı; fark, müşteriler birbirinden ne kadar farklıysa o kadar büyür.`, `Half the customers stay each month with probability ${fmt(r1, 3)}, half with ${fmt(r2, 3)}. In the first month average retention looks like ${fmt(v.r, 3)}, but the observed rate rises over time, because the customers who leave easily go early and the loyal ones remain. The sum of the blue bars (true CLV ${fmt(cT, 0)} TL) differs from the formula computed by giving everyone the average r (${fmt(naive, 0)} TL); the more customers differ from each other, the bigger the gap.`) :
+          L(`Her çubuk, t. ayda müşterinin hâlâ kalmış olma olasılığı (r^t) ile marjın çarpımının bugünkü değeridir. Çubuklar her ay r/(1+d) oranında küçülür; toplamları basit formülün verdiği CLV\'dir: ${fmt(v.m, 0)}·${fmt(v.r, 3)}/(1+${fmt(v.d, 3)}−${fmt(v.r, 3)}) = ${fmt(naive, 0)} TL. r\'yi 0,90\'dan 0,95\'e çıkarınca CLV\'nin ne kadar büyüdüğüne bak: elde tutmadaki küçük artışlar değeri çok değiştirir. Müşterilerin birbirinden farklı olduğu durumu görmek için s\'yi artır.`, `Each bar is the present value of the probability that the customer is still here in month t (r^t) times the margin. The bars shrink by a factor r/(1+d) each month; their sum is the CLV the simple formula gives: ${fmt(v.m, 0)}·${fmt(v.r, 3)}/(1+${fmt(v.d, 3)}−${fmt(v.r, 3)}) = ${fmt(naive, 0)} TL. See how much CLV grows when you raise r from 0.90 to 0.95: small gains in retention change the value a lot. Increase s to see the case where customers differ from each other.`);
+      } else if (v.view === 'alive') {
+        const T = v.T, gap = Math.min(v.gap, T), x = v.x, tx = T - gap;
+        // timeline
+        const ft = frame(q('tl'), { x0: 0, x1: T, y0: 0, y1: 1, h: 78, l: 50, t: 18, b: 30, yt: false, tf: t => fmt(t, 0), xl: L('hafta (0 = ilk alışveriş)', 'week (0 = first purchase)') });
+        let tl = ft.ax + `<line x1="${ft.X(0)}" x2="${ft.X(T)}" y1="${ft.Y(0.5)}" y2="${ft.Y(0.5)}" stroke="#adb5bd" stroke-width="2"/>`;
+        tl += `<rect x="${ft.X(tx)}" y="${ft.Y(0.85)}" width="${Math.max(0, ft.X(T) - ft.X(tx))}" height="${ft.Y(0.15) - ft.Y(0.85)}" fill="#f08c00" opacity=".18"/>`;
+        const pts = [0]; for (let i = 1; i <= x; i++) pts.push(x === 0 ? 0 : tx * i / x);
+        tl += pts.map((w, i) => `<circle cx="${ft.X(w).toFixed(1)}" cy="${ft.Y(0.5)}" r="6" fill="${i ? '#1c7ed6' : '#495057'}"/>`).join('');
+        tl += `<line x1="${ft.X(T)}" x2="${ft.X(T)}" y1="${ft.Y(0.95)}" y2="${ft.Y(0.05)}" stroke="#e0115f" stroke-width="2.5"/><text x="${ft.X(T) - 4}" y="${ft.Y(1) + 10}" text-anchor="end" style="font-size:11.5px">${L('bugün (T)', 'today (T)')}</text>`;
+        q('tl').innerHTML = tl;
+        const f = frame(q('a'), { x0: 0, x1: T, y0: 0, y1: 1, h: 290, l: 50, tf: t => fmt(t, 0), yf: t => pct(t, 0), xl: L('son alışverişten bu yana geçen hafta (T − tₓ)', 'weeks since last purchase (T − tₓ)'), yl: L('P(aktif): müşterinin hâlâ aktif olma olasılığı', 'P(active): probability the customer is still active') });
+        const pc = xx => curve(g => palive(xx, T - g, T), 0, T, 120);
+        let svg = f.ax;
+        if (x !== 1) svg += `<path d="${path(pc(1), f.X, f.Y)}" fill="none" stroke="#adb5bd" stroke-width="2" stroke-dasharray="4 3"/>`;
+        if (x !== 15) svg += `<path d="${path(pc(15), f.X, f.Y)}" fill="none" stroke="#7048e8" stroke-width="2" stroke-dasharray="4 3"/>`;
+        svg += `<path d="${path(pc(x), f.X, f.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>`;
+        const pa = palive(x, tx, T);
+        svg += `<circle cx="${f.X(gap)}" cy="${f.Y(pa)}" r="6.5" fill="#e0115f" stroke="#fff" stroke-width="2"/>`;
+        q('a').innerHTML = svg;
+        q('lg').innerHTML = `<span>${L('Üst şerit: gri nokta ilk alışveriş, mavi noktalar tekrar alışverişler, turuncu bölge son alışverişten bugüne kadar geçen sessiz dönem.', 'Top strip: grey dot = first purchase, blue dots = repeat purchases, orange area = the silent period from the last purchase to today.')}</span>` +
+          sw('#1c7ed6', L(`x = ${x} tekrar alışverişli müşteri`, `customer with x = ${x} repeat purchases`)) + (x !== 1 ? sw('#adb5bd', L('x = 1 (seyrek müşteri)', 'x = 1 (rare customer)'), true) : '') + (x !== 15 ? sw('#7048e8', L('x = 15 (sık müşteri)', 'x = 15 (frequent customer)'), true) : '') +
+          `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#e0115f"/></svg>${L('bu müşteri bugün', 'this customer today')}</span>`;
+        const e12 = ey(12, x, tx, T);
+        q('kp').innerHTML = tile('a', pct(pa, 1), L('P(aktif): hâlâ aktif olma olasılığı', 'P(active): probability still active')) + tile('', fmt(e12, 2), L('önümüzdeki 12 haftada beklenen alışveriş', 'expected purchases in the next 12 weeks')) + tile('', fmt(br / ba * 12, 2), L('ortalama bir aktif müşteri için 12 haftalık alışveriş (r/α · 12)', '12-week purchases for an average active customer (r/α · 12)'));
+        q('t').innerHTML = x === 0 ? L('Hiç tekrar alışveriş yapmamış (x = 0) bir müşteri için BG/NBD aktif olma olasılığını her zaman %100 verir, çünkü modelde müşteri sadece bir alışverişten sonra ayrılabilir. Bu bilinen bir zayıflıktır; sayfadaki "sorunlar ve çözümler" bölümü MBG/NBD ve Pareto/NBD ile nasıl düzeltileceğini anlatır.', 'For a customer with no repeat purchases (x = 0), BG/NBD always gives a 100% probability of being active, because in the model a customer can only leave right after a purchase. This is a known weakness; the "problems and solutions" section of the page explains how MBG/NBD and Pareto/NBD fix it.') :
+          L(`Bu müşteri ${T} haftadır tanınıyor, ${x} kez geri gelmiş ve son ${gap} haftadır sessiz. Mavi eğri, aynı x ile sessiz dönem uzadıkça aktif olma olasılığının nasıl düştüğünü gösteriyor. Mor ve gri eğrileri karşılaştır: sık alışveriş yapan bir müşterinin (x = 15) 10 haftalık sessizliği çok şüphelidir, çünkü normalde her birkaç haftada bir gelir; seyrek bir müşterinin (x = 1) aynı sessizliği ise olağandır. Recency\'nin anlamı frekansa bağlıdır; BG/NBD bu ikisini birlikte okur. (Parametreler: r = 0,5, α = 8, a = 0,6, b = 2,5.)`, `This customer has been known for ${T} weeks, came back ${x} times and has been silent for the last ${gap} weeks. The blue curve shows how the probability of being active falls as the silent period grows, for the same x. Compare the purple and grey curves: a 10-week silence from a frequent customer (x = 15) is very suspicious, because they normally come every few weeks; the same silence from a rare customer (x = 1) is ordinary. The meaning of recency depends on frequency; BG/NBD reads the two together. (Parameters: r = 0.5, α = 8, a = 0.6, b = 2.5.)`);
+      } else {
+        const mb = v.mb, xg = v.xg, e = emv(xg, mb), w = gp * xg / (gp * xg + gq - 1);
+        const ymax = Math.max(mb, popm) * 1.15;
+        const f = frame(q('a'), { x0: 0, x1: 20, y0: 0, y1: ymax, h: 300, l: 54, tf: t => fmt(t, 0), xl: L('tekrar alışveriş sayısı (x)', 'number of repeat purchases (x)'), yl: L('beklenen ortalama sepet (TL)', 'expected average basket (TL)') });
+        let svg = f.ax;
+        svg += `<line x1="${f.X(0)}" x2="${f.X(20)}" y1="${f.Y(popm)}" y2="${f.Y(popm)}" stroke="#2f9e44" stroke-width="2" stroke-dasharray="5 4"/>`;
+        svg += `<line x1="${f.X(0)}" x2="${f.X(20)}" y1="${f.Y(mb)}" y2="${f.Y(mb)}" stroke="#f08c00" stroke-width="2" stroke-dasharray="5 4"/>`;
+        svg += `<path d="${path(curve(xx => emv(xx, mb), 1, 20, 120), f.X, f.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>`;
+        svg += `<circle cx="${f.X(xg)}" cy="${f.Y(e)}" r="6.5" fill="#e0115f" stroke="#fff" stroke-width="2"/>`;
+        q('a').innerHTML = svg;
+        q('lg').innerHTML = sw('#2f9e44', L(`tüm müşterilerin ortalaması (${fmt(popm, 0)} TL)`, `average of all customers (${fmt(popm, 0)} TL)`), true) + sw('#f08c00', L(`bu müşterinin gözlenen ortalaması m̄ (${fmt(mb, 0)} TL)`, `this customer's observed average m̄ (${fmt(mb, 0)} TL)`), true) + sw('#1c7ed6', L('Gamma-Gamma tahmini', 'Gamma-Gamma prediction')) +
+          `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#e0115f"/></svg>${L('seçilen x', 'chosen x')}</span>`;
+        q('kp').innerHTML = tile('a', fmt(e, 0) + ' TL', L('beklenen ortalama sepet E[M]', 'expected average basket E[M]')) + tile('', pct(w, 0), L('müşterinin kendi ortalamasına verilen ağırlık', 'weight given to the customer\'s own average')) + tile('', pct(1 - w, 0), L('genel ortalamaya verilen ağırlık', 'weight given to the overall average'));
+        q('t').innerHTML = L(`Gamma-Gamma tahmini, müşterinin kendi ortalaması (${fmt(mb, 0)} TL) ile tüm müşterilerin ortalaması (${fmt(popm, 0)} TL) arasında bir yerdedir. Az alışverişi olan bir müşterinin ortalamasına pek güvenilmez (tek bir büyük sipariş şans eseri olabilir), bu yüzden tahmin genel ortalamaya doğru çekilir; alışveriş sayısı arttıkça müşterinin kendi ortalamasına verilen ağırlık px/(px+q−1) büyür. x = ${xg} için bu ağırlık ${pct(w, 0)}. (Parametreler: p = 6, q = 4, γ = 125.)`, `The Gamma-Gamma prediction lies between the customer's own average (${fmt(mb, 0)} TL) and the average of all customers (${fmt(popm, 0)} TL). The average of a customer with few purchases isn't very trustworthy (a single big order may be luck), so the prediction is pulled towards the overall average; as the number of purchases grows, the weight on the customer's own average, px/(px+q−1), grows. For x = ${xg} this weight is ${pct(w, 0)}. (Parameters: p = 6, q = 4, γ = 125.)`);
+      }
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
