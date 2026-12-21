@@ -219,7 +219,7 @@ window.CURRICULUM = [
   { id: 'llmops', t: ['LLMOps: evaluation, monitoring ve maliyet', 'LLMOps: evaluation, monitoring and cost'], n: [], k: ['Test sets and LLM-as-a-judge', 'Logging prompts, versions, retrieved documents and tool calls', 'Tokens, cost, latency (p95)', 'Drift in user questions and "not found" rates'] },
  ]},
  { p: ['Advanced ML', 'Advanced ML'], d: ['Temel modellerin ötesi: label noise, semi-supervised, RL, recommender systems, generative models.', 'Beyond the core models: label noise, semi-supervised learning, RL, recommender systems, generative models.'], topics: [
-  { id: 'confident-learning', t: ['Confident learning ve label noise', 'Confident learning and label noise'], n: [], k: ['Finding mislabeled examples', 'cleanlab'] },
+  { id: 'confident-learning', t: ['Confident learning ve label noise', 'Confident learning and label noise'], n: [], c: true, sim: 'cllab', k: [] },
   { id: 'semi-supervised', t: ['Semi-supervised ve active learning', 'Semi-supervised and active learning'], n: [], k: [] },
   { id: 'transfer', t: ['Transfer learning ve self-supervised learning', 'Transfer learning and self-supervised learning'], n: [], k: ['Contrastive learning'] },
   { id: 'recsys', t: ['Recommender systems', 'Recommender systems'], n: [], k: ['Collaborative filtering, matrix factorization', 'Ranking metrics'] },

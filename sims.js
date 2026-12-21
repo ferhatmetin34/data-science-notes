@@ -10611,6 +10611,71 @@ SIMS.cmplab = {
   }
 };
 
+SIMS.cllab = {
+  get title() { return L('Confident learning: gönüllülerin yanlış etiketlediği kuş seslerini bul', 'Confident learning: find the bird calls that volunteers mislabelled'); },
+  mount(el) {
+    const pre = 'cl' + (uid++) + '_';
+    const NM = () => [L('serçe', 'sparrow'), L('bülbül', 'nightingale'), L('kumru', 'dove')], COL = ['#1c7ed6', '#e8590c', '#2f9e44'];
+    const C = [
+      { id: 'r', label: L('yanlış etiket oranı (gürültü)', 'share of wrong labels (noise)'), min: 0, max: 0.4, step: 0.01, val: 0.15, f: x => pct(x, 0) },
+      { id: 'ty', label: L('gürültünün türü', 'type of noise'), opts: [['a', L('sınıfa bağlı: serçe ile bülbül karışıyor', 'class-dependent: sparrow and nightingale get confused')], ['u', L('rastgele: herhangi bir başka türe', 'random: to any other species')]], val: 'a' },
+      { id: 'sd', label: L('türlerin örtüşmesi (dağılım genişliği)', 'overlap of the species (spread)'), min: 0.4, max: 1.3, step: 0.05, val: 0.7, f: x => fmt(x, 2) },
+      { id: 'k', label: L('olasılıkları veren k-NN modelinin komşu sayısı k', 'neighbours k of the k-NN model that gives the probabilities'), min: 3, max: 31, step: 2, val: 11 },
+      { id: 'm', label: L('hatalı etiketleri bulma yöntemi', 'method for finding wrong labels'), opts: [['cl', L('confident learning (sınıfa özel eşik)', 'confident learning (per-class threshold)')], ['am', L('modelin tahmini etiketten farklıysa', 'model prediction differs from the label')], ['sc', L('kendi etiketine güven 0,5\'in altındaysa', 'confidence in own label below 0.5')]], val: 'cl' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir yurttaş bilimi projesinde gönüllüler 180 kuş sesi kaydını serçe, bülbül ya da kumru diye etiketledi. Her nokta bir kayıttır: yatay eksen sesin baskın frekansı, dikey eksen ötüşün süresi. Noktanın rengi gönüllünün verdiği etikettir ve bazı etiketler yanlıştır. Bir k-NN modeli her kayıt için, o kaydın kendisini görmeden (komşularına bakarak) üç türün olasılığını tahmin eder. Seçtiğin yöntem bu olasılıklara bakıp şüpheli etiketleri işaretler. Gerçek etiketleri sadece simülasyon bilir; işaretlemenin ne kadar isabetli olduğunu bu yüzden ölçebiliyoruz.', 'In a citizen-science project, volunteers labelled 180 bird-call recordings as sparrow, nightingale or dove. Each dot is a recording: the horizontal axis is the dominant frequency of the call, the vertical axis its length. The colour of a dot is the label the volunteer gave, and some labels are wrong. A k-NN model estimates, for each recording, the probability of each of the three species without seeing that recording itself (it looks at its neighbours). The method you choose looks at these probabilities and flags suspicious labels. Only the simulation knows the true labels, which is why we can measure how accurate the flags are.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p><div data-k="tb" style="overflow-x:auto"></div><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const CEN = [[2.6, 1.2], [4.4, 1.5], [3.4, 3.1]];
+    const gen = (rng, n, sd) => { const out = []; const nr = () => { let u = 0; while (!u) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
+      for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) out.push({ x: CEN[c][0] + nr() * sd * 0.75, y: CEN[c][1] + nr() * sd * 0.6, t: c }); return out; };
+    const probs = (tr, lab, p, k, self) => { const d = tr.map((o, j) => [(o.x - p.x) ** 2 + (o.y - p.y) ** 2, j]).filter(z => z[1] !== self).sort((a, b) => a[0] - b[0]).slice(0, k);
+      const c = [0.5, 0.5, 0.5]; d.forEach(z => c[lab[z[1]]]++); const s = c[0] + c[1] + c[2]; return c.map(v => v / s); };
+    const acc = (tr, lab, keep, te, k) => { const ids = tr.map((_, i) => i).filter(i => keep[i]), T = ids.map(i => tr[i]), Lb = ids.map(i => lab[i]); let ok = 0;
+      te.forEach(p => { const pr = probs(T, Lb, p, k, -1); if (pr.indexOf(Math.max(...pr)) === p.t) ok++; }); return ok / te.length; };
+    const draw = P => {
+      const rng = mulb(P.seed * 7919 + 3), tr = gen(rng, 60, P.sd), te = gen(mulb(P.seed * 104729 + 5), 100, P.sd), n = tr.length;
+      const lab = tr.map(o => o.t); const nr = mulb(P.seed * 31 + 17);
+      if (P.ty === 'a') { for (const c of [0, 1]) { const idx = tr.map((o, i) => i).filter(i => tr[i].t === c); for (const i of idx) if (nr() < P.r * 1.5) lab[i] = 1 - c; } }
+      else tr.forEach((o, i) => { if (nr() < P.r) lab[i] = (o.t + 1 + Math.floor(nr() * 2)) % 3; });
+      const err = tr.map((o, i) => lab[i] !== o.t), nerr = err.filter(Boolean).length;
+      const PR = tr.map((p, i) => probs(tr, lab, p, P.k, i));
+      const th = [0, 1, 2].map(j => { const v = PR.filter((_, i) => lab[i] === j).map(p => p[j]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 1; });
+      const CJ = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], conf = PR.map((p, i) => { let b = -1; for (let j = 0; j < 3; j++) if (p[j] >= th[j] && (b < 0 || p[j] > p[b])) b = j; if (b >= 0) CJ[lab[i]][b]++; return b; });
+      const flag = PR.map((p, i) => P.m === 'cl' ? conf[i] >= 0 && conf[i] !== lab[i] : P.m === 'am' ? p.indexOf(Math.max(...p)) !== lab[i] : p[lab[i]] < 0.5);
+      const nf = flag.filter(Boolean).length, tp = flag.filter((f, i) => f && err[i]).length;
+      const a0 = acc(tr, lab, tr.map(() => true), te, P.k), a1 = acc(tr, lab, flag.map(f => !f), te, P.k), aT = acc(tr, tr.map(o => o.t), tr.map(() => true), te, P.k);
+      const svg = q('g'), F = frame(svg, { x0: 0.5, x1: 6.5, y0: -0.5, y1: 4.8, h: Math.max(300, Math.min(420, (svg.clientWidth || 520) * 0.72)), xl: L('baskın frekans (kHz)', 'dominant frequency (kHz)'), yl: L('ötüş süresi (s)', 'call length (s)') });
+      let s = F.ax;
+      tr.forEach((o, i) => { const X = F.X(o.x), Y = F.Y(o.y); s += `<circle cx="${X}" cy="${Y}" r="4.6" fill="${COL[lab[i]]}" fill-opacity=".8" stroke="#fff" stroke-width=".8"/>`; });
+      tr.forEach((o, i) => { const X = F.X(o.x), Y = F.Y(o.y);
+        if (flag[i]) s += `<circle cx="${X}" cy="${Y}" r="8.5" fill="none" stroke="${err[i] ? '#2b8a3e' : '#f08c00'}" stroke-width="2.4"/>`;
+        else if (err[i]) s += `<path d="M${X - 6},${Y - 6}L${X + 6},${Y + 6}M${X - 6},${Y + 6}L${X + 6},${Y - 6}" stroke="#c92a2a" stroke-width="2.2"/>`; });
+      const lg = [[COL[0], NM()[0]], [COL[1], NM()[1]], [COL[2], NM()[2]]]; let lx = F.L + 6;
+      lg.forEach(([c, t]) => { s += `<circle cx="${lx + 5}" cy="${F.T + 10}" r="5" fill="${c}"/><text x="${lx + 14}" y="${F.T + 14}">${t}</text>`; lx += 22 + t.length * 7.2; });
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', nerr + ' / ' + n, L('gerçekten yanlış etiket', 'truly wrong labels')) + tile('', nf, L('işaretlenen kayıt', 'recordings flagged'))
+        + tile('a', nf ? pct(tp / nf, 0) : '–', L('kesinlik: işaretlenenlerin kaçı gerçekten yanlış', 'precision: share of flags that are truly wrong'))
+        + tile('a', nerr ? pct(tp / nerr, 0) : '–', L('duyarlılık: yanlışların kaçı yakalandı', 'recall: share of wrong labels caught'))
+        + tile('x', pct(a0, 0) + ' → ' + pct(a1, 0), L(`yeni kayıtlarda doğruluk: temizlemeden önce → sonra (gürültüsüz etiketlerle ${pct(aT, 0)})`, `accuracy on new recordings: before → after cleaning (${pct(aT, 0)} with noise-free labels)`));
+      const mt = { cl: L(`Confident learning her tür için bir güven eşiği hesaplar: o türle etiketlenmiş kayıtlarda modelin o türe verdiği ortalama olasılık (serçe ${fmt(th[0], 2)}, bülbül ${fmt(th[1], 2)}, kumru ${fmt(th[2], 2)}). Bir kayıt, olasılığı eşiği geçen türlerden en olasısına "güvenle" atanır; bu tür verilen etiketten farklıysa kayıt işaretlenir. Hiçbir türün eşiğini geçemeyen kayıtlar kararsız sayılır ve işaretlenmez.`, `Confident learning computes a confidence threshold for each species: the model's average probability for that species among recordings labelled with it (sparrow ${fmt(th[0], 2)}, nightingale ${fmt(th[1], 2)}, dove ${fmt(th[2], 2)}). A recording is "confidently" assigned to the most likely species whose probability clears its threshold; if that species differs from the given label, the recording is flagged. Recordings that clear no species' threshold count as undecided and are not flagged.`),
+        am: L('Bu basit yöntem, modelin en olası bulduğu tür verilen etiketten farklıysa kaydı işaretler. Türlerin sınırındaki zor ama doğru etiketli kayıtları da işaretlediği için duyarlılığı yüksek, kesinliği düşüktür.', 'This simple method flags a recording whenever the model\'s most likely species differs from the given label. It also flags hard but correctly labelled recordings near the borders between species, so its recall is high and its precision low.'),
+        sc: L('Bu yöntem, modelin verilen etikete verdiği olasılık 0,5\'in altındaysa kaydı işaretler. Tek bir sabit eşik bütün türlere uygulanır; model bir türde genel olarak daha az eminse o türün doğru kayıtları da fazla işaretlenir. Confident learning bu sorunu türe özel eşiklerle çözer.', 'This method flags a recording when the model\'s probability for the given label is below 0.5. One fixed threshold is applied to all species; if the model is generally less sure about one species, that species\' correct recordings get flagged too often. Confident learning solves this with per-species thresholds.') };
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ${L('Noktanın rengi gönüllünün verdiği etikettir. Yeşil halka gerçekten yanlış olan ve yakalanan etiketi, turuncu halka aslında doğru olduğu halde işaretlenen etiketi (yanlış alarm), kırmızı çarpı ise yanlış olduğu halde yakalanamayan etiketi gösterir. ', 'The colour of a dot is the label the volunteer gave. A green ring marks a truly wrong label that was caught, an orange ring a label that was actually correct but got flagged (a false alarm), and a red cross a wrong label that was missed. ')}${mt[P.m]}`;
+      const nm = NM(); let tb = `<table style="font-size:14px;width:auto;margin:10px auto"><thead><tr><th>${L('verilen etiket ↓ / güvenle tahmin →', 'given label ↓ / confident prediction →')}</th>${nm.map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>`;
+      for (let i = 0; i < 3; i++) tb += `<tr><td><b>${nm[i]}</b></td>${CJ[i].map((v, j) => `<td style="text-align:center;${i !== j && v ? 'background:rgba(250,176,5,.28);font-weight:700' : ''}">${v}</td>`).join('')}</tr>`;
+      q('tb').innerHTML = tb + '</tbody></table>';
+      const off = CJ.flat().reduce((a, v, i) => a + (Math.floor(i / 3) !== i % 3 ? v : 0), 0), und = conf.filter(c => c < 0).length;
+      q('t2').innerHTML = L(`Tablo <b>güven matrisidir (confident joint)</b>: satırlar gönüllünün etiketi, sütunlar kaydın güvenle atandığı türdür. Köşegen dışındaki ${off} hücre şüpheli etiketlerdir; sarı hücreler hangi iki türün karıştırıldığını gösterir. ${und} kayıt hiçbir eşiği geçemediği için tabloda yer almaz. Gürültü türünü "sınıfa bağlı" seçtiğinde karışıklığın serçe ile bülbül arasında toplandığını görürsün.`, `The table is the <b>confident joint</b>: rows are the volunteer's label, columns the species a recording was confidently assigned to. The ${off} off-diagonal counts are suspicious labels; the yellow cells show which two species got confused. ${und} recordings clear no threshold and are not in the table. With "class-dependent" noise you can see the confusion concentrate between sparrow and nightingale.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
