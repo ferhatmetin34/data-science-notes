@@ -121,7 +121,7 @@ window.CURRICULUM = [
   { id: 'lift', t: ['Lift ve cumulative gain charts', 'Lift and cumulative gain charts'], n: ['8.5'], c: true, sim: 'gainlab', k: [] },
  ]},
  { p: ['Ensemble methods', 'Ensemble methods'], d: ['Birçok weak learner\'ı birleştirip güçlü model kurmak.', 'Combining many weak learners into a strong model.'], topics: [
-  { id: 'bagging', t: ['Bagging ve Random Forest', 'Bagging and Random Forest'], n: ['9.1', '9.2'], k: ['OOB error'] },
+  { id: 'bagging', t: ['Bagging ve Random Forest', 'Bagging and Random Forest'], n: ['9.1', '9.2'], c: true, sim: 'baglab', k: [] },
   { id: 'boosting', t: ['Boosting: AdaBoost ve Gradient Boosting', 'Boosting: AdaBoost and Gradient Boosting'], n: ['9.3'], k: ['Fitting trees to residuals'] },
   { id: 'hist-boosting', t: ['Histogram-based gradient boosting', 'Histogram-based gradient boosting'], n: [], k: ['Binning features into histograms (max_bins) and why it is fast', 'Histogram subtraction trick', 'Native missing value and categorical support', 'HistGradientBoostingClassifier/Regressor in scikit-learn', 'Early stopping'] },
   { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], k: ['Second-order (Newton) boosting and regularization', 'Leaf-wise vs level-wise growth, GOSS, EFB', 'Ordered boosting and target statistics for categoricals', 'Key hyperparameters'] },

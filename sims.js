@@ -8833,6 +8833,64 @@ SIMS.cflab = {
   }
 };
 
+SIMS.baglab = {
+  get title() { return L('Bagging: gürültülü ağaçların ortalaması', 'Bagging: averaging noisy trees'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'B', label: L('ağaç sayısı (B)', 'number of trees (B)'), min: 1, max: 100, step: 1, val: 25, f: x => fmt(x, 0) },
+      { id: 'md', label: L('her ağacın en fazla derinliği', 'maximum depth of each tree'), min: 1, max: 10, step: 1, val: 8, f: x => fmt(x, 0) },
+      { id: 'bs', label: L('her ağacın gördüğü veri', 'data each tree sees'), opts: [['boot', L('bootstrap örneklemi (yerine koyarak)', 'bootstrap sample (with replacement)')], ['half', L('rastgele yarısı (yerine koymadan)', 'a random half (without replacement)')], ['none', L('verinin tamamı (rastgelelik yok)', 'all of the data (no randomness)')]], val: 'boot' },
+      { id: 'seed', label: L('yeni eğitim verisi', 'new training data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir şehirde taksi çağrılarının günün saatine göre nasıl değiştiğini 120 gözlemden öğrenmeye çalışıyoruz. Gerçek ilişki (kesikli çizgi) sabah ve akşam iki tepe yapıyor, ama gözlemler gürültülü. Her ince çizgi, verinin farklı bir bootstrap örneklemiyle eğitilmiş derin bir regresyon ağacı; kalın kırmızı çizgi bu ağaçların ortalaması.', 'We are trying to learn from 120 observations how taxi calls in a city change with the hour of the day. The true relationship (dashed line) has two peaks, morning and evening, but the observations are noisy. Each thin line is a deep regression tree trained on a different bootstrap sample of the data; the thick red line is the average of these trees.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 16px"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const f = h => 30 + 25 * Math.exp(-((h - 8.5) ** 2) / 3) + 35 * Math.exp(-((h - 18) ** 2) / 4) + 5 * Math.sin(h / 2);
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const nrm = r => { const u = r() || 1e-9, v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    const fit = (xs, ys, md) => { const idx = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b]);
+      const rec = (ix, d) => { const n = ix.length, m = ix.reduce((s, i) => s + ys[i], 0) / n; if (d >= md || n < 2) return { m };
+        let tot = 0, tot2 = 0; ix.forEach(i => { tot += ys[i]; tot2 += ys[i] ** 2; }); let best = null, ls = 0, ls2 = 0;
+        for (let k = 0; k < n - 1; k++) { const yi = ys[ix[k]]; ls += yi; ls2 += yi * yi; if (xs[ix[k]] === xs[ix[k + 1]]) continue; const nl = k + 1, nr = n - nl;
+          const sse = (ls2 - ls * ls / nl) + ((tot2 - ls2) - (tot - ls) ** 2 / nr); if (!best || sse < best.s) best = { s: sse, k }; }
+        if (!best) return { m }; return { t: (xs[ix[best.k]] + xs[ix[best.k + 1]]) / 2, l: rec(ix.slice(0, best.k + 1), d + 1), r: rec(ix.slice(best.k + 1), d + 1) }; };
+      return rec(idx, 0); };
+    const pred = (nd, x) => { while (nd.t !== undefined) nd = x < nd.t ? nd.l : nd.r; return nd.m; };
+    const draw = v => {
+      const R = mk(v.seed * 101 + 7), n = 120, xs = [], ys = [];
+      for (let i = 0; i < n; i++) { const h = 24 * R(); xs.push(h); ys.push(f(h) + 8 * nrm(R)); }
+      const Rb = mk(v.seed * 7 + 3), trees = [];
+      for (let b = 0; b < 100; b++) { let ix; if (v.bs === 'boot') ix = Array.from({ length: n }, () => Math.floor(Rb() * n)); else if (v.bs === 'half') { const a = xs.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Rb() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } ix = a.slice(0, n / 2); } else ix = xs.map((_, i) => i);
+        trees.push(fit(ix.map(i => xs[i]), ix.map(i => ys[i]), v.md)); }
+      const G = 241, gx = Array.from({ length: G }, (_, i) => 24 * i / (G - 1)), P = trees.map(t => gx.map(x => pred(t, x)));
+      const use = P.slice(0, v.B), avg = gx.map((_, j) => use.reduce((s, r) => s + r[j], 0) / use.length);
+      const mse = arr => arr.reduce((s, y, j) => s + (y - f(gx[j])) ** 2, 0) / G;
+      const single = P.reduce((s, r) => s + mse(r), 0) / P.length, ens = mse(avg);
+      const all = gx.map((_, j) => P.reduce((s, r) => s + r[j], 0) / P.length), floor = mse(all), rho = Math.min(1, floor / single), predB = floor + (single - floor) / v.B;
+      const fa = frame(q('a'), { x0: 0, x1: 24, y0: 0, y1: 100, h: 330, l: 46, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('günün saati', 'hour of the day'), yl: L('saatlik taksi çağrısı', 'taxi calls per hour') });
+      let body = xs.map((x, i) => `<circle cx="${fa.X(x).toFixed(1)}" cy="${fa.Y(Math.max(0, Math.min(100, ys[i]))).toFixed(1)}" r="2.6" fill="#adb5bd"/>`).join('');
+      body += use.slice(0, 40).map(r => `<path d="${path(r.map((y, j) => [gx[j], Math.max(0, Math.min(100, y))]), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1" opacity="${Math.max(0.12, Math.min(0.5, 3 / Math.min(40, v.B)))}"/>`).join('');
+      body += `<path d="${path(gx.map(x => [x, f(x)]), fa.X, fa.Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/><path d="${path(avg.map((y, j) => [gx[j], y]), fa.X, fa.Y)}" fill="none" stroke="#e0115f" stroke-width="3"/>`;
+      q('a').innerHTML = fa.ax + body;
+      q('lg').innerHTML = `<span style="color:#868e96;font-weight:700">● ${L('gözlemler', 'observations')}</span><span style="color:#1c7ed6;font-weight:700">— ${L('tek tek ağaçlar (en fazla 40 tanesi çizildi)', 'individual trees (at most 40 drawn)')}</span><span style="color:#e0115f;font-weight:700">— ${L(`${v.B} ağacın ortalaması`, `average of ${v.B} trees`)}</span><span>- - ${L('gerçek ilişki', 'true relationship')}</span>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(single, 1), L('tek bir ağacın ortalama hatası (MSE)', 'average error of a single tree (MSE)')) + tile('a', fmt(ens, 1), L(`${v.B} ağacın ortalamasının hatası`, `error of the average of ${v.B} trees`)) + tile('', fmt(rho, 2), L('ağaçların benzerliği ρ ≈ taban hata ÷ tek ağaç hatası', 'similarity of the trees ρ ≈ floor error ÷ single-tree error')) + tile('', fmt(predB, 1), L('formülün tahmini: ρσ² + (1 − ρ)σ²/B', 'formula\'s prediction: ρσ² + (1 − ρ)σ²/B')) + tile('', pct(1 - ens / single, 0), L('ortalama almanın kazandırdığı', 'gain from averaging'));
+      let T;
+      if (v.bs === 'none') T = L('Bütün ağaçlar aynı veriyi gördüğü için birbirinin aynısı; korelasyon 1 ve ortalama almak hiçbir şey kazandırmıyor. Bagging\'in çalışması için ağaçların farklı hatalar yapması gerekir; bu farkı bootstrap örneklemi yaratır.', 'All trees saw the same data, so they are identical; the correlation is 1 and averaging gains nothing. For bagging to work, the trees must make different errors; the bootstrap sample creates that difference.');
+      else if (v.md <= 2) T = L('Sığ ağaçlar zaten kaba ve kararlıdır: her biri gerçek eğriyi kabaca, birbirine benzer şekilde ıskalar. Bu hata varyanstan değil biastan (modelin basitliğinden) gelir ve ortalama almak bias\'ı düzeltemez. Bagging en çok derin, kararsız ağaçlarda işe yarar.', 'Shallow trees are already coarse and stable: each one misses the true curve roughly, and in a similar way. This error comes from bias (the model being too simple), not variance, and averaging can\'t fix bias. Bagging helps most with deep, unstable trees.');
+      else if (v.B === 1) T = L('Tek bir derin ağaç gözlemlerin gürültüsünü de öğreniyor: çizgi zikzaklar yapıyor ve gerçek eğriden sık sık sapıyor. Ağaç sayısını artır ve kırmızı çizginin nasıl düzleştiğini izle.', 'A single deep tree learns the noise in the observations too: the line zigzags and often strays from the true curve. Raise the number of trees and watch the red line smooth out.');
+      else T = L(`Her ağaç kendi bootstrap örneklemindeki gürültüye uyuyor, ama ağaçlar farklı gözlemleri gördüğü için zikzakları farklı yerlerde. Ortalama alınınca bu rastgele sapmalar birbirini kısmen götürüyor ve hata ${fmt(single, 1)}'den ${fmt(ens, 1)}'e iniyor. Ağaçlar birbirinden tamamen bağımsız olmadığı için (ρ ≈ ${fmt(rho, 2)}) kazanç sınırsız değil: ağaç sayısı çok artsa bile hata yaklaşık ${fmt(floor, 1)} düzeyindeki bir tabanın altına inmez. Kutulardaki formül tahmini (${fmt(predB, 1)}), gerçekleşen hataya ne kadar yakın? Ağaç sayısını 25'ten 100'e çıkarınca kazancın ne kadar küçük kaldığına bak.`, `Each tree fits the noise in its own bootstrap sample, but because the trees saw different observations, their zigzags are in different places. Averaging lets these random deviations partly cancel, and the error falls from ${fmt(single, 1)} to ${fmt(ens, 1)}. Because the trees aren't fully independent (ρ ≈ ${fmt(rho, 2)}), the gain isn't unlimited: however many trees you add, the error doesn't drop below a floor of about ${fmt(floor, 1)}. How close is the formula's prediction in the boxes (${fmt(predB, 1)}) to the error actually achieved? See how small the gain is when you go from 25 to 100 trees.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
