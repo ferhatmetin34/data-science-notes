@@ -94,7 +94,7 @@ window.CURRICULUM = [
   { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], c: true, sim: 'leaklab', k: [] },
  ]},
  { p: ['ML temelleri', 'ML fundamentals'], d: ['Her modelde geçerli olan fikirler.', 'Ideas that hold for every model.'], topics: [
-  { id: 'ogrenme-turleri', t: ['Learning paradigms ve loss functions', 'Learning paradigms and loss functions'], n: [], k: ['Supervised, unsupervised, reinforcement learning', 'Empirical risk minimization'] },
+  { id: 'ogrenme-turleri', t: ['Learning paradigms ve loss functions', 'Learning paradigms and loss functions'], n: [], c: true, sim: 'ermlab', k: [] },
   { id: 'bias-varyans', t: ['Bias-variance tradeoff ve overfitting', 'Bias-variance tradeoff and overfitting'], n: ['10.1'], k: ['Model complexity', 'Learning curves'] },
   { id: 'ogrenme-teorisi', t: ['Statistical learning theory: PAC, VC boyutu ve genelleme sınırları', 'Statistical learning theory: PAC, VC dimension and generalization bounds'], n: [], k: [] },
   { id: 'capraz-dogrulama', t: ['Train/dev/test split ve cross-validation', 'Train/dev/test split and cross-validation'], n: ['10.2'], k: ['k-fold, stratified, time series CV', 'Dev and test set distributions'] },

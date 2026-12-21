@@ -6629,6 +6629,47 @@ SIMS.banditlab = {
   }
 };
 
+SIMS.ermlab = {
+  get title() { return L('Empirical risk minimization: doğruyu elle seç, loss yüzeyinde nerede olduğunu gör', 'Empirical risk minimization: pick a line by hand and see where you are on the loss surface'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'lo', label: 'loss', opts: [['mse', 'MSE (squared)'], ['mae', 'MAE (absolute)'], ['hub', 'Huber (δ = 1)']], val: 'mse' },
+      { id: 'out', label: L('aykırı değerler', 'outliers'), opts: [['0', L('yok', 'none')], ['1', L('3 aykırı nokta ekle', 'add 3 outliers')]], val: '0' },
+      { id: 'w', label: L('eğim w', 'slope w'), min: -1, max: 3, step: 0.05, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'b', label: L('kesişim b', 'intercept b'), min: -4, max: 6, step: 0.1, val: 3, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Model ailesi: bütün doğrular h(x) = w·x + b. Her doğru için empirical risk = eğitim noktalarındaki ortalama loss. Sol: veri ve senin seçtiğin doğru (kırmızı); kesikli yeşil doğru, seçilen loss\'u en küçük yapan doğru (ERM\'in cevabı). Sağ: bütün (w, b) çiftleri için empirical risk haritası; koyu bölgeler düşük risk. Kırmızı nokta sen, yeşil yıldız minimum. Gradient descent\'in yaptığı tek şey bu yüzeyde aşağı yürümektir.', 'The model family: all lines h(x) = w·x + b. For each line, empirical risk = the average loss over the training points. Left: the data and the line you chose (red); the dashed green line minimizes the selected loss (ERM\'s answer). Right: a map of empirical risk over all (w, b) pairs; dark areas are low risk. The red dot is you, the green star the minimum. All gradient descent does is walk downhill on this surface.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const BASE = [[0.5, 1.6], [1, 2.4], [1.5, 2.6], [2, 3.4], [2.5, 3.5], [3, 4.4], [3.5, 4.6], [4, 5.3], [4.5, 5.5], [5, 6.4], [5.5, 6.3], [6, 7.2]], OUT = [[1, 9], [1.5, 8.5], [2, 9.5]];
+    const LF = { mse: r => r * r, mae: r => Math.abs(r), hub: r => Math.abs(r) <= 1 ? 0.5 * r * r : Math.abs(r) - 0.5 };
+    const risk = (D, f, w, b) => D.reduce((a, [x, y]) => a + f(y - (w * x + b)), 0) / D.length;
+    const draw = v => {
+      const D = +v.out ? BASE.concat(OUT) : BASE, f = LF[v.lo], W0 = -1, W1 = 3, B0 = -4, B1 = 6, G = 40;
+      const grid = []; let best = { r: Infinity };
+      for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const w = W0 + (W1 - W0) * (i + 0.5) / G, b = B0 + (B1 - B0) * (j + 0.5) / G, r = risk(D, f, w, b); grid.push([w, b, r]); }
+      grid.forEach(([w, b, r]) => { if (r < best.r) best = { r, w, b }; }); for (let it = 0; it < 3; it++) { const sw = [0.1, 0.02, 0.004][it], sb = [0.25, 0.05, 0.01][it], c0 = { ...best }; for (let w = c0.w - 6 * sw; w <= c0.w + 6 * sw; w += sw) for (let b = c0.b - 6 * sb; b <= c0.b + 6 * sb; b += sb) { const r = risk(D, f, w, b); if (r < best.r) best = { r, w, b }; } }
+      const cur = risk(D, f, v.w, v.b);
+      const fr = frame(q('g'), { x0: 0, x1: 6.5, y0: -1, y1: 10, h: 300, tf: x => fmt(x, 0), xl: 'x', yl: 'y' });
+      let s = fr.ax; D.forEach(([x, y], i) => { const yh = v.w * x + v.b; s += `<line x1="${fr.X(x)}" x2="${fr.X(x)}" y1="${fr.Y(y)}" y2="${fr.Y(Math.max(-1, Math.min(10, yh)))}" stroke="#e0115f" opacity=".35"/><circle cx="${fr.X(x)}" cy="${fr.Y(y)}" r="4.5" fill="${i >= BASE.length ? '#f08c00' : '#1c7ed6'}"/>`; });
+      const ln = (w, b, c, d) => `<path d="${path(curve(x => Math.max(-1, Math.min(10, w * x + b)), 0, 6.5, 50), fr.X, fr.Y)}" fill="none" stroke="${c}" stroke-width="2.5"${d ? ' stroke-dasharray="6 4"' : ''}/>`;
+      q('g').innerHTML = s + ln(best.w, best.b, '#0a9f6e', 1) + ln(v.w, v.b, '#e0115f');
+      const fh = frame(q('h'), { x0: W0, x1: W1, y0: B0, y1: B1, h: 300, tf: x => fmt(x, 0), xl: 'w', yl: 'b' });
+      const rs = grid.map(g => g[2]), lmin = Math.log(Math.min(...rs)), lmax = Math.log(Math.max(...rs)), cw = (fh.X(W1) - fh.X(W0)) / G + 0.6, ch = (fh.Y(B0) - fh.Y(B1)) / G + 0.6;
+      let h = ''; grid.forEach(([w, b, r]) => { const t = (Math.log(r) - lmin) / (lmax - lmin); h += `<rect x="${fh.X(w) - cw / 2}" y="${fh.Y(b) - ch / 2}" width="${cw}" height="${ch}" fill="#1c7ed6" opacity="${(0.92 - 0.88 * t).toFixed(3)}"/>`; });
+      h += fh.ax + `<text x="${fh.X(best.w)}" y="${fh.Y(best.b) + 6}" text-anchor="middle" font-size="18" style="fill:#0a9f6e">★</text><circle cx="${fh.X(v.w)}" cy="${fh.Y(v.b)}" r="6" fill="#e0115f" stroke="#fff" stroke-width="1.5"/>`;
+      q('h').innerHTML = h;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile(cur < best.r * 1.1 ? 'a' : '', fmt(cur, 3), L('senin doğrunun empirical risk\'i', 'your line\'s empirical risk')) + tile('a', fmt(best.r, 3), L('en küçük risk (ERM)', 'minimum risk (ERM)')) + tile('', `w = ${fmt(best.w, 2)}, b = ${fmt(best.b, 2)}`, L('ERM\'in seçtiği doğru', 'line chosen by ERM'));
+      q('t').innerHTML = +v.out ? L(`Turuncu 3 aykırı nokta eklendi. MSE hatanın karesini aldığı için bu üç nokta riski domine ediyor: ERM doğrusu onlara doğru eğiliyor ve 12 normal noktanın hiçbirine iyi uymuyor. Loss'u MAE ya da Huber yap: minimum (yıldız) normal noktalara uyan doğruya geri dönüyor. Aynı veri, aynı model ailesi; sadece "hata ne kadar kötü?" sorusunun cevabı değişti ve öğrenilen model değişti.`, `Three orange outliers were added. Because MSE squares the error, these three points dominate the risk: the ERM line bends toward them and fits none of the 12 normal points well. Switch the loss to MAE or Huber: the minimum (the star) moves back to the line that fits the normal points. Same data, same model family; only the answer to "how bad is an error?" changed, and the learned model changed with it.`) : L(`Kaydırıcılarla doğruyu yıldızın olduğu yere götürmeye çalış: riskin nasıl düştüğünü izle. MSE yüzeyi düzgün bir çanak (tek minimum, her yerde türevli), bu yüzden gradient descent onu kolayca bulur. MAE yüzeyi köşeli ve düz bölgeleri olan bir huni. Şimdi aykırı değerleri ekle.`, `Use the sliders to move the line to where the star is and watch the risk fall. The MSE surface is a smooth bowl (a single minimum, differentiable everywhere), so gradient descent finds it easily. The MAE surface is a funnel with corners and flat stretches. Now add the outliers.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
