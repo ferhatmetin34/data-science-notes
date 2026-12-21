@@ -12855,6 +12855,72 @@ SIMS.opslab = {
   }
 };
 
+SIMS.flowlab = {
+  get title() { return L('Maksimum akış ve minimum kesim: festival alanından tahliye', 'Maximum flow and minimum cut: evacuating a festival site'); },
+  mount(el) {
+    const pre = 'mf' + (uid++) + '_';
+    const C = [
+      { id: 'sa', label: L('S→A kapasitesi (yüz kişi/dk)', 'capacity S→A (hundred people/min)'), min: 1, max: 16, step: 1, val: 12 },
+      { id: 'sb', label: L('S→B kapasitesi', 'capacity S→B'), min: 1, max: 16, step: 1, val: 10 },
+      { id: 'ac', label: L('A→C kapasitesi', 'capacity A→C'), min: 1, max: 16, step: 1, val: 6 },
+      { id: 'ct', label: L('C→T kapasitesi', 'capacity C→T'), min: 1, max: 16, step: 1, val: 10 },
+      { id: 'dt', label: L('D→T kapasitesi', 'capacity D→T'), min: 1, max: 16, step: 1, val: 9 },
+      { id: 'al', label: L('artırma yolu nasıl bulunuyor?', 'how is the augmenting path found?'), opts: [['bfs', L('en kısa yol (Edmonds-Karp, BFS)', 'shortest path (Edmonds-Karp, BFS)')], ['dfs', L('derinlik öncelikli (DFS)', 'depth-first (DFS)')]], val: 'bfs' },
+      { id: 'k', label: L('uygulanan artırma sayısı', 'augmentations applied'), min: 0, max: 8, step: 1, val: 8 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Festival alanından (S) metro durağına (T) giden yaya yolları bir ağ oluşturuyor; her okun üzerindeki sayı o yoldan dakikada en fazla kaç yüz kişinin geçebileceğidir. Ford-Fulkerson yöntemi kalıntı ağda kaynaktan hedefe boş kapasitesi olan bir yol (artırma yolu) bulur, o yoldan geçebilecek en büyük akışı gönderir ve yol kalmayana kadar tekrarlar. Artırma sayısını adım adım artırarak yöntemi izle; sonunda kaynaktan ulaşılabilen düğümler minimum kesimi verir.', 'Footpaths from the festival site (S) to the metro station (T) form a network; the number on each arrow is how many hundred people per minute can use that path at most. The Ford-Fulkerson method finds a path from source to sink with spare capacity in the residual network (an augmenting path), sends as much flow along it as possible, and repeats until no such path remains. Raise the number of augmentations step by step to follow the method; at the end, the nodes reachable from the source give the minimum cut.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const N = 'SABCDT', POS = { S: [0, 1], A: [1, 2], B: [1, 0], C: [2, 2], D: [2, 0], T: [3, 1] };
+    const run = (E, mode, kmax) => {
+      const cap = {}, adj = {}; for (const n of N) adj[n] = [];
+      E.forEach(([u, v, c]) => { cap[u + v] = (cap[u + v] || 0) + c; if (cap[v + u] === undefined) cap[v + u] = 0; if (!adj[u].includes(v)) adj[u].push(v); if (!adj[v].includes(u)) adj[v].push(u); });
+      const find = () => { const par = { S: null }, fr = ['S'];
+        while (fr.length) { const u = mode === 'bfs' ? fr.shift() : fr.pop(); for (const v of adj[u]) if (!(v in par) && cap[u + v] > 0) { par[v] = u; fr.push(v); } }
+        return par; };
+      const steps = []; let flow = 0, par;
+      for (let it = 0; it < 50; it++) { par = find(); if (!('T' in par)) break; const p = []; let v = 'T'; while (par[v] !== null) { p.unshift([par[v], v]); v = par[v]; }
+        const b = Math.min(...p.map(([a, c]) => cap[a + c])); steps.push({ p, b, cap: { ...cap } });
+        p.forEach(([a, c]) => { cap[a + c] -= b; cap[c + a] += b; }); flow += b; }
+      return { steps, flow, reach: Object.keys(par) };
+    };
+    const draw = P => {
+      const E = [['S', 'A', P.sa], ['S', 'B', P.sb], ['A', 'C', P.ac], ['A', 'D', 4], ['B', 'D', 9], ['D', 'C', 3], ['C', 'T', P.ct], ['D', 'T', P.dt], ['B', 'A', 2]];
+      const R = run(E, P.al), k = Math.min(P.k, R.steps.length), done = k >= R.steps.length;
+      // k artırmadan sonraki akış: kapasite − kalıntı
+      const fl = {}; E.forEach(([u, v]) => { fl[u + v] = 0; });
+      for (let i = 0; i < k; i++) R.steps[i].p.forEach(([a, c]) => { if (a + c in fl) fl[a + c] += R.steps[i].b; else fl[c + a] -= R.steps[i].b; });
+      // ters yönlü düzeltmeler net akışa yansır
+      const cur = R.steps.slice(0, k).reduce((s, x) => s + x.b, 0), next = done ? null : R.steps[k];
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), H = Math.max(240, Math.min(330, W * 0.55));
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const X = x => 34 + x / 3 * (W - 68), Y = y => H - 30 - y / 2 * (H - 64);
+      const onPath = (u, v) => next && next.p.some(([a, c]) => (a === u && c === v) || (a === v && c === u));
+      const S = new Set(R.reach), cutE = done ? E.filter(([u, v]) => S.has(u) && !S.has(v)) : [];
+      let s = '<defs><marker id="' + pre + 'ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="#495057"/></marker></defs>';
+      if (done) { const xs = [...S].map(n => X(POS[n][0])); s += `<rect x="${Math.min(...xs) - 26}" y="10" width="${Math.max(...xs) - Math.min(...xs) + 52}" height="${H - 24}" rx="14" fill="#d0ebff" opacity=".55"/><text x="${Math.min(...xs) - 20}" y="26" style="font-size:12px;fill:#1864ab">${L('kaynak tarafı', 'source side')}</text>`; }
+      E.forEach(([u, v, c]) => { const [x1, y1] = POS[u], [x2, y2] = POS[v], ax = X(x1), ay = Y(y1), bx = X(x2), by = Y(y2), L0 = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L0, uy = (by - ay) / L0;
+        const f = fl[u + v], isCut = cutE.some(e => e[0] === u && e[1] === v), hot = onPath(u, v);
+        const col = isCut ? '#e03131' : hot ? '#f76707' : f > 0 ? '#1c7ed6' : '#adb5bd';
+        s += `<line x1="${ax + ux * 18}" y1="${ay + uy * 18}" x2="${bx - ux * 20}" y2="${by - uy * 20}" stroke="${col}" stroke-width="${2 + 7 * f / 16}" ${isCut ? 'stroke-dasharray="7,4"' : ''} marker-end="url(#${pre}ar)" opacity=".9"/>`;
+        const mx = (ax + bx) / 2 - uy * 13, my = (ay + by) / 2 + ux * 13;
+        s += `<text x="${mx}" y="${my + 4}" text-anchor="middle" style="font-size:12.5px;font-weight:700;fill:${col};paint-order:stroke;stroke:var(--panel,#fff);stroke-width:4px">${f}/${c}</text>`; });
+      for (const n of N) { const [x, y] = POS[n]; s += `<circle cx="${X(x)}" cy="${Y(y)}" r="16" fill="${S.has(n) && done ? '#1c7ed6' : '#495057'}"/><text x="${X(x)}" y="${Y(y) + 5}" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">${n}</text>`; }
+      svg.innerHTML = s;
+      const cutCap = cutE.reduce((a, e) => a + e[2], 0);
+      q('kp').innerHTML = tile('a', fmt(cur, 0), L('şu anki akış', 'current flow')) + tile('', fmt(R.flow, 0), L('maksimum akış', 'maximum flow')) + tile(done ? 'a' : '', done ? fmt(cutCap, 0) : '–', L('minimum kesimin kapasitesi', 'capacity of the minimum cut')) + tile('', R.steps.length, L('toplam artırma sayısı', 'total augmentations')) + tile('', next ? next.p.map(e => e[0]).join('') + 'T (+' + next.b + ')' : '–', L('sıradaki artırma yolu (darboğaz)', 'next augmenting path (bottleneck)'));
+      const back = next && next.p.some(([a, c]) => !E.some(e => e[0] === a && e[1] === c));
+      let msg = done ? L(`Kaynaktan boş kapasiteyle ulaşılabilen düğümler (mavi) bir tarafta, ötekiler diğer tarafta kaldı. Kırmızı kesikli kenarlar minimum kesimdir: kapasitelerinin toplamı ${fmt(cutCap, 0)}, tam olarak maksimum akışa eşit. Bu kenarların her biri doludur; tahliyeyi hızlandırmak için yalnızca bu yolları genişletmek işe yarar.`, `The nodes reachable from the source with spare capacity (blue) are on one side, the rest on the other. The red dashed edges form the minimum cut: their capacities add up to ${fmt(cutCap, 0)}, exactly the maximum flow. Each of these edges is full; only widening these paths can speed up the evacuation.`)
+        : L(`Turuncu yol bir sonraki artırma yoludur; üzerindeki en küçük boş kapasite (darboğaz) ${next.b}'dir ve bu kadar akış eklenecektir.`, `The orange path is the next augmenting path; the smallest spare capacity on it (the bottleneck) is ${next.b}, and this much flow will be added.`) + (back ? L(' Bu yol bir kenarı ters yönde kullanıyor: daha önce gönderilen akışın bir kısmı geri alınıp başka yöne yönlendiriliyor.', ' This path uses an edge backwards: part of the flow sent earlier is taken back and rerouted.') : '');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her okun üzerinde "akış/kapasite" yazar; okun kalınlığı akışla artar, mavi oklar akış taşır. Akışın korunumu gereği S ve T dışındaki her düğüme giren akış çıkan akışa eşittir. ', 'Each arrow is labelled "flow/capacity"; its width grows with the flow, and blue arrows carry flow. By flow conservation, the flow into every node other than S and T equals the flow out of it. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
