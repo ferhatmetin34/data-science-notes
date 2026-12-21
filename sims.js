@@ -13069,6 +13069,79 @@ SIMS.gitgraph = {
   }
 };
 
+SIMS.linanlab = {
+  get title() { return L('PCA yeniden kurma hatası, Hotelling T² ve one-class SVM', 'PCA reconstruction error, Hotelling T² and one-class SVM'); },
+  mount(el) {
+    const pre = 'la' + (uid++) + '_';
+    const C = [
+      { id: 'me', label: L('yöntem', 'method'), opts: [['spe', L('PCA yeniden kurma hatası (1 bileşen, SPE)', 'PCA reconstruction error (1 component, SPE)')], ['t2', L('Hotelling T² (Mahalanobis)', 'Hotelling T² (Mahalanobis)')], ['oc', L('one-class SVM (RBF çekirdek)', 'one-class SVM (RBF kernel)')]], val: 'oc' },
+      { id: 'ds', label: L('normal verinin biçimi', 'shape of the normal data'), opts: [['line', L('uzamış bulut', 'elongated cloud')], ['banana', L('muz (eğri)', 'banana (curved)')], ['two', L('iki ayrı küme', 'two separate clusters')], ['ring', L('halka', 'ring')]], val: 'banana' },
+      { id: 'nu', label: L('ν: normal verinin dışarıda kalmasına izin verilen oran', 'ν: share of normal data allowed to fall outside'), min: 0.01, max: 0.3, step: 0.01, val: 0.05 },
+      { id: 'g', label: L('RBF çekirdek genişliği σ (one-class SVM)', 'RBF kernel width σ (one-class SVM)'), min: 0.1, max: 3, step: 0.1, val: 0.6 },
+      { id: 'k', label: L('eklenen aykırı nokta sayısı', 'number of injected outliers'), min: 0, max: 20, step: 1, val: 8 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gri noktalar normal veri, kırmızı halkalı noktalar sonradan eklenen aykırı değerlerdir. Yöntem normal bölgeyi yalnızca temiz (aykırı değer içermeyen) eğitim verisinden öğrenir, sonra bütün noktaları bu bölgeye göre değerlendirir; açık mavi alan normal kabul edilen bölgedir. Eşik, normal verinin en fazla ν oranı dışarıda kalacak şekilde seçilir. Muz ve halka biçiminde doğrusal yöntemlerin çizdiği elips verinin şeklini izleyemez; one-class SVM izleyebilir.', 'Grey points are normal data; points with red rings are outliers added afterwards. The method learns the normal region from clean training data only (with no outliers), then judges every point against this region; the light blue area is the region accepted as normal. The threshold is chosen so that at most a share ν of the normal data falls outside. For the banana and ring shapes, the ellipse drawn by the linear methods cannot follow the data; one-class SVM can.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'nu' ? 2 : c.id === 'g' ? 1 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 4421 + 3), X = [], out = [], n = 150;
+      for (let i = 0; i < n; i++) { let x, y;
+        if (P.ds === 'line') { const t = nr(r); x = 1.6 * t + 0.25 * nr(r); y = 0.9 * t + 0.25 * nr(r); }
+        else if (P.ds === 'banana') { const t = -2.2 + 4.4 * r(); x = t; y = 0.45 * t * t - 1.3 + 0.22 * nr(r); }
+        else if (P.ds === 'two') { const c = r() < 0.5 ? [-1.6, -1] : [1.6, 1]; x = c[0] + 0.4 * nr(r); y = c[1] + 0.4 * nr(r); }
+        else { const a = 2 * Math.PI * r(), rr = 1.8 + 0.18 * nr(r); x = rr * Math.cos(a); y = rr * Math.sin(a); }
+        X.push([x, y]); out.push(false); }
+      const OUTS = { line: [[1.5, -1.2], [-1.2, 1.4], [0.5, -1.5], [-2, 0.2], [2.4, 0.2], [-0.6, 1.8]], banana: [[0, 0.6], [0.3, 0.9], [-0.4, 0.4], [0, -2.6], [2.8, -0.6], [-2.8, 2.6]], two: [[0, 0], [0.3, -0.2], [-1.6, 1.4], [1.6, -1.4], [-0.3, 0.4], [3.3, 2.8]], ring: [[0, 0], [0.4, -0.2], [-0.3, 0.3], [3, 2.6], [-0.2, -0.5], [0.6, 0.5]] };
+      const base = OUTS[P.ds];
+      for (let i = 0; i < P.k; i++) { const b = base[i % base.length]; X.push([b[0] + 0.25 * nr(r), b[1] + 0.25 * nr(r)]); out.push(true); }
+      const N = X.length, XT = X.slice(0, n), NT = n, mx = XT.reduce((s, p) => s + p[0], 0) / NT, my = XT.reduce((s, p) => s + p[1], 0) / NT;
+      let sxx = 0, syy = 0, sxy = 0; XT.forEach(p => { sxx += (p[0] - mx) ** 2; syy += (p[1] - my) ** 2; sxy += (p[0] - mx) * (p[1] - my); }); sxx /= NT - 1; syy /= NT - 1; sxy /= NT - 1;
+      const tr = sxx + syy, l1 = tr / 2 + Math.sqrt(tr * tr / 4 - sxx * syy + sxy * sxy), l2 = tr - l1, th = Math.atan2(l1 - sxx, sxy || 1e-12), u = [Math.cos(th), Math.sin(th)], v = [-u[1], u[0]];
+      let score, nsv = null;
+      if (P.me === 'spe') score = p => { const d = [p[0] - mx, p[1] - my], b = d[0] * v[0] + d[1] * v[1]; return b * b; };
+      else if (P.me === 't2') score = p => { const d = [p[0] - mx, p[1] - my], a = d[0] * u[0] + d[1] * u[1], b = d[0] * v[0] + d[1] * v[1]; return a * a / l1 + b * b / l2; };
+      else { // one-class SVM, ikili (dual) problem için SMO
+        const g = 1 / (2 * P.g * P.g), K = XT.map(a => XT.map(b => Math.exp(-g * ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)))), Cc = 1 / (P.nu * NT);
+        const al = new Array(NT).fill(0); let rem = 1; for (let i = 0; i < NT && rem > 0; i++) { al[i] = Math.min(Cc, rem); rem -= al[i]; }
+        const G = XT.map((_, i) => K[i].reduce((s, kij, j) => s + kij * al[j], 0));
+        for (let it = 0; it < 30000; it++) { let iu = -1, il = -1, gu = Infinity, gl = -Infinity;
+          for (let t = 0; t < NT; t++) { if (al[t] < Cc - 1e-12 && G[t] < gu) { gu = G[t]; iu = t; } if (al[t] > 1e-12 && G[t] > gl) { gl = G[t]; il = t; } }
+          if (iu < 0 || il < 0 || gl - gu < 1e-7) break;
+          const eta = K[iu][iu] + K[il][il] - 2 * K[iu][il]; let d = (gl - gu) / Math.max(eta, 1e-12); d = Math.min(d, Cc - al[iu], al[il]);
+          al[iu] += d; al[il] -= d; for (let t = 0; t < NT; t++) G[t] += d * (K[t][iu] - K[t][il]); }
+        const free = al.map((a, i) => [a, i]).filter(([a]) => a > 1e-9 && a < Cc - 1e-9).map(([, i]) => G[i]);
+        let rho = free.length ? free.reduce((s, x) => s + x, 0) / free.length : 0.5 * (Math.max(...G.filter((_, i) => al[i] < Cc - 1e-9)) + Math.min(...G.filter((_, i) => al[i] > 1e-9)));
+        nsv = al.filter(a => a > 1e-9).length;
+        const sv = al.map((a, i) => [a, i]).filter(([a]) => a > 1e-9);
+        score = p => rho - sv.reduce((s, [a, i]) => s + a * Math.exp(-g * ((p[0] - XT[i][0]) ** 2 + (p[1] - XT[i][1]) ** 2)), 0); }
+      const sc = X.map(score), sorted = sc.slice(0, n).sort((a, b) => a - b), thr = P.me === 'oc' ? 1e-7 : sorted[Math.min(n - 1, Math.floor((1 - P.nu) * n))];
+      const flag = sc.map(s => s > thr);
+      const svg = q('g'), lim = 3.6, F = frame(svg, { x0: -lim, x1: lim, y0: -lim, y1: lim, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: 'x₁', yl: 'x₂', tf: v2 => fmt(v2, 0) });
+      let s = F.ax; const GR = 48, cw = 2 * lim / GR;
+      for (let i = 0; i < GR; i++) for (let j = 0; j < GR; j++) { const p = [-lim + (i + 0.5) * cw, -lim + (j + 0.5) * cw]; if (score(p) <= thr) s += `<rect x="${F.X(p[0] - cw / 2)}" y="${F.Y(p[1] + cw / 2)}" width="${F.X(cw) - F.X(0) + 0.6}" height="${F.Y(0) - F.Y(cw) + 0.6}" fill="#d0ebff"/>`; }
+      X.forEach((p, i) => { s += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="3.3" fill="${flag[i] ? '#fd7e14' : '#868e96'}" stroke="${out[i] ? '#e03131' : '#fff'}" stroke-width="${out[i] ? 2 : 0.5}"/>`; });
+      svg.innerHTML = s;
+      const tp = flag.filter((f, i) => f && out[i]).length, fp = flag.filter((f, i) => f && !out[i]).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', P.k ? tp + ' / ' + P.k : '–', L('yakalanan aykırı nokta', 'outliers caught')) + tile(fp > 0.1 * n ? 'x' : '', fp, L('işaretlenen normal nokta', 'normal points flagged')) + tile('', pct(flag.slice(0, n).filter(Boolean).length / n, 1), L('normal verinin dışarıda kalan oranı', 'share of normal data left outside')) + (nsv !== null ? tile('', nsv, L('destek vektörü sayısı', 'number of support vectors')) : '');
+      let msg;
+      if (P.me !== 'oc' && P.ds !== 'line') msg = L('Doğrusal yöntemlerin normal bölgesi bir şerit (SPE) ya da bir elipstir (T²). Veri eğri, halka ya da iki parçalı olduğunda bu bölge boşlukları da kapsar ve oraya düşen aykırı noktaları normal sayar. One-class SVM\'i seçip farkı karşılaştır.', 'The normal region of the linear methods is a strip (SPE) or an ellipse (T²). When the data is curved, ring-shaped or in two parts, this region also covers the gaps and treats outliers falling there as normal. Choose one-class SVM and compare.');
+      else if (P.me === 'spe') msg = L('SPE yalnızca birinci bileşenden dik uzaklığı ölçer: birinci bileşen boyunca çok uzaktaki bir nokta bile SPE\'ye göre normaldir. Böyle noktaları T² yakalar; süreç izlemede iki istatistik birlikte kullanılır.', 'SPE measures only the perpendicular distance from the first component: even a point very far along the first component is normal by SPE. T² catches such points; in process monitoring the two statistics are used together.');
+      else if (P.me === 'oc' && P.g < 0.3) msg = L('Çekirdek çok dar: her noktanın etrafına küçük bir ada çizilir, bölge veriyi ezberler ve aradaki boşluklardaki yeni normal noktalar aykırı sayılır. Destek vektörü sayısının ne kadar arttığına bak.', 'The kernel is too narrow: a small island is drawn around each point, the region memorises the data, and new normal points falling in the gaps would be flagged. Look at how much the number of support vectors grows.');
+      else if (P.me === 'oc' && P.g > 2) msg = L('Çekirdek çok geniş: one-class SVM\'in sınırı neredeyse bir elipse dönüşür ve veri şeklini izleyemez.', 'The kernel is too wide: the one-class SVM boundary becomes almost an ellipse and cannot follow the shape of the data.');
+      else msg = L('ν, normal eğitim verisinde dışarıda kalan oranın üst sınırı ve destek vektörü oranının alt sınırıdır. ν\'yü büyütünce bölge daralır, daha çok aykırı nokta yakalanır ama normal noktalar da işaretlenir.', 'ν is an upper bound on the share of normal training data left outside and a lower bound on the share of support vectors. Increasing ν shrinks the region, catching more outliers but flagging normal points too.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Açık mavi alan yöntemin normal kabul ettiği bölgedir. Turuncu dolgulu noktalar eşiği aşıp aykırı sayılanlar, kırmızı halkalı noktalar gerçek aykırı değerlerdir. İyi bir yöntemde kırmızı halkalılar turuncu, gri noktaların çoğu da gri kalır. ', 'The light blue area is the region the method accepts as normal. Orange-filled points exceed the threshold and are flagged; points with red rings are the true outliers. With a good method the red-ringed points turn orange and most grey points stay grey. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

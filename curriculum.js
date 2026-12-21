@@ -177,7 +177,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [
   { id: 'anomali-istatistik', t: ['Statistical methods ve extreme value analysis', 'Statistical methods and extreme value analysis'], n: [], c: true, sim: 'outlab', k: [] },
-  { id: 'anomali-dogrusal', t: ['Linear methods: regression, PCA, one-class SVM', 'Linear methods: regression, PCA, one-class SVM'], n: [], k: [] },
+  { id: 'anomali-dogrusal', t: ['Linear methods: regression, PCA, one-class SVM', 'Linear methods: regression, PCA, one-class SVM'], n: [], c: true, sim: 'linanlab', k: [] },
   { id: 'anomali-yakinlik', t: ['Proximity-based methods: kNN, clustering, LOF', 'Proximity-based methods: kNN, clustering, LOF'], n: [], k: ['kNN distance as an outlier score', 'Cluster-based outliers', 'Local Outlier Factor (LOF): reachability distance, local density, LOF score', 'Why local density beats global distance (dense vs. sparse clusters)', 'Choosing k (MinPts) and LOF in scikit-learn', 'LOF variants: COF, LoOP, INFLO'] },
   { id: 'anomali-yuksek-boyut', t: ['High-dimensional anomaly detection: subspace methods ve Isolation Forest', 'High-dimensional anomaly detection: subspace methods and Isolation Forest'], n: [], k: ['Curse of dimensionality', 'Feature bagging'] },
   { id: 'anomali-gozetimli', t: ['Supervised anomaly detection', 'Supervised anomaly detection'], n: [], k: ['Cost-sensitive learning', 'Resampling and boosting'] },
