@@ -253,7 +253,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 1. ✅ [Confident learning ve label noise](https://ferhatmetin34.github.io/data-science-notes/#confident-learning) / Confident learning and label noise
 2. ✅ [Semi-supervised ve active learning](https://ferhatmetin34.github.io/data-science-notes/#semi-supervised) / Semi-supervised and active learning
-3. ⏳ [Transfer learning ve self-supervised learning](https://ferhatmetin34.github.io/data-science-notes/#transfer) / Transfer learning and self-supervised learning
+3. ✅ [Transfer learning ve self-supervised learning](https://ferhatmetin34.github.io/data-science-notes/#transfer) / Transfer learning and self-supervised learning
 4. ⏳ [Recommender systems](https://ferhatmetin34.github.io/data-science-notes/#recsys)
 5. ⏳ [Reinforcement learning](https://ferhatmetin34.github.io/data-science-notes/#rl)
 6. ⏳ [Bayesian ML: MCMC, variational inference, Gaussian processes](https://ferhatmetin34.github.io/data-science-notes/#bayesian-ml)

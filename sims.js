@@ -10774,6 +10774,92 @@ SIMS.sslab = {
     reset();
   }
 };
+SIMS.tflab = {
+  get title() { return L('Transfer öğrenme: bir şehirde öğrenileni yeni şehre taşımak', 'Transfer learning: carrying what was learned in one city to a new one'); },
+  mount(el) {
+    const pre = 'tf' + (uid++) + '_', HN = 12, COL = ['#1c7ed6', '#e8590c'];
+    const NM = () => [L('zamanında', 'on time'), L('gecikti', 'late')];
+    const C = [
+      { id: 'th', label: L('yeni şehrin farkı (desenin dönme açısı, derece)', 'how different the new city is (rotation of the pattern, degrees)'), min: 0, max: 90, step: 5, val: 20 },
+      { id: 'n', label: L('yeni şehirde her sınıftan etiketli teslimat', 'labelled deliveries per class in the new city'), min: 2, max: 60, step: 1, val: 5 },
+      { id: 'st', label: L('strateji', 'strategy'), opts: [['src', L('kaynak modeli olduğu gibi kullan', 'use the source model as is')], ['scr', L('sıfırdan eğit (sadece yeni şehir)', 'train from scratch (new city only)')], ['frz', L('özellikleri dondur, sadece son katmanı eğit', 'freeze the features, train only the last layer')], ['ft', L('ince ayar: hepsini kaynaktan başlatıp eğit', 'fine-tune: start everything from the source and train')]], val: 'ft' },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir kurye şirketi, İstanbul\'daki 600 teslimattan bir teslimatın gecikip gecikmeyeceğini tahmin eden küçük bir sinir ağı eğitti (iki girdi: ölçeklenmiş mesafe ve trafik). Şimdi yeni bir şehirde çalışmaya başlıyor ve orada çok az etiketli teslimat var. Yeni şehirde desen aynı ama biraz farklı: ne kadar farklı olduğunu açıyla ayarlayabilirsin. Gri ince çizgiler ağın 12 gizli biriminin her birinin "gördüğü" sınırdır; ağın öğrendiği özellikler bunlardır. Stratejiyi değiştirerek bu özelliklerin yeni şehre nasıl taşındığını izle.', 'A courier company trained a small neural network on 600 deliveries in Istanbul to predict whether a delivery will be late (two inputs: scaled distance and traffic). Now it is starting work in a new city, where there are very few labelled deliveries. The pattern in the new city is the same but somewhat different: you can set how different with the angle. The thin grey lines are the borders "seen" by each of the network\'s 12 hidden units; these are the features the network learned. Change the strategy and watch how these features carry over to the new city.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p><svg class="ch" data-k="g2"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const nrm = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const data = (r, n, th) => { const c = Math.cos(th * Math.PI / 180), s = Math.sin(th * Math.PI / 180), o = [];
+      for (let i = 0; i < n; i++) { const k = i % 2, a = Math.PI * r(); let x = (k ? 1 - Math.cos(a) : Math.cos(a)) - 0.5 + nrm(r) * 0.13, y = (k ? 0.5 - Math.sin(a) : Math.sin(a)) - 0.25 + nrm(r) * 0.13;
+        o.push({ x: c * x - s * y, y: s * x + c * y, t: k }); } return o; };
+    const init = r => ({ W: Array.from({ length: HN }, () => [nrm(r) * 1.5, nrm(r) * 1.5]), b: Array.from({ length: HN }, () => nrm(r) * 0.5), w: Array.from({ length: HN }, () => nrm(r) * 0.3), c: 0 });
+    const copy = m => ({ W: m.W.map(v => v.slice()), b: m.b.slice(), w: m.w.slice(), c: m.c });
+    const fwd = (m, p) => { const h = m.W.map((v, j) => Math.tanh(v[0] * p.x + v[1] * p.y + m.b[j])); let z = m.c; for (let j = 0; j < HN; j++) z += m.w[j] * h[j]; return [1 / (1 + Math.exp(-z)), h]; };
+    const train = (m, pts, ep, lr, frz) => { // tam yığın Adam; frz=true ise sadece son katman güncellenir
+      const mk = () => [0, 0], sW = m.W.map(() => [mk(), mk()]), sb = m.b.map(mk), sw = m.w.map(mk), sc = mk(); let t = 0;
+      const ad = (s, g) => { s[0] = 0.9 * s[0] + 0.1 * g; s[1] = 0.999 * s[1] + 0.001 * g * g; return lr * (s[0] / (1 - 0.9 ** t)) / (Math.sqrt(s[1] / (1 - 0.999 ** t)) + 1e-8); };
+      for (let e = 0; e < ep; e++) { const gW = m.W.map(() => [0, 0]), gb = new Array(HN).fill(0), gw = new Array(HN).fill(0); let gc = 0;
+        for (const p of pts) { const [pr, h] = fwd(m, p), d = (pr - p.t) / pts.length; gc += d;
+          for (let j = 0; j < HN; j++) { gw[j] += d * h[j]; if (!frz) { const dh = d * m.w[j] * (1 - h[j] * h[j]); gW[j][0] += dh * p.x; gW[j][1] += dh * p.y; gb[j] += dh; } } }
+        t++; m.c -= ad(sc, gc);
+        for (let j = 0; j < HN; j++) { m.w[j] -= ad(sw[j], gw[j] + 1e-3 * m.w[j]);
+          if (!frz) { m.W[j][0] -= ad(sW[j][0], gW[j][0]); m.W[j][1] -= ad(sW[j][1], gW[j][1]); m.b[j] -= ad(sb[j], gb[j]); } } }
+      return m; };
+    const acc = (m, pts) => pts.reduce((a, p) => a + ((fwd(m, p)[0] >= 0.5 ? 1 : 0) === p.t ? 1 : 0), 0) / pts.length;
+    let srcM = null, srcKey = '';
+    const source = () => { if (srcM) return srcM; srcM = train(init(mulb(4242)), data(mulb(777), 600, 0), 400, 0.03, false); return srcM; };
+    const fit = (st, tr, seed) => { const S = source();
+      if (st === 'src') return S;
+      if (st === 'scr') return train(init(mulb(seed * 131 + 9)), tr, 300, 0.03, false);
+      if (st === 'frz') { const m = copy(S); const r = mulb(seed * 17 + 3); m.w = m.w.map(() => nrm(r) * 0.3); m.c = 0; return train(m, tr, 300, 0.03, true); }
+      return train(copy(S), tr, 300, 0.01, false); };
+    const pick = (seed, n, th) => { const pool = data(mulb(seed * 97 + 1), 400, th), out = []; for (const c of [0, 1]) out.push(...pool.filter(p => p.t === c).slice(0, n)); return out; };
+    let curve = null, ckey = '';
+    const draw = P => {
+      const test = data(mulb(P.seed * 7 + 99991), 400, P.th), tr = pick(P.seed, P.n, P.th);
+      const M = { src: fit('src', tr, P.seed), scr: fit('scr', tr, P.seed), frz: fit('frz', tr, P.seed), ft: fit('ft', tr, P.seed) }, m = M[P.st];
+      const svg = q('g'), F = frame(svg, { x0: -2.2, x1: 2.2, y0: -2.2, y1: 2.2, h: Math.max(280, Math.min(460, (svg.clientWidth || 460))), xl: L('mesafe (ölçekli)', 'distance (scaled)'), yl: L('trafik (ölçekli)', 'traffic (scaled)'), tf: v => fmt(v, 0) });
+      let s = F.ax; const g = 30, cw = (F.X(2.2) - F.X(-2.2)) / g, ch = (F.Y(-2.2) - F.Y(2.2)) / g;
+      for (let a = 0; a < g; a++) for (let b = 0; b < g; b++) { const p = { x: -2.2 + (a + 0.5) * 4.4 / g, y: -2.2 + (b + 0.5) * 4.4 / g }, v = fwd(m, p)[0];
+        s += `<rect x="${F.X(p.x) - cw / 2}" y="${F.Y(p.y) - ch / 2}" width="${cw + 0.6}" height="${ch + 0.6}" fill="${COL[v >= 0.5 ? 1 : 0]}" opacity="${(0.04 + 0.18 * Math.abs(v - 0.5) * 2).toFixed(3)}"/>`; }
+      m.W.forEach((w, j) => { const [a, b] = w, c0 = m.b[j]; let pts = [];
+        if (Math.abs(b) > 1e-6) for (const x of [-2.2, 2.2]) pts.push([x, -(a * x + c0) / b]); else pts = [[-c0 / a, -2.2], [-c0 / a, 2.2]];
+        s += `<line x1="${F.X(pts[0][0])}" y1="${F.Y(Math.max(-9, Math.min(9, pts[0][1])))}" x2="${F.X(pts[1][0])}" y2="${F.Y(Math.max(-9, Math.min(9, pts[1][1])))}" stroke="#868e96" stroke-width="${(0.4 + Math.min(2, Math.abs(m.w[j]) * 0.4)).toFixed(2)}" opacity=".55"/>`; });
+      s = `<defs><clipPath id="${pre}c"><rect x="${F.X(-2.2)}" y="${F.Y(2.2)}" width="${F.X(2.2) - F.X(-2.2)}" height="${F.Y(-2.2) - F.Y(2.2)}"/></clipPath></defs><g clip-path="url(#${pre}c)">` + s + '</g>';
+      test.forEach(p => { s += `<circle cx="${F.X(p.x)}" cy="${F.Y(p.y)}" r="2.6" fill="${COL[p.t]}" opacity=".55"/>`; });
+      tr.forEach(p => { s += `<circle cx="${F.X(p.x)}" cy="${F.Y(p.y)}" r="6.5" fill="${COL[p.t]}" stroke="#212529" stroke-width="2"/>`; });
+      let lx = F.L + 6; NM().forEach((t, c) => { s += `<circle cx="${lx + 5}" cy="${F.T + 10}" r="5" fill="${COL[c]}"/><text x="${lx + 14}" y="${F.T + 14}">${t}</text>`; lx += 24 + t.length * 7.2; });
+      svg.innerHTML = s;
+      const A = {}; for (const k in M) A[k] = acc(M[k], test);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, nm = { src: L('kaynak olduğu gibi', 'source as is'), scr: L('sıfırdan', 'from scratch'), frz: L('dondurulmuş', 'frozen'), ft: L('ince ayar', 'fine-tuned') };
+      q('kp').innerHTML = ['src', 'scr', 'frz', 'ft'].map(k => tile(k === P.st ? 'a' : '', pct(A[k], 0), nm[k])).join('');
+      const mt = { src: L('Kaynak model yeni şehirde hiç eğitilmeden kullanılıyor. Desen aynıysa iyi çalışır; desen döndükçe sınır yanlış yerde kalır.', 'The source model is used in the new city without any training. It works well if the pattern is the same; as the pattern rotates, the border stays in the wrong place.'),
+        scr: L('Ağ rastgele ağırlıklarla başlar ve sadece yeni şehrin birkaç teslimatıyla eğitilir. Az veriyle sınır o birkaç noktaya göre çizilir ve desenin geri kalanını tahmin edemez.', 'The network starts from random weights and is trained only on the few deliveries of the new city. With little data the border is drawn around those few points and cannot guess the rest of the pattern.'),
+        frz: L('Gri çizgiler (gizli birimler) kaynaktan aynen alınır ve değişmez; sadece bu özellikleri birleştiren son katman yeni şehirde eğitilir. Özellikler yeni deseni anlatmaya yetiyorsa çok az veriyle iyi sonuç verir.', 'The grey lines (hidden units) are taken from the source and kept fixed; only the last layer that combines these features is trained in the new city. If the features are enough to describe the new pattern, it does well with very little data.'),
+        ft: L('Bütün ağırlıklar kaynaktan başlar ve yeni şehrin verisiyle küçük bir öğrenme hızıyla eğitilir; gri çizgiler yeni desene doğru biraz kayar. Kaynağın bilgisi bir başlangıç noktası olur, yeni veri onu düzeltir.', 'All weights start from the source and are trained on the new city\'s data with a small learning rate; the grey lines shift a little towards the new pattern. The source\'s knowledge becomes a starting point, and the new data corrects it.') };
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Siyah kenarlı büyük noktalar yeni şehirdeki etiketli teslimatlardır, küçük noktalar modeli sınamak için kullanılan 400 teslimattır. Arka plan seçili stratejinin tahminidir. Gri çizgilerin kalınlığı, o gizli birimin son karara ne kadar ağırlık verdiğini gösterir. Göstergelerde dört stratejinin aynı veriyle ulaştığı doğruluk yan yana durur; seçili olan mavi yazılır. ', 'Large dots with black edges are the labelled deliveries in the new city; small dots are the 400 deliveries used to test the model. The background is the chosen strategy\'s prediction. The thickness of a grey line shows how much weight that hidden unit gets in the final decision. The tiles show side by side the accuracy all four strategies reach with the same data; the chosen one is in blue. ') + mt[P.st];
+      const key = '' + P.th;
+      if (ckey === key) drawCurve(P);
+      else { q('t2').textContent = L('Öğrenme eğrileri hesaplanıyor…', 'Computing the learning curves…'); clearTimeout(ctm); ctm = setTimeout(() => { calcCurve(P); drawCurve(P); }, 40); }
+    };
+    let ctm = null;
+    const calcCurve = P => {      const key = '' + P.th; { ckey = key; const ns = [2, 5, 10, 20, 40, 60]; curve = { ns, v: {} };
+        for (const k of ['src', 'scr', 'frz', 'ft']) curve.v[k] = ns.map(n => { let a = 0; for (let sd = 1; sd <= 3; sd++) a += acc(fit(k, pick(sd + 40, n, P.th), sd + 40), data(mulb(sd * 7 + 99991), 300, P.th)); return a / 3; }); }
+    };
+    const drawCurve = P => { const nm = { src: L('kaynak olduğu gibi', 'source as is'), scr: L('sıfırdan', 'from scratch'), frz: L('dondurulmuş', 'frozen'), ft: L('ince ayar', 'fine-tuned') };
+      const g2 = q('g2'), F2 = frame(g2, { x0: 2, x1: 60, y0: 0.4, y1: 1, h: 220, xl: L('her sınıftan etiketli teslimat', 'labelled deliveries per class'), yl: L('doğruluk', 'accuracy'), yf: v => pct(v, 0) });
+      const cc = { src: '#868e96', scr: '#e03131', frz: '#2f9e44', ft: '#1c7ed6' }; let s2 = F2.ax;
+      for (const k of ['src', 'scr', 'frz', 'ft']) s2 += `<path d="${path(curve.ns.map((n, i) => [n, curve.v[k][i]]), F2.X, F2.Y)}" fill="none" stroke="${cc[k]}" stroke-width="${k === P.st ? 3.5 : 2}" ${k === 'src' ? 'stroke-dasharray="6,4"' : ''}/>`;
+      let lx2 = F2.L + 8; for (const k of ['src', 'scr', 'frz', 'ft']) { s2 += `<line x1="${lx2}" x2="${lx2 + 16}" y1="${F2.T + 8}" y2="${F2.T + 8}" stroke="${cc[k]}" stroke-width="3"/><text x="${lx2 + 20}" y="${F2.T + 12}" font-size="12">${nm[k]}</text>`; lx2 += 30 + nm[k].length * 6.5; }
+      g2.innerHTML = s2;
+      q('t2').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L(`Her çizgi bir stratejinin, yeni şehirdeki etiketli teslimat sayısı arttıkça ulaştığı doğruluktur (bu açı için 3 farklı veri kümesinin ortalaması). Kaynak model hiç eğitilmediği için düz bir çizgidir. Çizgiler arasındaki dikey fark, transferin o veri miktarında ne kadar kazandırdığını gösterir; veri arttıkça sıfırdan eğitim yetişir.`, `Each line is the accuracy a strategy reaches as the number of labelled deliveries in the new city grows (average of 3 different datasets for this angle). The source model is never trained, so it is a flat line. The vertical gap between lines shows how much transfer gains at that amount of data; as data grows, training from scratch catches up.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
