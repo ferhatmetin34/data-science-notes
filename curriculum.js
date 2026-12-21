@@ -12,8 +12,8 @@ window.CURRICULUM = [
   { id: 'istatistik-turleri', t: ['İstatistiğin türleri: descriptive vs inferential, frequentist vs Bayesian', 'Kinds of statistics: descriptive vs inferential, frequentist vs Bayesian'], n: [], c: true, sim: 'twolens', k: [] },
   { id: 'veri-tipleri', t: ['Data types ve measurement scales', 'Data types and measurement scales'], n: ['1.3'], c: true, sim: 'scales', k: [] },
   { id: 'veri-toplama', t: ['Data nereden gelir: kaynaklar, sampling ve bias', 'Where data comes from: sources, sampling and bias'], n: [], c: true, sim: 'sampling', k: [] },
-  { id: 'python-ortami', t: ['Araç kutusu: Python, Jupyter, NumPy, pandas, scikit-learn', 'The toolbox: Python, Jupyter, NumPy, pandas, scikit-learn'], n: [], k: ['Setting up an environment (venv, conda, uv)', 'Notebook hygiene and reproducibility', 'A first end-to-end mini project'] },
-  { id: 'etik', t: ['Data ethics, privacy ve sorumlu kullanım', 'Data ethics, privacy and responsible use'], n: [], k: ['Consent, KVKK and GDPR basics', 'Bias and fairness at a glance', 'Misleading charts and p-hacking'] },
+  { id: 'python-ortami', t: ['Araç kutusu: Python, Jupyter, NumPy, pandas, scikit-learn', 'The toolbox: Python, Jupyter, NumPy, pandas, scikit-learn'], n: [], c: true, sim: 'pandasplay', k: [] },
+  { id: 'etik', t: ['Data ethics, privacy ve sorumlu kullanım', 'Data ethics, privacy and responsible use'], n: [], c: true, sim: 'fairness0', k: [] },
  ]},
  { p: ['Linear algebra', 'Linear algebra'], d: ['Data\'nın dili: vector\'ler, matrix\'ler, uzaylar ve ayrıştırmalar.', 'The language of data: vectors, matrices, spaces and decompositions.'], topics: [
   { id: 'lineer-cebir', t: ['Vectors, matrices, linear transformations', 'Vectors, matrices, linear transformations'], n: [], c: true, sim: 'vectors', k: [] },

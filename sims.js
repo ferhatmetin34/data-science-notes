@@ -1974,6 +1974,92 @@ SIMS.sampling = {
   }
 };
 
+
+// pandas playground: see what each operation does to a small table
+SIMS.pandasplay = {
+  get title() { return L('pandas oyun alanı: her işlem tabloya ne yapar?', 'pandas playground: what does each operation do to a table?'); },
+  mount(el) {
+    const O = [[1, 'Ayşe', 'İzmir', 'Jan', 120], [2, 'Mert', 'Ankara', 'Jan', 80], [3, 'Ayşe', 'İzmir', 'Feb', null], [4, 'Can', 'İstanbul', 'Jan', 250], [5, 'Ece', 'Ankara', 'Feb', 60], [6, 'Can', 'İstanbul', 'Feb', 310], [7, 'Mert', 'Ankara', 'Feb', 95], [8, 'Ece', 'Ankara', 'Jan', 140]];
+    const cols = ['order_id', 'customer', 'city', 'month', 'amount'], cust = [['Ayşe', 'gold'], ['Mert', 'standard'], ['Can', 'gold'], ['Ece', 'standard']];
+    const rows = () => O.map(r => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
+    const by = (rs, k, f) => { const m = new Map(); rs.forEach(r => { if (!m.has(r[k])) m.set(r[k], []); m.get(r[k]).push(r); }); return [...m].map(([key, g]) => f(key, g)); };
+    const nn = g => g.map(r => r.amount).filter(v => v != null);
+    const OPS = {
+      head: [L('İlk satırlara bak', 'Look at the first rows'), 'df.head(3)', () => [cols, rows().slice(0, 3)]],
+      info: [L('Eksik değerleri say', 'Count missing values'), 'df.isna().sum()', () => [['column', 'missing'], cols.map(c => ({ column: c, missing: rows().filter(r => r[c] == null).length }))]],
+      filter: [L('Satırları filtrele', 'Filter rows'), 'df[df["amount"] > 100]', () => [cols, rows().filter(r => r.amount > 100)]],
+      sort: [L('Sırala', 'Sort'), 'df.sort_values("amount", ascending=False)', () => [cols, rows().sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1))]],
+      newcol: [L('Yeni sütun ekle', 'Add a new column'), 'df["amount_usd"] = df["amount"] / 34', () => [[...cols, 'amount_usd'], rows().map(r => ({ ...r, amount_usd: r.amount == null ? null : Math.round(r.amount / 34 * 100) / 100 }))]],
+      fill: [L('Eksikleri doldur', 'Fill missing values'), 'df["amount"] = df["amount"].fillna(df["amount"].median())', () => { const v = nn(rows()).sort((a, b) => a - b), h = v.length >> 1, med = v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; return [cols, rows().map(r => ({ ...r, amount: r.amount ?? med }))]; }],
+      group: [L('Grupla ve özetle', 'Group and summarise'), 'df.groupby("city")["amount"].agg(["count", "sum", "mean"])', () => [['city', 'count', 'sum', 'mean'], by(rows(), 'city', (k, g) => { const v = nn(g); return { city: k, count: v.length, sum: v.reduce((a, b) => a + b, 0), mean: Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 }; })]],
+      merge: [L('İki tabloyu birleştir', 'Join two tables'), 'df.merge(customers, on="customer", how="left")', () => [[...cols, 'segment'], rows().map(r => ({ ...r, segment: cust.find(c => c[0] === r.customer)[1] }))]],
+      pivot: [L('Pivot table', 'Pivot table'), 'df.pivot_table(index="city", columns="month", values="amount", aggfunc="sum")', () => [['city', 'Jan', 'Feb'], by(rows(), 'city', (k, g) => ({ city: k, Jan: nn(g.filter(r => r.month === 'Jan')).reduce((a, b) => a + b, 0), Feb: nn(g.filter(r => r.month === 'Feb')).reduce((a, b) => a + b, 0) }))]]
+    };
+    const N = {
+      head: L('Yeni bir veri setinde ilk iş: birkaç satıra bakmak.', 'The first job with a new dataset: look at a few rows.'),
+      info: L('3 numaralı siparişin tutarı eksik. Eksikleri görmeden analiz yapmak, sessiz hatalara davetiyedir.', 'Order 3 is missing its amount. Analysing without seeing missing values invites silent errors.'),
+      filter: L('Koşul bir True/False sütunu üretir; tablo o sütunla süzülür. Eksik tutar (NaN) koşulu sağlamadığı için elendi.', 'The condition produces a True/False column, and the table is filtered with it. The missing amount (NaN) fails the condition and is dropped.'),
+      sort: L('Eksik değer en sona gider.', 'The missing value goes to the end.'),
+      newcol: L('İşlem bütün sütuna bir kerede uygulanır (vectorization): for döngüsü yok. Eksik değer eksik kalır.', 'The operation is applied to the whole column at once (vectorization): no for loop. The missing value stays missing.'),
+      fill: L('Eksik tutar, diğer tutarların median\'ı ile dolduruldu. Gerçek projede bunu sadece train verisinin median\'ı ile yapmalısın (leakage!).', 'The missing amount was filled with the median of the other amounts. In a real project, use only the training data\'s median (leakage!).'),
+      group: L('"Split-apply-combine": şehirlere böl, her grupta hesapla, birleştir. count eksik değeri saymaz.', '"Split-apply-combine": split by city, compute in each group, combine. count does not count the missing value.'),
+      merge: L('SQL\'deki LEFT JOIN: her siparişe müşterinin segmenti eklendi. Anahtar tekrar ediyorsa satır sayısı patlayabilir; her merge\'den sonra satır sayısını kontrol et.', 'Like a LEFT JOIN in SQL: each order gets its customer\'s segment. If the key repeats, the row count can explode; check the row count after every merge.'),
+      pivot: L('Uzun tabloyu geniş tabloya çevirir: satırlar şehir, sütunlar ay.', 'Turns a long table into a wide one: rows are cities, columns are months.')
+    };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Küçük bir sipariş tablosu (df) ve bir müşteri tablosu (customers). Bir işlem seç; kodu ve sonucu gör.', 'A small orders table (df) and a customers table (customers). Pick an operation; see the code and the result.')}</p>
+<div class="btns">${Object.entries(OPS).map(([k, o]) => `<button data-o="${k}">${o[0]}</button>`).join('')}</div>
+<pre style="margin:10px 0"><code data-k="c"></code></pre><div class="tbl" data-k="t"></div><p class="note" data-k="n"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const show = k => { const [, code, f] = OPS[k], [hd, rs] = f();
+      q('c').textContent = code;
+      q('t').innerHTML = `<table><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rs.map(r => `<tr>${hd.map(h => `<td>${r[h] == null ? '<span style="color:#e0115f">NaN</span>' : typeof r[h] === 'number' ? fmt(r[h], r[h] % 1 ? 2 : 0) : r[h]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      q('n').innerHTML = N[k] + ` <span style="color:var(--mute)">(${rs.length} ${L('satır', 'rows')})</span>`;
+      el.querySelectorAll('[data-o]').forEach(b => { const on = b.dataset.o === k; b.style.background = on ? 'var(--h0)' : ''; b.style.color = on ? '#fff' : ''; }); };
+    el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) show(b.dataset.o); });
+    show('head');
+  }
+};
+
+
+// Fairness at a glance: one threshold, two groups
+SIMS.fairness0 = {
+  get title() { return L('Tek eşik, iki grup: "adil" ne demek?', 'One threshold, two groups: what does "fair" mean?'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const G = { A: { n: L('Grup A', 'Group A'), c: '#2457c5', br: 0.8, g: [0.65, 0.12], b: [0.45, 0.12] }, B: { n: L('Grup B', 'Group B'), c: '#e0115f', br: 0.7, g: [0.57, 0.15], b: [0.42, 0.15] } };
+    const C = [{ id: 'mode', label: L('eşik kuralı', 'threshold rule'), opts: [['one', L('Herkese aynı eşik', 'Same threshold for everyone')], ['two', L('Gruplara ayrı eşik', 'Separate threshold per group')]], val: 'one' },
+      { id: 'ta', label: L('eşik (Grup A ya da herkes)', 'threshold (Group A or everyone)'), min: 0.3, max: 0.8, step: 0.01, val: 0.55, f: x => fmt(x, 2) }, { id: 'tb', label: L('eşik (Grup B)', 'threshold (Group B)'), min: 0.3, max: 0.8, step: 0.01, val: 0.5, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir banka kredi skoruyla karar veriyor: eşiğin üstü onay. Model, Grup B hakkında geçmişte daha az veri gördüğü için o grupta skorlar daha dağınık. Eşikleri değiştir ve iki "adalet" ölçüsünü izle: <b>onay oranı</b> eşit mi (demographic parity)? <b>Ödeyecek olanların onaylanma oranı</b> eşit mi (equal opportunity)? Çoğu zaman ikisi aynı anda sağlanamaz.', 'A bank decides with a credit score: above the threshold means approved. The model saw less past data about Group B, so scores there are more spread out. Change the thresholds and watch two "fairness" measures: are <b>approval rates</b> equal (demographic parity)? Are <b>approval rates among those who would repay</b> equal (equal opportunity)? Often both cannot hold at once.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" role="img" aria-label="score distributions"></svg>
+<div class="tbl"><table><thead><tr><th></th><th>${L('onay oranı', 'approval rate')}</th><th>${L('ödeyecekler içinde onay (TPR)', 'approved among repayers (TPR)')}</th><th>${L('ödemeyecekler içinde onay (FPR)', 'approved among defaulters (FPR)')}</th></tr></thead><tbody data-k="tb"></tbody></table></div>
+<p class="note" data-k="t"></p>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const npdf = (x, m, s) => Math.exp(-(((x - m) / s) ** 2) / 2) / (s * Math.sqrt(2 * Math.PI));
+    const draw = v => {
+      el.querySelector('#' + p + 'tb').closest('label').style.opacity = v.mode === 'two' ? 1 : 0.35;
+      const th = { A: v.ta, B: v.mode === 'two' ? v.tb : v.ta };
+      const F = frame(svg, { x0: 0, x1: 1, y0: 0, y1: 3.6, h: 240, l: 14, yt: false, tf: x => fmt(x, 1), xl: L('kredi skoru', 'credit score') });
+      let g = F.ax; const R = {};
+      Object.entries(G).forEach(([k, d], i) => {
+        const good = curve(x => d.br * npdf(x, ...d.g), 0, 1, 200), bad = curve(x => (1 - d.br) * npdf(x, ...d.b), 0, 1, 200);
+        g += `<path d="${path(good, F.X, F.Y)}" fill="none" stroke="${d.c}" stroke-width="2.5"/><path d="${path(bad, F.X, F.Y)}" fill="none" stroke="${d.c}" stroke-width="2" stroke-dasharray="5 4"/>`;
+        g += `<line x1="${F.X(th[k])}" x2="${F.X(th[k])}" y1="${F.Y(0)}" y2="${F.Y(3.6)}" stroke="${d.c}" stroke-width="2" opacity=".8"/><text x="${F.X(th[k]) + 4}" y="${F.Y(3.6) + 14 + i * 16}" font-size="12" font-weight="700" style="fill:${d.c}">${d.n}</text>`;
+        const tpr = 1 - Phi((th[k] - d.g[0]) / d.g[1]), fpr = 1 - Phi((th[k] - d.b[0]) / d.b[1]); R[k] = { tpr, fpr, ar: d.br * tpr + (1 - d.br) * fpr };
+      });
+      g += `<text x="${F.X(0.01)}" y="${F.Y(3.6) + 14}" font-size="11.5" style="fill:var(--mute)">${L('— ödeyecekler', '— would repay')}</text><text x="${F.X(0.01)}" y="${F.Y(3.6) + 29}" font-size="11.5" style="fill:var(--mute)">${L('- - ödemeyecekler', '- - would default')}</text>`;
+      svg.innerHTML = g;
+      q('tb').innerHTML = Object.entries(G).map(([k, d]) => `<tr><td style="color:${d.c};font-weight:700">${d.n}</td><td>${pct(R[k].ar, 0)}</td><td>${pct(R[k].tpr, 0)}</td><td>${pct(R[k].fpr, 0)}</td></tr>`).join('');
+      const dp = Math.abs(R.A.ar - R.B.ar), eo = Math.abs(R.A.tpr - R.B.tpr);
+      q('t').innerHTML = L(`Onay oranı farkı <b>${fmt(dp * 100, 0)} puan</b>, ödeyecekler içindeki onay farkı <b>${fmt(eo * 100, 0)} puan</b>. ${v.mode === 'one' ? 'Aynı eşik "herkese eşit davranmak" gibi görünür, ama Grup B\'de ödeyebilecek birçok kişi reddedilir. "Ayrı eşik"e geçip B\'nin eşiğini düşürerek ikinci farkı sıfırlamayı dene: o zaman da FPR\'ler farklılaşır.' : 'Bir farkı sıfırlamak çoğu zaman diğerini açar. Hangi adalet tanımının seçileceği teknik değil, etik ve yasal bir karardır; açıkça tartışılmalı ve yazılmalıdır.'}`,
+        `The approval rate gap is <b>${fmt(dp * 100, 0)} points</b>, the gap in approval among repayers is <b>${fmt(eo * 100, 0)} points</b>. ${v.mode === 'one' ? 'One threshold looks like "treating everyone the same", but in Group B many people who could repay are rejected. Switch to "separate threshold" and lower B\'s threshold to close the second gap: then the FPRs drift apart.' : 'Closing one gap often opens another. Which definition of fairness to use is not a technical choice but an ethical and legal one; it must be discussed and written down openly.'}`);
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
