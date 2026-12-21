@@ -11676,6 +11676,87 @@ SIMS.binlab = {
   }
 };
 
+SIMS.ldalab = {
+  get title() { return L('LDA, QDA, Naive Bayes ve lojistik regresyon: karar sınırları', 'LDA, QDA, Naive Bayes and logistic regression: decision boundaries'); },
+  mount(el) {
+    const pre = 'ld' + (uid++) + '_';
+    const C = [
+      { id: 'me', label: L('yöntem', 'method'), opts: [['lda', 'LDA'], ['qda', 'QDA'], ['nb', L('Gaussian Naive Bayes', 'Gaussian Naive Bayes')], ['lr', L('lojistik regresyon', 'logistic regression')]], val: 'lda' },
+      { id: 'r0', label: L('mavi sınıfta iki özellik arasındaki korelasyon', 'correlation between the two features in the blue class'), min: -0.9, max: 0.9, step: 0.1, val: 0.5 },
+      { id: 'r1', label: L('turuncu sınıfta korelasyon', 'correlation in the orange class'), min: -0.9, max: 0.9, step: 0.1, val: 0.5 },
+      { id: 's1', label: L('turuncu sınıfın yayılımı (mavinin katı)', 'spread of the orange class (times the blue)'), min: 0.5, max: 3, step: 0.25, val: 1 },
+      { id: 'pr', label: L('turuncu sınıfın oranı (%)', 'share of the orange class (%)'), min: 10, max: 90, step: 5, val: 50 },
+      { id: 'n', label: L('eğitim örneği sayısı', 'number of training examples'), min: 10, max: 1000, step: 10, val: 200 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki sınıf iki boyutlu normal dağılımlardan üretiliyor. Seçilen yöntem eğitim verisinden bir karar sınırı öğreniyor (renkli bölgeler); siyah noktalı çizgi, gerçek dağılımlar bilinseydi çizilecek en iyi sınır olan Bayes sınırıdır. Kovaryansları eşit tuttuğunda LDA ile Bayes sınırı neredeyse çakışır; kovaryanslar farklılaşınca yalnızca QDA eğri sınırı yakalayabilir.', 'Two classes are drawn from two-dimensional normal distributions. The chosen method learns a decision boundary from the training data (coloured regions); the black dotted line is the Bayes boundary, the best boundary that could be drawn if the true distributions were known. With equal covariances LDA almost coincides with the Bayes boundary; when the covariances differ, only QDA can capture the curved boundary.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id[0] === 'r' ? 1 : c.id === 's1' ? 2 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const MU = [[-0.9, -0.3], [0.9, 0.5]];
+    const cov = (rho, s) => [[s * s, rho * s * s], [rho * s * s, s * s]];
+    const inv = S => { const d = S[0][0] * S[1][1] - S[0][1] * S[1][0]; return [[S[1][1] / d, -S[0][1] / d], [-S[1][0] / d, S[0][0] / d]]; };
+    const det = S => S[0][0] * S[1][1] - S[0][1] * S[1][0];
+    const qf = (A, v) => v[0] * (A[0][0] * v[0] + A[0][1] * v[1]) + v[1] * (A[1][0] * v[0] + A[1][1] * v[1]);
+    const logN = (x, m, S) => { const v = [x[0] - m[0], x[1] - m[1]]; return -0.5 * Math.log(det(S)) - 0.5 * qf(inv(S), v); };
+    const draw = () => { rd();
+      const S = [cov(P.r0, 1), cov(P.r1, P.s1)], pi1 = P.pr / 100, pri = [1 - pi1, pi1];
+      const sample = (r, k) => { const s = Math.sqrt(S[k][0][0]), rho = S[k][0][1] / S[k][0][0], a = nr(r), b = nr(r); return [MU[k][0] + s * a, MU[k][1] + s * (rho * a + Math.sqrt(1 - rho * rho) * b)]; };
+      const r = mulb(P.seed * 7717 + 13), X = [], Y = [];
+      for (let i = 0; i < P.n; i++) { const k = r() < pi1 ? 1 : 0; X.push(sample(r, k)); Y.push(k); }
+      const bayes = x => Math.log(pri[1]) + logN(x, MU[1], S[1]) - Math.log(pri[0]) - logN(x, MU[0], S[0]);
+      // modeli eğit
+      const n = [0, 0], m = [[0, 0], [0, 0]];
+      X.forEach((x, i) => { n[Y[i]]++; m[Y[i]][0] += x[0]; m[Y[i]][1] += x[1]; });
+      let score, npar, ok = n[0] >= 3 && n[1] >= 3;
+      if (ok) { m.forEach((v, k) => { v[0] /= n[k]; v[1] /= n[k]; });
+        const Sk = [0, 1].map(k => { const A = [[0, 0], [0, 0]]; X.forEach((x, i) => { if (Y[i] !== k) return; const d = [x[0] - m[k][0], x[1] - m[k][1]]; A[0][0] += d[0] * d[0]; A[0][1] += d[0] * d[1]; A[1][1] += d[1] * d[1]; }); A[1][0] = A[0][1]; return A; });
+        const ph = [n[0] / P.n, n[1] / P.n], rg = 1e-6;
+        if (P.me === 'lda') { const Sp = [[(Sk[0][0][0] + Sk[1][0][0]) / (P.n - 2) + rg, (Sk[0][0][1] + Sk[1][0][1]) / (P.n - 2)], [(Sk[0][1][0] + Sk[1][1][0]) / (P.n - 2), (Sk[0][1][1] + Sk[1][1][1]) / (P.n - 2) + rg]];
+          score = x => Math.log(ph[1]) + logN(x, m[1], Sp) - Math.log(ph[0]) - logN(x, m[0], Sp); npar = 2 * 2 + 3 + 1; }
+        else if (P.me === 'qda') { const Sc = [0, 1].map(k => [[Sk[k][0][0] / (n[k] - 1) + rg, Sk[k][0][1] / (n[k] - 1)], [Sk[k][1][0] / (n[k] - 1), Sk[k][1][1] / (n[k] - 1) + rg]]);
+          score = x => Math.log(ph[1]) + logN(x, m[1], Sc[1]) - Math.log(ph[0]) - logN(x, m[0], Sc[0]); npar = 2 * 2 + 2 * 3 + 1; }
+        else if (P.me === 'nb') { const Sc = [0, 1].map(k => [[Sk[k][0][0] / (n[k] - 1) + rg, 0], [0, Sk[k][1][1] / (n[k] - 1) + rg]]);
+          score = x => Math.log(ph[1]) + logN(x, m[1], Sc[1]) - Math.log(ph[0]) - logN(x, m[0], Sc[0]); npar = 2 * 2 + 2 * 2 + 1; }
+        else { let w = [0, 0, 0]; const lam = 1e-3;
+          for (let it = 0; it < 30; it++) { const g = [0, 0, 0], H = [[lam, 0, 0], [0, lam, 0], [0, 0, lam]];
+            X.forEach((x, i) => { const f = [1, x[0], x[1]], p = 1 / (1 + Math.exp(-(w[0] + w[1] * x[0] + w[2] * x[1]))), e = p - Y[i], vv = p * (1 - p); for (let a = 0; a < 3; a++) { g[a] += e * f[a]; for (let b = 0; b < 3; b++) H[a][b] += vv * f[a] * f[b]; } });
+            for (let a = 0; a < 3; a++) g[a] += lam * w[a];
+            // 3x3 çözüm (Cramer)
+            const D3 = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+            const dd = D3(H), st = [0, 1, 2].map(c => D3(H.map((row, i) => row.map((v, j) => j === c ? g[i] : v))) / dd);
+            w = w.map((v, i) => v - st[i]); if (Math.hypot(...st) < 1e-8) break; }
+          score = x => w[0] + w[1] * x[0] + w[2] * x[1]; npar = 3; } }
+      // test doğruluğu (bilinen dağılımlardan taze örnek)
+      const rt = mulb(424242), NT = 4000; let accM = 0, accB = 0;
+      for (let i = 0; i < NT; i++) { const k = rt() < pi1 ? 1 : 0, x = sample(rt, k); if ((bayes(x) > 0 ? 1 : 0) === k) accB++; if (ok && (score(x) > 0 ? 1 : 0) === k) accM++; }
+      // çizim
+      const svg = q('g'), lim = 4, F = frame(svg, { x0: -lim, x1: lim, y0: -lim, y1: lim, h: Math.max(260, Math.min(420, (svg.clientWidth || 500) * 0.85)), xl: 'x₁', yl: 'x₂', tf: v => fmt(v, 0) });
+      let s = F.ax; const G = 44, cw = (2 * lim) / G;
+      if (ok) for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const x = [-lim + (i + 0.5) * cw, -lim + (j + 0.5) * cw], c = score(x) > 0 ? '#ffd8a8' : '#d0ebff'; s += `<rect x="${F.X(x[0] - cw / 2)}" y="${F.Y(x[1] + cw / 2)}" width="${F.X(cw) - F.X(0) + 0.6}" height="${F.Y(0) - F.Y(cw) + 0.6}" fill="${c}"/>`; }
+      const GB = 110, cb = (2 * lim) / GB;
+      for (let i = 0; i < GB; i++) for (let j = 0; j < GB; j++) { const x = -lim + i * cb, y = -lim + j * cb, a = bayes([x, y]) > 0, b2 = bayes([x + cb, y]) > 0, c2 = bayes([x, y + cb]) > 0; if (a !== b2 || a !== c2) s += `<circle cx="${F.X(x)}" cy="${F.Y(y)}" r="1.1" fill="#212529"/>`; }
+      X.forEach((x, i) => { if (Math.abs(x[0]) < lim && Math.abs(x[1]) < lim) s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="${P.n > 400 ? 2.2 : 3.2}" fill="${Y[i] ? '#e8590c' : '#1c7ed6'}" stroke="#fff" stroke-width=".5"/>`; });
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', ok ? pct(accM / NT, 1) : '–', L('yöntemin test doğruluğu', 'test accuracy of the method')) + tile('', pct(accB / NT, 1), L('Bayes sınırının doğruluğu (ulaşılabilecek en iyi)', 'accuracy of the Bayes boundary (best achievable)')) + tile(ok && accB - accM > 0.02 ? 'x' : '', ok ? fmt(100 * (accB - accM) / NT, 1) : '–', L('fark (yüzde puan)', 'gap (percentage points)')) + tile('', npar ?? '–', L('tahmin edilen parametre sayısı', 'number of estimated parameters'));
+      const eqcov = Math.abs(P.r0 - P.r1) < 0.05 && Math.abs(P.s1 - 1) < 0.01;
+      let msg;
+      if (!ok) msg = L('Sınıflardan birinde 3\'ten az örnek var; kovaryans tahmin edilemiyor. Örnek sayısını artır.', 'One class has fewer than 3 examples; the covariance cannot be estimated. Increase the number of examples.');
+      else if (eqcov && P.me === 'qda' && P.n <= 40) msg = L('Kovaryanslar eşit olduğu hâlde QDA her sınıf için ayrı kovaryans tahmin ediyor. Az veride bu fazladan parametreler gürültüyü öğrenir ve sınır gereksiz yere eğrilir; bu durumda LDA daha iyi genelleşir.', 'Although the covariances are equal, QDA estimates a separate covariance for each class. With little data these extra parameters learn noise and the boundary bends for no reason; here LDA generalises better.');
+      else if (eqcov) msg = L('Kovaryanslar eşit: Bayes sınırı düz bir çizgidir. LDA ve lojistik regresyon bu çizgiyi yakalar. Naive Bayes ise özellikler arasındaki korelasyonu yok saydığı için korelasyon büyükken sınırı yanlış eğimle çizer.', 'The covariances are equal: the Bayes boundary is a straight line. LDA and logistic regression capture it. Naive Bayes ignores the correlation between features, so when the correlation is large it draws the boundary with the wrong slope.');
+      else if (P.me === 'lda' || P.me === 'lr') msg = L('Kovaryanslar farklı: Bayes sınırı eğridir ve turuncu sınıf daha genişse onu çevreleyen bir elips ya da parabol biçimini alır. Doğrusal bir sınır bunu izleyemez; QDA\'yı seçip farkı karşılaştır.', 'The covariances differ: the Bayes boundary is curved, and if the orange class is wider it takes the shape of an ellipse or parabola around it. A straight boundary cannot follow this; choose QDA and compare the gap.');
+      else msg = L('Kovaryanslar farklı ve yöntem her sınıf için ayrı bir dağılım öğreniyor; sınır eğri olabilir. Örnek sayısını azaltınca bu esnekliğin bedeli görülür: sınır örnekten örneğe oynar.', 'The covariances differ and the method learns a separate distribution for each class; the boundary can curve. Reduce the number of examples to see the price of this flexibility: the boundary jumps from sample to sample.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Mavi ve turuncu noktalar eğitim örnekleridir. Arka plan rengi, yöntemin o bölgedeki bir noktayı hangi sınıfa atayacağını gösterir. Siyah noktalı çizgi gerçek dağılımlardan hesaplanan Bayes sınırıdır. Doğruluklar eğitimde kullanılmayan 4000 yeni örnek üzerinde ölçülür; fark, yöntemin en iyi sınırdan ne kadar uzak kaldığını gösterir. ', 'The blue and orange points are training examples. The background colour shows which class the method would assign to a point in that region. The black dotted line is the Bayes boundary computed from the true distributions. Accuracies are measured on 4000 new examples not used in training; the gap shows how far the method stays from the best boundary. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

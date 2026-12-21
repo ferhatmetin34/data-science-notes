@@ -120,7 +120,7 @@ window.CURRICULUM = [
   { id: 'lojistik', t: ['Logistic regression', 'Logistic regression'], n: ['8.1'], c: true, sim: 'logitlab', k: [] },
   { id: 'multiclass', t: ['Multiclass classification: softmax, one-vs-rest', 'Multiclass classification: softmax, one-vs-rest'], n: [], c: true, sim: 'softmaxlab', k: [] },
   { id: 'naive-bayes', t: ['Naive Bayes', 'Naive Bayes'], n: ['8.2'], c: true, sim: 'nbspam', k: [] },
-  { id: 'lda-qda', t: ['LDA ve QDA: Gaussian discriminant analysis', 'LDA and QDA: Gaussian discriminant analysis'], n: [], k: ['Shared vs separate covariance', 'Link to Naive Bayes and logistic regression', 'LDA as dimensionality reduction'] },
+  { id: 'lda-qda', t: ['LDA ve QDA: Gaussian discriminant analysis', 'LDA and QDA: Gaussian discriminant analysis'], n: [], c: true, sim: 'ldalab', k: [] },
   { id: 'knn', t: ['k-NN ve distance metrics', 'k-NN and distance metrics'], n: ['8.3'], c: true, sim: 'knnlab', k: [] },
   { id: 'svm', t: ['Support Vector Machines ve kernels', 'Support Vector Machines and kernels'], n: [], c: true, sim: 'svmlab', k: [] },
   { id: 'karar-agaci', t: ['Decision trees', 'Decision trees'], n: ['8.4'], c: true, sim: 'treelab', k: [] },
