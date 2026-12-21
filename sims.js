@@ -3094,6 +3094,103 @@ FIGS.corrheat = el => {
 <p class="note">${L(`Mavi pozitif, pembe negatif; renk ne kadar koyuysa |r| o kadar büyük. Matris simetrik olduğu için sadece alt üçgen gösterildi, köşegen hep 1. Fiyat en çok m² ile ilişkili (${fmt(R[5][0], 2)}), merkeze uzaklık ve bina yaşı fiyatı düşürüyor. m² ile oda sayısı arasında ${fmt(R[1][0], 2)}: ikisi neredeyse aynı bilgiyi taşıyor (multicollinearity adayı).`, `Blue is positive, pink negative; the darker, the larger |r|. The matrix is symmetric, so only the lower triangle is shown; the diagonal is always 1. Price relates most to m² (${fmt(R[5][0], 2)}); distance to centre and building age lower the price. m² and rooms have ${fmt(R[1][0], 2)}: they carry almost the same information (a multicollinearity candidate).`)}</p></div>`;
 };
 
+SIMS.honestchart = {
+  get title() { return L('Grafikle yalan söylemek: üç numara, üç düğme', 'Lying with charts: three tricks, three knobs'); },
+  mount(el) {
+    const p = 'h' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('numara', 'trick'), opts: [['bar', L('Kesik y ekseni (bar chart)', 'Truncated y-axis (bar chart)')], ['line', L('Eksen aralığı ve en-boy oranı (line chart)', 'Axis range and aspect ratio (line chart)')], ['dual', L('İki y ekseni (dual axis)', 'Two y-axes (dual axis)')]], val: 'bar' },
+      { id: 'a', label: L('düğme 1', 'knob 1'), min: 0, max: 100, step: 1, val: 0 },
+      { id: 'b', label: L('düğme 2', 'knob 2'), min: 0, max: 100, step: 1, val: 50 }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Veri hiç değişmiyor. Sadece grafiğin çizilme şeklini değiştiriyorsun. Bir numara seç ve düğmelerle oyna: aynı sayılar "büyük fark", "fark yok", "birlikte hareket ediyorlar" ya da "zıt gidiyorlar" diyebilir.', 'The data never changes. You only change how the chart is drawn. Pick a trick and play with the knobs: the same numbers can say "huge difference", "no difference", "they move together" or "they move apart".')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp"><div class="x"><b data-k="lf"></b><span data-k="lfl">lie factor</span></div><div><b data-k="v"></b><span data-k="vl"></span></div></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const lab = (id, t) => { const s = el.querySelector(`#${p}${id}`).closest('label'); const sp = s && s.querySelector('span'); if (sp) sp.firstChild ? sp.firstChild.textContent = t : sp.textContent = t; };
+    const sales = [102, 104, 103, 106, 105, 107, 108, 107, 109, 110, 111, 112];
+    const temp = [6, 8, 12, 16, 21, 26, 29, 28, 24, 18, 12, 7], cold = [210, 190, 150, 110, 70, 40, 30, 35, 60, 100, 160, 200];
+    const mon = L('O Ş M N M H T A E E K A', 'J F M A M J J A S O N D').split(' ');
+    let last = null;
+    wire(el, C, p, v => {
+      if (v.m !== last) { last = v.m; const d = { bar: [0, 50], line: [0, 50], dual: [30, 50] }[v.m]; ['a', 'b'].forEach((k, i) => { el.querySelector('#' + p + k).value = d[i]; v[k] = d[i]; el.querySelector('#' + p + k + 'o').textContent = d[i]; }); }
+      const W = Math.max(300, svg.clientWidth || 600);
+      let g = '', H = 280;
+      if (v.m === 'bar') {
+        const A = 52, B = 48, base = v.a / 100 * 47;
+        H = 280; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        const T0 = 20, B0 = H - 40, Y = y => B0 - (y - base) / (55 - base) * (B0 - T0), bw = Math.min(140, W / 5);
+        [[A, L('Bizim ürün', 'Our product'), 'var(--h0)'], [B, L('Rakip', 'Competitor'), '#94a3b8']].forEach(([val, nm, c], i) => { const x = W / 2 + (i ? 20 : -20 - bw); g += `<rect x="${x}" y="${Y(val)}" width="${bw}" height="${B0 - Y(val)}" fill="${c}"/><text x="${x + bw / 2}" y="${Y(val) - 6}" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--ink)">%${val}</text><text x="${x + bw / 2}" y="${B0 + 18}" text-anchor="middle" font-size="13" style="fill:var(--ink)">${nm}</text>`; });
+        nice(base, 55, 4).forEach(t => { if (t >= base) g += `<text x="${W / 2 - bw - 40}" y="${Y(t) + 4}" text-anchor="end" font-size="11" style="fill:var(--mute)">${fmt(t, 0)}</text><line x1="${W / 2 - bw - 34}" x2="${W / 2 + bw + 30}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" opacity=".6"/>`; });
+        if (base > 0) g += `<text x="${W / 2}" y="${H - 4}" text-anchor="middle" font-size="11" style="fill:#e0115f">${L('y ekseni', 'y-axis starts at')} ${fmt(base, 0)}${L('\'dan başlıyor!', '!')}</text>`;
+        svg.innerHTML = g;
+        const vis = (A - base) / (B - base), lf = vis / (A / B);
+        q('lf').textContent = fmt(lf, 2); q('v').textContent = fmt(vis, 2) + '×'; q('vl').textContent = L('görsel oran (bar boyu A / B)', 'visual ratio (bar height A / B)');
+        lab('a', L('düğme 1: y ekseni başlangıcı', 'knob 1: y-axis baseline') + ` (${fmt(base, 0)})`); lab('b', L('düğme 2: (bu numarada yok)', 'knob 2: (unused here)'));
+        q('t').innerHTML = L(`Gerçek fark: 52 / 48 = ${fmt(52 / 48, 2)} kat. Grafikteki çubuklar ${fmt(vis, 2)} kat. Lie factor = görsel etki / gerçek etki = ${fmt(lf, 2)}. ${lf > 1.5 ? '<b>Grafik farkı abartıyor.</b> Bar chart\'ta y ekseni her zaman 0\'dan başlamalı, çünkü göz bar\'ın uzunluğunu okur.' : 'Dürüst: bar\'ların boyu değerlerle orantılı.'}`, `Real difference: 52 / 48 = ${fmt(52 / 48, 2)} times. The bars on screen: ${fmt(vis, 2)} times. Lie factor = visual effect / real effect = ${fmt(lf, 2)}. ${lf > 1.5 ? '<b>The chart exaggerates the difference.</b> In a bar chart the y-axis must always start at 0, because the eye reads the length of the bar.' : 'Honest: bar heights are proportional to the values.'}`);
+      } else if (v.m === 'line') {
+        const zoom = v.a / 100, asp = 0.25 + v.b / 100 * 1.5;
+        H = Math.round(Math.max(140, Math.min(420, (W - 60) * asp * 0.55)));
+        const lo = 0 + zoom * 101, hi = 200 - zoom * 87;
+        const F = frame(svg, { x0: 0, x1: 11, y0: lo, y1: hi, h: H, l: 44, tf: t => mon[Math.round(t)] ?? '', yf: t => fmt(t, 0), yl: L('aylık satış (bin adet)', 'monthly sales (thousand units)') });
+        svg.innerHTML = F.ax + `<path d="${path(sales.map((s, i) => [i, s]), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/>` + sales.map((s, i) => `<circle cx="${F.X(i)}" cy="${F.Y(s)}" r="3.5" fill="var(--h0)"/>`).join('');
+        const slopePx = (F.Y(sales[0]) - F.Y(sales[11])) / (F.X(11) - F.X(0)), ang = Math.atan(slopePx) * 180 / Math.PI;
+        q('lf').textContent = fmt(ang, 0) + '°'; q('lfl').textContent = L('çizginin ekrandaki eğimi', 'on-screen slope of the line'); q('v').textContent = '+' + fmt((112 / 102 - 1) * 100, 1) + '%'; q('vl').textContent = L('gerçek yıllık artış', 'real yearly growth');
+        lab('a', L('düğme 1: y ekseni zoom', 'knob 1: y-axis zoom') + ` (${fmt(lo, 0)}–${fmt(hi, 0)})`); lab('b', L('düğme 2: grafik yüksekliği / en-boy oranı', 'knob 2: chart height / aspect ratio'));
+        q('t').innerHTML = L(`Satış yılda %${fmt(9.8, 1)} artmış. Ekranda çizgi ${fmt(ang, 0)}° eğimle çıkıyor: ${ang > 55 ? '<b>"patlama!" hissi</b>' : ang < 12 ? '<b>"yerinde sayıyor" hissi</b>' : 'makul bir izlenim'}. Line chart\'ta y ekseninin 0\'dan başlaması şart değil (göz uzunluğu değil eğimi okur), ama aralık ve en-boy oranı bilinçli seçilmeli. Pratik kural: önemli eğimler 45° civarında görünsün ("banking to 45°") ve eksen etiketleri her zaman okunur olsun.`, `Sales grew ${fmt(9.8, 1)}% over the year. On screen the line climbs at ${fmt(ang, 0)}°: ${ang > 55 ? '<b>an "explosion!" feeling</b>' : ang < 12 ? '<b>a "going nowhere" feeling</b>' : 'a reasonable impression'}. A line chart doesn't have to start at 0 (the eye reads slope, not length), but the range and aspect ratio should be chosen deliberately. Rule of thumb: let the important slopes appear around 45° ("banking to 45°"), and keep the axis labels readable.`);
+      } else {
+        const sc = 0.2 + v.a / 100 * 3, off = (v.b - 50) * 4;
+        H = 280;
+        const F = frame(svg, { x0: 0, x1: 11, y0: 0, y1: 35, h: H, l: 44, r: 54, tf: t => mon[Math.round(t)] ?? '', yf: t => fmt(t, 0), yl: L('sıcaklık °C', 'temperature °C') });
+        const r0 = off, r1 = off + 35 * 10 / sc * 1, RY = c => F.Y((c - r0) / (r1 - r0) * 35);
+        let rt = ''; nice(r0, r1, 4).forEach(t => { const yy = RY(t); if (yy >= F.T - 1 && yy <= F.H - F.B + 1) rt += `<text x="${F.W - F.R + 6}" y="${yy + 4}" font-size="11" style="fill:#e0115f">${fmt(t, 0)}</text>`; });
+        svg.innerHTML = F.ax + rt + `<text x="${F.W - 4}" y="${F.T - 2}" text-anchor="end" font-size="11" style="fill:#e0115f">${L('soğuk algınlığı başvurusu', 'cold cases')}</text><clipPath id="${p}c"><rect x="${F.L}" y="${F.T}" width="${F.W - F.L - F.R}" height="${F.H - F.T - F.B}"/></clipPath><g clip-path="url(#${p}c)"><path d="${path(temp.map((s, i) => [i, s]), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/><path d="${cold.map((c, i) => (i ? 'L' : 'M') + F.X(i).toFixed(1) + ',' + RY(c).toFixed(1)).join('')}" fill="none" stroke="#e0115f" stroke-width="3" stroke-dasharray="7 4"/></g>`;
+        q('lf').textContent = '−0.99'; q('lfl').textContent = L('gerçek correlation (hiç değişmez)', 'real correlation (never changes)'); q('v').textContent = fmt(r0, 0) + '–' + fmt(r1, 0); q('vl').textContent = L('sağ eksen aralığı', 'right axis range');
+        lab('a', L('düğme 1: sağ eksen ölçeği', 'knob 1: right axis scale')); lab('b', L('düğme 2: sağ eksen kaydırma', 'knob 2: right axis offset'));
+        q('t').innerHTML = L('Sıcaklık ve soğuk algınlığı başvuruları zıt yönde hareket ediyor (r = −0.99). Ama sağ eksenin ölçeğini ve başlangıcını değiştirerek iki çizgiyi kesiştirebilir, birbirinden uzaklaştırabilir ya da biri düz, diğeri dalgalı gösterebilirsin. Dual axis grafiklerde "çizgilerin kesiştiği nokta" ve "hangisi daha çok değişti" izlenimi tamamen keyfidir. Daha iyisi: iki ayrı panel (small multiples), ya da iki seriyi de indekse çevir (ilk ay = 100).', 'Temperature and cold cases move in opposite directions (r = −0.99). But by changing the right axis scale and starting point, you can make the two lines cross, drift apart, or make one look flat and the other wild. In dual-axis charts, "where the lines cross" and "which one changed more" are completely arbitrary. Better: two separate panels (small multiples), or turn both series into an index (first month = 100).');
+      }
+    });
+  }
+};
+
+FIGS.chartpick = el => {
+  const W = 150, H = 96, ic = {
+    bar: `<rect x="20" y="40" width="20" height="44" fill="var(--h0)"/><rect x="50" y="22" width="20" height="62" fill="var(--h0)"/><rect x="80" y="54" width="20" height="30" fill="var(--h0)"/><rect x="110" y="32" width="20" height="52" fill="var(--h0)"/>`,
+    hist: [8, 20, 38, 52, 40, 24, 12, 6].map((h, i) => `<rect x="${16 + i * 15}" y="${84 - h}" width="14" height="${h}" fill="var(--h0)" fill-opacity=".7"/>`).join(''),
+    box: `<line x1="20" x2="130" y1="50" y2="50" stroke="var(--ink)"/><rect x="50" y="34" width="44" height="32" fill="#dbe7f7" stroke="var(--h0)" stroke-width="2"/><line x1="66" x2="66" y1="34" y2="66" stroke="var(--h0)" stroke-width="3"/><circle cx="140" cy="50" r="3" fill="none" stroke="#e0115f" stroke-width="2"/>`,
+    scatter: [[24, 74], [34, 66], [44, 70], [54, 56], [64, 52], [74, 46], [84, 40], [94, 42], [104, 30], [114, 26], [124, 20], [60, 62], [90, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--h0)" fill-opacity=".8"/>`).join(''),
+    heat: Array.from({ length: 20 }, (_, i) => `<rect x="${26 + (i % 5) * 20}" y="${14 + Math.floor(i / 5) * 18}" width="19" height="17" fill="var(--h0)" fill-opacity="${(0.1 + ((i * 37) % 9) / 10).toFixed(2)}"/>`).join(''),
+    stack: `<rect x="30" y="14" width="26" height="70" fill="var(--h0)" fill-opacity=".35"/><rect x="30" y="44" width="26" height="40" fill="var(--h0)"/><rect x="66" y="14" width="26" height="70" fill="var(--h0)" fill-opacity=".35"/><rect x="66" y="34" width="26" height="50" fill="var(--h0)"/><rect x="102" y="14" width="26" height="70" fill="var(--h0)" fill-opacity=".35"/><rect x="102" y="58" width="26" height="26" fill="var(--h0)"/>`,
+    line: `<path d="M16,70L34,62L52,66L70,48L88,44L106,30L124,24L138,18" fill="none" stroke="var(--h0)" stroke-width="3"/><path d="M16,80L34,76L52,70L70,72L88,64L106,62L124,56L138,58" fill="none" stroke="#e0115f" stroke-width="2.5" stroke-dasharray="5 3"/>`,
+    area: `<path d="M16,84L16,64L40,56L64,58L88,44L112,40L136,30L136,84Z" fill="var(--h0)" fill-opacity=".35"/><path d="M16,84L16,76L40,72L64,70L88,64L112,62L136,56L136,84Z" fill="var(--h0)" fill-opacity=".7"/>`
+  };
+  const G = [
+    [L('Karşılaştırma', 'Comparison'), L('Hangi kategori daha büyük?', 'Which category is bigger?'), [['bar', L('sıralı bar chart', 'sorted bar chart')], ['box', L('dot plot / boxplot (gruplar)', 'dot plot / boxplot (groups)')]]],
+    [L('Dağılım', 'Distribution'), L('Değerler nasıl yayılmış?', 'How are the values spread?'), [['hist', 'histogram / KDE'], ['box', 'boxplot / violin']]],
+    [L('İlişki', 'Relationship'), L('İki değişken birlikte hareket ediyor mu?', 'Do two variables move together?'), [['scatter', 'scatter plot'], ['heat', L('heatmap (çok değişken)', 'heatmap (many variables)')]]],
+    [L('Bileşim', 'Composition'), L('Bütün hangi parçalardan oluşuyor?', 'What parts make up the whole?'), [['stack', '100% stacked bar'], ['area', 'stacked area (zaman)'.replace('zaman', L('zaman', 'time'))]]],
+    [L('Trend', 'Trend'), L('Zamanla nasıl değişiyor?', 'How does it change over time?'), [['line', 'line chart'], ['area', 'area chart']]]
+  ];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Soru önce gelir, grafik sonra: beş soru, beş aile', 'The question comes first, the chart second: five questions, five families')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">${G.map(([t, qq, cs]) => `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><div style="font-weight:700">${t}</div><div style="font-size:13px;color:var(--mute);margin-bottom:4px">${qq}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${cs.map(([k, n]) => `<div style="text-align:center"><svg viewBox="0 0 ${W} ${H}" style="width:100%">${ic[k]}<line x1="12" x2="${W - 6}" y1="85" y2="85" stroke="var(--line)"/></svg><div style="font-size:12px">${n}</div></div>`).join('')}</div></div>`).join('')}</div></div>`;
+};
+
+FIGS.colorblind = el => {
+  const bad = ['#d62728', '#2ca02c', '#ff7f0e', '#8c564b'], good = ['#0072B2', '#E69F00', '#009E73', '#CC79A7'];
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const lin = c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4, gam = c => c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+  const M = [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]];
+  const deut = h => { const c = hex(h).map(lin), o = M.map(r => r[0] * c[0] + r[1] * c[1] + r[2] * c[2]).map(v => Math.round(255 * gam(Math.min(1, Math.max(0, v))))); return `rgb(${o.join(',')})`; };
+  const vals = [34, 28, 22, 16], names = [L('Kuzey', 'North'), L('Güney', 'South'), L('Doğu', 'East'), L('Batı', 'West')];
+  const chart = (cols, t) => `<svg viewBox="0 0 230 150" style="width:100%;max-width:250px"><text x="115" y="14" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${t}</text>${vals.map((v, i) => `<rect x="${20 + i * 50}" y="${125 - v * 3}" width="36" height="${v * 3}" fill="${cols[i]}"/><text x="${38 + i * 50}" y="140" text-anchor="middle" font-size="10" style="fill:var(--mute)">${names[i]}</text>`).join('')}</svg>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Renk körlüğü testi: aynı grafik, iki göz', 'A colour-blindness test: the same chart, two pairs of eyes')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px;justify-items:center">${chart(bad, L('Kırmızı-yeşil palet', 'Red-green palette'))}${chart(bad.map(deut), L('...deuteranopia ile görülen', '...as seen with deuteranopia'))}${chart(good, L('Renk körü dostu palet', 'Colour-blind-safe palette'))}${chart(good.map(deut), L('...deuteranopia ile görülen', '...as seen with deuteranopia'))}</div>
+<p class="note">${L('Erkeklerin yaklaşık %8\'i kırmızı ile yeşili ayırt etmekte zorlanır. Soldaki "kırmızı = kötü, yeşil = iyi" paleti onlar için iki benzer kahverengiye dönüşür. Sağdaki palet (mavi, turuncu, yeşil-mavi, pembe) iki durumda da ayırt edilir.', 'About 8% of men have trouble telling red from green. The "red = bad, green = good" palette on the left turns into two similar browns for them. The palette on the right (blue, orange, bluish green, pink) stays distinguishable in both cases.')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
