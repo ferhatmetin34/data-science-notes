@@ -24,44 +24,7 @@ Sık kullanılan birkaç kural (ezberlemek gerekmez, kütüphaneler hesaplar ama
 | $\ln x$ | $1/x$ | Büyüdükçe yavaşlar |
 | $a f + b g$ | $a f' + b g'$ | Toplamın derivative'i derivative'lerin toplamı |
 
-### Tanımdan bir derivative, sayılarla
-
-$f(x) = x^2$'nin $x = 3$'teki derivative'ini tanımdan hesaplayalım. $h$'yi küçülttükçe oran bir sayıya yerleşiyor:
-
-| $h$ | $f(3 + h)$ | $\dfrac{f(3+h) - f(3)}{h}$ |
-|---|---|---|
-| 1 | 16 | 7 |
-| 0,1 | 9,61 | 6,1 |
-| 0,01 | 9,0601 | 6,01 |
-| 0,001 | 9,006001 | 6,001 |
-
-Oran 6'ya yaklaşıyor: $f'(3) = 6$, kuraldaki $2x$ ile aynı. Anlamı: $x$ 3'ün etrafında küçük bir miktar artarsa, $f$ bunun yaklaşık **6 katı** artar.
-
-### Çarpım kuralı ve ML'in iki önemli derivative'i
-
-İki fonksiyonun çarpımının derivative'i: $(f g)' = f' g + f g'$. Örnek: $x^2 e^x$'in derivative'i $2x e^x + x^2 e^x$; $x = 1$'de $2e + e = 3e \approx 8{,}15$.
-
-ML'de en sık karşılaşacağın iki derivative:
-
-- **Sigmoid:** $\sigma(z) = \dfrac{1}{1 + e^{-z}}$ ise $\sigma'(z) = \sigma(z)\,(1 - \sigma(z))$. 
-  - $z = 0$: $\sigma = 0{,}5$, $\sigma' = 0{,}5 \times 0{,}5 =$ **0,25** (en büyük değeri).
-  - $z = 2$: $\sigma = 0{,}881$, $\sigma' = 0{,}881 \times 0{,}119 =$ **0,105**.
-  - $z = 6$: $\sigma \approx 0{,}9975$, $\sigma' \approx 0{,}0025$. Sigmoid doyunca (çok büyük ya da çok küçük $z$) eğim neredeyse sıfır: öğrenme durur.
-- **ReLU:** $\text{ReLU}(z) = \max(0, z)$; derivative $z > 0$ için **1**, $z < 0$ için **0**. Pozitif bölgede eğim hiç küçülmez; deep learning'de sigmoid yerine ReLU kullanılmasının ana sebebi bu.
-
 **Derivative = 0** olan yerler özeldir: grafik orada düzdür. Tepeler, çukurlar ve düzlükler bu noktalardadır. Optimization'ın bütün işi bu noktaları bulmaktır.
-
-### İkinci derivative: eğrilik
-
-Derivative'in derivative'i, $f''(x)$, eğimin **ne kadar hızlı değiştiğini**, yani grafiğin ne kadar kıvrıldığını söyler. Arabada derivative hızsa, ikinci derivative **ivmedir**.
-
-**Örnek:** $f(x) = x^3 - 3x$.
-- $f'(x) = 3x^2 - 3$. Sıfır olduğu yerler: $x = 1$ ve $x = -1$.
-- $f''(x) = 6x$.
-- $x = 1$'de $f'' = 6 > 0$: yukarı kıvrık, **çukur** (local minimum), $f(1) = -2$.
-- $x = -1$'de $f'' = -6 < 0$: aşağı kıvrık, **tepe** (local maximum), $f(-1) = 2$.
-
-Bu, "derivative = 0" noktasının ne olduğunu anlamanın en basit yolu: **second derivative test**.
 
 ## Taylor approximation: yakından bakınca her şey düz
 
@@ -70,11 +33,6 @@ Bir eğriye yeterince yakından bakarsan düz bir çizgi gibi görünür; Dünya
 $$f(x + h) \approx f(x) + f'(x)\, h + \tfrac{1}{2} f''(x)\, h^2$$
 
 İlk iki terim düz çizgi (linear approximation), üçüncü terim eğriliği ekler (quadratic approximation). Gradient descent ilk iki terimi, Newton method üçünü kullanır; bu yüzden Newton daha az adımda sonuca varır.
-
-**Örnek:** $e^{0{,}1}$'i hesaplayalım. $f(x) = e^x$'in $x = 0$'daki değeri ve bütün derivative'leri 1. $h = 0{,}1$ ile:
-- Linear: $1 + 0{,}1 = 1{,}1$
-- Quadratic: $1 + 0{,}1 + \frac12 (0{,}1)^2 = 1{,}105$
-- Gerçek değer: 1,10517. Üçüncü terimi eklemek hatayı 0,005'ten 0,0002'ye indirdi.
 
 > **Gerçek hayatta:** $\sqrt{101}$'i hesap makinesiz bulmak: $\sqrt{100} = 10$, $\sqrt{x}$'in derivative'i $\frac{1}{2\sqrt{x}} = 0{,}05$. Yani $\sqrt{101} \approx 10 + 0{,}05 \cdot 1 = 10{,}05$. Gerçek değer 10,0499. Bankacılıktaki "72 kuralı" (yüzde r faizle paran yaklaşık 72/r yılda ikiye katlanır) da $\ln(1+r) \approx r$ yaklaşımından gelir.
 
@@ -105,32 +63,7 @@ $$\nabla f = [2x,\; 6y] \qquad \nabla f(1, 1) = [2, 6]$$
 
 (1, 1) noktasında y yönü x yönünden 3 kat daha dik. Gradient descent bu noktadan $[-2, -6]$ yönüne, çoğunlukla y'yi küçültecek şekilde adım atar.
 
-### Directional derivative: başka bir yöne gidersem?
-
-Partial derivative'ler sadece eksen yönlerindeki eğimi verir. Kuzeydoğuya yürüsem? Birim uzunlukta bir yön vector'ü $u$ için eğim, gradient ile o yönün **iç çarpımıdır**:
-
-$$D_u f = \nabla f \cdot u = \lVert \nabla f \rVert \cos\theta$$
-
-**Örnek:** $f = x^2 + 3y^2$, (1, 1) noktasında $\nabla f = [2, 6]$.
-- Doğuya ($u = [1, 0]$): eğim 2.
-- Kuzeydoğuya ($u = [1, 1]/\sqrt{2}$): eğim $(2 + 6)/\sqrt 2 = 5{,}66$.
-- Gradient yönünde ($u = [2, 6]/\lVert[2,6]\rVert$): eğim $\lVert [2, 6] \rVert = \sqrt{40} = 6{,}32$. **Hiçbir yön bundan dik değil**, çünkü $\cos\theta$ en fazla 1 olabilir ve bu sadece $u$ gradient'le aynı yöndeyken olur.
-- Gradient'e dik bir yönde ($u = [3, -1]/\sqrt{10}$): eğim $(6 - 6)/\sqrt{10} = 0$. Kontur çizgisi boyunca yürüyorsun, yükseklik değişmiyor.
-
-Gradient'in "en dik yön" olmasının kanıtı bu kadar kısa.
-
 **Jacobian** ve **Hessian** aynı fikrin genişlemiş hâlleri: birden fazla çıktısı olan bir fonksiyonun bütün partial derivative'lerini bir matrix'e koyarsan Jacobian, gradient'in kendi derivative'lerini (ikinci derivative'leri) bir matrix'e koyarsan Hessian elde edersin. Hessian, bir noktanın kase mi eyer mi olduğunu söyler (önceki konudaki positive definite fikri) ve Newton method'un yakıtıdır.
-
-**Jacobian, örnekle:** $F(x, y) = (xy,\; x + y^2)$ iki çıktılı bir fonksiyon. Her satır bir çıktının gradient'i:
-
-$$J = \begin{pmatrix} \partial_x (xy) & \partial_y (xy) \\ \partial_x (x + y^2) & \partial_y (x + y^2) \end{pmatrix} = \begin{pmatrix} y & x \\ 1 & 2y \end{pmatrix}, \qquad J(1, 2) = \begin{pmatrix} 2 & 1 \\ 1 & 4 \end{pmatrix}$$
-
-Anlamı: (1, 2) noktasından $(\Delta x, \Delta y)$ kadar kayarsan çıktı yaklaşık $J \cdot (\Delta x, \Delta y)$ kadar değişir. Neural network'te her katman bir Jacobian'dır; backpropagation bu matrisleri zincir halinde çarpar.
-
-**Hessian, örnekle:** $f(x, y) = x^2 + xy + y^2 - 3x$.
-- Gradient: $\nabla f = [2x + y - 3,\; x + 2y]$. Sıfır yapan nokta: $2x + y = 3$ ve $x + 2y = 0$, yani $(2, -1)$.
-- Hessian: $H = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$. Eigenvalue'ları 3 ve 1, ikisi de pozitif: her yönde yukarı kıvrık, (2, −1) bir **minimum**, $f(2, -1) = -3$.
-- Karşılaştır: $g(x, y) = x^2 - y^2$'nin Hessian'ı $\text{diag}(2, -2)$; bir eigenvalue pozitif, biri negatif: (0, 0) bir **saddle point**.
 
 ## Chain rule: oranlar çarpılır
 
@@ -143,30 +76,6 @@ $$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$$
 > **Gerçek hayatta:** Bisikletin pedalını bir tur çevirdiğinde ön dişli arka dişliyi 3 tur, arka dişli de tekerleği 1 tur döndürüyorsa, pedal başına tekerlek 3 × 1 = 3 tur döner. Döviz çevirmek de böyle: TL → USD kuru ve USD → EUR kuru biliniyorsa, TL → EUR kuru ikisinin çarpımıdır.
 
 **Örnek:** $y = (3x + 1)^2$. İç halka $u = 3x + 1$, $\frac{du}{dx} = 3$. Dış halka $y = u^2$, $\frac{dy}{du} = 2u$. Çarpım: $\frac{dy}{dx} = 2(3x+1) \cdot 3 = 6(3x + 1)$. $x = 1$'de: $6 \cdot 4 = 24$.
-
-### Çok değişkenli chain rule: tek bir nöronda elle
-
-Deep learning'in en küçük parçası: bir nöron ve loss'u.
-
-$$z = w x + b, \qquad a = \sigma(z), \qquad L = (a - y)^2$$
-
-Değerler: $x = 2$, $y = 1$, $w = 0{,}5$, $b = -1$.
-
-**İleri (forward):** $z = 0{,}5 \cdot 2 - 1 = 0$, $a = \sigma(0) = 0{,}5$, $L = (0{,}5 - 1)^2 = 0{,}25$.
-
-**Geri (backward), her halkanın yerel derivative'i:**
-
-| Halka | Yerel derivative | Değer |
-|---|---|---|
-| $L = (a - y)^2$ | $\partial L / \partial a = 2(a - y)$ | $2(0{,}5 - 1) = -1$ |
-| $a = \sigma(z)$ | $\partial a / \partial z = a(1 - a)$ | $0{,}25$ |
-| $z = wx + b$ | $\partial z / \partial w = x$, $\partial z / \partial b = 1$ | $2$ ve $1$ |
-
-**Chain rule ile çarp:**
-- $\dfrac{\partial L}{\partial w} = (-1) \times 0{,}25 \times 2 =$ **−0,5**
-- $\dfrac{\partial L}{\partial b} = (-1) \times 0{,}25 \times 1 =$ **−0,25**
-
-Kontrol: $w$'yu 0,00001 artırıp azaltarak sayısal derivative alınca −0,49999 çıkıyor. İkisi de negatif: $w$ ve $b$'yi artırmak $a$'yı 1'e yaklaştırır ve loss'u düşürür. $\partial L / \partial a$ değeri **bir kez** hesaplandı ve iki parametrenin gradient'inde de kullanıldı; backpropagation'ın verimliliği bu yeniden kullanımdan gelir (deep learning bölümündeki backpropagation konusu).
 
 ### Backpropagation'a bir bakış
 
@@ -223,14 +132,4 @@ $\nabla f = [2x, 6y] = [4, -6]$. En hızlı iniş yönü bunun tersi: $[-4, 6]$.
 <details><summary><b>3. Bir network'te 10 katman var ve her katmanın yerel derivative'i yaklaşık 0,5. İlk katmana ulaşan gradient sinyali ne olur?</b></summary>
 
 Chain rule'a göre çarpılırlar: $0{,}5^{10} \approx 0{,}001$. Sinyal yaklaşık bin kat zayıflar; ilk katmanlar neredeyse hiç öğrenmez. Bu vanishing gradient problemidir.
-</details>
-
-<details><summary><b>4. Sigmoid'in derivative'i en fazla 0,25. 10 sigmoid katmanı üst üste konursa, sadece aktivasyonlardan gelen çarpan en fazla ne olur?</b></summary>
-
-$0{,}25^{10} \approx 9{,}5 \times 10^{-7}$. İlk katmana ulaşan gradient, ağırlıklar 1 civarındaysa milyonda birin altına iner: **vanishing gradient**. ReLU'nun pozitif bölgedeki derivative'i 1 olduğu için bu çarpım küçülmez.
-</details>
-
-<details><summary><b>5. f(x, y) = x² + 4xy + y² için (0, 0) ne tür bir nokta?</b></summary>
-
-Gradient $[2x + 4y,\; 4x + 2y]$, (0, 0)'da sıfır. Hessian $\begin{pmatrix} 2 & 4 \\ 4 & 2 \end{pmatrix}$, eigenvalue'ları $2 + 4 = 6$ ve $2 - 4 = -2$. Biri pozitif, biri negatif: **saddle point**. Örneğin $x = y$ doğrusu boyunca $f = 6x^2$ (çukur), $x = -y$ boyunca $f = -2x^2$ (tepe).
 </details>

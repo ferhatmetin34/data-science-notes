@@ -1,311 +1,206 @@
 ## Bu konu neden önemli?
 
-Bir network'e bakınca ilk sorulan soru "**en önemli** node hangisi?" olur. Ama "önemli" tek bir şey değildir:
+"Bu network'teki en önemli node hangisi?" tek bir soru gibi görünür ama aslında birkaç sorudur:
 
-- Bir sosyal ağda en çok **arkadaşı** olan kişi mi?
-- Bir söylentiyi en **hızlı** herkese ulaştırabilecek kişi mi?
-- İki grubun arasındaki tek **köprü** olan kişi mi?
-- Az arkadaşı olsa da arkadaşları **önemli** olan kişi mi?
+- **En çok bağlantısı** olan kim? (en popüler kişi)
+- **Herkese en hızlı** kim ulaşır? (bir dedikoduyu başlatmak için en iyi kişi)
+- Gruplar **arasında duran**, bilginin üzerinden geçmek zorunda olduğu kim? (kapı bekçisi)
+- **Diğer önemli** node'larla bağlantılı olan kim? (nüfuzlu arkadaşları olan kişi)
 
-Her soru farklı bir **centrality** ölçüsüne karşılık gelir: **degree, closeness, betweenness, eigenvector** ve **PageRank**. Hepsi her node'a bir sayı verir; ama aynı graph'ta farklı node'ları birinci seçebilirler. Doğru ölçüyü seçmek, "önemli" kelimesiyle **ne kastettiğine** karar vermektir.
+Her sorunun kendi **centrality ölçüsü** vardır ve çoğu zaman **farklı kazananlar** seçerler. Doğru ölçüyü seçmek işin büyük kısmıdır.
 
-> **Gerçek hayatta:** Bir şirketteki e-posta ağında genel müdür en çok e-posta alan kişidir (degree). Ama iki departman arasında bilgiyi taşıyan, iki tarafı da tanıyan asistan (betweenness) işten ayrılırsa departmanlar birbirinden kopar. Bir dolandırıcılık ağında da para çoğu zaman bu tür "köprü" hesaplardan geçer.
+> **Gerçek hayatta:** Bir bankanın fraud ekibi, pazarlama ekibi ve IT güvenlik ekibi aynı müşteri network'üne bakıp üç farklı "en önemli" listesine ihtiyaç duyabilir. Pazarlama, bir kampanyayı başlatmak için çok kişiye hızlıca ulaşan kişileri ister (closeness, PageRank). Fraud ekibi, normalde ayrı olan grupları birbirine bağlayan hesapları ister (betweenness), çünkü kara para aklama çoğu zaman parayı böyle "katır" (mule) hesaplar üzerinden taşır. IT ekibi, bozulunca network'ü bölecek node'ları ister (betweenness, articulation point'ler).
 
-## Örnek graph
+## Degree centrality: kaç bağlantı?
 
-Bütün ölçüleri aynı küçük graph üzerinde hesaplayacağız: A, B, C bir üçgen; C–D ve D–E bir kuyruk.
+$$C_D(v) = \frac{d(v)}{n - 1}$$
 
-```mermaid
-flowchart LR
-    A((A)) --- B((B))
-    A --- C((C))
-    B --- C
-    C --- D((D))
-    D --- E((E))
-```
+Komşu sayısı, farklı boyuttaki graph'lar karşılaştırılabilsin diye olası maksimuma ($n - 1$) bölünür. Directed bir graph'ta iki versiyonu vardır: **in-degree** (popülerlik: seni kaç kişi takip ediyor) ve **out-degree** (aktivite: sen kaç kişiyi takip ediyorsun).
 
-## Degree centrality
+- **Ne için iyi:** yerel popülerlik, maruz kalma. *Örnek:* ne kadar çok kişiyle temas edersen grip kapma (ve bulaştırma) ihtimalin o kadar artar.
+- **Neyi görmez:** yakın komşuların ötesindeki her şeyi. Sadece birbirini tanıyan 500 arkadaş, bütün ülkeye yayılmış 500 arkadaşla aynı sayılır.
 
-En basit ölçü: kaç komşu var?
+## Closeness centrality: herkese ne kadar yakın?
 
-$$C_D(v) = \frac{\deg(v)}{n - 1}$$
+$$C_C(v) = \frac{n - 1}{\sum_{u \neq v} d(v, u)}$$
 
-$n - 1$'e bölmek, farklı büyüklükteki graph'ları karşılaştırılabilir yapar (0 ile 1 arası).
+$v$'den diğer herkese olan **ortalama mesafenin** tersi. Diğer herkese mesafesi küçük olan node yüksek skor alır.
 
-Örnek: C'nin 3 komşusu var: $3/4 = 0{,}75$. A, B, D: $0{,}5$. E: $0{,}25$.
+- **Ne için iyi:** herkese ulaşma hızı. *Örnek:* bir yol ağında ortalama yolculuk kısa olsun diye itfaiye istasyonunu veya depoyu nereye koyacağın; bir haberi en hızlı yayılsın diye kime söyleyeceğin.
+- **Dikkat:** disconnected bir graph'ta bazı mesafeler sonsuzdur. Kütüphaneler o zaman her node'un kendi component'i içinde hesaplar ve ulaşabildiği node payıyla ölçekler (networkx böyle yapar).
 
-**Directed graph'larda** iki ayrı degree vardır: **in-degree** (bana gelen ok sayısı: takipçi sayısı, bir hesaba para gönderen kişi sayısı) ve **out-degree** (benden çıkan: takip ettiklerim, para gönderdiğim hesaplar). Bir dolandırıcılık ağında çok fazla in-degree'si olan ve parayı hemen birkaç hesaba dağıtan (yüksek out-degree) hesap tipik bir "toplayıcı" hesaptır.
+## Betweenness centrality: arada kim duruyor?
 
-**Zayıf yanı:** sadece yerel bilgiye bakar. Bir node'un 100 komşusu olabilir ama hepsi graph'ın kenarındaki önemsiz node'lar olabilir.
+$$C_B(v) = \sum_{s \neq v \neq t} \frac{\sigma_{st}(v)}{\sigma_{st}}$$
 
-## Closeness centrality
+Diğer her $s, t$ node çifti için: $\sigma_{st}$ aralarındaki shortest path sayısı, $\sigma_{st}(v)$ bunlardan kaçının $v$'den geçtiği. Bu payları bütün çiftler üzerinden topla. Normalize versiyonlar çift sayısına, $(n-1)(n-2)/2$'ye böler.
 
-Node herkese ortalama ne kadar **yakın**?
+- **Ne için iyi:** **aracıları, köprüleri ve darboğazları** bulmak. *Örnek:* satış ekibiyle mühendislik ekibini birbirine bağlayan tek çalışan; aktarmalı uçuşların çoğunun geçtiği havalimanı; trafiğin çoğunun geçtiği router.
+- **Az bağlantısı olan bir node'un betweenness'ı çok yüksek olabilir**, eğer iki grup arasındaki tek köprüyse. Bu konunun en önemli dersi bu.
+- **Brandes algoritmasıyla** hesaplanır: her node için bir BFS (veya Dijkstra), yani $O(nm)$. Büyük graph'larda başlangıç node'larından bir örneklemle tahmin edilir.
 
-$$C_C(v) = \frac{n - 1}{\sum_{u \ne v} d(v, u)}$$
+Bir de **edge betweenness** var: aynı sayım edge'ler için. Edge betweenness'ı yüksek edge'ler community'ler arasındaki köprülerdir; Girvan-Newman community detection yöntemi onları tek tek silerek çalışır.
 
-$d(v, u)$, shortest path uzunluğu (önceki konu). Mesafeler toplamı küçükse closeness büyüktür.
+## Eigenvector centrality: önemli arkadaşlar
 
-Örnek: C'nin mesafeleri A:1, B:1, D:1, E:2, toplam 5: $4/5 = 0{,}80$. E'nin mesafeleri D:1, C:2, A:3, B:3, toplam 9: $4/9 = 0{,}44$.
+Fikir: **senin önemin, komşularının öneminin toplamıdır.**
 
-| Node | Mesafeler toplamı | Closeness |
-|---|---|---|
-| A | 1+1+2+3 = 7 | 0,571 |
-| B | 7 | 0,571 |
-| **C** | 1+1+1+2 = 5 | **0,800** |
-| D | 2+2+1+1 = 6 | 0,667 |
-| E | 1+2+3+3 = 9 | 0,444 |
+$$x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u \qquad \Longleftrightarrow \qquad A\,x = \lambda\,x$$
 
-**Bağlantısız graph'ta** sorun var: ulaşılamayan node'lara mesafe sonsuz. Çözümler: her component'ı ayrı hesaplamak, Wasserman-Faust düzeltmesi (networkx bunu kullanır) ya da **harmonic centrality**: $\sum_{u \ne v} 1 / d(v, u)$ (sonsuz mesafe 0 katkı verir).
+Bu bir eigenvector denklemi (Linear algebra bölümüne bak): skorlar, adjacency matrix $A$'nın **en büyük** eigenvalue $\lambda$'ya ait eigenvector'ünün elemanlarıdır. Perron-Frobenius teoremine göre connected bir graph'ta bu eigenvector'ün bütün elemanları pozitiftir, yani bir sıralama olarak işe yarar.
 
-## Betweenness centrality
+**Nasıl hesaplanır: power iteration.** Bütün skorlar = 1 ile başla. Tekrarla: her node'un yeni skoru = komşularının skorlarının toplamı; sonra yeniden ölçekle. Birkaç düzine turdan sonra skorlar değişmeyi bırakır.
 
-Node, **başka** çiftler arasındaki shortest path'lerin ne kadarının üzerinde?
+- **Ne için iyi:** nüfuz, prestij. *Örnek:* bir bilimsel işbirliği network'ünde, birkaç çok merkezi araştırmacıyla çalışmış biri, çok sayıda kenarda kalan ortak yazarı olan birinden daha önemli olabilir.
+- **Dikkat:** directed graph'larda gelen linki olmayan node'lar 0 alır, sadece onların işaret ettiği herkes de öyle. PageRank bunu düzeltir.
 
-$$C_B(v) = \sum_{s \ne v \ne t} \frac{\sigma_{st}(v)}{\sigma_{st}}$$
+## PageRank: rastgele gezgin
 
-$\sigma_{st}$, s'den t'ye shortest path sayısı; $\sigma_{st}(v)$ bunlardan v'den geçenlerin sayısı. Undirected graph'ta $\binom{n-1}{2} = (n-1)(n-2)/2$'ye bölünerek 0-1 arasına getirilir.
+PageRank, sağlamlaştırılmış eigenvector centrality'dir; ilk web arama motorları sayfaları böyle sıralıyordu. Bir **rastgele gezgin** düşün:
 
-Örnek: C, A–D, A–E, B–D ve B–E yollarının üzerinde (4 çift). D ise A–E, B–E ve C–E yollarının üzerinde (3 çift). A, B ve E hiçbir yolun ortasında değil. Normalize etmek için $4 \times 3 / 2 = 6$'ya böl:
+- $\alpha$ olasılıkla (tipik olarak 0,85) bulunduğu sayfadaki rastgele bir linke tıklar;
+- $1 - \alpha$ olasılıkla sıkılır ve tamamen rastgele bir sayfaya atlar ("ışınlanma", teleport).
 
-| Node | Üzerinde olduğu çiftler | Betweenness |
-|---|---|---|
-| A, B | yok (B–C doğrudan bağlı) | 0 |
-| **C** | A–D, A–E, B–D, B–E | 4/6 = **0,667** |
-| D | A–E, B–E, C–E | 3/6 = 0,500 |
-| E | yok | 0 |
+Bir sayfanın PageRank'i, uzun vadede gezginin **zamanının ne kadarını o sayfada geçirdiğidir**:
 
-Betweenness **köprüleri** ve **darboğazları** bulur: o node çıkarılırsa birçok çift arasındaki iletişim uzar ya da tamamen kopar. Hesaplaması pahalıdır: **Brandes algoritması** ile unweighted graph'ta $O(nm)$. Milyonlarca node'da rastgele seçilen kaynaklarla yaklaşık hesaplanır.
+$$PR(v) = \frac{1 - \alpha}{n} + \alpha \sum_{u \to v} \frac{PR(u)}{d_{out}(u)}$$
 
-Aynı fikrin edge versiyonu **edge betweenness**'tir: bir edge'in üzerinden geçen shortest path sayısı. Community detection konusundaki Girvan-Newman algoritması bunu kullanır.
+Düz in-degree'den iki farkı var:
 
-## Eigenvector centrality
+1. **Önemli sayfalardan gelen linkler daha değerlidir.** PageRank'i yüksek bir sayfadan gelen link daha çok puan aktarır.
+2. **Bir sayfanın oyu** bütün giden linkleri arasında **bölünür**. 2 linki olan bir sayfadan gelen link, 200 linki olan bir sayfadan gelenden daha değerlidir.
 
-"Önemli komşuları olan node önemlidir." Bu tanım kendini çağırır: v'nin skoru, komşularının skorları toplamıyla orantılıdır:
+Teleport terimi, çıkmaz sayfalar ve kapalı döngüler olsa bile tek bir cevap olmasını garanti eder. Olasılık diliyle PageRank, bir **Markov chain'in stationary distribution'ıdır** (Olasılık bölümüne bak).
 
-$$x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u \quad \Longleftrightarrow \quad A\,x = \lambda\,x$$
+<!-- fig:pagerank -->
 
-Yani skor vektörü, adjacency matrix $A$'nın **en büyük eigenvalue'suna ait eigenvector**'üdür (linear algebra bölümündeki eigenvector konusu). Perron-Frobenius teoremi, connected bir graph'ta bu vektörün bütün elemanlarının pozitif olduğunu garanti eder. Hesaplamak için **power iteration** yeterlidir: herkese 1 ver, sonra tekrar tekrar "komşularının toplamını al ve normalize et".
+> **Gerçek hayatta:** Spam'ciler bir zamanlar, sıralamasını şişirmek için hepsi tek bir hedef sayfaya link veren binlerce sahte sayfa oluşturuyordu. PageRank link'leri veren sayfanın sıralamasıyla ağırlıklandırdığı için, kimsenin link vermediği sayfalardan oluşan bir çiftlik çok az puan aktarır: şekilde Spam sayfasının linki Shop'a neredeyse hiç yardım etmiyor. PageRank'in varyantları bugün web'in çok ötesinde kullanılıyor: araştırmacıları atıflara göre sıralamak, protein etkileşim network'lerinde kilit proteinleri bulmak ve gezginin hep *senin* node'una geri ışınlandığı "personalized PageRank" ile öneriler.
 
-Örnek graph'ta en büyük eigenvalue $\lambda \approx 2{,}21$ ve en büyüğü 1 olacak şekilde ölçeklenmiş eigenvector:
+## Çözümlü örnek: elle beş node
 
-| Node | A | B | C | D | E |
+Bir üçgen A, B, C, artı bir kuyruk: C–D, D–E.
+
+| Node | Degree | Diğerlerine mesafe | Closeness | Üzerinden geçen shortest path'ler | Betweenness (ham / normalize) |
 |---|---|---|---|---|---|
-| Eigenvector (en büyük = 1) | 0,824 | 0,824 | **1** | 0,567 | 0,256 |
+| A | 2 | B 1, C 1, D 2, E 3 → toplam 7 | 4/7 = 0,571 | yok | 0 / 0 |
+| B | 2 | toplam 7 | 0,571 | yok | 0 / 0 |
+| **C** | **3** | 1, 1, 1, 2 → toplam 5 | **4/5 = 0,800** | A–D, A–E, B–D, B–E | **4 / 0,667** |
+| D | 2 | C 1, E 1, A 2, B 2 → toplam 6 | 4/6 = 0,667 | A–E, B–E, C–E | 3 / 0,500 |
+| E | 1 | D 1, C 2, A 3, B 3 → toplam 9 | 4/9 = 0,444 | yok | 0 / 0 |
 
-İlginç olan: D'nin degree'si A ile aynı (2) ve betweenness'i çok daha yüksek; ama eigenvector skoru **daha düşük**. Çünkü A'nın komşuları (B ve C) sıkı bağlı bir üçgenin parçası, D'nin bir komşusu ise E, en zayıf node. Eigenvector, **yoğun bölgelerde** olmayı ödüllendirir.
+Normalize betweenness, node'u içermeyen çift sayısına böler: $(5-1)(5-2)/2 = 6$.
 
-**Zayıf yanı:** directed graph'larda, girişi olmayan node'ların skoru 0'dır ve bu sıfırlar zincir boyunca yayılır. PageRank bu sorunu çözer.
+- Burada **C her şeyi kazanıyor**: en çok link, herkese en yakın, en çok shortest path üzerinde.
+- **İlginç olan D.** Degree'si A ile aynı (2), ama betweenness'ı 0'a karşı 3: E'ye giden her path D'den geçiyor. D ortadan kalkarsa E kopar. Degree tek başına bunu asla göstermezdi.
+- Eigenvector centrality (networkx ile): A ve B 0,497, C 0,604, D 0,342, E 0,155. Üçünün de 2 linki olmasına rağmen A ve B, D'den yüksek; çünkü A ve B iyi bağlantılı üçgene bağlı.
 
-## PageRank
+## Hangi ölçü hangi soruyu cevaplar?
 
-Google'ın ilk sıralama algoritması. Bir **rastgele gezen** (random surfer) düşün: her adımda
+Her biri, doğru araç olduğu bir örnek soruyla:
 
-- $d$ olasılıkla bulunduğu sayfadaki linklerden birini rastgele seçip ona gider,
-- $1 - d$ olasılıkla graph'ta rastgele bir sayfaya **ışınlanır** (teleport).
-
-PageRank, uzun vadede o sayfada geçirilen zamanın payıdır:
-
-$$PR(v) = \frac{1 - d}{n} + d \sum_{u \to v} \frac{PR(u)}{\deg^{\text{out}}(u)}$$
-
-- **$d$ (damping factor)** genelde **0,85**. Teleport, graph bağlantısız olsa ya da bir sayfa "çıkmaz sokak" olsa bile gezenin takılmamasını sağlar.
-- Bir sayfanın oyu, o sayfanın **kaç link verdiğine bölünür**: 1.000 link veren bir dizin sayfasından gelen link, sadece 3 link veren bir sayfadan gelenden daha az değerlidir.
-- **Dangling node**'lar (hiç çıkış linki olmayan): olasılıklarını herkese eşit dağıtır.
-- Matematiksel olarak PageRank, bir **Markov chain**'in stationary distribution'ıdır (probability bölümündeki Markov chain konusu) ve Google matrisinin eigenvalue'su 1 olan eigenvector'üdür.
-
-Örnek graph'ta ($d = 0{,}85$): A ve B 0,192, **C 0,283**, D 0,213, E 0,120. Toplam 1. D'nin PageRank'i A'dan yüksek, çünkü E'nin bütün "oyu" D'ye gidiyor. Eigenvector'de ise D, A'nın gerisindeydi: iki ölçü aynı fikirden çıksa da sonuçları farklı olabilir.
-
-**Personalized PageRank:** teleport rastgele bir node'a değil, **belirli** node'lara yapılır (örneğin bir kullanıcının beğendiği ürünlere ya da bilinen dolandırıcı hesaplara). Sonuç, "bu başlangıç noktalarına ne kadar yakınsın" ölçüsüdür: öneri sistemlerinde ve fraud'da çok kullanılır.
-
-**HITS** (hubs and authorities): directed graph'larda iki skor. İyi bir **authority**'ye iyi hub'lar link verir; iyi bir **hub**, iyi authority'lere link verir. Örnek: bir konudaki en iyi kaynak sayfalar (authority) ve onları listeleyen derleme sayfaları (hub).
-
-**Katz centrality:** sadece komşuları değil, bütün walk'ları sayar ama uzun walk'ları $\alpha^k$ ile azaltarak: $x = \sum_{k \ge 1} \alpha^k A^k \mathbf{1}$.
-
-<!-- sim -->
-
-## Aynı ölçüler, üç farklı ağda
-
-5 node'luk örnek her ölçünün **nasıl hesaplandığını** gösterdi. Şimdi üç gerçekçi ağda **ne anlattıklarına** bakalım. Her ağda farklı bir node birinci oluyor ve bu tesadüf değil.
-
-### 1. Sosyal ağ: bir ofisteki arkadaşlıklar (Krackhardt kite)
-
-Ağ bilimcisi David Krackhardt'ın ünlü örneği: 10 çalışan, kimin kiminle arkadaş olduğu. Defne ofisin en sosyal kişisi; Hakan ise ofisteki ana grup ile İpek ve Jale'nin olduğu küçük ekibi bağlayan tek kişi.
-
-```mermaid
-flowchart LR
-    Ayla((Ayla)) --- Berk((Berk))
-    Ayla --- Ceren((Ceren))
-    Ayla --- Defne((Defne))
-    Ayla --- Ferit((Ferit))
-    Berk --- Defne
-    Berk --- Emir((Emir))
-    Berk --- Gul((Gül))
-    Ceren --- Defne
-    Ceren --- Ferit
-    Defne --- Emir
-    Defne --- Ferit
-    Defne --- Gul
-    Emir --- Gul
-    Ferit --- Gul
-    Ferit --- Hakan((Hakan))
-    Gul --- Hakan
-    Hakan --- Ipek((İpek))
-    Ipek --- Jale((Jale))
-```
-
-| Kişi | Degree | Closeness | Betweenness | Eigenvector |
-|---|---|---|---|---|
-| **Defne** | **6** | 0,600 | 0,102 | **0,481** |
-| **Ferit**, **Gül** | 5 | **0,643** | 0,231 | 0,398 |
-| **Hakan** | 3 | 0,600 | **0,389** | 0,196 |
-| Ayla, Berk | 4 | 0,529 | 0,023 | 0,352 |
-| İpek | 2 | 0,429 | 0,222 | 0,048 |
-| Jale | 1 | 0,310 | 0 | 0,011 |
-
-Dört ölçü, üç farklı "en önemli kişi":
-
-- **Defne (degree ve eigenvector birincisi):** en çok arkadaşı olan ve arkadaşları da sosyal olan kişi. Bir duyuruyu **ana gruba** yaymak için ilk konuşulacak kişi.
-- **Ferit ve Gül (closeness birincisi):** Defne kadar arkadaşları yok ama hem ana gruba hem Hakan'a yakınlar; ofisteki **herkese** ortalama en az adımda ulaşıyorlar. Bir söylenti en hızlı onlardan yayılır.
-- **Hakan (betweenness birincisi):** sadece 3 arkadaşı var, ama İpek ve Jale'nin ofisin geri kalanıyla bütün bağlantısı Hakan'dan geçiyor. Hakan işten ayrılırsa küçük ekip kopar. Degree'ye bakan bir yönetici Hakan'ı hiç fark etmez.
-- **Jale:** her ölçüde son. Ağın en ucunda, tek bir arkadaşla bağlı.
-
-### 2. Transfer ağı: para nereye akıyor? (directed)
-
-6 hesap, oklar para transferinin yönü: A → C, B → C, D → C, C → E, C → F, E → F, F → A.
-
-| Hesap | In-degree (kaç hesaptan para geldi) | Out-degree (kaç hesaba gitti) | PageRank |
-|---|---|---|---|
-| **C** | **3** | 2 | **0,283** |
-| F | 2 | 1 | 0,269 |
-| **A** | 1 | 1 | **0,253** |
-| E | 1 | 1 | 0,145 |
-| B, D | 0 | 1 | 0,025 |
-
-- **C** bir **toplayıcı**: 3 farklı hesaptan para alıp dağıtıyor. Hem in-degree'de hem PageRank'te birinci.
-- **A'nın** sadece 1 gelen transferi var, ama PageRank'i üçüncü (0,253) ve E'nin neredeyse iki katı. Çünkü A'ya para gönderen F, **önemli** bir hesap (C ve E'den para alıyor) ve F'nin bütün "oyu" A'ya gidiyor. PageRank, gelen bağlantıların **sayısına** değil **kalitesine** bakar.
-- **B ve D'ye** hiçbir hesap para göndermiyor; PageRank'leri sadece teleport'tan gelen taban değer ($0{,}15 / 6 = 0{,}025$).
-- Dikkat: A → C → F → A bir **döngü**. Para tur atıp başladığı yere dönüyor; fraud desenleri konusundaki round-tripping'in en küçük örneği.
-
-### 3. Ulaşım ağı: bir şehrin metro haritası
-
-Üç hat, 10 istasyon:
-- **Kırmızı hat:** Liman – Çarşı – Merkez – Park – Stadyum
-- **Mavi hat:** Üniversite – Hastane – Merkez – Müze
-- **Yeşil hat:** Stadyum – Fuar – Havalimanı
-
-Merkez (kırmızı + mavi) ve Stadyum (kırmızı + yeşil) **aktarma** istasyonları.
-
-| İstasyon | Degree | Closeness | Betweenness |
-|---|---|---|---|
-| **Merkez** | **4** | **0,529** | **0,778** |
-| **Park** | 2 | 0,474 | 0,500 |
-| Stadyum | 2 | 0,391 | 0,389 |
-| Çarşı, Hastane, Fuar | 2 | 0,31-0,39 | 0,222 |
-| Liman, Üniversite, Müze, Havalimanı | 1 | 0,24-0,36 | 0 |
-
-- **Merkez** her ölçüde birinci: Merkez dışındaki 9 istasyonun oluşturduğu $9 \cdot 8 / 2 = 36$ çiftin 28'inin en kısa yolu Merkez'den geçiyor. Burada bir arıza, sistemin büyük kısmını durdurur. Closeness: diğer 9 istasyona mesafeler toplamı 17, yani $9 / 17 = 0{,}529$.
-- **Park** aktarma istasyonu **değil**, ama betweenness'i aktarma istasyonu Stadyum'dan yüksek (0,50'ye karşı 0,39). Çünkü havalimanı ve fuardan şehre giden herkes Merkez'e ulaşmak için Park'tan geçmek zorunda. Betweenness "kaç hat kesişiyor" değil, "kaç yolculuk buradan geçiyor" sorusunu cevaplar. Yolcu yoğunluğu tahmininde doğru ölçü budur.
-- **Havalimanı** closeness'ta son (0,243): yeşil hattın ucunda, Merkez'e 4 durak. Şehir planlaması açısından: Havalimanı ile Merkez arasında doğrudan bir ekspres hat, ağın ortalama yolculuk süresini en çok kısaltacak yatırım olur (network yapısı konusundaki "kısayol" fikri).
-
-## Hangi soru, hangi centrality?
-
-| Soru | Ölçü | Örnek |
+| Ölçü | Soru | Örnek |
 |---|---|---|
-| Kimin en çok doğrudan bağlantısı var? | **Degree** | En çok farklı hesaptan para alan hesap |
-| Kim herkese en hızlı ulaşır? | **Closeness** (ya da harmonic) | Bir duyuruyu en hızlı yayacak çalışan; bir deponun en iyi konumu |
-| Kim köprü ya da darboğaz? | **Betweenness** | İki dolandırıcı grubu arasında parayı taşıyan "mule" hesap; kesilince ağı bölen router |
-| Kim önemli node'lara bağlı? | **Eigenvector** | Etkili kişilerle bağlantılı olan kişi |
-| Directed bir ağda kim "otorite"? | **PageRank**, HITS | Web sayfası sıralaması; en çok atıf alan makale |
-| Bu node'lara ne kadar yakınım? | **Personalized PageRank** | Bilinen dolandırıcılara yakınlık skoru; "bunu beğenenler şunu da beğendi" |
+| **Degree** | En çok direkt teması olan kim? | Hızlı bir anket için önce hangi müşterileri arayacağın |
+| **In-degree** | En çok alan kim? | Alışılmadık sayıda göndericiden para alan hesaplar (bir dolandırıcılıktaki toplama hesapları) |
+| **Closeness** | Herkese en hızlı kim ulaşır? | Dağıtım merkezini nereye koyacağın; haber hızlı yayılsın diye kimi bilgilendireceğin |
+| **Betweenness** | Gruplar arası akışı kim kontrol ediyor? | Bir organizasyondaki aracılar; fraud ring'lerini bankacılık sistemine bağlayan mule hesaplar; kritik router'lar |
+| **Eigenvector** | İyi bağlantılılarla bağlantılı olan kim? | Bir sosyal ağda veya yönetim kurulu network'ünde nüfuz |
+| **PageRank** | Rastgele bir yürüyüş zamanını nerede geçirir (directed)? | Web sayfalarını, makaleleri atıflara göre, kullanıcıları takipçi graph'ında sıralamak |
+| **Katz** | Eigenvector gibi, ama her node bir taban skor alır | Birçok node'un gelen linki olmadığı directed network'ler |
 
-| Ölçü | Yerel / global | Hesaplama maliyeti |
-|---|---|---|
-| Degree | Yerel | $O(m)$ |
-| Closeness | Global | $O(nm)$ (her node'dan BFS) |
-| Betweenness | Global | $O(nm)$ Brandes, weighted'da $O(nm + n^2 \log n)$ |
-| Eigenvector / PageRank | Global | Power iteration başına $O(m)$, onlarca iterasyon |
-
-Pratikte ölçüler birbiriyle genelde **pozitif korelasyonludur** (büyük hub'lar çoğu ölçüde öndedir). İlginç olan, **ayrıştıkları** node'lardır: düşük degree ama yüksek betweenness bir köprüdür.
-
-## Weighted graph'larda dikkat
-
-- Closeness ve betweenness **mesafe** ister: ağırlık "ne kadar uzak" demek olmalıdır.
-- Ağırlığın "ilişkinin gücü" olduğu graph'larda (arama sayısı, transfer tutarı) büyük ağırlık **yakınlık** demektir. Shortest path'ten önce ağırlığı mesafeye çevir: $1/w$ ya da $-\log(w / w_{\max})$.
-- Eigenvector ve PageRank ise ağırlığı doğrudan güç olarak kullanır.
+<!-- sim:centrality -->
 
 ## Python'da
 
 ```python
 import networkx as nx
+
+G = nx.Graph([('A','B'), ('A','C'), ('B','C'), ('C','D'), ('D','E')])
+
+print(nx.degree_centrality(G))         # C: 0.75
+print(nx.closeness_centrality(G))      # C: 0.8, D: 0.667
+print(nx.betweenness_centrality(G))    # C: 0.667, D: 0.5 (normalize)
+print(nx.betweenness_centrality(G, normalized=False))   # C: 4, D: 3
+print(nx.eigenvector_centrality_numpy(G))
+print(nx.pagerank(G, alpha=0.85))
+
+# Directed web graph'ı
+W = nx.DiGraph([('Home','Blog'), ('Home','Shop'), ('Home','About'), ('Blog','Home'),
+                ('Blog','Shop'), ('Shop','Home'), ('About','Home'), ('Spam','Shop')])
+print(nx.pagerank(W))                  # Home 0.427, Shop 0.241, Blog/About 0.151, Spam 0.03
+
+# Büyük graph'lar: 500 örneklenmiş başlangıç node'undan yaklaşık betweenness
+big = nx.barabasi_albert_graph(20000, 3, seed=0)
+bc = nx.betweenness_centrality(big, k=500, seed=0)
+
+# Personalized PageRank: "u kullanıcısının ziyaret ettiklerine benzer sayfalar"
+ppr = nx.pagerank(W, personalization={'Blog': 1})
+
+# Tablo modeli için feature olarak centrality'ler
 import pandas as pd
-
-G = nx.Graph([("A", "B"), ("A", "C"), ("B", "C"), ("C", "D"), ("D", "E")])
-
-df = pd.DataFrame({
-    "degree": nx.degree_centrality(G),
-    "closeness": nx.closeness_centrality(G),
-    "betweenness": nx.betweenness_centrality(G),          # normalized=True varsayılan
-    "eigenvector": nx.eigenvector_centrality(G, max_iter=1000),
-    "pagerank": nx.pagerank(G, alpha=0.85),               # alpha = damping d
-    "harmonic": nx.harmonic_centrality(G),
-}).round(3)
-df.sort_values("betweenness", ascending=False)
-
-# Büyük graph'ta yaklaşık betweenness: 500 rastgele kaynak node
-# nx.betweenness_centrality(G_big, k=500, seed=0)
-
-# Personalized PageRank: bilinen dolandırıcı hesaplardan yayılan risk
-# risk = nx.pagerank(G_tx, alpha=0.85, personalization={"hesap_17": 1, "hesap_42": 1})
-
-# Directed ve weighted: para transferi graph'ı
-# D = nx.DiGraph(); D.add_weighted_edges_from(transfers)   # (gönderen, alan, tutar)
-# pd.Series(nx.pagerank(D, weight="weight")).nlargest(10)
-# Mesafe gereken ölçüler için: nx.set_edge_attributes(D, {e: 1/w for e, w in ...}, "dist")
+feats = pd.DataFrame({'degree': nx.degree_centrality(G), 'pagerank': nx.pagerank(G),
+                      'betweenness': nx.betweenness_centrality(G)})
 ```
-
-Çok büyük graph'lar için: `igraph` ve `graph-tool` (C ile yazılmış, çok daha hızlı), Spark'ta **GraphFrames**, Neo4j'de **Graph Data Science** kütüphanesi.
 
 ## ML'de nerede karşına çıkar
 
-- **Graph feature'ları:** müşteri ya da hesap tablosuna her node'un degree, PageRank, betweenness ve clustering coefficient'ı eklenir; tabular bir model (gradient boosting) bunlarla daha iyi tahmin yapar. Fraud ve churn modellerinde sık görülür.
-- **Fraud ve AML:** yüksek betweenness'li "köprü" hesaplar (money mule'lar), bilinen dolandırıcılara Personalized PageRank ile yakınlık.
-- **Influencer seçimi:** bir kampanyayı en çok kişiye yayacak kullanıcıları bulmak (influence maximization; degree ve PageRank başlangıç noktası).
-- **Arama ve öneri:** PageRank, Personalized PageRank tabanlı öneriler (Pinterest'in Pixie'si gibi random walk sistemleri).
-- **NLP:** TextRank, cümleler ya da kelimeler graph'ında PageRank ile özetleme ve anahtar kelime çıkarma.
-- **GNN'ler:** bir GNN katmanı, komşulardan bilgi toplar; eigenvector centrality'nin öğrenilebilir bir genellemesi gibi düşünülebilir (Graph ML konusu).
+| Yer | Kullanılan fikir |
+|---|---|
+| **Fraud ve AML** | Bir hesabın işlem graph'ındaki centrality'leri model feature'ı olarak; yüksek betweenness = olası mule |
+| **Churn tahmini** | Arama network'ünde merkezi olan müşteriler diğerlerini etkiler; onlar ayrılınca arkadaşları da gider |
+| **Öneri sistemleri** | User–item graph'ında personalized PageRank ("buna benzer pin'ler", "kimi takip etmeli") |
+| **Metin** | TextRank: anahtar kelime ve özet çıkarmak için cümle veya kelime graph'ında PageRank |
+| **Graph neural network'ler** | GCN'lerde degree normalizasyonu; PageRank tarzı yayılım (APPNP) |
+| **Epidemiyoloji** | Önce betweenness'ı veya degree'si yüksek kişileri aşılamak yayılmayı en çok yavaşlatır |
 
 ## Problemler ve çözümleri
 
-| Problem | Nasıl fark edilir | Çözüm |
-|---|---|---|
-| Graph bağlantısız | Closeness'ta sonsuz mesafe, eigenvector'de küçük component'lar 0 | Harmonic centrality, component bazında hesap, PageRank |
-| Graph çok büyük | Betweenness saatler sürüyor | Örneklenmiş kaynaklarla yaklaşık betweenness, igraph / GraphFrames |
-| Ağırlık anlamı karışık | "En yakın" node'lar aslında en zayıf bağlantılı | Güç ağırlığını mesafeye çevir ($1/w$) |
-| Bütün ölçüler aynı hub'ı gösteriyor | Korelasyonlar 0,9 üstü | Degree'ye göre normalize et, ölçülerin **ayrıştığı** node'lara bak |
-| Directed graph'ta eigenvector 0 | Girişi olmayan node'lar ve onların aşağısı 0 | PageRank ya da Katz |
-| Zamanla değişen ağ | Geçen ayın merkezî hesabı bugün pasif | Zaman pencereleriyle hesapla, temporal network analizi |
+**1. Soru köprülerle ilgiliyken degree kullanmak.**
+- *Tespit:* "en üstteki" node'ların hepsi tek bir yoğun grubun içinde; onları çıkarmak connectivity'yi neredeyse hiç değiştirmiyor.
+- *Çözüm:* betweenness kullan (veya articulation point'lere bak).
+- *Örnek:* simülasyonda Bora'nın sadece 2 arkadaşı var ama onu çıkarınca network ikiye bölünüyor.
+
+**2. Betweenness çok yavaş.**
+- *Tespit:* milyonlarca node'lu bir graph'ta saatler geçmesine rağmen bitmedi ($O(nm)$).
+- *Çözüm:* örneklenmiş kaynaklarla yaklaşık hesapla (networkx'te `k=`) ya da C++ ile yazılmış bir graph kütüphanesi kullan (igraph, graph-tool, NetworKit).
+
+**3. Eigenvector centrality directed veya disconnected graph'larda başarısız oluyor.**
+- *Tespit:* "power iteration failed to converge" gibi hatalar ya da skoru 0 olan çok sayıda node.
+- *Çözüm:* PageRank (teleport iki sorunu da çözer) veya Katz centrality kullan; ya da her connected component için ayrı hesapla.
+
+**4. Farklı graph'lar arasında skor karşılaştırmak.**
+- *Tespit:* 100 node'luk bir graph'la 10.000 node'luk bir graph'ın centrality'leri yan yana.
+- *Çözüm:* normalize versiyonları kullan ya da her graph içinde sıralamaya veya yüzdeliklere çevir.
+
+**5. Ağırlıkları yok saymak veya yanlış kullanmak.**
+- *Tespit:* edge ağırlıkları "güç" anlamına geliyor (daha çok arama = daha güçlü), ama closeness ve betweenness ağırlıkları **mesafe** olarak görür.
+- *Çözüm:* `distance=` veya `weight=` vermeden önce gücü mesafeye çevir (ör. $1/w$).
+- *Örnek:* her gün birbirini arayan iki kişi "yakın" olmalı, birbirinden uzak değil.
+
+**6. Centrality model feature'ı olunca data leakage.**
+- *Tespit:* graph, tahmin tarihinden sonraki veriler kullanılarak kurulmuş.
+- *Çözüm:* graph'ı sadece tahmin anında mevcut olan verilerden kur.
 
 ## Sık yapılan hatalar
 
-- **"Önemli" kelimesini tanımlamadan** bir centrality seçmek (çoğu zaman sadece degree).
-- **Güç ağırlıklarını** mesafe gibi kullanmak.
-- Farklı büyüklükteki graph'ların **normalize edilmemiş** skorlarını karşılaştırmak.
-- Directed bir ağı **undirected** gibi analiz etmek: para nereden nereye gidiyor bilgisi kaybolur.
-- Centrality'yi **nedensellik** gibi okumak: yüksek PageRank'li hesabı kapatmak dolandırıcılığı durdurmayabilir; ağ kendini yeniden kurabilir.
+- Hangi centrality olduğunu söylemeden **"en merkezi node" demek**.
+- **PageRank'i in-degree sanmak:** link'leri kaynaklarının önemine göre tartar ve her sayfanın oyunu böler.
+- **Closeness'ın ortalamayla ilgili olduğunu unutmak**: çok uzaktaki tek bir node onu aşağı çekebilir.
+- **Yüksek betweenness'ı "popüler" diye okumak:** bir aracının çok az linki olabilir.
 
 ## Kendini test et
 
-<details><summary><b>1. Bir bankanın transfer ağında bir hesabın degree'si düşük (3) ama betweenness'i bütün hesaplar arasında en yüksek. Bu ne anlatıyor?</b></summary>
+<details><summary><b>1. Bir yıldız network'ü: 9 leaf'e bağlı bir merkez. Merkezin normalize betweenness'ı nedir ve neden?</b></summary>
 
-Hesabın az bağlantısı var ama başka gruplar arasındaki para yollarının çoğu onun üzerinden geçiyor: bir **köprü**. Meşru bir örnek bir şirketin ödeme hesabı olabilir; şüpheli bir örnek, iki ayrı hesap kümesi arasında parayı aktaran bir money mule hesabıdır. İlk adım, köprünün bağladığı iki tarafa ve transferlerin zamanlamasına bakmaktır: para hızlıca gelip hemen çıkıyorsa (kısa bekleme süresi), risk yüksektir.
+1, yani maksimum. Her leaf çifti (36 çift) sadece merkez üzerinden bağlı ve merkezi içermeyen tam $(10-1)(10-2)/2 = 36$ çift var, yani 36 / 36 = 1. Her leaf'in betweenness'ı 0.
 </details>
 
-<details><summary><b>2. PageRank'te damping factor $d$'yi 0,85'ten 0,5'e düşürürsek sıralama nasıl değişir?</b></summary>
+<details><summary><b>2. İki web sayfasının ikisinin de 10 gelen linki var. PageRank'leri neden çok farklı olabilir?</b></summary>
 
-Gezen daha sık ışınlanır ve link yapısını daha az takip eder. Skorlar birbirine yaklaşır (d = 0'da herkes $1/n$ alır) ve sıralama daha çok **yerel** yapıya, yani doğrudan gelen linklere (degree'ye) benzer. $d$ 1'e yaklaştıkça uzak bağlantılar da önem kazanır, sonuç eigenvector centrality'ye yaklaşır, ama yakınsama yavaşlar ve çıkmaz sokaklar sorun olur.
+PageRank her linki, linki veren sayfanın PageRank'iyle tartar ve o sayfanın oyunu bütün giden linkleri arasında böler. Az linkli önemli sayfalardan gelen on link, bilinmeyen sayfalardan ya da yüzlerce sayfaya link veren sayfalardan gelen on linkten çok daha değerlidir.
 </details>
 
-<details><summary><b>3. Arama sayısıyla ağırlıklandırılmış bir telefon ağında, en yakın arkadaşlarını en çok arayan kişinin closeness'i neden düşük çıkıyor olabilir?</b></summary>
+<details><summary><b>3. Bir dedikodunun iki departman arasında yayılmasını en az konuşmayla durdurmak istiyorsun. Konuşacağın kişileri bulmana hangi ölçü yardım eder?</b></summary>
 
-Closeness ağırlığı **mesafe** olarak okur: 200 arama "200 birim uzak" demek olur. Sık konuşulan, yani en yakın ilişkiler, en uzak görünür. Ağırlıkları önce mesafeye çevirmek gerekir (örneğin $1/\text{arama sayısı}$), sonra closeness ve betweenness hesaplanır.
+Betweenness (ya da belirli bağlantıları bulmak için edge betweenness). Betweenness'ı yüksek kişiler departmanlar arasındaki köprülerdir; onlara ulaşmak dedikodunun gidebileceği shortest yolların çoğunu kapatır.
 </details>

@@ -1,311 +1,206 @@
-## Why does this topic matter?
+## Why this topic?
 
-The first question people ask about a network is "which node is **most important**?". But "important" is not one thing:
+"Who is the most important node in this network?" sounds like one question, but it's really several:
 
-- The person with the most **friends** in a social network?
-- The person who could spread a rumour to everyone **fastest**?
-- The person who is the only **bridge** between two groups?
-- The person with few friends whose friends are **important**?
+- Who has the **most connections**? (the most popular person)
+- Who can **reach everyone fastest**? (the best person to start a rumour)
+- Who **sits between** groups, so that information has to pass through them? (the gatekeeper)
+- Who is connected to **other important** nodes? (the person with influential friends)
 
-Each question matches a different **centrality** measure: **degree, closeness, betweenness, eigenvector** and **PageRank**. Each gives every node a number, but on the same graph they can crown different nodes. Choosing the right measure means deciding **what you mean** by "important".
+Each question has its own **centrality measure**, and they often pick **different winners**. Choosing the right one is most of the work.
 
-> **In real life:** In a company's e-mail network, the CEO receives the most e-mail (degree). But if the assistant who carries information between two departments and knows both sides (betweenness) leaves, the departments lose touch. In fraud networks, money also tends to flow through such "bridge" accounts.
+> **In real life:** A bank's fraud team, a marketing team and an IT security team can look at the same customer network and need three different "most important" lists. Marketing wants people who reach many others quickly (closeness, PageRank) to seed a campaign. Fraud wants accounts that bridge otherwise separate groups (betweenness), because money laundering often moves money through such "mule" accounts. IT wants the nodes whose failure would split the network (betweenness, articulation points).
 
-## The example graph
+## Degree centrality: how many links?
 
-We'll compute every measure on the same small graph: A, B, C form a triangle; C–D and D–E form a tail.
+$$C_D(v) = \frac{d(v)}{n - 1}$$
 
-```mermaid
-flowchart LR
-    A((A)) --- B((B))
-    A --- C((C))
-    B --- C
-    C --- D((D))
-    D --- E((E))
-```
+The number of neighbours, divided by the maximum possible ($n - 1$) so that graphs of different sizes can be compared. In a directed graph you get two versions: **in-degree** (popularity: how many follow you) and **out-degree** (activity: how many you follow).
 
-## Degree centrality
+- **Good for:** local popularity, exposure. *Example:* the more people you're in contact with, the more likely you are to catch (and pass on) a flu.
+- **Blind to:** everything beyond the immediate neighbours. 500 friends who all know only each other count the same as 500 friends spread across the whole country.
 
-The simplest measure: how many neighbours?
+## Closeness centrality: how close to everyone?
 
-$$C_D(v) = \frac{\deg(v)}{n - 1}$$
+$$C_C(v) = \frac{n - 1}{\sum_{u \neq v} d(v, u)}$$
 
-Dividing by $n - 1$ makes graphs of different sizes comparable (between 0 and 1).
+One over the **average distance** from $v$ to everyone else. A node with small distances to all others gets a high score.
 
-Example: C has 3 neighbours: $3/4 = 0.75$. A, B, D: $0.5$. E: $0.25$.
+- **Good for:** speed of reaching everyone. *Example:* where to put a fire station or warehouse in a road network so that the average trip is short; who to tell a piece of news so it spreads fastest.
+- **Watch out:** in a disconnected graph some distances are infinite. Libraries then compute it within each node's component and scale by the share of nodes it can reach (networkx does this).
 
-**Directed graphs** have two degrees: **in-degree** (arrows coming in: followers, the number of people sending money to an account) and **out-degree** (arrows going out: accounts I follow, accounts I send money to). In a fraud network, an account with a very high in-degree that immediately spreads the money to a few accounts (high out-degree) is a typical "collector" account.
+## Betweenness centrality: who sits in between?
 
-**Weakness:** it only uses local information. A node may have 100 neighbours, all of them unimportant nodes at the edge of the graph.
+$$C_B(v) = \sum_{s \neq v \neq t} \frac{\sigma_{st}(v)}{\sigma_{st}}$$
 
-## Closeness centrality
+For every pair of other nodes $s, t$: $\sigma_{st}$ is the number of shortest paths between them, and $\sigma_{st}(v)$ is how many of those pass through $v$. Add up these shares over all pairs. Normalised versions divide by the number of pairs, $(n-1)(n-2)/2$.
 
-How **close** is the node to everyone, on average?
+- **Good for:** finding **brokers, bridges and bottlenecks**. *Example:* the one employee who connects the sales team with the engineering team; the airport that most connecting flights pass through; the router that most traffic crosses.
+- **A node with few links can have huge betweenness** if it's the only bridge between two groups. That's the most important lesson of this topic.
+- Computed with **Brandes' algorithm**: one BFS (or Dijkstra) per node, so $O(nm)$. For big graphs, it's estimated from a sample of start nodes.
 
-$$C_C(v) = \frac{n - 1}{\sum_{u \ne v} d(v, u)}$$
+There's also **edge betweenness**: the same count for edges. Edges with high edge betweenness are the bridges between communities, and the Girvan-Newman community detection method works by removing them one by one.
 
-$d(v, u)$ is the shortest path length (previous topic). A small total distance means a large closeness.
+## Eigenvector centrality: important friends
 
-Example: C's distances are A:1, B:1, D:1, E:2, total 5: $4/5 = 0.80$. E's distances are D:1, C:2, A:3, B:3, total 9: $4/9 = 0.44$.
+Idea: **your importance is the sum of your neighbours' importance.**
 
-| Node | Sum of distances | Closeness |
-|---|---|---|
-| A | 1+1+2+3 = 7 | 0.571 |
-| B | 7 | 0.571 |
-| **C** | 1+1+1+2 = 5 | **0.800** |
-| D | 2+2+1+1 = 6 | 0.667 |
-| E | 1+2+3+3 = 9 | 0.444 |
+$$x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u \qquad \Longleftrightarrow \qquad A\,x = \lambda\,x$$
 
-**Disconnected graphs** cause trouble: the distance to unreachable nodes is infinite. Fixes: compute per component, use the Wasserman-Faust correction (networkx does), or use **harmonic centrality**: $\sum_{u \ne v} 1 / d(v, u)$ (infinite distances contribute 0).
+That's an eigenvector equation (see the linear algebra part): the scores are the entries of the eigenvector of the adjacency matrix $A$ for the **largest** eigenvalue $\lambda$. By the Perron-Frobenius theorem, for a connected graph this eigenvector has all positive entries, so it works as a ranking.
 
-## Betweenness centrality
+**How it's computed: power iteration.** Start with all scores = 1. Repeat: each node's new score = sum of its neighbours' scores; then rescale. After a few dozen rounds the scores stop changing.
 
-How many of the shortest paths between **other** pairs run through the node?
+- **Good for:** influence, prestige. *Example:* in a scientific collaboration network, a researcher who has worked with a few very central researchers can matter more than one with many peripheral co-authors.
+- **Watch out:** in directed graphs, nodes with no incoming links get 0, and so does everyone who's only pointed to by them. PageRank fixes this.
 
-$$C_B(v) = \sum_{s \ne v \ne t} \frac{\sigma_{st}(v)}{\sigma_{st}}$$
+## PageRank: the random surfer
 
-$\sigma_{st}$ is the number of shortest paths from s to t; $\sigma_{st}(v)$ is how many of those pass through v. In an undirected graph it is divided by $\binom{n-1}{2} = (n-1)(n-2)/2$ to land between 0 and 1.
+PageRank is eigenvector centrality made robust, and it's how early web search ranked pages. Imagine a **random surfer**:
 
-Example: C lies on the A–D, A–E, B–D and B–E paths (4 pairs). D lies on the A–E, B–E and C–E paths (3 pairs). A, B and E are in the middle of no path. To normalize, divide by $4 \times 3 / 2 = 6$:
+- with probability $\alpha$ (typically 0.85), they click a random link on the current page;
+- with probability $1 - \alpha$, they get bored and jump to a completely random page ("teleport").
 
-| Node | Pairs it lies between | Betweenness |
-|---|---|---|
-| A, B | none (B–C are directly linked) | 0 |
-| **C** | A–D, A–E, B–D, B–E | 4/6 = **0.667** |
-| D | A–E, B–E, C–E | 3/6 = 0.500 |
-| E | none | 0 |
+A page's PageRank is the **share of time the surfer spends on it** in the long run:
 
-Betweenness finds **bridges** and **bottlenecks**: remove such a node and communication between many pairs gets longer or breaks completely. It is expensive: the **Brandes algorithm** runs in $O(nm)$ on unweighted graphs. On millions of nodes it is approximated with randomly sampled sources.
+$$PR(v) = \frac{1 - \alpha}{n} + \alpha \sum_{u \to v} \frac{PR(u)}{d_{out}(u)}$$
 
-The edge version of the same idea is **edge betweenness**: the number of shortest paths that cross an edge. The Girvan-Newman algorithm on the community detection page uses it.
+Two things are different from plain in-degree:
 
-## Eigenvector centrality
+1. **Links from important pages are worth more.** A link from a page with high PageRank passes on more.
+2. **A page's vote is split** among all its outgoing links. A link from a page with 2 links is worth more than one from a page with 200.
 
-"A node is important if its neighbours are important." The definition calls itself: v's score is proportional to the sum of its neighbours' scores:
+The teleport term guarantees a unique answer, even with dead ends and closed loops. In probability language, PageRank is the **stationary distribution of a Markov chain** (see the probability part).
 
-$$x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u \quad \Longleftrightarrow \quad A\,x = \lambda\,x$$
+<!-- fig:pagerank -->
 
-So the score vector is the **eigenvector of the largest eigenvalue** of the adjacency matrix $A$ (the eigenvector topic in the linear algebra part). The Perron-Frobenius theorem guarantees that on a connected graph all its entries are positive. **Power iteration** is enough to compute it: give everyone 1, then repeatedly "sum your neighbours and normalize".
+> **In real life:** Spammers once created thousands of fake pages that all linked to one target page, to inflate its rank. Because PageRank weights links by the rank of the page giving them, a farm of pages nobody links to passes on very little: in the figure, the Spam page's link barely helps Shop. Variants of PageRank are now used far beyond the web: ranking researchers by citations, finding key proteins in interaction networks, and "personalized PageRank" for recommendations, where the surfer always teleports back to *your* node.
 
-On the example graph the largest eigenvalue is $\lambda \approx 2.21$, and the eigenvector scaled so its largest entry is 1 is:
+## Worked example: five nodes by hand
 
-| Node | A | B | C | D | E |
+A triangle A, B, C, plus a tail: C–D, D–E.
+
+| Node | Degree | Distances to others | Closeness | Shortest paths passing through | Betweenness (raw / normalized) |
 |---|---|---|---|---|---|
-| Eigenvector (largest = 1) | 0.824 | 0.824 | **1** | 0.567 | 0.256 |
+| A | 2 | B 1, C 1, D 2, E 3 → sum 7 | 4/7 = 0.571 | none | 0 / 0 |
+| B | 2 | sum 7 | 0.571 | none | 0 / 0 |
+| **C** | **3** | 1, 1, 1, 2 → sum 5 | **4/5 = 0.800** | A–D, A–E, B–D, B–E | **4 / 0.667** |
+| D | 2 | C 1, E 1, A 2, B 2 → sum 6 | 4/6 = 0.667 | A–E, B–E, C–E | 3 / 0.500 |
+| E | 1 | D 1, C 2, A 3, B 3 → sum 9 | 4/9 = 0.444 | none | 0 / 0 |
 
-The interesting part: D has the same degree as A (2) and a much higher betweenness, yet a **lower** eigenvector score. A's neighbours (B and C) belong to a tight triangle, while one of D's neighbours is E, the weakest node. Eigenvector centrality rewards being in **dense regions**.
+Normalized betweenness divides by the number of pairs not involving the node: $(5-1)(5-2)/2 = 6$.
 
-**Weakness:** in directed graphs, nodes with no incoming links score 0, and those zeros propagate down the chain. PageRank fixes this.
+- **C wins everything** here: most links, closest to all, on the most shortest paths.
+- **D is the interesting one.** It has the same degree as A (2), but betweenness 3 versus 0: every path to E goes through D. If D disappears, E is cut off. Degree alone would never show that.
+- Eigenvector centrality (computed by networkx): A and B 0.497, C 0.604, D 0.342, E 0.155. A and B score higher than D although all three have 2 links, because A and B are attached to the well-connected triangle.
 
-## PageRank
+## Which measure answers which question?
 
-Google's original ranking algorithm. Picture a **random surfer**. At each step they
+Each with an example question it's the right tool for:
 
-- with probability $d$, follow one of the current page's links at random,
-- with probability $1 - d$, **teleport** to a random page in the graph.
-
-PageRank is the long-run share of time spent on a page:
-
-$$PR(v) = \frac{1 - d}{n} + d \sum_{u \to v} \frac{PR(u)}{\deg^{\text{out}}(u)}$$
-
-- **$d$ (the damping factor)** is usually **0.85**. Teleporting keeps the surfer from getting stuck even if the graph is disconnected or a page is a dead end.
-- A page's vote is **divided by the number of links it gives**: a link from a directory page with 1,000 links counts for less than one from a page with only 3.
-- **Dangling nodes** (no outgoing links) spread their probability evenly over everyone.
-- Mathematically, PageRank is the stationary distribution of a **Markov chain** (the Markov chain topic in the probability part) and the eigenvector with eigenvalue 1 of the Google matrix.
-
-On the example graph ($d = 0.85$): A and B 0.192, **C 0.283**, D 0.213, E 0.120. The total is 1. D's PageRank beats A's because all of E's "vote" goes to D. With eigenvectors, D was behind A: two measures born from the same idea can still disagree.
-
-**Personalized PageRank:** the surfer teleports not to a random node but to **specific** nodes (say, the products a user liked, or known fraudulent accounts). The result measures "how close are you to these starting points": it is used heavily in recommendation and fraud.
-
-**HITS** (hubs and authorities): two scores on directed graphs. A good **authority** is linked to by good hubs; a good **hub** links to good authorities. Example: the best source pages on a subject (authorities) and the round-up pages that list them (hubs).
-
-**Katz centrality:** counts not just neighbours but all walks, discounting long ones by $\alpha^k$: $x = \sum_{k \ge 1} \alpha^k A^k \mathbf{1}$.
-
-<!-- sim -->
-
-## The same measures on three different networks
-
-The 5-node example showed **how** each measure is computed. Now let's see **what they tell us** on three realistic networks. A different node comes first in each one, and that's no accident.
-
-### 1. A social network: friendships in an office (the Krackhardt kite)
-
-The network scientist David Krackhardt's famous example: 10 employees and who is friends with whom. Defne is the most sociable person in the office; Hakan is the only person linking the main group to the small team of İpek and Jale.
-
-```mermaid
-flowchart LR
-    Ayla((Ayla)) --- Berk((Berk))
-    Ayla --- Ceren((Ceren))
-    Ayla --- Defne((Defne))
-    Ayla --- Ferit((Ferit))
-    Berk --- Defne
-    Berk --- Emir((Emir))
-    Berk --- Gul((Gül))
-    Ceren --- Defne
-    Ceren --- Ferit
-    Defne --- Emir
-    Defne --- Ferit
-    Defne --- Gul
-    Emir --- Gul
-    Ferit --- Gul
-    Ferit --- Hakan((Hakan))
-    Gul --- Hakan
-    Hakan --- Ipek((İpek))
-    Ipek --- Jale((Jale))
-```
-
-| Person | Degree | Closeness | Betweenness | Eigenvector |
-|---|---|---|---|---|
-| **Defne** | **6** | 0.600 | 0.102 | **0.481** |
-| **Ferit**, **Gül** | 5 | **0.643** | 0.231 | 0.398 |
-| **Hakan** | 3 | 0.600 | **0.389** | 0.196 |
-| Ayla, Berk | 4 | 0.529 | 0.023 | 0.352 |
-| İpek | 2 | 0.429 | 0.222 | 0.048 |
-| Jale | 1 | 0.310 | 0 | 0.011 |
-
-Four measures, three different "most important people":
-
-- **Defne (top on degree and eigenvector):** the person with the most friends, whose friends are sociable too. The first person to talk to when spreading an announcement **through the main group**.
-- **Ferit and Gül (top on closeness):** fewer friends than Defne, but close to both the main group and Hakan; they reach **everyone** in the office in the fewest steps on average. A rumour spreads fastest from them.
-- **Hakan (top on betweenness):** only 3 friends, but every link between İpek and Jale and the rest of the office runs through Hakan. If Hakan leaves, the small team is cut off. A manager looking at degree would never notice Hakan.
-- **Jale:** last on every measure. At the very edge of the network, hanging on a single friend.
-
-### 2. A transfer network: where does the money flow? (directed)
-
-6 accounts, arrows show the direction of each money transfer: A → C, B → C, D → C, C → E, C → F, E → F, F → A.
-
-| Account | In-degree (how many accounts sent money) | Out-degree (how many it sent to) | PageRank |
-|---|---|---|---|
-| **C** | **3** | 2 | **0.283** |
-| F | 2 | 1 | 0.269 |
-| **A** | 1 | 1 | **0.253** |
-| E | 1 | 1 | 0.145 |
-| B, D | 0 | 1 | 0.025 |
-
-- **C** is a **collector**: it receives money from 3 different accounts and passes it on. First on both in-degree and PageRank.
-- **A** has just 1 incoming transfer, yet ranks third on PageRank (0.253), almost twice E's. That's because F, which sends money to A, is an **important** account (it receives from C and E), and all of F's "vote" goes to A. PageRank looks at the **quality** of incoming links, not their **count**.
-- Nobody sends money to **B and D**; their PageRank is just the floor from teleporting ($0.15 / 6 = 0.025$).
-- Note: A → C → F → A is a **cycle**. The money goes round and comes back to where it started; the smallest example of round-tripping from the fraud patterns page.
-
-### 3. A transport network: a city's metro map
-
-Three lines, 10 stations:
-- **Red line:** Port – Bazaar – Centre – Park – Stadium
-- **Blue line:** University – Hospital – Centre – Museum
-- **Green line:** Stadium – Fair – Airport
-
-Centre (red + blue) and Stadium (red + green) are **interchange** stations.
-
-| Station | Degree | Closeness | Betweenness |
-|---|---|---|---|
-| **Centre** | **4** | **0.529** | **0.778** |
-| **Park** | 2 | 0.474 | 0.500 |
-| Stadium | 2 | 0.391 | 0.389 |
-| Bazaar, Hospital, Fair | 2 | 0.31-0.39 | 0.222 |
-| Port, University, Museum, Airport | 1 | 0.24-0.36 | 0 |
-
-- **Centre** is first on every measure: of the 36 pairs of other stations ($9 \cdot 8 / 2 = 36$), the shortest route of 28 runs through Centre. A breakdown there stops most of the system. Closeness: the distances to the other 9 stations add up to 17, so $9 / 17 = 0.529$.
-- **Park** is **not** an interchange, yet its betweenness beats the interchange at Stadium (0.50 vs 0.39). Everyone travelling from the airport and the fair into the city has to pass Park to reach Centre. Betweenness answers "how many journeys pass through here", not "how many lines cross here". That's the right measure for predicting passenger load.
-- **Airport** is last on closeness (0.243): at the end of the green line, 4 stops from Centre. In city-planning terms, a direct express link between Airport and Centre would be the investment that shortens the average trip most (the "shortcut" idea from the network structure page).
-
-## Which question, which centrality?
-
-| Question | Measure | Example |
+| Measure | Question | Example |
 |---|---|---|
-| Who has the most direct links? | **Degree** | The account receiving money from the most distinct accounts |
-| Who reaches everyone fastest? | **Closeness** (or harmonic) | The employee who would spread an announcement fastest; the best location for a warehouse |
-| Who is a bridge or bottleneck? | **Betweenness** | The "mule" account moving money between two fraud groups; the router whose failure splits the network |
-| Who is linked to important nodes? | **Eigenvector** | The person connected to influential people |
-| Who is an "authority" in a directed network? | **PageRank**, HITS | Ranking web pages; the most-cited paper |
-| How close am I to these nodes? | **Personalized PageRank** | Proximity score to known fraudsters; "people who liked this also liked" |
+| **Degree** | Who has the most direct contacts? | Which customers to call first for a quick survey |
+| **In-degree** | Who receives the most? | Accounts receiving money from unusually many senders (collection accounts in a scam) |
+| **Closeness** | Who reaches everyone fastest? | Where to put a distribution centre; whom to brief so news spreads quickly |
+| **Betweenness** | Who controls the flow between groups? | Brokers in an organisation; mule accounts linking fraud rings to the banking system; critical routers |
+| **Eigenvector** | Who is connected to the well-connected? | Influence in a social network or a board of directors network |
+| **PageRank** | Where does a random walk spend its time (directed)? | Ranking web pages, papers by citations, users in a follower graph |
+| **Katz** | Like eigenvector, but every node gets a base score | Directed networks where many nodes have no incoming links |
 
-| Measure | Local / global | Computational cost |
-|---|---|---|
-| Degree | Local | $O(m)$ |
-| Closeness | Global | $O(nm)$ (a BFS from every node) |
-| Betweenness | Global | $O(nm)$ Brandes, $O(nm + n^2 \log n)$ weighted |
-| Eigenvector / PageRank | Global | $O(m)$ per power iteration, tens of iterations |
+<!-- sim:centrality -->
 
-In practice the measures are usually **positively correlated** (big hubs lead on most of them). The interesting nodes are those where they **disagree**: low degree but high betweenness means a bridge.
-
-## Careful with weighted graphs
-
-- Closeness and betweenness need **distances**: the weight must mean "how far".
-- In graphs where the weight is "strength of the relationship" (number of calls, amount transferred), a big weight means **closeness**. Turn weights into distances before shortest paths: $1/w$ or $-\log(w / w_{\max})$.
-- Eigenvector and PageRank use weights directly as strength.
-
-## In Python
+## Graphs in Python
 
 ```python
 import networkx as nx
+
+G = nx.Graph([('A','B'), ('A','C'), ('B','C'), ('C','D'), ('D','E')])
+
+print(nx.degree_centrality(G))         # C: 0.75
+print(nx.closeness_centrality(G))      # C: 0.8, D: 0.667
+print(nx.betweenness_centrality(G))    # C: 0.667, D: 0.5 (normalized)
+print(nx.betweenness_centrality(G, normalized=False))   # C: 4, D: 3
+print(nx.eigenvector_centrality_numpy(G))
+print(nx.pagerank(G, alpha=0.85))
+
+# Directed web graph
+W = nx.DiGraph([('Home','Blog'), ('Home','Shop'), ('Home','About'), ('Blog','Home'),
+                ('Blog','Shop'), ('Shop','Home'), ('About','Home'), ('Spam','Shop')])
+print(nx.pagerank(W))                  # Home 0.427, Shop 0.241, Blog/About 0.151, Spam 0.03
+
+# Big graphs: approximate betweenness from 500 sampled start nodes
+big = nx.barabasi_albert_graph(20000, 3, seed=0)
+bc = nx.betweenness_centrality(big, k=500, seed=0)
+
+# Personalized PageRank: "pages like the ones user u visited"
+ppr = nx.pagerank(W, personalization={'Blog': 1})
+
+# Centralities as features for a tabular model
 import pandas as pd
-
-G = nx.Graph([("A", "B"), ("A", "C"), ("B", "C"), ("C", "D"), ("D", "E")])
-
-df = pd.DataFrame({
-    "degree": nx.degree_centrality(G),
-    "closeness": nx.closeness_centrality(G),
-    "betweenness": nx.betweenness_centrality(G),          # normalized=True by default
-    "eigenvector": nx.eigenvector_centrality(G, max_iter=1000),
-    "pagerank": nx.pagerank(G, alpha=0.85),               # alpha = damping d
-    "harmonic": nx.harmonic_centrality(G),
-}).round(3)
-df.sort_values("betweenness", ascending=False)
-
-# Approximate betweenness on a big graph: 500 random source nodes
-# nx.betweenness_centrality(G_big, k=500, seed=0)
-
-# Personalized PageRank: risk spreading from known fraudulent accounts
-# risk = nx.pagerank(G_tx, alpha=0.85, personalization={"acct_17": 1, "acct_42": 1})
-
-# Directed and weighted: a money transfer graph
-# D = nx.DiGraph(); D.add_weighted_edges_from(transfers)   # (sender, receiver, amount)
-# pd.Series(nx.pagerank(D, weight="weight")).nlargest(10)
-# For measures that need distances: nx.set_edge_attributes(D, {e: 1/w for e, w in ...}, "dist")
+feats = pd.DataFrame({'degree': nx.degree_centrality(G), 'pagerank': nx.pagerank(G),
+                      'betweenness': nx.betweenness_centrality(G)})
 ```
-
-For very large graphs: `igraph` and `graph-tool` (written in C, much faster), **GraphFrames** on Spark, and the **Graph Data Science** library in Neo4j.
 
 ## Where it shows up in ML
 
-- **Graph features:** each node's degree, PageRank, betweenness and clustering coefficient are added to the customer or account table, and a tabular model (gradient boosting) predicts better with them. Common in fraud and churn models.
-- **Fraud and AML:** high-betweenness "bridge" accounts (money mules), and proximity to known fraudsters via Personalized PageRank.
-- **Influencer selection:** finding users who would spread a campaign to the most people (influence maximization; degree and PageRank are the starting point).
-- **Search and recommendation:** PageRank and Personalized-PageRank-based recommendations (random-walk systems such as Pinterest's Pixie).
-- **NLP:** TextRank, summarization and keyword extraction via PageRank on a graph of sentences or words.
-- **GNNs:** a GNN layer gathers information from neighbours; you can think of it as a learnable generalization of eigenvector centrality (the Graph ML topic).
+| Place | Idea used |
+|---|---|
+| **Fraud and AML** | Centralities of an account in the transaction graph as model features; high betweenness = possible mule |
+| **Churn prediction** | Customers central in their calling network influence others; when they leave, friends follow |
+| **Recommendations** | Personalized PageRank on the user–item graph ("pins like this", "who to follow") |
+| **Text** | TextRank: PageRank on a graph of sentences or words for keyword and summary extraction |
+| **Graph neural networks** | Degree normalisation in GCNs; PageRank-style propagation (APPNP) |
+| **Epidemiology** | Vaccinating high-betweenness or high-degree people first slows spread most |
 
-## Problems and fixes
+## Problems and how to fix them
 
-| Problem | How to spot it | Fix |
-|---|---|---|
-| The graph is disconnected | Infinite distances in closeness, small components at 0 in eigenvector | Harmonic centrality, per-component computation, PageRank |
-| The graph is huge | Betweenness takes hours | Approximate betweenness with sampled sources, igraph / GraphFrames |
-| The meaning of the weights is mixed up | The "closest" nodes are actually the most weakly linked | Turn strength weights into distances ($1/w$) |
-| Every measure points at the same hub | Correlations above 0.9 | Normalize by degree, look at nodes where the measures **disagree** |
-| Eigenvector is 0 in a directed graph | Nodes with no incoming links, and everything downstream, are 0 | PageRank or Katz |
-| The network changes over time | Last month's central account is inactive today | Compute over time windows, temporal network analysis |
+**1. Using degree when the question is about bridges.**
+- *Detect:* the "top" nodes are all inside one dense group; removing them barely changes connectivity.
+- *Fix:* use betweenness (or check articulation points).
+- *Example:* in the simulation, Bora has only 2 friends but removing Bora splits the network.
+
+**2. Betweenness is too slow.**
+- *Detect:* it hasn't finished after hours on a graph with millions of nodes ($O(nm)$).
+- *Fix:* approximate with sampled sources (`k=` in networkx), or use a graph library written in C++ (igraph, graph-tool, NetworKit).
+
+**3. Eigenvector centrality fails on directed or disconnected graphs.**
+- *Detect:* errors like "power iteration failed to converge", or many nodes with score 0.
+- *Fix:* use PageRank (teleporting fixes both issues) or Katz centrality; or compute per connected component.
+
+**4. Comparing scores across different graphs.**
+- *Detect:* centralities from a 100-node graph and a 10,000-node graph side by side.
+- *Fix:* use normalised versions, or convert to ranks or percentiles within each graph.
+
+**5. Ignoring weights or using them the wrong way.**
+- *Detect:* edge weights mean "strength" (more calls = stronger), but closeness and betweenness treat weights as **distances**.
+- *Fix:* convert strength to distance first (e.g. $1/w$) before passing `distance=` or `weight=`.
+- *Example:* two people who call each other daily should be "close", not far apart.
+
+**6. Data leakage when centrality is a model feature.**
+- *Detect:* the graph was built using data from after the prediction date.
+- *Fix:* build the graph only from data available at prediction time.
 
 ## Common mistakes
 
-- Picking a centrality **without defining "important"** (usually just degree).
-- Using **strength weights** as if they were distances.
-- Comparing **unnormalized** scores across graphs of different sizes.
-- Analysing a directed network **as undirected**: you lose where the money goes from and to.
-- Reading centrality **causally**: shutting down the account with the highest PageRank may not stop the fraud; the network can rebuild itself.
+- **Saying "the most central node"** without saying which centrality.
+- **Treating PageRank as in-degree:** it weighs links by the importance of their source and splits each page's vote.
+- **Forgetting that closeness is about the average**: one very far node can drag it down.
+- **Reading high betweenness as "popular":** a broker can have very few links.
 
 ## Test yourself
 
-<details><summary><b>1. In a bank's transfer network, an account has a low degree (3) but the highest betweenness of all accounts. What does that tell you?</b></summary>
+<details><summary><b>1. A star network: one centre connected to 9 leaves. What is the centre's normalized betweenness, and why?</b></summary>
 
-The account has few links, but most of the money paths between other groups run through it: it is a **bridge**. A legitimate example would be a company's payment account; a suspicious one is a money mule passing money between two separate clusters of accounts. The first step is to look at the two sides the bridge connects and at the timing of the transfers: if money arrives and leaves almost at once (short holding time), the risk is high.
+1, the maximum. Every pair of leaves (36 pairs) is connected only through the centre, and there are exactly $(10-1)(10-2)/2 = 36$ pairs not involving it, so 36 / 36 = 1. Every leaf has betweenness 0.
 </details>
 
-<details><summary><b>2. If we lower PageRank's damping factor $d$ from 0.85 to 0.5, how does the ranking change?</b></summary>
+<details><summary><b>2. Two web pages both have 10 incoming links. Why can their PageRanks be very different?</b></summary>
 
-The surfer teleports more often and follows the link structure less. Scores move closer together (at d = 0 everyone gets $1/n$), and the ranking looks more like the **local** structure, the direct incoming links (degree). As $d$ approaches 1, distant links matter more and the result approaches eigenvector centrality, but convergence slows and dead ends become a problem.
+PageRank weighs each link by the PageRank of the page that gives it and divides that page's vote among all its outgoing links. Ten links from important pages with few links each are worth far more than ten links from obscure pages, or from pages that link to hundreds of others.
 </details>
 
-<details><summary><b>3. In a phone network weighted by number of calls, why might the person who calls their closest friends most have a low closeness?</b></summary>
+<details><summary><b>3. You want to stop a rumour from moving between two departments with the fewest conversations. Which measure helps you find the people to talk to?</b></summary>
 
-Closeness reads the weight as **distance**: 200 calls becomes "200 units away". The most frequent, that is the closest, relationships look the farthest. Convert the weights into distances first (for example $1/\text{number of calls}$), then compute closeness and betweenness.
+Betweenness (or edge betweenness, to find the specific connections). The people with high betweenness are the bridges between the departments; reaching them blocks most of the shortest routes the rumour could take.
 </details>

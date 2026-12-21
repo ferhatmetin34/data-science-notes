@@ -18,20 +18,6 @@ $$w \leftarrow w - \eta \, \frac{1}{B} \sum_{i \in \text{batch}} \nabla L_i(w)$$
 
 Data'nın tamamından bir kez geçmeye **epoch** denir. 2.000 satır ve batch size 32 ise bir epoch 63 adımdır.
 
-### Elle: bir mini-batch gradient'i ne kadar yanılır?
-
-4 noktalık data, model $\hat y = w x$ (tek parametre), loss MSE, şu an $w = 0$.
-
-| $x$ | 1 | 2 | 3 | 4 |
-|---|---|---|---|---|
-| $y$ | 2 | 4 | 5 | 9 |
-| Noktanın gradient'i $2(wx - y)x$ | −4 | −16 | −30 | −72 |
-
-- **Full-batch gradient:** dördünün ortalaması $(-4 - 16 - 30 - 72)/4 =$ **−30,5**.
-- **Batch size 2** ile olası mini-batch'ler: {1., 2. nokta} → −10; {3., 4.} → −51; {1., 4.} → −38; {2., 3.} → −23.
-
-Her mini-batch gradient'i **doğru yönü** gösteriyor (hepsi negatif: $w$'yu artır), ama büyüklükleri −10 ile −51 arasında oynuyor. Bir epoch'ta data'yı {1, 2} ve {3, 4} diye ikiye bölersen iki adımın ortalaması $(-10 - 51)/2 = -30{,}5$: tam gradient'e eşit. Mini-batch gradient'i **yansız** (ortalamada doğru) ama **gürültülü** bir tahmindir; gürültünün standart sapması $\sigma / \sqrt{B}$ ile azalır.
-
 <!-- fig:batch -->
 
 > **Gerçek hayatta:** Seçim anketleri bütün seçmenlere değil, birkaç bin kişilik bir örnekleme sorulur. Örneklem 4 katına çıkınca hata payı sadece yarıya iner; 1.000 kişiden 4.000 kişiye geçmek maliyeti 4 katına çıkarır ama tahmini sadece 2 kat iyileştirir. Mini-batch'te de aynı ekonomi var: çok büyük batch'ler adım başına pahalıdır ve getirisi azalır.
@@ -47,17 +33,6 @@ Düz gradient descent her adımda sadece o anki eğime bakar; bir önceki adım�
 $$v \leftarrow \beta v + \nabla L(w) \qquad w \leftarrow w - \eta v$$
 
 $\beta$ (genelde 0,9) hafızanın uzunluğudur. Sürekli aynı yöne işaret eden gradient'ler birikir ve hız artar; sağa sola değişen gradient'ler birbirini sönümler. Sonuç: vadi boyunca hızlanma, duvarlar arasında daha az sekme.
-
-**Sayılarla:** $\beta = 0{,}9$, $v$ sıfırdan başlıyor. İki farklı yön düşün:
-
-| Adım | Vadi boyunca (gradient hep 1) | $v$ | Duvarlar arasında (gradient +1, −1, +1, −1) | $v$ |
-|---|---|---|---|---|
-| 1 | 1 | 1,0 | +1 | 1,0 |
-| 2 | 1 | 1,9 | −1 | −0,1 |
-| 3 | 1 | 2,71 | +1 | 0,91 |
-| 4 | 1 | 3,44 | −1 | −0,18 |
-
-Tutarlı yönde hız birikiyor (uzun vadede $1 / (1 - 0{,}9) = 10$'a kadar), işaret değiştiren yönde ise gradient'ler birbirini götürüyor ve hız 0 civarında kalıyor. Basık bir vadide tam istediğimiz şey: vadi boyunca hızlan, duvarlar arasında sekme.
 
 > **Gerçek hayatta:** Dolu bir market arabasını düşün. Bir kez hareket ettirdikten sonra küçük engeller onu durdurmaz, yön değiştirmesi de zaman alır. Momentum'un hem gücü hem riski budur: tümsekleri aşar ama hedefi biraz geçip geri dönebilir.
 
@@ -75,22 +50,6 @@ $$s \leftarrow \beta s + (1-\beta)\, g^2 \qquad w \leftarrow w - \eta \, \frac{g
 $$m \leftarrow \beta_1 m + (1-\beta_1) g \quad s \leftarrow \beta_2 s + (1-\beta_2) g^2 \quad w \leftarrow w - \eta \frac{\hat m}{\sqrt{\hat s} + \epsilon}$$
 
 Varsayılan ayarlar ($\eta = 0{,}001$, $\beta_1 = 0{,}9$, $\beta_2 = 0{,}999$) çoğu problemde iyi çalışır; deep learning'in "önce bunu dene" optimizer'ı budur.
-
-### Adam'ın ilk adımı, sayılarla
-
-İki parametre düşün: birinin gradient'i **100**, diğerininki **0,01** (10.000 kat fark). $\eta = 0{,}001$, $\beta_1 = 0{,}9$, $\beta_2 = 0{,}999$, $m = s = 0$'dan başlıyoruz.
-
-**Gradient'i 100 olan parametre, 1. adım:**
-- $m = 0{,}9 \cdot 0 + 0{,}1 \cdot 100 = 10$
-- $s = 0{,}999 \cdot 0 + 0{,}001 \cdot 100^2 = 10$
-- **Bias correction:** $\hat m = m / (1 - 0{,}9^1) = 10 / 0{,}1 = 100$, $\hat s = s / (1 - 0{,}999^1) = 10 / 0{,}001 = 10.000$
-- Adım: $\eta \cdot \hat m / \sqrt{\hat s} = 0{,}001 \cdot 100 / 100 =$ **0,001**
-
-**Gradient'i 0,01 olan parametre:** aynı hesapla $\hat m = 0{,}01$, $\hat s = 0{,}0001$, adım $0{,}001 \cdot 0{,}01 / 0{,}01 =$ **0,001**.
-
-İki parametre de **aynı boyda** adım attı; düz gradient descent'te adımlar arasında 10.000 kat fark olurdu. Adam, gradient'i kendi tipik büyüklüğüne böldüğü için adım boyu yaklaşık $\eta$ olur: η'yi "parametre başına adım boyu" gibi düşünebilirsin.
-
-**Bias correction neden gerekli?** Düzeltme olmasaydı ilk adım $0{,}001 \cdot 10 / \sqrt{10} = 0{,}0032$ olurdu: $m$ ve $s$ sıfırdan başladığı için ilk adımlarda ikisi de olması gerekenden küçük, ama $\sqrt{s}$ daha çok küçük. Düzeltme bu başlangıç yanlılığını kaldırır ve birkaç yüz adım sonra etkisi kaybolur ($0{,}9^{100} \approx 0$).
 
 <!-- sim:optrace -->
 
@@ -123,14 +82,6 @@ Eğitimin başında büyük adımlar hızlı ilerletir, sonunda küçük adımla
 - **Step decay:** belirli epoch'larda η'yı 10'a böl.
 - **Cosine decay:** η yumuşak bir eğriyle sıfıra iner.
 - **Warmup:** ilk birkaç yüz adımda η'yı sıfırdan yavaşça artır. Transformer'larda standarttır; başlangıçtaki rastgele ağırlıklarla büyük adım atmak eğitimi bozabilir.
-
-**Cosine decay, sayılarla:** $\eta_t = \frac12 \eta_{\max} \left(1 + \cos \frac{\pi t}{T}\right)$, $\eta_{\max} = 0{,}1$ ve $T = 100$ adım:
-
-| Adım $t$ | 0 | 25 | 50 | 75 | 100 |
-|---|---|---|---|---|---|
-| $\eta_t$ | 0,100 | 0,085 | 0,050 | 0,015 | 0 |
-
-Başta yavaş, ortada hızlı, sonda yine yavaş azalıyor. Warmup eklenirse, örneğin ilk 10 adımda η 0,01, 0,02, ..., 0,1 diye doğrusal artar, sonra cosine başlar.
 
 > **Gerçek hayatta:** Otoparka girerken gaza basmazsın: yolda hızlı gidersin, otoparka girince yavaşlarsın, park yerine girerken santim santim ilerlersin. Learning rate schedule da bunu yapar.
 
@@ -186,9 +137,4 @@ Batch 16 katına çıktı; gürültü √16 = 4 kat azalır.
 <details><summary><b>3. Momentum'lu bir optimizer'da β = 0,9 ve gradient sürekli aynı (g). Uzun vadede hız v ne olur?</b></summary>
 
 $v = 0{,}9v + g$ dengesinde $v = g / (1 - 0{,}9) = 10g$. Momentum, tutarlı bir yönde efektif adımı yaklaşık 10 katına çıkarır.
-</details>
-
-<details><summary><b>4. Adam'da η = 0,001. Bir parametrenin gradient'i her adımda tutarlı olarak 5 ise, birkaç yüz adım sonra o parametrenin adımı yaklaşık ne kadar olur?</b></summary>
-
-$\hat m \approx 5$, $\hat s \approx 25$, adım $\approx 0{,}001 \cdot 5 / 5 = 0{,}001$. Gradient tutarlıysa adım yaklaşık η'dır, gradient'in büyüklüğünden bağımsız. Gradient gürültülüyse (işareti değişiyorsa) $\hat m$ küçülür, $\hat s$ küçülmez ve adım η'nın altına iner.
 </details>
