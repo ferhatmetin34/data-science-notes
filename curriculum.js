@@ -195,7 +195,7 @@ window.CURRICULUM = [
  { p: ['Deep learning', 'Deep learning'], d: ['Neural network\'lerden Transformer\'a.', 'From neural networks to Transformers.'], topics: [
   { id: 'mlp', t: ['Perceptron ve multilayer perceptron (MLP)', 'Perceptron and multilayer perceptron (MLP)'], n: [], c: true, sim: 'mlplab', k: [] },
   { id: 'backprop', t: ['Backpropagation: computational graph üzerinde elle', 'Backpropagation: by hand on a computational graph'], n: [], c: true, sim: 'bpgraph', k: [] },
-  { id: 'aktivasyon-loss', t: ['Activation ve loss fonksiyonları', 'Activation and loss functions'], n: [], k: ['Sigmoid, tanh, ReLU, GELU, softmax', 'MSE, MAE, Huber, cross-entropy', 'Which output layer and loss for which task'] },
+  { id: 'aktivasyon-loss', t: ['Activation ve loss fonksiyonları', 'Activation and loss functions'], n: [], c: true, sim: 'actlab', k: [] },
   { id: 'normalizasyon', t: ['Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient', 'Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients'], n: [], k: ['Xavier and He initialization', 'Vanishing and exploding gradients', 'Batch normalization and layer normalization', 'Residual connections'] },
   { id: 'egitim', t: ['Deep learning\'de regularization: dropout, weight decay, early stopping, data augmentation', 'Regularization in deep learning: dropout, weight decay, early stopping, data augmentation'], n: ['14.2'], k: ['Dropout', 'Weight decay', 'Early stopping', 'Data augmentation'] },
   { id: 'cnn', t: ['Convolutional Neural Networks (CNN)', 'Convolutional Neural Networks (CNN)'], n: ['14.3'], k: ['Convolution by hand', 'Pooling, stride, padding', 'Classic architectures', 'Transfer learning'] },

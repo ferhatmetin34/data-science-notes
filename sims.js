@@ -6087,6 +6087,90 @@ SIMS.bpgraph = {
   }
 };
 
+SIMS.actlab = {
+  get title() { return L('Activation fonksiyonları ve türevleri', 'Activation functions and their derivatives'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'f', label: L('aktivasyon', 'activation'), opts: [['sigmoid', 'sigmoid'], ['tanh', 'tanh'], ['relu', 'ReLU'], ['leaky', 'Leaky ReLU (0,1)'], ['elu', 'ELU'], ['gelu', 'GELU'], ['silu', 'SiLU / Swish'], ['softplus', 'softplus']], val: 'sigmoid' },
+      { id: 'n', label: L('katman sayısı (geri geçişte türevler çarpılır)', 'number of layers (derivatives multiply in the backward pass)'), min: 1, max: 30, step: 1, val: 10, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Mavi: f(z). Kırmızı kesikli: f\'(z), yani geri geçişte gradient\'in bu nörondan geçerken çarpıldığı sayı. Sağdaki histogram: n katmanlı bir ağda, her katmanın ön-aktivasyonu z ~ N(0, 1) olsun; geri geçişte n türevin çarpımı (log₁₀ ölçekte) 2.000 deneme için. 0 civarı sağlıklı, −5 ve altı gradient\'in söndüğü anlamına gelir.', 'Blue: f(z). Red dashed: f\'(z), the number the gradient is multiplied by as it passes back through this neuron. Right-hand histogram: in an n-layer network, let each layer\'s pre-activation be z ~ N(0, 1); the product of the n derivatives in the backward pass (log₁₀ scale) over 2,000 trials. Around 0 is healthy; −5 and below means the gradient has vanished.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), Z = Array.from({ length: 2000 * 30 }, () => randn());
+    const sg = z => 1 / (1 + Math.exp(-z)), phi = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+    const F = { sigmoid: [sg, z => sg(z) * (1 - sg(z))], tanh: [Math.tanh, z => 1 - Math.tanh(z) ** 2], relu: [z => Math.max(0, z), z => z > 0 ? 1 : 0], leaky: [z => z > 0 ? z : 0.1 * z, z => z > 0 ? 1 : 0.1], elu: [z => z > 0 ? z : Math.exp(z) - 1, z => z > 0 ? 1 : Math.exp(z)], gelu: [z => z * Phi(z), z => Phi(z) + z * phi(z)], silu: [z => z * sg(z), z => sg(z) + z * sg(z) * (1 - sg(z))], softplus: [z => Math.log1p(Math.exp(z)), sg] };
+    const draw = v => {
+      const [f, d] = F[v.f], g = q('g'), fr = frame(g, { x0: -5, x1: 5, y0: -1.5, y1: 3, h: 280, tf: x => fmt(x, 0), xl: 'z' });
+      g.innerHTML = fr.ax + `<line x1="${fr.X(-5)}" x2="${fr.X(5)}" y1="${fr.Y(0)}" y2="${fr.Y(0)}" stroke="var(--ink)" opacity=".4"/><line x1="${fr.X(0)}" x2="${fr.X(0)}" y1="${fr.Y(-1.5)}" y2="${fr.Y(3)}" stroke="var(--ink)" opacity=".4"/><path d="${path(curve(z => Math.max(-1.5, Math.min(3, f(z))), -5, 5, 300), fr.X, fr.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.5"/><path d="${path(curve(d, -5, 5, 300), fr.X, fr.Y)}" fill="none" stroke="#e0115f" stroke-width="2" stroke-dasharray="5 3"/><text x="${fr.W - fr.R}" y="${fr.T + 12}" text-anchor="end" font-size="12" style="fill:#1c7ed6">f(z)</text><text x="${fr.W - fr.R}" y="${fr.T + 28}" text-anchor="end" font-size="12" style="fill:#e0115f">f'(z)</text>`;
+      const prods = []; for (let t = 0; t < 2000; t++) { let pr = 1; for (let k = 0; k < v.n; k++) pr *= d(Z[t * 30 + k]); prods.push(pr !== 0 ? Math.log10(Math.abs(pr)) : -40); }
+      const dead = prods.filter(x => x <= -39).length / prods.length, live = prods.filter(x => x > -39), med = live.length ? live.slice().sort((a, b) => a - b)[Math.floor(live.length / 2)] : -40;
+      const lo = -20, hi = 2, B = 44, cnt = new Array(B).fill(0); live.forEach(x => { const k = Math.min(B - 1, Math.max(0, Math.floor((x - lo) / (hi - lo) * B))); cnt[k]++; });
+      const h = q('h'), fh = frame(h, { x0: lo, x1: hi, y0: 0, y1: Math.max(1, ...cnt) * 1.1, h: 280, tf: x => '10^' + fmt(x, 0), yt: false, xl: L('n türevin çarpımı (mutlak değer)', 'product of n derivatives (absolute value)') });
+      let s = fh.ax; cnt.forEach((c, k) => { const x0 = lo + k * (hi - lo) / B; s += `<rect x="${fh.X(x0)}" y="${fh.Y(c)}" width="${Math.max(1, fh.X(x0 + (hi - lo) / B) - fh.X(x0) - 1)}" height="${fh.Y(0) - fh.Y(c)}" fill="${x0 < -5 ? '#e0115f' : '#0a9f6e'}" opacity=".8"/>`; });
+      h.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      let mx = 0; for (let z = -6; z <= 6; z += 0.01) mx = Math.max(mx, d(z));
+      q('kp').innerHTML = tile('', fmt(d(0), 3), "f'(0)") + tile('', fmt(mx, 3), L("en büyük f'", "largest f'")) + tile(med < -5 ? 'x' : 'a', live.length ? '10^' + fmt(med, 1) : '—', L('tipik gradient çarpanı (median)', 'typical gradient factor (median)')) + tile(dead > 0.5 ? 'x' : '', pct(dead, 0), L('gradient\'in tam sıfır olduğu denemeler', 'trials where the gradient is exactly zero'));
+      const T = { sigmoid: L('Sigmoid\'in türevi en fazla 0,25 ve |z| büyüdükçe sıfıra gidiyor (doyma). Her katmanda gradient en az 4 kat küçülüyor: 10 katmanda tipik çarpan 10⁻⁷ civarı. Bu yüzden derin ağların gizli katmanlarında artık sigmoid kullanılmıyor; çıktı katmanında olasılık için kullanılıyor.', 'The sigmoid\'s derivative is at most 0.25 and goes to zero as |z| grows (saturation). The gradient shrinks at least fourfold per layer: through 10 layers the typical factor is around 10⁻⁷. That is why sigmoid is no longer used in the hidden layers of deep networks; it is used in the output layer for probabilities.'),
+        tanh: L('tanh sıfır merkezli ve türevi 0\'da 1, ama |z| > 2\'de doyuyor. Sigmoid\'den çok daha iyi, yine de katman sayısı arttıkça gradient azalıyor. RNN ve LSTM\'lerde hâlâ yaygın.', 'tanh is zero-centred and its derivative is 1 at 0, but it saturates for |z| > 2. Much better than sigmoid, but the gradient still shrinks as layers pile up. Still common in RNNs and LSTMs.'),
+        relu: L('ReLU\'nun türevi ya 1 ya 0: pozitif tarafta gradient hiç küçülmüyor. Bedeli: z < 0 olan her katman gradient\'i tamamen kesiyor. n katmanın hepsinde pozitif olma ihtimali 0,5ⁿ; gerçek ağlarda farklı nöronlar farklı yollar açtığı için yine de çalışıyor. Ama hep negatif kalan nöron ölüyor (dead ReLU).', 'ReLU\'s derivative is either 1 or 0: on the positive side the gradient never shrinks. The price: every layer with z < 0 cuts the gradient off completely. The chance of being positive in all n layers is 0.5ⁿ; real networks still work because different neurons open different paths. But a neuron that stays negative dies (dead ReLU).'),
+        leaky: L('Leaky ReLU negatif tarafta 0,1 eğim bırakıyor: gradient hiç tam sıfır olmuyor, ölü nöron sorunu kalkıyor.', 'Leaky ReLU keeps a slope of 0.1 on the negative side: the gradient is never exactly zero, and the dead-neuron problem goes away.'),
+        elu: L('ELU negatif tarafta yumuşak bir eğri: çıktıların ortalaması sıfıra yakın, gradient sıfır değil ama negatif tarafta küçülüyor.', 'ELU is a smooth curve on the negative side: outputs average near zero, and the gradient is not zero but shrinks on the negative side.'),
+        gelu: L('GELU = z·Φ(z): girdiyi "pozitif olma olasılığı" ile ağırlıklandırıyor. ReLU\'nun yumuşak hâli; BERT ve GPT gibi Transformer\'larda standart. Negatif tarafta küçük bir çukur var.', 'GELU = z·Φ(z): it weights the input by "the probability of being positive". A smooth version of ReLU; standard in Transformers such as BERT and GPT. There is a small dip on the negative side.'),
+        silu: L('SiLU / Swish = z·σ(z): GELU\'ye çok benzer, yumuşak ve negatif tarafta küçük bir çukur. Birçok modern CNN ve LLM\'de (SwiGLU içinde) kullanılıyor.', 'SiLU / Swish = z·σ(z): very similar to GELU, smooth, with a small dip on the negative side. Used in many modern CNNs and LLMs (inside SwiGLU).'),
+        softplus: L('softplus = log(1 + eᶻ): ReLU\'nun yumuşak versiyonu, türevi tam olarak sigmoid. Her yerde pozitif çıktı istendiğinde (bir varyans ya da sayım tahmini) çıktı katmanında kullanılır.', 'softplus = log(1 + eᶻ): a smooth version of ReLU whose derivative is exactly the sigmoid. Used in output layers when the output must be positive everywhere (a variance or a count).') };
+      q('t').innerHTML = T[v.f];
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+SIMS.losslab = {
+  get title() { return L('Loss fonksiyonları: aykırı değere ve yanlış tahmine tepki', 'Loss functions: how they react to outliers and wrong predictions'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'mode', label: L('görev', 'task'), opts: [['reg', L('regression', 'regression')], ['cls', L('sınıflandırma', 'classification')]], val: 'reg' },
+      { id: 'o', label: L('regression: aykırı değerin büyüklüğü', 'regression: size of the outlier'), min: 14, max: 100, step: 1, val: 60, f: x => fmt(x, 0) },
+      { id: 'd', label: L('Huber δ', 'Huber δ'), min: 0.5, max: 20, step: 0.5, val: 5, f: x => fmt(x, 1) },
+      { id: 'g', label: L('sınıflandırma: focal loss γ', 'classification: focal loss γ'), min: 0, max: 5, step: 0.5, val: 2, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('<b>Regression:</b> veri 10, 11, 12, 13, 14 ve bir aykırı değer. Tek bir sabit c ile tahmin yapsak, her loss en iyi c\'yi farklı yerde buluyor: MSE ortalamayı, MAE median\'ı, Huber ikisinin arasını. <b>Sınıflandırma:</b> doğru sınıfa verilen olasılık p\'ye göre loss: model emin ve yanlışken (p → 0) hangi loss ne kadar cezalandırıyor.', '<b>Regression:</b> the data are 10, 11, 12, 13, 14 and one outlier. If we predict with a single constant c, each loss puts the best c in a different place: MSE at the mean, MAE at the median, Huber in between. <b>Classification:</b> the loss as a function of the probability p given to the true class: how hard each loss punishes a model that is confident and wrong (p → 0).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), cols = ['#1c7ed6', '#f08c00', '#0a9f6e', '#7048e8'];
+    const draw = v => {
+      const g = q('g'), h = q('h'), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      if (v.mode === 'reg') {
+        const X = [10, 11, 12, 13, 14, v.o], hub = (r, d) => Math.abs(r) <= d ? 0.5 * r * r : d * (Math.abs(r) - 0.5 * d);
+        const best = f => { let bc = 0, bl = Infinity; for (let c = 5; c <= 100; c += 0.01) { const l = X.reduce((a, x) => a + f(x - c), 0); if (l < bl) { bl = l; bc = c; } } return bc; };
+        const cm = X.reduce((a, b) => a + b, 0) / X.length, cmed = 12.5, ch = best(r => hub(r, v.d));
+        const fr = frame(g, { x0: -8, x1: 8, y0: 0, y1: 16, h: 280, tf: x => fmt(x, 0), xl: L('hata r = y − ŷ', 'error r = y − ŷ'), yl: 'loss' });
+        g.innerHTML = fr.ax + [[r => r * r / 2, 'MSE/2'], [r => Math.abs(r), 'MAE'], [r => hub(r, v.d), `Huber δ=${fmt(v.d, 1)}`]].map(([f, n], i) => `<path d="${path(curve(r => Math.min(16, f(r)), -8, 8, 200), fr.X, fr.Y)}" fill="none" stroke="${cols[i]}" stroke-width="2.4"/><text x="${fr.L + 8}" y="${fr.T + 12 + 16 * i}" font-size="12" style="fill:${cols[i]}">${n}</text>`).join('');
+        const fh = frame(h, { x0: 8, x1: Math.max(30, v.o + 4), y0: 0, y1: 4, h: 280, tf: x => fmt(x, 0), yt: false, xl: L('değer', 'value') });
+        let s = fh.ax; X.forEach(x => s += `<circle cx="${fh.X(x)}" cy="${fh.Y(0.6)}" r="6" fill="#868e96"/>`);
+        [[cm, 'MSE → ' + L('ortalama', 'mean')], [cmed, 'MAE → median'], [ch, 'Huber']].forEach(([c, n], i) => s += `<line x1="${fh.X(c)}" x2="${fh.X(c)}" y1="${fh.Y(0.2)}" y2="${fh.Y(3.6 - 0.9 * i)}" stroke="${cols[i]}" stroke-width="2.5"/><text x="${fh.X(c) + 5}" y="${fh.Y(3.6 - 0.9 * i) + 10}" font-size="12" style="fill:${cols[i]}">${n}: ${fmt(c, 1)}</text>`);
+        h.innerHTML = s;
+        q('kp').innerHTML = tile('x', fmt(cm, 1), L('MSE\'nin en iyi sabiti (ortalama)', 'MSE\'s best constant (mean)')) + tile('a', fmt(cmed, 1), L('MAE\'nin en iyi sabiti (median)', 'MAE\'s best constant (median)')) + tile('', fmt(ch, 1), L('Huber\'in en iyi sabiti', 'Huber\'s best constant'));
+        q('t').innerHTML = L(`MSE hatanın karesini aldığı için ${v.o}'daki tek nokta, en iyi sabiti ${fmt(cm, 1)}'e çekiyor; beş noktanın hiçbiri oraya yakın değil. MAE aykırı değerin ne kadar uzakta olduğunu umursamıyor (median 12,5'te kalıyor). Huber, |r| ≤ δ içinde MSE gibi, dışında MAE gibi davranıyor: δ büyüdükçe MSE'ye, küçüldükçe MAE'ye yaklaşıyor.`, `Because MSE squares the error, the single point at ${v.o} pulls the best constant to ${fmt(cm, 1)}; none of the five points is near it. MAE doesn't care how far away the outlier is (the median stays at 12.5). Huber behaves like MSE for |r| ≤ δ and like MAE outside: as δ grows it approaches MSE, as it shrinks it approaches MAE.`);
+      } else {
+        const fr = frame(g, { x0: 0.001, x1: 1, y0: 0, y1: 5, h: 280, tf: x => fmt(x, 1), xl: L('doğru sınıfa verilen olasılık p', 'probability p given to the true class'), yl: 'loss' });
+        const fs = [[pp => -Math.log(pp), 'cross-entropy −log p'], [pp => Math.pow(1 - pp, v.g) * -Math.log(pp), `focal γ=${fmt(v.g, 1)}`], [pp => (1 - pp) ** 2, L('kare hata (1 − p)²', 'squared error (1 − p)²')]];
+        g.innerHTML = fr.ax + fs.map(([f, n], i) => `<path d="${path(curve(pp => Math.min(5, f(pp)), 0.004, 1, 300), fr.X, fr.Y)}" fill="none" stroke="${cols[i]}" stroke-width="2.4"/><text x="${fr.W - fr.R}" y="${fr.T + 12 + 16 * i}" text-anchor="end" font-size="12" style="fill:${cols[i]}">${n}</text>`).join('');
+        const fh = frame(h, { x0: 0.001, x1: 1, y0: 0, y1: 12, h: 280, tf: x => fmt(x, 1), xl: 'p', yl: L('gradient büyüklüğü |∂L/∂z|', 'gradient size |∂L/∂z|') });
+        const gr = [pp => 1 - pp, pp => { const e = 1e-4, f = q2 => Math.pow(1 - q2, v.g) * -Math.log(q2); return Math.abs((f(pp + e) - f(pp - e)) / (2 * e)) * pp * (1 - pp); }, pp => 2 * (1 - pp) * pp * (1 - pp)];
+        h.innerHTML = fh.ax + gr.map((f, i) => `<path d="${path(curve(pp => Math.min(12, f(pp)), 0.004, 0.996, 300), fh.X, fh.Y)}" fill="none" stroke="${cols[i]}" stroke-width="2.4"/>`).join('');
+        q('kp').innerHTML = tile('', fmt(-Math.log(0.01), 2), L('cross-entropy, p = 0,01', 'cross-entropy, p = 0.01')) + tile('', fmt(0.99 ** 2, 2), L('kare hata, p = 0,01', 'squared error, p = 0.01')) + tile('', fmt(Math.pow(0.1, v.g) * -Math.log(0.9), 4), L(`focal, p = 0,9 (CE: 0,105)`, `focal, p = 0.9 (CE: 0.105)`));
+        q('t').innerHTML = L('Sol: cross-entropy, model emin ve yanlışken (p → 0) sonsuza gidiyor; kare hata en fazla 1. Sağ: logit z\'ye göre gradient (sigmoid sonrası). Cross-entropy\'nin gradient\'i 1 − p: model ne kadar yanlışsa o kadar güçlü düzeltme. Kare hatanın gradient\'i p → 0\'da yine sıfıra gidiyor: çok yanlış model yavaş öğreniyor. Focal loss, kolay örneklerin (p yüksek) katkısını (1 − p)^γ ile bastırıp modeli zor örneklere odaklıyor; γ = 0 cross-entropy\'dir.', 'Left: cross-entropy goes to infinity when the model is confident and wrong (p → 0); squared error is at most 1. Right: the gradient with respect to the logit z (after the sigmoid). Cross-entropy\'s gradient is 1 − p: the more wrong the model, the stronger the correction. Squared error\'s gradient goes to zero again as p → 0: a very wrong model learns slowly. Focal loss suppresses the contribution of easy examples (high p) by (1 − p)^γ and focuses the model on hard ones; γ = 0 is cross-entropy.');
+      }
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
