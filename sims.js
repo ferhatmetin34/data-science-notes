@@ -8771,6 +8771,68 @@ SIMS.surrlab = {
   }
 };
 
+SIMS.cflab = {
+  get title() { return L('Counterfactual: reddedilen başvuru için en yakın "onay" noktası', 'Counterfactual: the nearest "approved" point for a rejected application'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'g', label: L('başvuranın aylık geliri (bin TL)', 'applicant\'s monthly income (thousand TL)'), min: 5, max: 60, step: 0.5, val: 18, f: x => fmt(x, 1) },
+      { id: 'u', label: L('kart limitinin kullanım oranı', 'share of card limit in use'), min: 0, max: 1, step: 0.01, val: 0.7, f: x => pct(x, 0) },
+      { id: 'dist', label: L('uzaklık ölçüsü', 'distance measure'), opts: [['l1', L('L1 (MAD ile ölçekli): az sayıda özellik değişsin', 'L1 (scaled by MAD): change few features')], ['l2', L('L2 (MAD ile ölçekli): toplam değişim küçük olsun', 'L2 (scaled by MAD): keep the total change small')]], val: 'l1' },
+      { id: 'act', label: L('değiştirilebilecek özellikler', 'features allowed to change'), opts: [['both', L('gelir ve kullanım', 'income and usage')], ['u', L('yalnızca kullanım oranı', 'usage only')], ['g', L('yalnızca gelir', 'income only')]], val: 'both' },
+      { id: 'real', label: L('gerçekçilik şartı', 'plausibility requirement'), opts: [['0', L('yok', 'none')], ['1', L('yakınında onaylanmış gerçek başvurular olsun', 'approved real applications must be nearby')]], val: '0' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir bankanın kredi modeli iki bilgiye bakıyor: aylık gelir ve kredi kartı limitinin ne kadarının kullanıldığı. Onay olasılığı %50\'yi geçerse başvuru onaylanıyor. Başvuranın değerlerini kaydırıcılarla seç; simülasyon, onaya ulaşmak için gereken en küçük değişikliği (counterfactual) arar ve grafikte okla gösterir.', 'A bank\'s credit model looks at two things: monthly income and how much of the credit card limit is in use. If the approval probability passes 50%, the application is approved. Choose the applicant\'s values with the sliders; the simulation searches for the smallest change needed to reach approval (the counterfactual) and shows it with an arrow.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const GRN = '#2f9e44', RED = '#e0115f', BLU = '#1c7ed6', ORG = '#f08c00';
+    const z = (g, u) => -4 + 0.2 * g - 3 * u, pr = (g, u) => 1 / (1 + Math.exp(-z(g, u)));
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const R = mk(31), D = [];
+    for (let i = 0; i < 260; i++) { const a = R(), b = R(), c = R(); const g = Math.min(60, 8 + 30 * (-Math.log(1 - a * 0.999)) ** 0.9 * 0.6); let u = Math.max(0, Math.min(1, 0.85 - 0.012 * g + 0.25 * (b - 0.5) * 2)); D.push([g, u, c < pr(g, u) ? 1 : 0]); }
+    const MADg = 6, MADu = 0.2;
+    const draw = v => {
+      const fa = frame(q('a'), { x0: 5, x1: 60, y0: 0, y1: 1, h: 340, l: 52, tf: t => fmt(t, 0), yf: t => pct(t, 0), xl: L('aylık gelir (bin TL)', 'monthly income (thousand TL)'), yl: L('kart limiti kullanım oranı', 'card limit in use') });
+      // boundary: z=0 -> u = (-4+0.2g)/3
+      const bnd = []; for (let g = 5; g <= 60; g += 0.5) { const u = (-4 + 0.2 * g) / 3; if (u >= 0 && u <= 1) bnd.push([g, u]); }
+      let body;
+      // shade approved region
+      const poly = [[20, 0], ...bnd, [60, 1], [60, 0]].map(t => `${fa.X(t[0]).toFixed(1)},${fa.Y(t[1]).toFixed(1)}`).join(' ');
+      body = `<polygon points="${poly}" fill="${GRN}" opacity=".08"/><path d="${path(bnd, fa.X, fa.Y)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      body += D.map(d => `<circle cx="${fa.X(d[0]).toFixed(1)}" cy="${fa.Y(d[1]).toFixed(1)}" r="2.6" fill="${d[2] ? GRN : RED}" opacity=".45"/>`).join('');
+      // search CF
+      const p0 = pr(v.g, v.u); let best = null;
+      const nearOK = (g, u) => { let c = 0; for (const d of D) if (d[2] && Math.hypot((d[0] - g) / MADg, (d[1] - u) / MADu) < 0.6) { c++; if (c >= 3) return true; } return false; };
+      if (p0 < 0.5) {
+        const G = v.act === 'u' ? [v.g] : Array.from({ length: 221 }, (_, i) => 5 + i * 0.25), U = v.act === 'g' ? [v.u] : Array.from({ length: 201 }, (_, i) => i * 0.005);
+        for (const g of G) for (const u of U) { if (pr(g, u) < 0.505) continue; const dg = Math.abs(g - v.g) / MADg, du = Math.abs(u - v.u) / MADu, d = v.dist === 'l1' ? dg + du : Math.hypot(dg, du);
+          if (best && d >= best.d) continue; if (v.real === '1' && !nearOK(g, u)) continue; best = { g, u, d }; } }
+      body += `<circle cx="${fa.X(v.g)}" cy="${fa.Y(v.u)}" r="8" fill="${p0 >= 0.5 ? GRN : RED}" stroke="var(--ink)" stroke-width="2"/>`;
+      if (best) body += `<defs><marker id="${p}ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="${BLU}"/></marker></defs><line x1="${fa.X(v.g)}" y1="${fa.Y(v.u)}" x2="${fa.X(best.g)}" y2="${fa.Y(best.u)}" stroke="${BLU}" stroke-width="3" marker-end="url(#${p}ar)"/><circle cx="${fa.X(best.g)}" cy="${fa.Y(best.u)}" r="7" fill="none" stroke="${BLU}" stroke-width="3"/>`;
+      q('a').innerHTML = fa.ax + body;
+      q('lg').innerHTML = `<span style="color:${RED};font-weight:700">● ${L('reddedilmiş geçmiş başvurular', 'past rejected applications')}</span><span style="color:${GRN};font-weight:700">● ${L('onaylanmış geçmiş başvurular', 'past approved applications')}</span><span>${L('kesikli çizgi: onay sınırı (%50); sağ alt bölge onay', 'dashed line: approval boundary (50%); lower right is approval')}</span><span style="color:${BLU};font-weight:700">→ ${L('counterfactual', 'counterfactual')}</span>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      let T, k2 = '', k3 = '';
+      if (p0 >= 0.5) { T = L('Bu başvuru zaten onaylanıyor; counterfactual aramaya gerek yok. Kaydırıcılarla geliri düşür ya da kullanım oranını artır.', 'This application is already approved; no counterfactual is needed. Use the sliders to lower income or raise usage.'); k2 = tile('', '–', L('gereken değişiklik', 'change needed')); }
+      else if (!best) { T = L('Bu kısıtlarla onaya ulaşan hiçbir nokta yok. Örneğin yalnızca kullanım oranı değiştirilebiliyorsa ve gelir çok düşükse, kullanım sıfıra inse bile skor eşiğe ulaşmaz. Böyle bir durumda dürüst cevap "bu tek başına yetmez" olmalıdır; değiştirilebilir özellikleri genişlet.', 'No point reaches approval under these constraints. For example, if only usage can change and income is very low, the score doesn\'t reach the threshold even with usage at zero. In such a case the honest answer is "this alone isn\'t enough"; widen the features allowed to change.'); k2 = tile('x', L('yok', 'none'), L('uygun counterfactual', 'feasible counterfactual')); }
+      else { const dg = best.g - v.g, du = best.u - v.u, parts = [];
+        if (Math.abs(dg) > 0.01) parts.push(L(`geliri ${fmt(v.g, 1)}'den ${fmt(best.g, 1)} bin TL'ye çıkarmak`, `raising income from ${fmt(v.g, 1)} to ${fmt(best.g, 1)} thousand TL`));
+        if (Math.abs(du) > 0.001) parts.push(L(`kullanım oranını ${pct(v.u, 0)}'dan ${pct(best.u, 0)}'a indirmek`, `lowering usage from ${pct(v.u, 0)} to ${pct(best.u, 0)}`));
+        T = L(`Başvurunun onay olasılığı ${pct(p0, 1)}. En yakın onay noktasına ulaşmak için ${parts.join(' ve ')} yeterli. `, `The application's approval probability is ${pct(p0, 1)}. To reach the nearest approval point, ${parts.join(' and ')} is enough. `) +
+          (v.dist === 'l1' ? L('L1 uzaklığı, değişikliği tek bir özellikte toplamayı sever: hangi özellik birim değişiklik başına skoru daha çok artırıyorsa (burada MAD ile ölçeklendiğinde gelir) önce onu kullanır. Bu, kısa ve anlaşılır açıklamalar verir.', 'L1 distance likes to concentrate the change in a single feature: it uses first whichever feature raises the score more per unit of change (here, once scaled by MAD, income). This gives short, understandable explanations.') : L('L2 uzaklığı değişikliği iki özelliğe yayar: ok, onay sınırına dik olarak (ölçekli uzayda) en kısa yoldan gider. Toplam değişiklik daha küçük görünür ama iki şeyi birden değiştirmek gerekir.', 'L2 distance spreads the change across both features: the arrow takes the shortest path, perpendicular to the approval boundary (in the scaled space). The total change looks smaller, but two things must change at once.')) +
+          (v.real === '1' ? L(' Gerçekçilik şartı açıkken nokta, onaylanmış gerçek başvuruların yoğun olduğu bir bölgeye çekilir; bu biraz daha uzak ama "böyle müşteriler gerçekten var" diyebileceğimiz bir hedeftir.', ' With the plausibility requirement on, the point is pulled into a region dense with real approved applications; it is a little further away, but it\'s a target where we can say "customers like this really exist".') : '');
+        k2 = tile('a', (Math.abs(dg) > 0.01 ? (dg > 0 ? '+' : '') + fmt(dg, 1) + L(' bin TL', 'k TL') : '0') + ' · ' + (Math.abs(du) > 0.001 ? (du > 0 ? '+' : '−') + fmt(Math.abs(du) * 100, 0) + L(' puan', ' pts') : '0'), L('gereken değişiklik: gelir · kullanım', 'change needed: income · usage')); k3 = tile('', fmt(best.d, 2), L('ölçekli uzaklık', 'scaled distance')); }
+      q('kp').innerHTML = tile(p0 >= 0.5 ? '' : 'x', pct(p0, 1), L('şu anki onay olasılığı', 'current approval probability')) + k2 + k3;
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 50); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

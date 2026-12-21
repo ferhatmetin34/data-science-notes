@@ -209,7 +209,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 1. ✅ [Interpretability nedir](https://ferhatmetin34.github.io/data-science-notes/#yorumlanabilirlik) / What interpretability means
 2. ✅ [Permutation importance, PDP, ICE, ALE](https://ferhatmetin34.github.io/data-science-notes/#feature-importance)
 3. ✅ [SHAP ve LIME](https://ferhatmetin34.github.io/data-science-notes/#shap-lime) / SHAP and LIME
-4. ⏳ [Counterfactual explanations](https://ferhatmetin34.github.io/data-science-notes/#counterfactual)
+4. ✅ [Counterfactual explanations](https://ferhatmetin34.github.io/data-science-notes/#counterfactual)
 
 ### 20. Time series
 

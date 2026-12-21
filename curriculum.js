@@ -181,7 +181,7 @@ window.CURRICULUM = [
   { id: 'yorumlanabilirlik', t: ['Interpretability nedir', 'What interpretability means'], n: [], c: true, sim: 'surrlab', k: [] },
   { id: 'feature-importance', t: ['Permutation importance, PDP, ICE, ALE', 'Permutation importance, PDP, ICE, ALE'], n: [], c: true, sim: 'pdplab', k: [] },
   { id: 'shap-lime', t: ['SHAP ve LIME', 'SHAP and LIME'], n: [], c: true, sim: 'shaplab', k: [] },
-  { id: 'counterfactual', t: ['Counterfactual explanations', 'Counterfactual explanations'], n: [], k: [] },
+  { id: 'counterfactual', t: ['Counterfactual explanations', 'Counterfactual explanations'], n: [], c: true, sim: 'cflab', k: [] },
  ]},
  { p: ['Time series', 'Time series'], d: ['Zamana bağlı data\'yı modellemek ve forecast etmek.', 'Modelling and forecasting time-dependent data.'], topics: [
   { id: 'ts-bilesenler', t: ['Time series components ve decomposition', 'Time series components and decomposition'], n: ['15.1'], k: ['Trend, seasonality, residual'] },
