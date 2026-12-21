@@ -6900,6 +6900,56 @@ SIMS.olslab = {
   }
 };
 
+SIMS.residlab = {
+  get title() { return L('Varsayım bozulmaları ve artık grafikleri', 'Broken assumptions and residual plots'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('veri nasıl üretildi?', 'how were the data generated?'), opts: [['ok', L('her şey yolunda', 'all assumptions hold')], ['nl', L('ilişki eğri (doğrusal değil)', 'curved relationship (not linear)')], ['het', L('varyans x ile büyüyor (heteroscedasticity)', 'variance grows with x (heteroscedasticity)')], ['ac', L('ardışık hatalar ilişkili (autocorrelation)', 'consecutive errors correlated (autocorrelation)')], ['sk', L('hatalar çarpık (normal değil)', 'skewed errors (not normal)')], ['lev', L('tek bir yüksek leverage noktası', 'one high-leverage point')]], val: 'ok' },
+      { id: 'n', label: 'n', opts: [['30', '30'], ['100', '100'], ['300', '300']], val: '100' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir varsayım bozukluğu seç; veri ona göre üretilip OLS ile uydurulur. Sol: veri ve doğru. Orta: artık – tahmin grafiği (desensiz bir bulut olmalı). Sağ: Q-Q grafiği (noktalar kesikli doğru üzerinde olmalı). Kutucuklar: ilgili testlerin sonuçları.', 'Pick a broken assumption; data are generated accordingly and fitted with OLS. Left: data and line. Middle: residuals vs fitted values (should be a patternless cloud). Right: Q-Q plot (points should lie on the dashed line). Tiles: results of the relevant tests.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg><svg class="ch" data-k="c"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const draw = v => {
+      const R = mk(v.seed * 31 + 7), n = +v.n, X = [], Y = []; let prev = 0;
+      for (let i = 0; i < n; i++) { const x = v.sc === 'ac' ? 10 * i / (n - 1) : 10 * R.u(); let e = R.g();
+        if (v.sc === 'het') e *= 0.15 + 0.35 * x; if (v.sc === 'ac') { e = 0.9 * prev + 0.45 * R.g(); prev = e; } if (v.sc === 'sk') e = (Math.exp(0.9 * R.g()) - Math.exp(0.405)) * 1.2;
+        let y = 2 + 0.8 * x + e; if (v.sc === 'nl') y = 1 + 0.08 * (x - 2) ** 2 + 0.6 * R.g(); X.push(x); Y.push(y); }
+      if (v.sc === 'lev') { X.push(25); Y.push(2 + 0.8 * 25 - 14); }
+      const N = X.length, xm = X.reduce((a, b) => a + b) / N, ym = Y.reduce((a, b) => a + b) / N; let sxx = 0, sxy = 0; X.forEach((x, i) => { sxx += (x - xm) ** 2; sxy += (x - xm) * (Y[i] - ym); });
+      const b1 = sxy / sxx, b0 = ym - b1 * xm, F = X.map(x => b0 + b1 * x), E = Y.map((y, i) => y - F[i]), sse = E.reduce((a, e) => a + e * e, 0), mse = sse / (N - 2);
+      const e2 = E.map(e => e * e), e2m = sse / N; let sx2 = 0; X.forEach((x, i) => sx2 += (x - xm) * (e2[i] - e2m)); const g1 = sx2 / sxx, ssr2 = X.reduce((a, x) => a + (g1 * (x - xm)) ** 2, 0), sst2 = e2.reduce((a, z) => a + (z - e2m) ** 2, 0), LM = N * ssr2 / sst2, pBP = 2 * (1 - Phi(Math.sqrt(LM)));
+      let dwn = 0; const order = X.map((x, i) => i); for (let i = 1; i < N; i++) dwn += (E[order[i]] - E[order[i - 1]]) ** 2; const DW = dwn / sse;
+      const sd = Math.sqrt(sse / N), S = E.reduce((a, e) => a + (e / sd) ** 3, 0) / N, K = E.reduce((a, e) => a + (e / sd) ** 4, 0) / N, JB = N / 6 * (S * S + (K - 3) ** 2 / 4), pJB = Math.exp(-JB / 2);
+      const H = X.map(x => 1 / N + (x - xm) ** 2 / sxx), D = E.map((e, i) => e * e / (2 * mse) * H[i] / (1 - H[i]) ** 2), Dmax = Math.max(...D);
+      const xa = Math.max(...X) * 1.04, ylo = Math.min(...Y), yhi = Math.max(...Y), pad = (yhi - ylo) * 0.08;
+      const fa = frame(q('a'), { x0: 0, x1: xa, y0: ylo - pad, y1: yhi + pad, h: 260, tf: x => fmt(x, 0), xl: 'x', yl: 'y' });
+      q('a').innerHTML = fa.ax + X.map((x, i) => `<circle cx="${fa.X(x)}" cy="${fa.Y(Y[i])}" r="${D[i] > 4 / N ? 5 : 2.8}" fill="${D[i] > 4 / N ? '#e0115f' : '#1c7ed6'}" opacity=".75"/>`).join('') + `<line x1="${fa.X(0)}" x2="${fa.X(xa)}" y1="${fa.Y(b0)}" y2="${fa.Y(b0 + b1 * xa)}" stroke="#0a9f6e" stroke-width="2.4"/>`;
+      const fl = Math.min(...F), fh2 = Math.max(...F), em = Math.max(...E.map(Math.abs)) * 1.1;
+      const fb = frame(q('b'), { x0: fl, x1: fh2, y0: -em, y1: em, h: 260, tf: x => fmt(x, 0), yf: y => fmt(y, 1), xl: L('tahmin ŷ', 'fitted ŷ'), yl: L('artık', 'residual') });
+      q('b').innerHTML = fb.ax + `<line x1="${fb.X(fl)}" x2="${fb.X(fh2)}" y1="${fb.Y(0)}" y2="${fb.Y(0)}" stroke="var(--ink)" stroke-dasharray="4 3"/>` + F.map((f, i) => `<circle cx="${fb.X(f)}" cy="${fb.Y(E[i])}" r="2.8" fill="${D[i] > 4 / N ? '#e0115f' : '#7048e8'}" opacity=".7"/>`).join('');
+      const z = E.map(e => e / Math.sqrt(mse)).sort((a, b) => a - b), th = z.map((_, i) => invPhi((i + 0.5) / N)), zm = Math.max(3, ...z.map(Math.abs)) * 1.05;
+      const fc = frame(q('c'), { x0: -3.2, x1: 3.2, y0: -zm, y1: zm, h: 260, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: L('teorik normal', 'theoretical normal'), yl: L('artık (std)', 'residual (std)') });
+      q('c').innerHTML = fc.ax + `<line x1="${fc.X(-3.2)}" x2="${fc.X(3.2)}" y1="${fc.Y(-3.2)}" y2="${fc.Y(3.2)}" stroke="var(--ink)" stroke-dasharray="4 3"/>` + z.map((v2, i) => `<circle cx="${fc.X(th[i])}" cy="${fc.Y(v2)}" r="2.6" fill="#f08c00" opacity=".75"/>`).join('');
+      const tile = (c, a1, b1t) => `<div class="${c}"><b>${a1}</b><span>${b1t}</span></div>`, pf = x => x < 0.001 ? '< 0,001' : fmt(x, 3);
+      q('kp').innerHTML = tile(pBP < 0.05 ? 'x' : 'a', pf(pBP), L('Breusch-Pagan p (sabit varyans)', 'Breusch-Pagan p (constant variance)')) + tile(DW < 1.5 || DW > 2.5 ? 'x' : 'a', fmt(DW, 2), L('Durbin-Watson (≈ 2 iyi)', 'Durbin-Watson (≈ 2 is good)')) + tile(pJB < 0.05 ? 'x' : 'a', pf(pJB), L('Jarque-Bera p (normallik)', 'Jarque-Bera p (normality)')) + tile(Dmax > 1 ? 'x' : Dmax > 4 / N ? '' : 'a', fmt(Dmax, 2), L('en büyük Cook\'s distance', 'largest Cook\'s distance')) + tile('', `${fmt(b0, 2)} + ${fmt(b1, 3)}x`, L('OLS (gerçek: 2 + 0,8x)', 'OLS (truth: 2 + 0.8x)'));
+      const T = { ok: L('Artıklar sıfır çizgisi etrafında desensiz, Q-Q noktaları doğru üzerinde, testler bir sorun bulmuyor. "Yeni veri" ile birkaç kez değiştir: şans eseri bir testin p < 0,05 vermesi %5 ihtimalle olur.', 'Residuals scatter around zero with no pattern, Q-Q points lie on the line, and the tests find no problem. Change "new data" a few times: one test giving p < 0.05 by chance happens 5% of the time.'),
+        nl: L('Artık grafiğinde belirgin bir U: model eğriyi doğruyla anlatmaya çalışıyor, uçlarda sistematik olarak düşük, ortada yüksek tahmin ediyor. Katsayılar yanlı. Dikkat: buradaki testlerin hiçbiri bu sorunu yakalamıyor; grafiğe bakmak şart. Çare: x² terimi, log dönüşümü, spline (<a href="#glm">GLM ve spline</a>).', 'A clear U in the residual plot: the model tries to describe a curve with a line, systematically too low at the ends and too high in the middle. The coefficients are biased. Note that none of the tests here catches this problem; you have to look at the plot. Fix: an x² term, a log transform, splines (<a href="#glm">GLMs and splines</a>).'),
+        het: L('Huni şekli: x büyüdükçe artıkların yayılması büyüyor. Katsayılar hâlâ yansız, ama standart hatalar ve p-value\'lar yanlış (genelde fazla iyimser). Çare: robust standart hata (HC3), log y, ağırlıklı en küçük kareler.', 'A funnel: the spread of residuals grows with x. The coefficients are still unbiased, but standard errors and p-values are wrong (usually too optimistic). Fix: robust standard errors (HC3), log y, weighted least squares.'),
+        ac: L('Veri zaman sırasında ve her hata bir öncekine benziyor: artıklar uzun dalgalar hâlinde yükselip alçalıyor, Durbin-Watson 2\'nin çok altında. Standart hatalar fazla küçük, "anlamlı" sonuçlar şişkin. Çare: lag değişkenleri, zaman serisi modelleri, HAC (Newey-West) standart hata.', 'The data are in time order and each error resembles the one before: residuals rise and fall in long waves, and Durbin-Watson is far below 2. Standard errors are too small and "significant" results inflated. Fix: lag variables, time series models, HAC (Newey-West) standard errors.'),
+        sk: L('Hatalar sağa çarpık: Q-Q grafiğinde sağ uç doğrunun üstüne kıvrılıyor, Jarque-Bera normalliği reddediyor. Büyük n\'de katsayıların güven aralıkları central limit theorem sayesinde yine yaklaşık doğru; küçük n\'de ve tahmin aralıklarında sorun. Çare: log y, bootstrap güven aralıkları.', 'The errors are right-skewed: on the Q-Q plot the right tail bends above the line, and Jarque-Bera rejects normality. With large n, coefficient confidence intervals are still roughly right thanks to the central limit theorem; with small n and for prediction intervals it is a problem. Fix: log y, bootstrap confidence intervals.'),
+        lev: L(`x = 25'teki tek nokta diğerlerinden çok uzakta (yüksek leverage) ve doğruyu kendine çekiyor: eğim 0,8 yerine ${fmt(b1, 2)}. Cook's distance ${fmt(Dmax, 1)}, 1'in çok üstünde. Bu nokta artık grafiğinde küçük görünebilir, çünkü doğruyu kendine yaklaştırmış. Önce verinin doğru olup olmadığını kontrol et; doğruysa onu ayrıca raporla ya da dayanıklı regresyon kullan (<a href="#aykiri-deger">Aykırı değerler</a>).`, `The single point at x = 25 is far from the rest (high leverage) and pulls the line toward itself: a slope of ${fmt(b1, 2)} instead of 0.8. Cook's distance is ${fmt(Dmax, 1)}, far above 1. This point may look small on the residual plot, because it has pulled the line close to itself. First check the data are correct; if they are, report it separately or use robust regression (<a href="#aykiri-deger">Outliers</a>).`) };
+      q('t').innerHTML = T[v.sc];
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
