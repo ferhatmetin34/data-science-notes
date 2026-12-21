@@ -1064,6 +1064,61 @@ SIMS.recsyslab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:rllab ----
+SIMS.rllab = {
+  get title() { return L('Cliff walking: Q-learning ve SARSA', 'Cliff walking: Q-learning and SARSA'); },
+  mount(el) {
+    const pre = 'rl' + (uid++) + '_';
+    const C = [
+      { id: 'al', label: L('algoritma', 'algorithm'), opts: [['q', 'Q-learning (off-policy)'], ['s', 'SARSA (on-policy)']], val: 'q' },
+      { id: 'ep', label: L('keşif oranı ε', 'exploration rate ε'), min: 0, max: 0.3, step: 0.01, val: 0.1, f: x => fmt(x, 2) },
+      { id: 'a', label: L('öğrenme hızı α', 'learning rate α'), min: 0.05, max: 1, step: 0.05, val: 0.2, f: x => fmt(x, 2) },
+      { id: 'n', label: L('bölüm (episode) sayısı', 'number of episodes'), min: 20, max: 1000, step: 10, val: 500 },
+      { id: 'sd', label: L('yeni deneme', 'new run'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('4 × 12 bir ızgarada ajan sol alttaki başlangıçtan (S) sağ alttaki hedefe (G) gitmeye çalışıyor. Her adım −1 ödül veriyor; alt sıradaki uçuruma (kırmızı) düşmek −100 veriyor ve ajanı başa gönderiyor. Üstteki şekil, eğitimden sonra ajanın ε olmadan (açgözlü) izlediği yolu; alttaki grafik, eğitim sırasında her bölümde toplanan ödülün 20 bölümlük ortalamasını gösteriyor.', 'On a 4 × 12 grid the agent tries to go from the start (S) at the bottom left to the goal (G) at the bottom right. Every step gives reward −1; falling off the cliff (red) in the bottom row gives −100 and sends the agent back to the start. The top figure shows the path the agent follows greedily (without ε) after training; the chart below shows the 20-episode average of the reward collected in each episode during training.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg data-k="g" viewBox="0 0 492 172" width="100%" style="max-width:620px;display:block;margin:6px auto"></svg>
+<svg class="ch" data-k="f"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const H = 4, W = 12, D = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    const step = (r, c, a) => { let nr = Math.min(H - 1, Math.max(0, r + D[a][0])), nc = Math.min(W - 1, Math.max(0, c + D[a][1]));
+      if (nr === 3 && nc >= 1 && nc <= 10) return [3, 0, -100, false]; if (nr === 3 && nc === 11) return [nr, nc, -1, true]; return [nr, nc, -1, false]; };
+    const draw = () => { rd();
+      const rnd = mulb(P.sd * 4099 + (P.al === 'q' ? 1 : 2)), Q = Array.from({ length: H * W }, () => [0, 0, 0, 0]);
+      const pick = s => { if (rnd() < P.ep) return Math.floor(rnd() * 4); const m = Math.max(...Q[s]), b = [0, 1, 2, 3].filter(a => Q[s][a] === m); return b[Math.floor(rnd() * b.length)]; };
+      const rets = [];
+      for (let e = 0; e < P.n; e++) { let r = 3, c = 0, s = 36, a = pick(s), G = 0;
+        for (let t = 0; t < 1000; t++) { const [r2, c2, rew, done] = step(r, c, a), s2 = r2 * W + c2, a2 = pick(s2); G += rew;
+          const tg = done ? rew : rew + (P.al === 'q' ? Math.max(...Q[s2]) : Q[s2][a2]); Q[s][a] += P.a * (tg - Q[s][a]); r = r2; c = c2; s = s2; a = a2; if (done) break; }
+        rets.push(G); }
+      let r = 3, c = 0, G = 0, route = [[3, 0]], ok = false;
+      for (let t = 0; t < 60; t++) { const s = r * W + c, a = Q[s].indexOf(Math.max(...Q[s])), o = step(r, c, a); G += o[2]; r = o[0]; c = o[1]; route.push([r, c]); if (o[3]) { ok = true; break; } }
+      const cs = 40, ox = 6, oy = 6; let g = '';
+      for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) { const cl = i === 3 && j >= 1 && j <= 10;
+        g += `<rect x="${ox + j * cs}" y="${oy + i * cs}" width="${cs}" height="${cs}" fill="${cl ? '#ffa8a8' : 'none'}" stroke="currentColor" stroke-opacity=".3"/>`; }
+      g += `<text x="${ox + 20}" y="${oy + 3 * cs + 26}" font-size="15" text-anchor="middle" fill="currentColor">S</text><text x="${ox + 11 * cs + 20}" y="${oy + 3 * cs + 26}" font-size="15" text-anchor="middle" fill="currentColor">G</text>`;
+      g += `<text x="${ox + 6 * cs}" y="${oy + 3 * cs + 26}" font-size="13" text-anchor="middle" fill="#c92a2a">${L('uçurum: −100', 'cliff: −100')}</text>`;
+      g += `<polyline points="${route.map(([i, j]) => `${ox + j * cs + 20},${oy + i * cs + 20}`).join(' ')}" fill="none" stroke="#1c7ed6" stroke-width="4" stroke-linejoin="round" stroke-opacity=".85"/>`;
+      q('g').innerHTML = g;
+      const ma = rets.map((_, i) => { const a = Math.max(0, i - 19), s = rets.slice(a, i + 1); return [i + 1, s.reduce((x, y) => x + y, 0) / s.length]; });
+      const lo = Math.max(-200, Math.min(...ma.map(p => p[1]))), F = frame(q('f'), { x0: 1, x1: P.n, y0: lo - 5, y1: 0, h: 220, xl: L('bölüm', 'episode'), yl: L('bölüm başına toplam ödül (20 bölüm ortalaması)', 'total reward per episode (20-episode average)'), tf: v => fmt(v, 0), yf: v => fmt(v, 0) });
+      q('f').innerHTML = F.ax + `<line x1="${F.X(1)}" x2="${F.X(P.n)}" y1="${F.Y(-13)}" y2="${F.Y(-13)}" stroke="#2f9e44" stroke-dasharray="5 3"/><path d="${path(ma.map(p => [p[0], Math.max(p[1], lo - 5)]), F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="2"/>`;
+      const last = rets.slice(-Math.min(100, rets.length)), om = last.reduce((x, y) => x + y, 0) / last.length, tile = (k, v, t) => `<div class="${k}"><b>${v}</b><span>${t}</span></div>`;
+      const top = route.some(([i]) => i === 0) ? L('üst sıra', 'top row') : route.some(([i]) => i === 1) ? L('ikinci sıra', 'second row') : L('uçurumun kenarı', 'cliff edge');
+      q('kp').innerHTML = tile('', fmt(om, 1), L('eğitimde son 100 bölümün ortalama ödülü', 'mean reward of the last 100 training episodes'))
+        + tile(ok ? 'a' : 'x', ok ? fmt(G, 0) : '—', L('açgözlü yolun ödülü (en iyisi −13)', 'reward of the greedy path (best is −13)'))
+        + tile('', ok ? top : L('hedefe ulaşamadı', 'does not reach the goal'), L('yolun geçtiği en güvenli sıra', 'safest row the path uses'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Yeşil kesikli çizgi en kısa yolun ödülüdür (−13). ', 'The green dashed line is the reward of the shortest path (−13). ');
+      if (!ok) m += L('Ajanın açgözlü yolu hedefe ulaşmıyor: ya bölüm sayısı az ya da α büyük olduğu için Q değerleri gürültülü kalmış ve yol bir döngüye giriyor. Bölüm sayısını artır ya da α\'yı küçült.', 'The agent\'s greedy path does not reach the goal: either there are too few episodes, or α is large, the Q values stay noisy and the path enters a loop. Increase the number of episodes or decrease α.');
+      else if (P.al === 'q') m += L('Q-learning, keşif yapmayan en iyi politikanın değerini öğrenir (off-policy); bu yüzden açgözlü yolu uçurumun hemen kenarından geçer. Ama eğitim sırasında ε olasılıkla rastgele adım attığı için sık sık uçuruma düşer ve eğitimdeki ortalama ödülü düşük kalır. SARSA\'ya geçip iki ölçüyü karşılaştır.', 'Q-learning learns the value of the best policy without exploration (off-policy), so its greedy path runs right along the cliff edge. But since it takes random steps with probability ε during training, it often falls off, and its average reward during training stays low. Switch to SARSA and compare the two measures.');
+      else m += L('SARSA, keşif dahil gerçekten izlediği politikanın değerini öğrenir (on-policy); rastgele bir adımın uçuruma düşürebileceğini hesaba katar ve uçurumdan uzak bir yol seçer. Eğitimdeki ortalama ödülü Q-learning\'den yüksektir. ε\'yu 0\'a yakın getir: iki algoritma aynı yola yaklaşır.', 'SARSA learns the value of the policy it actually follows, exploration included (on-policy); it accounts for a random step possibly sending it off the cliff and chooses a path away from the edge. Its average reward during training is higher than Q-learning\'s. Bring ε close to 0: the two algorithms approach the same path.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================

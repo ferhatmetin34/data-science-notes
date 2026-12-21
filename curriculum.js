@@ -238,7 +238,7 @@ window.CURRICULUM = [
   { id: 'transfer', t: ['Transfer learning ve self-supervised learning', 'Transfer learning and self-supervised learning'], n: [], c: true, sim: 'tflab', k: [] },
   { id: 'recsys', t: ['Öneri sistemleri (recommender systems)', 'Recommender systems'], n: [], c: true, sim: 'recsyslab', k: [] },
   { id: 'learning-to-rank', t: ['Learning to rank: pointwise, pairwise, listwise, LambdaMART', 'Learning to rank: pointwise, pairwise, listwise, LambdaMART'], n: [], c: true, sim: 'ltrlab', k: [] },
-  { id: 'rl', t: ['Reinforcement learning', 'Reinforcement learning'], n: [], k: ['MDP, Q-learning', 'Multi-armed bandits'] },
+  { id: 'rl', t: ['Reinforcement learning (pekiştirmeli öğrenme)', 'Reinforcement learning'], n: [], c: true, sim: 'rllab', k: [] },
   { id: 'bayesian-ml', t: ['Bayesian ML: MCMC, variational inference, Gaussian processes', 'Bayesian ML: MCMC, variational inference, Gaussian processes'], n: [], c: true, sim: 'bmllab', k: [] },
   { id: 'generative', t: ['Generative models: VAE, GAN, diffusion', 'Generative models: VAE, GAN, diffusion'], n: [], c: true, sim: 'genlab', k: [] },
   { id: 'bayesian-networks', t: ['Bayesian networks ve CRF: genel bakış', 'Bayesian networks and CRFs: an overview'], n: [], k: ['Directed graphical models and conditional independence', 'Inference by hand on a small network', 'Conditional random fields for sequence labelling'] },
