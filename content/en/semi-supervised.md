@@ -93,7 +93,17 @@ The most common form of active learning is **pool-based** learning. We have a la
 
 The most common information value is **uncertainty (uncertainty sampling)**: the less sure the model is about an example, the more its label teaches. There are three common ways to measure uncertainty:
 
-$$\text{least confidence: } 1 - \hat{p}(\hat{y}_1 \mid x), \qquad \text{margin: } \hat{p}(\hat{y}_1 \mid x) - \hat{p}(\hat{y}_2 \mid x), \qquad \text{entropy: } -\sum_{c} \hat{p}(c \mid x) \log \hat{p}(c \mid x)$$
+**Least confidence:**
+
+$$1 - \hat{p}(\hat{y}_1 \mid x)$$
+
+**Margin:**
+
+$$\hat{p}(\hat{y}_1 \mid x) - \hat{p}(\hat{y}_2 \mid x)$$
+
+**Entropy:**
+
+$$-\sum_{c} \hat{p}(c \mid x) \log \hat{p}(c \mid x)$$
 
 **Terms:**
 - $\hat{p}(c \mid x)$: the probability the model gives class $c$ for example $x$.

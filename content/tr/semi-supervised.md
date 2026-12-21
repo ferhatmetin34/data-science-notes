@@ -93,7 +93,17 @@ Aktif öğrenmenin en yaygın biçimi **havuz tabanlı (pool-based)** öğrenmed
 
 En yaygın bilgi değeri **belirsizliktir (uncertainty sampling)**: model bir örnekte ne kadar kararsızsa, o örneğin etiketi o kadar çok şey öğretir. Belirsizliği ölçmenin üç yaygın yolu vardır:
 
-$$\text{en düşük güven: } 1 - \hat{p}(\hat{y}_1 \mid x), \qquad \text{marj: } \hat{p}(\hat{y}_1 \mid x) - \hat{p}(\hat{y}_2 \mid x), \qquad \text{entropi: } -\sum_{c} \hat{p}(c \mid x) \log \hat{p}(c \mid x)$$
+**En düşük güven:**
+
+$$1 - \hat{p}(\hat{y}_1 \mid x)$$
+
+**Marj:**
+
+$$\hat{p}(\hat{y}_1 \mid x) - \hat{p}(\hat{y}_2 \mid x)$$
+
+**Entropi:**
+
+$$-\sum_{c} \hat{p}(c \mid x) \log \hat{p}(c \mid x)$$
 
 **Terimler:**
 - $\hat{p}(c \mid x)$: modelin $x$ örneği için $c$ sınıfına verdiği olasılık.
