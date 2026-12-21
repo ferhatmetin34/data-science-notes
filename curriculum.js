@@ -113,6 +113,7 @@ window.CURRICULUM = [
   { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], c: true, sim: 'metriclab', k: [] },
   { id: 'nonparametrik-regresyon', t: ['Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing', 'Nonparametric regression: smoothing splines, LOESS, kernel smoothing'], n: [], c: true, sim: 'kernellab', k: [] },
   { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], c: true, sim: 'splinelab', k: [] },
+  { id: 'exp-family-glm', t: ['Exponential family, probit ve GLM teorisi', 'The exponential family, probit and GLM theory'], n: [], c: true, sim: 'linklab', k: [] },
   { id: 'mixed-models', t: ['Mixed models ve hiyerarşik modeller', 'Mixed models and hierarchical models'], n: [], c: true, sim: 'poollab', k: [] },
   { id: 'quantile-conformal', t: ['Quantile regression ve conformal prediction', 'Quantile regression and conformal prediction'], n: [], c: true, sim: 'conflab', k: [] },
   { id: 'survival', t: ['Survival analysis: Kaplan-Meier, Cox modeli ve censoring', 'Survival analysis: Kaplan-Meier, the Cox model and censoring'], n: [], c: true, sim: 'kmlab', k: [] },

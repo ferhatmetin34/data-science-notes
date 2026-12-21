@@ -130,9 +130,10 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 5. ✅ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
 6. ✅ [Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik-regresyon) / Nonparametric regression: smoothing splines, LOESS, kernel smoothing
 7. ✅ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
-8. ✅ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
-9. ✅ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction
-10. ✅ [Survival analysis: Kaplan-Meier, Cox modeli ve censoring](https://ferhatmetin34.github.io/data-science-notes/#survival) / Survival analysis: Kaplan-Meier, the Cox model and censoring
+8. ✅ [Exponential family, probit ve GLM teorisi](https://ferhatmetin34.github.io/data-science-notes/#exp-family-glm) / The exponential family, probit and GLM theory
+9. ✅ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
+10. ✅ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction
+11. ✅ [Survival analysis: Kaplan-Meier, Cox modeli ve censoring](https://ferhatmetin34.github.io/data-science-notes/#survival) / Survival analysis: Kaplan-Meier, the Cox model and censoring
 
 ### 12. Classification
 

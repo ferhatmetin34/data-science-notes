@@ -14960,6 +14960,41 @@ SIMS.bnlab = {
   }
 };
 
+SIMS.linklab = {
+  get title() { return L('Link function karşılaştırması: logit, probit, cloglog', 'Comparing link functions: logit, probit, cloglog'); },
+  mount(el) {
+    const p = 'd' + (uid++) + '_';
+    const C = [{ id: 'b0', label: L('sabit β₀', 'intercept β₀'), min: -4, max: 4, step: 0.1, val: 0, f: x => fmt(x, 1) },
+      { id: 'b1', label: L('eğim β₁ (logit ölçeğinde)', 'slope β₁ (logit scale)'), min: 0.2, max: 4, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'sc', label: L('probit katsayılarını', 'probit coefficients'), opts: [['1', L('logit ile aynı al', 'same as logit')], ['1.7', L('logit / 1,7 al (eşleştir)', 'logit / 1.7 (matched)')]], val: '1' },
+      { id: 'x', label: L('incelenen x', 'x to inspect'), min: -4, max: 4, step: 0.1, val: 1, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üç link function aynı doğrusal tahmini η = β₀ + β₁x olasılığa farklı biçimde çeviriyor. Probit katsayılarını logit katsayılarının 1,7\'ye bölünmüşü olarak alınca iki eğri neredeyse üst üste biner; cloglog ise asimetriktir. İncelenen x\'te olasılıkları ve eğimleri (marginal effect) karşılaştır.', 'Three link functions turn the same linear predictor η = β₀ + β₁x into a probability in different ways. Taking the probit coefficients as the logit coefficients divided by 1.7 makes the two curves almost overlap; cloglog is asymmetric. Compare the probabilities and slopes (marginal effects) at the chosen x.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr 1fr"><div><b data-k="l"></b><span>logit p</span></div><div><b data-k="p"></b><span>probit p</span></div><div><b data-k="c"></b><span>cloglog p</span></div></div>
+ <div class="kp" style="grid-template-columns:1fr 1fr 1fr"><div><b data-k="lm"></b><span>logit dp/dx</span></div><div><b data-k="pm"></b><span>probit dp/dx</span></div><div><b data-k="cm"></b><span>cloglog dp/dx</span></div></div>
+ <p class="note" data-k="t"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="link function curves"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const Phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), pr = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - pr : pr; };
+    const draw = v => {
+      const s = +v.sc, eta = x => v.b0 + v.b1 * x;
+      const fl = x => 1 / (1 + Math.exp(-eta(x))), fp = x => Phi(eta(x) / s), fc = x => 1 - Math.exp(-Math.exp(eta(x) / s));
+      const F = frame(sa, { x0: -4, x1: 4, y0: 0, y1: 1, h: 260, l: 36, xl: 'x', yl: 'p' });
+      let g = F.ax;
+      [[fl, 'var(--h0)', ''], [fp, 'var(--ha)', '6 4'], [fc, 'var(--ink)', '2 3']].forEach(([f, col, da]) => { g += `<path d="${path(curve(f, -4, 4, 200), F.X, F.Y)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-dasharray="${da}"/>`; });
+      g += `<line x1="${F.X(v.x)}" x2="${F.X(v.x)}" y1="${F.Y(0)}" y2="${F.Y(1)}" stroke="var(--ink)" opacity=".3"/>`;
+      g += `<text x="${F.X(-3.9)}" y="${F.Y(0.95)}" fill="var(--h0)">logit</text><text x="${F.X(-3.9)}" y="${F.Y(0.87)}" fill="var(--ha)">probit</text><text x="${F.X(-3.9)}" y="${F.Y(0.79)}" fill="var(--ink)">cloglog</text>`;
+      sa.innerHTML = g;
+      const h = 1e-4, der = f => (f(v.x + h) - f(v.x - h)) / (2 * h);
+      q('l').textContent = fmt(fl(v.x), 3); q('p').textContent = fmt(fp(v.x), 3); q('c').textContent = fmt(fc(v.x), 3);
+      q('lm').textContent = fmt(der(fl), 3); q('pm').textContent = fmt(der(fp), 3); q('cm').textContent = fmt(der(fc), 3);
+      q('t').innerHTML = s === 1 ? L('Aynı katsayılarla probit çok daha dik: probit\'in gizli hatası standart normal (sd 1), logistic dağılımın sd\'si ise yaklaşık 1,81. Bu yüzden probit katsayıları logit katsayılarından yaklaşık 1,6-1,8 kat küçük çıkar.', 'With the same coefficients probit is much steeper: probit\'s latent error is standard normal (sd 1), while the logistic distribution has sd about 1.81. That is why probit coefficients come out about 1.6 to 1.8 times smaller than logit ones.')
+        : L('Eşleştirilmiş katsayılarla logit ve probit neredeyse aynı olasılıkları verir; fark kuyruklardadır. Cloglog sağa doğru daha yavaş 1\'e yaklaşır: olayın nadir olduğu ya da bir süre içinde en az bir kez gerçekleşme olasılığının modellendiği durumlara uygundur.', 'With matched coefficients logit and probit give almost the same probabilities; the difference is in the tails. Cloglog approaches 1 more slowly on the right: it suits rare events or modelling the probability of at least one event within a period.');
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
