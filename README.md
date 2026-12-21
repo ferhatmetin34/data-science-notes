@@ -85,79 +85,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 7. ✅ [ANOVA ve multiple comparisons](https://ferhatmetin34.github.io/data-science-notes/#anova) / ANOVA and multiple comparisons
 8. ✅ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
 
-### 8. Causal inference
-
-1. ⏳ [Causal inference temelleri: potential outcomes ve DAG](https://ferhatmetin34.github.io/data-science-notes/#nedensellik) / Foundations: potential outcomes and DAGs
-2. ⏳ [Propensity score: matching ve weighting (IPW)](https://ferhatmetin34.github.io/data-science-notes/#propensity) / Propensity scores: matching and weighting (IPW)
-3. ⏳ [Difference-in-differences ve synthetic control](https://ferhatmetin34.github.io/data-science-notes/#did) / Difference-in-differences and synthetic control
-4. ⏳ [Instrumental variables ve regression discontinuity](https://ferhatmetin34.github.io/data-science-notes/#iv-rdd) / Instrumental variables and regression discontinuity
-5. ⏳ [Double/Debiased Machine Learning (DML)](https://ferhatmetin34.github.io/data-science-notes/#double-ml)
-6. ⏳ [Uplift modeling, meta-learners ve causal forests](https://ferhatmetin34.github.io/data-science-notes/#uplift) / Uplift modeling, meta-learners and causal forests
-
-### 9. Data preprocessing ve feature engineering / Data preprocessing and feature engineering
-
-1. ⏳ [Missing data: mechanisms ve imputation](https://ferhatmetin34.github.io/data-science-notes/#eksik-veri) / Missing data: mechanisms and imputation
-2. ⏳ [Outlier handling](https://ferhatmetin34.github.io/data-science-notes/#aykiri-deger)
-3. ⏳ [Feature scaling ve transformations](https://ferhatmetin34.github.io/data-science-notes/#olcekleme) / Feature scaling and transformations
-4. ⏳ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
-5. ⏳ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
-6. ⏳ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
-7. ⏳ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
-
-### 10. ML temelleri / ML fundamentals
-
-1. ⏳ [Learning paradigms ve loss functions](https://ferhatmetin34.github.io/data-science-notes/#ogrenme-turleri) / Learning paradigms and loss functions
-2. ⏳ [Bias-variance tradeoff ve overfitting](https://ferhatmetin34.github.io/data-science-notes/#bias-varyans) / Bias-variance tradeoff and overfitting
-3. ⏳ [Train/dev/test split ve cross-validation](https://ferhatmetin34.github.io/data-science-notes/#capraz-dogrulama) / Train/dev/test split and cross-validation
-4. ⏳ [Error analysis ve iterative development](https://ferhatmetin34.github.io/data-science-notes/#hata-analizi) / Error analysis and iterative development
-
-### 11. Regression
-
-1. ⏳ [Simple ve multiple linear regression](https://ferhatmetin34.github.io/data-science-notes/#dogrusal-regresyon) / Simple and multiple linear regression
-2. ⏳ [Regression assumptions ve OLS output](https://ferhatmetin34.github.io/data-science-notes/#regresyon-varsayimlari) / Regression assumptions and reading OLS output
-3. ⏳ [R², adjusted R², AIC, BIC ve VIF](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC, BIC and VIF
-4. ⏳ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
-5. ⏳ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
-6. ⏳ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
-
-### 12. Classification
-
-1. ⏳ [Logistic regression](https://ferhatmetin34.github.io/data-science-notes/#lojistik)
-2. ⏳ [Multiclass classification: softmax, one-vs-rest](https://ferhatmetin34.github.io/data-science-notes/#multiclass)
-3. ⏳ [Naive Bayes](https://ferhatmetin34.github.io/data-science-notes/#naive-bayes)
-4. ⏳ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
-5. ⏳ [Support Vector Machines ve kernels](https://ferhatmetin34.github.io/data-science-notes/#svm) / Support Vector Machines and kernels
-6. ⏳ [Decision trees](https://ferhatmetin34.github.io/data-science-notes/#karar-agaci)
-7. ⏳ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
-
-### 13. Ensemble methods
-
-1. ⏳ [Bagging ve Random Forest](https://ferhatmetin34.github.io/data-science-notes/#bagging) / Bagging and Random Forest
-2. ⏳ [Boosting: AdaBoost ve Gradient Boosting](https://ferhatmetin34.github.io/data-science-notes/#boosting) / Boosting: AdaBoost and Gradient Boosting
-3. ⏳ [Histogram-based gradient boosting](https://ferhatmetin34.github.io/data-science-notes/#hist-boosting)
-4. ⏳ [XGBoost, LightGBM, CatBoost](https://ferhatmetin34.github.io/data-science-notes/#xgboost)
-5. ⏳ [Stacking ve blending](https://ferhatmetin34.github.io/data-science-notes/#stacking) / Stacking and blending
-
-### 14. Model evaluation
-
-1. ⏳ [Confusion matrix metrics](https://ferhatmetin34.github.io/data-science-notes/#confusion)
-2. ⏳ [ROC ve precision-recall curves](https://ferhatmetin34.github.io/data-science-notes/#roc-pr) / ROC and precision-recall curves
-3. ⏳ [Ranking ve recommendation metrics: MRR, NDCG, MAP](https://ferhatmetin34.github.io/data-science-notes/#ranking-metrics) / Ranking and recommendation metrics: MRR, NDCG, MAP
-4. ⏳ [Calibration ve Brier score](https://ferhatmetin34.github.io/data-science-notes/#kalibrasyon) / Calibration and the Brier score
-5. ⏳ [Cost-sensitive learning](https://ferhatmetin34.github.io/data-science-notes/#cost-sensitive)
-6. ⏳ [Hyperparameter optimization](https://ferhatmetin34.github.io/data-science-notes/#hiperparametre)
-7. ⏳ [İki modeli istatistiksel olarak kıyaslamak: McNemar test](https://ferhatmetin34.github.io/data-science-notes/#model-karsilastirma) / Comparing two models statistically: McNemar test
-
-### 15. Unsupervised learning
-
-1. ⏳ [K-Means](https://ferhatmetin34.github.io/data-science-notes/#kmeans)
-2. ⏳ [Hierarchical clustering ve DBSCAN](https://ferhatmetin34.github.io/data-science-notes/#hiyerarsik) / Hierarchical clustering and DBSCAN
-3. ⏳ [Gaussian Mixture Models ve EM algorithm](https://ferhatmetin34.github.io/data-science-notes/#gmm) / Gaussian Mixture Models and the EM algorithm
-4. ⏳ [Number of clusters ve cluster validation](https://ferhatmetin34.github.io/data-science-notes/#kume-kalitesi) / Number of clusters and cluster validation
-5. ⏳ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
-6. ⏳ [Association rules (Apriori)](https://ferhatmetin34.github.io/data-science-notes/#apriori)
-
-### 16. Graph theory ve network analysis / Graph theory and network analysis
+### 8. Graph theory ve network analysis / Graph theory and network analysis
 
 1. ⏳ [Graph temelleri: node, edge, degree](https://ferhatmetin34.github.io/data-science-notes/#graph-temel) / Graph basics: nodes, edges, degree
 2. ⏳ [Walk, path, connectivity: BFS ve DFS](https://ferhatmetin34.github.io/data-science-notes/#graph-gezinme) / Walks, paths, connectivity: BFS and DFS
@@ -168,6 +96,78 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 7. ⏳ [Community detection](https://ferhatmetin34.github.io/data-science-notes/#community)
 8. ⏳ [Network analysis uygulamaları: fraud, öneri, sosyal ağ](https://ferhatmetin34.github.io/data-science-notes/#graph-fraud) / Network analysis in practice: fraud, recommendations, social networks
 9. ⏳ [Graph ML ve GNN](https://ferhatmetin34.github.io/data-science-notes/#graph-ml) / Graph ML and GNNs
+
+### 9. Causal inference
+
+1. ⏳ [Causal inference temelleri: potential outcomes ve DAG](https://ferhatmetin34.github.io/data-science-notes/#nedensellik) / Foundations: potential outcomes and DAGs
+2. ⏳ [Propensity score: matching ve weighting (IPW)](https://ferhatmetin34.github.io/data-science-notes/#propensity) / Propensity scores: matching and weighting (IPW)
+3. ⏳ [Difference-in-differences ve synthetic control](https://ferhatmetin34.github.io/data-science-notes/#did) / Difference-in-differences and synthetic control
+4. ⏳ [Instrumental variables ve regression discontinuity](https://ferhatmetin34.github.io/data-science-notes/#iv-rdd) / Instrumental variables and regression discontinuity
+5. ⏳ [Double/Debiased Machine Learning (DML)](https://ferhatmetin34.github.io/data-science-notes/#double-ml)
+6. ⏳ [Uplift modeling, meta-learners ve causal forests](https://ferhatmetin34.github.io/data-science-notes/#uplift) / Uplift modeling, meta-learners and causal forests
+
+### 10. Data preprocessing ve feature engineering / Data preprocessing and feature engineering
+
+1. ⏳ [Missing data: mechanisms ve imputation](https://ferhatmetin34.github.io/data-science-notes/#eksik-veri) / Missing data: mechanisms and imputation
+2. ⏳ [Outlier handling](https://ferhatmetin34.github.io/data-science-notes/#aykiri-deger)
+3. ⏳ [Feature scaling ve transformations](https://ferhatmetin34.github.io/data-science-notes/#olcekleme) / Feature scaling and transformations
+4. ⏳ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
+5. ⏳ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
+6. ⏳ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
+7. ⏳ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
+
+### 11. ML temelleri / ML fundamentals
+
+1. ⏳ [Learning paradigms ve loss functions](https://ferhatmetin34.github.io/data-science-notes/#ogrenme-turleri) / Learning paradigms and loss functions
+2. ⏳ [Bias-variance tradeoff ve overfitting](https://ferhatmetin34.github.io/data-science-notes/#bias-varyans) / Bias-variance tradeoff and overfitting
+3. ⏳ [Train/dev/test split ve cross-validation](https://ferhatmetin34.github.io/data-science-notes/#capraz-dogrulama) / Train/dev/test split and cross-validation
+4. ⏳ [Error analysis ve iterative development](https://ferhatmetin34.github.io/data-science-notes/#hata-analizi) / Error analysis and iterative development
+
+### 12. Regression
+
+1. ⏳ [Simple ve multiple linear regression](https://ferhatmetin34.github.io/data-science-notes/#dogrusal-regresyon) / Simple and multiple linear regression
+2. ⏳ [Regression assumptions ve OLS output](https://ferhatmetin34.github.io/data-science-notes/#regresyon-varsayimlari) / Regression assumptions and reading OLS output
+3. ⏳ [R², adjusted R², AIC, BIC ve VIF](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC, BIC and VIF
+4. ⏳ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
+5. ⏳ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
+6. ⏳ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
+
+### 13. Classification
+
+1. ⏳ [Logistic regression](https://ferhatmetin34.github.io/data-science-notes/#lojistik)
+2. ⏳ [Multiclass classification: softmax, one-vs-rest](https://ferhatmetin34.github.io/data-science-notes/#multiclass)
+3. ⏳ [Naive Bayes](https://ferhatmetin34.github.io/data-science-notes/#naive-bayes)
+4. ⏳ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
+5. ⏳ [Support Vector Machines ve kernels](https://ferhatmetin34.github.io/data-science-notes/#svm) / Support Vector Machines and kernels
+6. ⏳ [Decision trees](https://ferhatmetin34.github.io/data-science-notes/#karar-agaci)
+7. ⏳ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
+
+### 14. Ensemble methods
+
+1. ⏳ [Bagging ve Random Forest](https://ferhatmetin34.github.io/data-science-notes/#bagging) / Bagging and Random Forest
+2. ⏳ [Boosting: AdaBoost ve Gradient Boosting](https://ferhatmetin34.github.io/data-science-notes/#boosting) / Boosting: AdaBoost and Gradient Boosting
+3. ⏳ [Histogram-based gradient boosting](https://ferhatmetin34.github.io/data-science-notes/#hist-boosting)
+4. ⏳ [XGBoost, LightGBM, CatBoost](https://ferhatmetin34.github.io/data-science-notes/#xgboost)
+5. ⏳ [Stacking ve blending](https://ferhatmetin34.github.io/data-science-notes/#stacking) / Stacking and blending
+
+### 15. Model evaluation
+
+1. ⏳ [Confusion matrix metrics](https://ferhatmetin34.github.io/data-science-notes/#confusion)
+2. ⏳ [ROC ve precision-recall curves](https://ferhatmetin34.github.io/data-science-notes/#roc-pr) / ROC and precision-recall curves
+3. ⏳ [Ranking ve recommendation metrics: MRR, NDCG, MAP](https://ferhatmetin34.github.io/data-science-notes/#ranking-metrics) / Ranking and recommendation metrics: MRR, NDCG, MAP
+4. ⏳ [Calibration ve Brier score](https://ferhatmetin34.github.io/data-science-notes/#kalibrasyon) / Calibration and the Brier score
+5. ⏳ [Cost-sensitive learning](https://ferhatmetin34.github.io/data-science-notes/#cost-sensitive)
+6. ⏳ [Hyperparameter optimization](https://ferhatmetin34.github.io/data-science-notes/#hiperparametre)
+7. ⏳ [İki modeli istatistiksel olarak kıyaslamak: McNemar test](https://ferhatmetin34.github.io/data-science-notes/#model-karsilastirma) / Comparing two models statistically: McNemar test
+
+### 16. Unsupervised learning
+
+1. ⏳ [K-Means](https://ferhatmetin34.github.io/data-science-notes/#kmeans)
+2. ⏳ [Hierarchical clustering ve DBSCAN](https://ferhatmetin34.github.io/data-science-notes/#hiyerarsik) / Hierarchical clustering and DBSCAN
+3. ⏳ [Gaussian Mixture Models ve EM algorithm](https://ferhatmetin34.github.io/data-science-notes/#gmm) / Gaussian Mixture Models and the EM algorithm
+4. ⏳ [Number of clusters ve cluster validation](https://ferhatmetin34.github.io/data-science-notes/#kume-kalitesi) / Number of clusters and cluster validation
+5. ⏳ [PCA ve dimensionality reduction](https://ferhatmetin34.github.io/data-science-notes/#pca) / PCA and dimensionality reduction
+6. ⏳ [Association rules (Apriori)](https://ferhatmetin34.github.io/data-science-notes/#apriori)
 
 ### 17. Anomaly detection
 
