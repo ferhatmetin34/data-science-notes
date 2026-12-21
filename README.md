@@ -219,7 +219,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 ### 21. Deep learning
 
 1. ✅ [Perceptron ve multilayer perceptron (MLP)](https://ferhatmetin34.github.io/data-science-notes/#mlp) / Perceptron and multilayer perceptron (MLP)
-2. ⏳ [Backpropagation: computational graph üzerinde elle](https://ferhatmetin34.github.io/data-science-notes/#backprop) / Backpropagation: by hand on a computational graph
+2. ✅ [Backpropagation: computational graph üzerinde elle](https://ferhatmetin34.github.io/data-science-notes/#backprop) / Backpropagation: by hand on a computational graph
 3. ⏳ [Activation ve loss fonksiyonları](https://ferhatmetin34.github.io/data-science-notes/#aktivasyon-loss) / Activation and loss functions
 4. ⏳ [Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient](https://ferhatmetin34.github.io/data-science-notes/#normalizasyon) / Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients
 5. ⏳ [Deep learning'de regularization: dropout, weight decay, early stopping, data augmentation](https://ferhatmetin34.github.io/data-science-notes/#egitim) / Regularization in deep learning: dropout, weight decay, early stopping, data augmentation

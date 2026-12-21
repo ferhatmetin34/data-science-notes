@@ -6042,6 +6042,51 @@ SIMS.mlplab = {
   }
 };
 
+SIMS.bpgraph = {
+  get title() { return L('Bir nöronun computational graph\'ı: ileri ve geri', 'A neuron\'s computational graph: forward and backward'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'x1', label: 'x₁', min: -2, max: 2, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'x2', label: 'x₂', min: -2, max: 2, step: 0.1, val: -0.5, f: x => fmt(x, 1) },
+      { id: 'y', label: L('gerçek etiket y', 'true label y'), opts: [['1', '1'], ['0', '0']], val: '1' },
+      { id: 'loss', label: 'loss', opts: [['bce', L('binary cross-entropy', 'binary cross-entropy')], ['mse', L('kare hata (ŷ − y)²', 'squared error (ŷ − y)²')]], val: 'bce' },
+      { id: 'lr', label: 'learning rate η', min: 0.1, max: 3, step: 0.1, val: 1, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('ŷ = σ(w₁x₁ + w₂x₂ + b). Her kutuda üstte <b style="color:#0a9f6e">ileri geçişteki değer</b>, altta <b style="color:#e0115f">loss\'un o değere göre türevi</b> (geri geçiş). Geri geçiş sağdan sola akar: her kutu, sağından gelen türevi kendi yerel türeviyle çarpıp soluna iletir. "1 adım" butonu ağırlıkları w ← w − η·∂L/∂w ile günceller. En alttaki kutucuk, w₁ için analitik türevi sayısal türevle karşılaştırır (gradient checking).', 'ŷ = σ(w₁x₁ + w₂x₂ + b). In each box the top number is <b style="color:#0a9f6e">the value in the forward pass</b> and the bottom one is <b style="color:#e0115f">the derivative of the loss with respect to that value</b> (the backward pass). The backward pass flows right to left: each box multiplies the derivative arriving from its right by its own local derivative and passes it left. The "1 step" button updates the weights with w ← w − η·∂L/∂w. The last tile compares the analytic derivative for w₁ with the numerical one (gradient checking).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="st">${L('1 gradient descent adımı', '1 gradient descent step')}</button><button data-k="rs">${L('Ağırlıkları sıfırla', 'Reset weights')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let W = { w1: 0.5, w2: -1, b: 0.2 }, hist = [];
+    const sig = z => 1 / (1 + Math.exp(-z));
+    const comp = (v, W) => { const y = +v.y, a1 = W.w1 * v.x1, a2 = W.w2 * v.x2, s = a1 + a2 + W.b, yh = sig(s), L_ = v.loss === 'bce' ? -(y * Math.log(yh + 1e-12) + (1 - y) * Math.log(1 - yh + 1e-12)) : (yh - y) ** 2;
+      const dyh = v.loss === 'bce' ? -(y / (yh + 1e-12)) + (1 - y) / (1 - yh + 1e-12) : 2 * (yh - y), ds = dyh * yh * (1 - yh), da1 = ds, da2 = ds, db = ds, dw1 = da1 * v.x1, dw2 = da2 * v.x2, dx1 = da1 * W.w1, dx2 = da2 * W.w2;
+      return { y, a1, a2, s, yh, L: L_, dyh, ds, da1, da2, db, dw1, dw2, dx1, dx2 }; };
+    const draw = v => {
+      const r = comp(v, W), g = q('g'), Wd = Math.max(560, g.clientWidth || 700), H = 300;
+      g.setAttribute('viewBox', `0 0 ${Wd} ${H}`); g.style.height = H + 'px';
+      const col = [0.07, 0.3, 0.52, 0.72, 0.9].map(f => f * Wd), bw = Math.min(92, Wd / 8), bh = 46;
+      const N = { x1: [col[0], 40], w1: [col[0], 100], x2: [col[0], 170], w2: [col[0], 230], b: [col[1], 270], m1: [col[1], 70], m2: [col[1], 200], s: [col[2], 140], yh: [col[3], 140], L: [col[4], 140] };
+      const box = (k, name, val, grad, fill) => { const [cx, cy] = N[k]; return `<g><rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="8" fill="${fill}" stroke="var(--line)"/><text x="${cx}" y="${cy - bh / 2 - 4}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${name}</text><text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="13" style="fill:#0a9f6e;font-weight:700">${fmt(val, 3)}</text><text x="${cx}" y="${cy + 15}" text-anchor="middle" font-size="12" style="fill:#e0115f;font-weight:600">${grad === null ? '' : fmt(grad, 3)}</text></g>`; };
+      const edge = (a, b) => { const [x1, y1] = N[a], [x2, y2] = N[b]; return `<line x1="${x1 + bw / 2}" y1="${y1}" x2="${x2 - bw / 2}" y2="${y2}" stroke="var(--line)" stroke-width="1.5"/>`; };
+      let s = ''; [['x1', 'm1'], ['w1', 'm1'], ['x2', 'm2'], ['w2', 'm2'], ['m1', 's'], ['m2', 's'], ['b', 's'], ['s', 'yh'], ['yh', 'L']].forEach(([a, b]) => s += edge(a, b));
+      const inp = 'var(--surface-1, rgba(127,127,127,.06))', par = 'rgba(28,126,214,.10)', op = 'rgba(127,127,127,.10)';
+      s += box('x1', 'x₁', v.x1, r.dx1, inp) + box('x2', 'x₂', v.x2, r.dx2, inp) + box('w1', 'w₁', W.w1, r.dw1, par) + box('w2', 'w₂', W.w2, r.dw2, par) + box('b', 'b', W.b, r.db, par)
+        + box('m1', '× : a₁ = w₁x₁', r.a1, r.da1, op) + box('m2', '× : a₂ = w₂x₂', r.a2, r.da2, op) + box('s', '+ : s = a₁+a₂+b', r.s, r.ds, op) + box('yh', 'σ : ŷ = σ(s)', r.yh, r.dyh, op) + box('L', 'loss L', r.L, 1, 'rgba(224,17,95,.08)');
+      g.innerHTML = s;
+      const e = 1e-5, num = (comp(v, { ...W, w1: W.w1 + e }).L - comp(v, { ...W, w1: W.w1 - e }).L) / (2 * e);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(r.L, 4), 'loss') + tile('', fmt(r.yh, 3), L('tahmin ŷ', 'prediction ŷ')) + tile('', hist.length ? hist.map(x => fmt(x, 3)).slice(-4).join(' → ') : '—', L('son adımlardaki loss', 'loss over the last steps')) + tile(Math.abs(num - r.dw1) < 1e-6 ? 'a' : 'x', `${fmt(r.dw1, 5)} / ${fmt(num, 5)}`, L('∂L/∂w₁: analitik / sayısal', '∂L/∂w₁: analytic / numerical'));
+      q('t').innerHTML = v.loss === 'bce' ? L(`Zincir kuralı: ∂L/∂w₁ = ∂L/∂ŷ · ∂ŷ/∂s · ∂s/∂a₁ · ∂a₁/∂w₁ = ${fmt(r.dyh, 3)} · ${fmt(r.yh * (1 - r.yh), 3)} · 1 · ${fmt(v.x1, 1)} = ${fmt(r.dw1, 3)}. Cross-entropy ile sigmoid birlikte kullanılınca ∂L/∂s sadeleşip ŷ − y olur: ${fmt(r.yh, 3)} − ${r.y} = ${fmt(r.ds, 3)}. Toplama düğümü türevi değiştirmeden dağıtıyor (a₁, a₂ ve b aynı türevi alıyor); çarpma düğümü türevi "öteki girdi" ile çarpıyor (w₁'in türevi x₁ ile, x₁'inki w₁ ile).`, `Chain rule: ∂L/∂w₁ = ∂L/∂ŷ · ∂ŷ/∂s · ∂s/∂a₁ · ∂a₁/∂w₁ = ${fmt(r.dyh, 3)} · ${fmt(r.yh * (1 - r.yh), 3)} · 1 · ${fmt(v.x1, 1)} = ${fmt(r.dw1, 3)}. With cross-entropy and a sigmoid together, ∂L/∂s simplifies to ŷ − y: ${fmt(r.yh, 3)} − ${r.y} = ${fmt(r.ds, 3)}. The add node passes the derivative on unchanged (a₁, a₂ and b all get the same derivative); the multiply node multiplies it by "the other input" (w₁'s derivative by x₁, x₁'s by w₁).`)
+        : L(`Kare hatada ∂L/∂s = 2(ŷ − y) · ŷ(1 − ŷ). ŷ çok yanlış ama sigmoid doymuşsa (ŷ ≈ 0 ya da 1), ŷ(1 − ŷ) ≈ 0 olur ve türev söner: model çok yanlışken bile yavaş öğrenir. y = 1 iken w'leri büyük negatif yap ve iki loss'u karşılaştır. Cross-entropy bu sorunu yaşamaz.`, `With squared error, ∂L/∂s = 2(ŷ − y) · ŷ(1 − ŷ). If ŷ is very wrong but the sigmoid is saturated (ŷ ≈ 0 or 1), ŷ(1 − ŷ) ≈ 0 and the derivative vanishes: the model learns slowly even when it is very wrong. With y = 1, make the w's large and negative and compare the two losses. Cross-entropy doesn't have this problem.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('st').addEventListener('click', () => { const v = w.read(), r = comp(v, W); hist.push(r.L); W = { w1: W.w1 - v.lr * r.dw1, w2: W.w2 - v.lr * r.dw2, b: W.b - v.lr * r.db }; draw(v); });
+    q('rs').addEventListener('click', () => { W = { w1: 0.5, w2: -1, b: 0.2 }; hist = []; draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
