@@ -4327,6 +4327,76 @@ FIGS.ks2 = el => {
   q('r').addEventListener('input', draw); draw();
 };
 
+const chiPdf = (x, k) => x <= 0 ? 0 : Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lgamma(k / 2));
+const fisher2 = (a, b, c, d) => { const r1 = a + b, c1 = a + c, N = a + b + c + d, lp = x => lchoose(c1, x) + lchoose(N - c1, r1 - x) - lchoose(N, r1), p0 = lp(a); let s = 0;
+  for (let x = Math.max(0, r1 - (N - c1)); x <= Math.min(r1, c1); x++) { const l = lp(x); if (l <= p0 + 1e-7) s += Math.exp(l); } return Math.min(1, s); };
+
+SIMS.chilab = {
+  get title() { return L('Chi-square laboratuvarı: gözlenen ve beklenen', 'Chi-square lab: observed vs expected'); },
+  mount(el) {
+    const P = {
+      coffee: { r: [L('Erkek', 'Men'), L('Kadın', 'Women')], c: ['Latte', 'Espresso', 'Cappuccino'], o: [[80, 80, 60], [340, 220, 100]], q: L('Cinsiyet ile kahve tercihi ilişkili mi?', 'Is gender related to coffee choice?') },
+      ads: { r: ['Instagram', 'Google', 'E-mail'], c: [L('Satın aldı', 'Bought'), L('Almadı', 'Did not buy')], o: [[48, 452], [30, 470], [62, 438]], q: L('Üç reklam kanalının conversion oranı aynı mı?', 'Do the three ad channels have the same conversion rate?') },
+      crash: { r: [L('Sürüm A', 'Version A'), L('Sürüm B', 'Version B')], c: [L('Çöktü', 'Crashed'), L('Çökmedi', 'No crash')], o: [[1, 11], [7, 4]], q: L('İki sürümün çökme oranı farklı mı? (küçük örneklem)', 'Do the two versions crash at different rates? (small sample)') } };
+    const MS = [0.1, 0.2, 0.5, 1, 2, 5, 10];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir tablo seç, hücrelerdeki sayıları değiştir. Her hücrenin altında H0 (ilişki yok) doğru olsaydı beklenen sayı E ve standardized residual var; renk, hücrenin χ²\'ye ne kadar katkı yaptığını gösteriyor (pembe: beklenenden fazla, mavi: az). "Örneklem büyüklüğü" ile oranları aynı tutup N\'yi değiştir: p değişir, Cramér\'s V değişmez.', 'Pick a table and edit the counts. Under each cell: the count E expected if H0 (no relationship) were true, and the standardized residual. The colour shows how much each cell adds to χ² (pink: more than expected, blue: fewer). Use "sample size" to keep the proportions but change N: p changes, Cramér\'s V doesn\'t.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px"><label><span>${L('tablo', 'table')}</span><select data-k="pr"><option value="coffee">${L('Kahve tercihi (2×3)', 'Coffee choice (2×3)')}</option><option value="ads">${L('Reklam kanalları (3×2)', 'Ad channels (3×2)')}</option><option value="crash">${L('Uygulama çökmesi (2×2, küçük)', 'App crashes (2×2, small)')}</option></select></label><label><span>${L('örneklem büyüklüğü (aynı oranlar)', 'sample size (same proportions)')}</span><output data-k="mo"></output><input type="range" data-k="m" min="0" max="6" step="1" value="3"></label></div>
+<p data-k="qq" style="font-weight:700;margin:6px 0"></p><div class="tbl" data-k="tb"></div><svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let cur, O;
+    const load = () => { cur = P[q('pr').value]; const m = MS[+q('m').value]; O = cur.o.map(r => r.map(v => Math.max(0, Math.round(v * m)))); build(); };
+    const build = () => {
+      q('qq').textContent = cur.q;
+      q('tb').innerHTML = `<table style="min-width:0"><thead><tr><th></th>${cur.c.map(c => `<th>${c}</th>`).join('')}<th>${L('Toplam', 'Total')}</th></tr></thead><tbody>${cur.r.map((r, i) => `<tr><th>${r}</th>${cur.c.map((_, j) => `<td data-c="${i}-${j}" style="text-align:center"><input type="number" min="0" step="1" value="${O[i][j]}" data-i="${i}" data-j="${j}" style="width:3.9em;font:inherit;font-size:.95em;text-align:center;padding:2px"><div style="font-size:.8em;color:var(--mute)" data-e="${i}-${j}"></div></td>`).join('')}<td data-rt="${i}" style="text-align:center"></td></tr>`).join('')}<tr><th>${L('Toplam', 'Total')}</th>${cur.c.map((_, j) => `<td data-ct="${j}" style="text-align:center"></td>`).join('')}<td data-nt style="text-align:center"></td></tr></tbody></table>`;
+      q('tb').querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => { O[+inp.dataset.i][+inp.dataset.j] = Math.max(0, Math.round(+inp.value || 0)); calc(); }));
+      calc();
+    };
+    const calc = () => {
+      q('mo').textContent = '×' + fmt(MS[+q('m').value], MS[+q('m').value] < 1 ? 1 : 0);
+      const R = O.length, Cn = O[0].length, rt = O.map(r => r.reduce((a, b) => a + b, 0)), ct = O[0].map((_, j) => O.reduce((a, r) => a + r[j], 0)), N = rt.reduce((a, b) => a + b, 0);
+      let X2 = 0, minE = Infinity;
+      O.forEach((r, i) => r.forEach((o, j) => { const E = N ? rt[i] * ct[j] / N : 0, z = E > 0 ? (o - E) / Math.sqrt(E) : 0; X2 += z * z; minE = Math.min(minE, E);
+        q('tb').querySelector(`[data-e="${i}-${j}"]`).innerHTML = `E = ${fmt(E, 1)}<br>${L('res.', 'res.')} ${z > 0 ? '+' : ''}${fmt(z, 2)}`;
+        const a = Math.min(0.55, Math.abs(z) / 6); q('tb').querySelector(`[data-c="${i}-${j}"]`).style.background = z > 0 ? `rgba(224,17,95,${a})` : `rgba(42,111,219,${a})`; }));
+      rt.forEach((v, i) => q('tb').querySelector(`[data-rt="${i}"]`).textContent = fmt(v, 0)); ct.forEach((v, j) => q('tb').querySelector(`[data-ct="${j}"]`).textContent = fmt(v, 0)); q('tb').querySelector('[data-nt]').textContent = fmt(N, 0);
+      const df = (R - 1) * (Cn - 1), p = chiSf(X2, df), V = N ? Math.sqrt(X2 / (N * Math.min(R - 1, Cn - 1))) : 0;
+      const svg = q('g'), xm = Math.max(df * 4 + 8, Math.min(X2 * 1.15, 80)), ym = Math.max(...curve(x => chiPdf(x, df), 0.05, xm, 200).map(p => p[1])) * 1.1;
+      const F = frame(svg, { x0: 0, x1: xm, y0: 0, y1: Math.min(ym, 0.6), h: 200, l: 42, yf: v => fmt(v, 2), xl: `χ² (df = ${df})` });
+      const xs = Math.min(X2, xm);
+      svg.innerHTML = F.ax + `<path d="${area(curve(x => Math.min(chiPdf(x, df), 0.6), xs, xm, 120), F.X, F.Y)}" fill="#e0115f" fill-opacity=".3"/><path d="${path(curve(x => Math.min(chiPdf(x, df), 0.6), 0.02, xm, 240), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/><line x1="${F.X(xs)}" x2="${F.X(xs)}" y1="${F.Y(0)}" y2="${F.T}" stroke="#e0115f" stroke-width="2.5"/><text x="${F.X(xs) - 6}" y="${F.T + 12}" text-anchor="end" font-size="12" style="fill:#e0115f">χ² = ${fmt(X2, 2)}${X2 > xm ? ' →' : ''}</text>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, fp = x => x < 0.0001 ? (en() ? '< 0.0001' : '< 0,0001') : fmt(x, 4);
+      let k = tile('a', fmt(X2, 2), `χ² (df = ${df})`) + tile(p < 0.05 ? 'x' : '', fp(p), 'p-value') + tile('', fmt(V, 3), "Cramér's V");
+      if (R === 2 && Cn === 2) k += tile('', fp(fisher2(O[0][0], O[0][1], O[1][0], O[1][1])), L('Fisher exact p', 'Fisher exact p'));
+      q('kp').innerHTML = k;
+      const Vt = V < 0.1 ? L('çok zayıf', 'very weak') : V < 0.3 ? L('zayıf', 'weak') : V < 0.5 ? L('orta', 'moderate') : L('güçlü', 'strong');
+      q('t').innerHTML = (minE < 5 ? `<b style="color:#e0115f">${L('Uyarı:', 'Warning:')}</b> ${L(`en küçük beklenen sayı ${fmt(minE, 1)} (< 5): chi-square yaklaşımı güvenilmez. 2×2 tabloda Fisher exact test kullan.`, `the smallest expected count is ${fmt(minE, 1)} (< 5): the chi-square approximation is unreliable. For a 2×2 table use Fisher's exact test.`)} ` : '') + L(`H0: satır ve sütun değişkeni bağımsız. ${p < 0.05 ? 'H0 reddedilir' : 'H0 reddedilemez'} (p ${p < 0.0001 ? '< 0,0001' : '= ' + fmt(p, 4)}). İlişkinin gücü (Cramér's V = ${fmt(V, 2)}): ${Vt}. En renkli hücreler, ilişkinin nereden geldiğini gösterir.`, `H0: the row and column variables are independent. ${p < 0.05 ? 'H0 is rejected' : 'H0 is not rejected'} (p ${p < 0.0001 ? '< 0.0001' : '= ' + fmt(p, 4)}). Strength of the relationship (Cramér's V = ${fmt(V, 2)}): ${Vt}. The most coloured cells show where the relationship comes from.`);
+    };
+    q('pr').addEventListener('change', () => { q('m').value = 3; load(); }); q('m').addEventListener('input', load); load();
+  }
+};
+
+FIGS.benford = el => {
+  const B = Array.from({ length: 9 }, (_, i) => Math.log10(1 + 1 / (i + 1))), D = { h: [95, 49, 41, 26, 26, 18, 19, 13, 13], f: [31, 36, 33, 35, 34, 32, 33, 34, 32] };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Goodness of fit ile sahte fatura avı: Benford yasası', 'Catching fake invoices with goodness of fit: Benford\'s law')}</h3>
+<p class="lead">${L('Gerçek dünyadaki birçok tutarda (faturalar, nüfuslar, fiyatlar) ilk basamak 1 olma eğilimindedir: yaklaşık %30\'unun ilk basamağı 1, sadece %5\'inin 9. İnsanlar sayı uydururken basamakları "eşit" dağıtır. 300 faturanın ilk basamağı: çubuklar gözlenen, noktalar Benford\'un beklediği.', 'In many real-world amounts (invoices, populations, prices) the first digit tends to be 1: about 30% start with 1 and only 5% with 9. When people make numbers up, they spread the digits "evenly". First digits of 300 invoices: the bars are observed, the dots are what Benford expects.')}</p>
+<div class="ctl"><label><span>${L('defter', 'ledger')}</span><select data-k="d"><option value="h">${L('Gerçek muhasebe kayıtları', 'Real accounting records')}</option><option value="f">${L('Bir çalışanın uydurduğu faturalar', 'Invoices made up by an employee')}</option></select></label></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const o = D[q('d').value], E = B.map(b => b * 300), X2 = o.reduce((s, v, i) => s + (v - E[i]) ** 2 / E[i], 0), p = chiSf(X2, 8);
+    const svg = q('g'); const F = frame(svg, { x0: 0.4, x1: 9.6, y0: 0, y1: 100, h: 220, l: 40, tf: v => Number.isInteger(v) && v >= 1 ? v : '', xl: L('ilk basamak', 'first digit') });
+    let g = F.ax; const bw = (F.X(1) - F.X(0)) * 0.62;
+    o.forEach((v, i) => { const c = (v - E[i]) ** 2 / E[i]; g += `<rect x="${F.X(i + 1) - bw / 2}" y="${F.Y(v)}" width="${bw}" height="${F.Y(0) - F.Y(v)}" fill="${c > 3.84 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".55"/><circle cx="${F.X(i + 1)}" cy="${F.Y(E[i])}" r="5" fill="var(--ink)"/>`; });
+    g += `<path d="${path(B.map((b, i) => [i + 1, b * 300]), F.X, F.Y)}" fill="none" stroke="var(--ink)" stroke-dasharray="4 3"/>`;
+    svg.innerHTML = g;
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    q('kp').innerHTML = tile('a', fmt(X2, 1), 'χ² (df = 8)') + tile(p < 0.05 ? 'x' : '', p < 0.0001 ? (en() ? '< 0.0001' : '< 0,0001') : fmt(p, 3), 'p-value');
+    q('t').innerHTML = q('d').value === 'h' ? L('H0: ilk basamaklar Benford dağılımına uyuyor. χ² küçük, p büyük: gerçek kayıtlar beklenene çok yakın. (Sayılar fazla mükemmel uysaydı, yani p 1\'e çok yakın olsaydı, bu da şüpheli olurdu.)', 'H0: the first digits follow Benford\'s distribution. χ² is small and p is large: the real records are very close to what is expected. (A fit that is too perfect, with p extremely close to 1, would also be suspicious.)') : L('Uydurulmuş faturalarda her basamak yaklaşık eşit sıklıkta: 1\'ler çok az, 8 ve 9\'lar çok fazla (pembe çubuklar). χ² dev, p pratikte 0: H0 reddedilir. Denetçiler bu testi, hangi hesapların elle incelenmesi gerektiğine karar vermek için kullanır.', 'In the made-up invoices every digit is about equally common: far too few 1s, far too many 8s and 9s (pink bars). χ² is huge and p is practically 0: H0 is rejected. Auditors use this test to decide which accounts to examine by hand.');
+  };
+  q('d').addEventListener('change', draw); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

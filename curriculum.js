@@ -70,7 +70,7 @@ window.CURRICULUM = [
   { id: 'test-secimi', t: ['Parametric testler: z-test, t-test, paired t-test, Welch', 'Parametric tests: z-test, t-test, paired t-test, Welch'], n: ['5.4'], c: true, sim: 'ttestlab', k: [] },
   { id: 'varsayim-testleri', t: ['Varsayım kontrolleri: normality ve equal variance', 'Checking assumptions: normality and equal variance'], n: [], c: true, sim: 'qqlab', k: [] },
   { id: 'nonparametrik', t: ['Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman', 'Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman'], n: [], c: true, sim: 'ranklab', k: [] },
-  { id: 'ki-kare', t: ['Chi-square tests', 'Chi-square tests'], n: ['5.5'], k: ['Goodness of fit', 'Test of independence', 'Fisher\'s exact test'] },
+  { id: 'ki-kare', t: ['Chi-square tests', 'Chi-square tests'], n: ['5.5'], c: true, sim: 'chilab', k: [] },
   { id: 'anova', t: ['ANOVA ve multiple comparisons', 'ANOVA and multiple comparisons'], n: ['5.6'], k: ['Post-hoc tests', 'Bonferroni, FDR'] },
   { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], k: ['Sample size', 'Peeking and early stopping', 'Practical vs statistical significance'] },
  ]},
