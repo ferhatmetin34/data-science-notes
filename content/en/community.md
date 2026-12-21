@@ -1,255 +1,192 @@
-## Why does this topic matter?
+## Why this topic?
 
-Real networks aren't random; they **clump**. In a social network, family, school and work friends form separate clusters. In a bank's transfer network, a company's employees, the residents of a building or the accounts of a fraud ring trade money heavily among themselves. On a shopping site, products bought together fall into groups.
+Real networks are lumpy. People form friend circles, employees form teams, web pages form topics, accounts form groups that trade among themselves. A **community** is a group of nodes with **many links inside and few links to the outside**. **Community detection** finds those groups from the links alone, without being told who belongs where.
 
-A **community** is a group of nodes with many links inside and few to the outside. **Community detection** is finding those groups **by looking only at the edges**: nobody tells you who belongs where. Think of it as **clustering** for graphs (the clustering topics in the unsupervised learning part); the difference is that similarity comes from connections, not features.
+It's clustering for graphs. Where k-means groups points that are close in feature space, community detection groups nodes that are densely connected.
 
-This page first answers "what makes a good split?" with **modularity**, then runs four approaches step by step on the same small example: **label propagation, Girvan-Newman, Louvain** and **spectral clustering**.
+> **In real life:** A telecom company has no "friend group" column in its customer table, but its call records form a graph. Communities in that graph reveal families, workplaces and friend groups. That matters for churn: when one member of a tightly knit community leaves for a competitor, the others often follow, so the company can target retention offers at the rest of the group.
 
-> **In real life:** In the 1970s, Wayne Zachary recorded which of the 34 members of a university karate club met outside the club. During the study, the instructor and the club administrator fell out and the club split in two. Community detection algorithms, looking only at the friendship network, predict almost perfectly which side each member joined. "Zachary's karate club" now ships as sample data with every graph library.
+Each use with its own example:
 
-## The working example
-
-The group of friends from the network structure page: Ali, Banu, Can from university; Deniz, Ece, Fırat from work; Can and Deniz are cousins. By eye there are two communities. How will the algorithms see that?
-
-```mermaid
-flowchart LR
-    A((Ali)) --- B((Banu))
-    A --- C((Can))
-    B --- C
-    C --- D((Deniz))
-    D --- E((Ece))
-    D --- F((Fırat))
-    E --- F
-```
+| Use | Example |
+|---|---|
+| **Customer segmentation** | Groups of customers who buy the same things (communities in the co-purchase graph) |
+| **Fraud rings** | A small community of accounts that transfer money mostly among themselves |
+| **Recommendations** | "Popular in your community" lists |
+| **Biology** | Groups of proteins that work together on one function |
+| **Organisations** | The real teams behind an org chart, from who emails whom |
+| **Text and knowledge graphs** | Topics as communities in a word co-occurrence graph |
 
 ## Modularity: how good is a split?
 
-**Intuition:** in a good split, communities have **more** edges inside than you'd expect in a random network. What does "expected at random" mean? If we kept every node's degree but scattered the edges at random, how many would land inside each group?
+To judge a split you need a score. **Modularity** compares the number of edges **inside** communities with the number you'd **expect by chance** if edges were placed at random but every node kept its degree:
 
 $$Q = \sum_{c} \left[ \frac{L_c}{m} - \left( \frac{d_c}{2m} \right)^2 \right]$$
 
-- $m$: total number of edges.
-- $L_c$: edges **inside** community $c$. $L_c / m$: the share of edges inside it.
-- $d_c$: sum of the degrees of the community's nodes. $(d_c / 2m)^2$: the share expected inside if the edges were scattered at random.
+- $m$: number of edges in the graph,
+- $L_c$: number of edges inside community $c$,
+- $d_c$: sum of the degrees of the nodes in $c$.
 
-$Q$ is the gap between "actually inside" and "expected at random". Near 0: no better than random. 0.3-0.7: clear community structure.
+The first term is the **actual** share of edges inside $c$. The second is the share **expected by chance** for a group with that much total degree. $Q$ ranges from about −0.5 to 1. Above about 0.3 usually means real community structure.
 
-**Let's compute it** ($m = 7$; degrees Ali 2, Banu 2, Can 3, Deniz 3, Ece 2, Fırat 2):
+**Worked example.** Two triangles {1, 2, 3} and {4, 5, 6} joined by one edge 3–4: $m = 7$, $2m = 14$.
 
-**Split 1: {Ali, Banu, Can} and {Deniz, Ece, Fırat}**
+- **Split into the two triangles.** Each has $L_c = 3$ internal edges and total degree $d_c = 2 + 2 + 3 = 7$. $Q = 2 \times \left(\tfrac{3}{7} - \left(\tfrac{7}{14}\right)^2\right) = 2 \times (0.429 - 0.25) = \mathbf{0.357}$.
+- **Everyone in one group:** $L = 7$, $d = 14$: $Q = 1 - 1 = \mathbf{0}$. Always 0, by construction.
+- **Pairs {1,2}, {3,4}, {5,6}:** three internal edges, degree sums 4, 6, 4: $Q = \tfrac{3}{7} - \tfrac{16 + 36 + 16}{196} = 0.429 - 0.347 = \mathbf{0.082}$.
+- **Everyone alone:** no internal edges: $Q = -\tfrac{4 \cdot 4 + 2 \cdot 9}{196} = \mathbf{-0.173}$.
 
-| Community | Inside edges $L_c$ | $L_c/m$ | Degree sum $d_c$ | $(d_c/2m)^2$ | Contribution |
-|---|---|---|---|---|---|
-| {Ali, Banu, Can} | 3 | 0.429 | 2+2+3 = 7 | $(7/14)^2 = 0.25$ | 0.179 |
-| {Deniz, Ece, Fırat} | 3 | 0.429 | 7 | 0.25 | 0.179 |
-| | | | | **Q** | **0.357** |
+The natural split wins. Community detection algorithms search for the split with the highest $Q$ (or a similar score).
 
-**Split 2: {Ali, Banu} and {Can, Deniz, Ece, Fırat}** (a bad split)
+<!-- fig:modularity -->
 
-| Community | $L_c$ | $L_c/m$ | $d_c$ | $(d_c/2m)^2$ | Contribution |
-|---|---|---|---|---|---|
-| {Ali, Banu} | 1 | 0.143 | 4 | 0.082 | 0.061 |
-| {Can, Deniz, Ece, Fırat} | 4 | 0.571 | 10 | 0.510 | 0.061 |
-| | | | | **Q** | **0.122** |
+**The resolution limit.** Modularity has a blind spot: in a very large network it can prefer to merge small, clearly separate communities, because the "expected by chance" term gets tiny. *Example:* in a network of millions of users, two separate 10-person groups connected by a single link might be reported as one community. Fixes: a **resolution parameter** $\gamma$ (higher $\gamma$ → smaller communities), or other quality scores.
 
-**Split 3: everyone in one community.** $L = 7$, $d = 14$: $Q = 7/7 - 1^2 =$ **0**.
+## Girvan–Newman: cut the bridges
 
-The split our eye picks gives the highest modularity. Most community detection algorithms **search for the split with the largest modularity**. Finding the exact best is NP-hard, so clever approximate methods are used.
+**Idea:** edges between communities are bridges, and bridges carry many shortest paths, so they have high **edge betweenness** (see the centrality topic).
 
-## Method 1: Label propagation
+1. Compute the edge betweenness of every edge.
+2. Remove the edge with the highest value.
+3. Recompute, and repeat. The graph falls apart into pieces: a hierarchy of communities.
+4. Keep the split with the best modularity.
 
-**Intuition:** every node wears a "team shirt". Each round, everyone switches to the shirt most of their neighbours wear. Inside a tight group one shirt spreads fast; with few links between groups, it stops at the border.
+*Example:* in the two-triangle graph, edge 3–4 carries all 9 shortest paths between the triangles, so it goes first, leaving the two triangles.
 
-**Algorithm:**
-1. Give every node a different label.
-2. Visit the nodes in random order; each takes the label most common among its neighbours (break ties at random).
-3. Repeat until no label changes. Nodes sharing a label form a community.
+It's intuitive but slow ($O(m^2 n)$), so it's used for small graphs and for teaching.
 
-**Step by step** (labels in lower case: Ali = a, Banu = b, ...; order Ali, Banu, Can, Fırat, Ece, Deniz; on a tie, keep your own label if it is among the tied ones, otherwise take the first alphabetically):
+## Louvain: greedy modularity, fast
 
-| Step | Node | Neighbours' labels | New label |
-|---|---|---|---|
-| 1 | Ali | b, c (tie) | b |
-| 2 | Banu | b (Ali), c (Can): tie, own label b among them | b |
-| 3 | Can | b, b, d | **b** (2 votes) |
-| 4 | Fırat | d, e (tie) | d |
-| 5 | Ece | d, d | **d** |
-| 6 | Deniz | b, d, d | **d** (2 votes) |
+The **Louvain** method is the most widely used algorithm in practice. It repeats two phases:
 
-In the second round no label changes: {Ali, Banu, Can} = b, {Deniz, Ece, Fırat} = d.
+1. **Local moving.** Start with every node in its own community. Visit the nodes one by one; move each into the neighbouring community that increases $Q$ the most (or leave it where it is if nothing helps). Repeat until no move improves $Q$.
+2. **Aggregation.** Squeeze each community into a single **super node**. Edges between communities become weighted edges between super nodes; edges inside become self-loops.
 
-**Pros:** very fast, almost $O(m)$; scales to billions of edges. **Cons:** random: different runs can give different results; sometimes one giant community swallows the whole graph.
+Then run phase 1 again on the smaller graph, and so on, until nothing changes. Each level gives coarser communities: a natural hierarchy (people → friend groups → neighbourhoods).
 
-## Method 2: Girvan-Newman
+It runs in roughly $O(m \log n)$ and handles graphs with hundreds of millions of edges. A known flaw: it can produce communities that are internally **disconnected**. The **Leiden** algorithm adds a refinement step that fixes this and is now often preferred.
 
-**Intuition:** edges between communities are **bridges**: every shortest path from one group to another has to cross those few edges. Find the bridges and cut them; the communities are what's left.
+## Label propagation: spreading labels
 
-Whether an edge is a bridge is measured by **edge betweenness**: the number of shortest paths that run over it (the edge version of betweenness from the centrality page).
+Even simpler, and very fast:
 
-**Edge betweenness in the example:**
+1. Give every node its own label.
+2. Visit the nodes in random order. Each node adopts the label that's **most common among its neighbours** (ties broken at random).
+3. Repeat until every node already has a most-common label.
 
-| Edge | Pairs whose path crosses it | Edge betweenness |
-|---|---|---|
-| **Can–Deniz** | **Every** pair from the left group to the right: 3 × 3 | **9** |
-| Ali–Can, Banu–Can | For example Ali–Can, Ali–Deniz, Ali–Ece, Ali–Fırat | 4 |
-| Deniz–Ece, Deniz–Fırat | Symmetric | 4 |
-| Ali–Banu, Ece–Fırat | Only their own pair | 1 |
+Dense groups quickly agree on one label, and the label can't easily cross the few links between groups.
 
-**Algorithm:**
-1. Compute the betweenness of every edge.
-2. Delete the highest one (here Can–Deniz).
-3. **Recompute** the betweenness (the paths have changed) and repeat.
+- **Pros:** almost linear time, no parameters, no need to know the number of communities.
+- **Cons:** results change from run to run, and sometimes one label swallows everything. *Example:* in the simulation, run it several times with a high mixing value and compare the results.
 
-Once Can–Deniz is deleted the graph falls into {Ali, Banu, Can} and {Deniz, Ece, Fırat}. Carry on and the pieces split further; the result is a **dendrogram** (as in hierarchical clustering). The level with the highest modularity decides where to cut.
+<!-- sim:community -->
 
-**Pros:** easy to understand, gives a hierarchy. **Cons:** very slow: every step recomputes all betweenness values ($O(m^2 n)$). Not practical beyond a few thousand nodes.
+## Spectral clustering: communities from eigenvectors
 
-## Method 3: Louvain (and Leiden)
+The **graph Laplacian** is $L = D - A$, where $D$ is the diagonal matrix of degrees and $A$ the adjacency matrix. Its eigenvalues and eigenvectors hold the community structure:
 
-**Intuition:** raise modularity greedily, then squeeze each community into a single "super node" and do the same at a bigger scale.
+- The number of eigenvalues equal to 0 is the **number of connected components**.
+- If the graph is connected but has two loosely linked parts, the **second smallest** eigenvalue is small, and the signs of its eigenvector (the **Fiedler vector**) split the graph into the two parts.
 
-**Two phases, repeated:**
-1. **Local moving:** every node starts in its own community. For each node, compute how much moving it into a neighbour's community would raise modularity; make the move that raises it most (stay put if nothing helps). Continue until no move raises Q.
-2. **Aggregation:** each community becomes a single node. Edges inside turn into self-loops, edges between communities into weighted edges. Repeat phase 1 on this smaller graph.
+**Worked example** (the two triangles again, nodes 1–6): the eigenvalues of $L$ are 0, **0.438**, 3, 3, 3, 4.562. The Fiedler vector is about $(-0.47, -0.47, -0.26, +0.26, +0.47, +0.47)$. Negative entries: {1, 2, 3}; positive: {4, 5, 6}. Exactly the two triangles. Nodes 3 and 4, which hold the bridge, have the values closest to 0: they're the least sure members.
 
-**In the example:** in phase 1, Ali and Banu merge and Can joins them (moving Can to Ali's group gains more Q than moving it to Deniz's); the same happens on the right. In phase 2 the graph shrinks to two super nodes: each with a self-loop of weight 3, joined by a single edge of weight 1. Merging them would drop Q from 0.357 to 0, so the algorithm stops.
-
-The **Leiden** algorithm fixes Louvain's occasional habit of producing communities that are internally disconnected, and usually gives better results. In practice it's the first choice for large graphs.
-
-**Pros:** fast (around $O(m \log n)$), high modularity, scales to millions of nodes. **Cons:** inherits modularity's own limits (below); the result depends slightly on node order.
-
-## Method 4: Spectral clustering
-
-**Intuition:** picture the graph as a system of springs: edges are springs pulling nodes together. Make the system vibrate and the slowest mode of vibration splits the graph into two "halves": one side moves up, the other down. That mode comes from an eigenvector of the **Laplacian** matrix.
-
-**Graph Laplacian:** $\mathbf{L} = D - A$ ($D$: the matrix with the degrees on its diagonal, $A$: the adjacency matrix). Its smallest eigenvalue is always 0. The eigenvector of the **second smallest** eigenvalue is the **Fiedler vector**; its signs split the graph in two.
-
-**In the example:** the eigenvalues are 0; **0.44**; 3; 3; 3; 4.56. The Fiedler vector:
-
-| Node | Ali | Banu | Can | Deniz | Ece | Fırat |
-|---|---|---|---|---|---|---|
-| Fiedler value | −0.47 | −0.47 | −0.26 | +0.26 | +0.47 | +0.47 |
-
-The negatives form one community, the positives the other. Can and Deniz have the values closest to zero: they're on the border. A small second eigenvalue (0.44) shows the graph can be cut in two easily.
-
-For $k$ communities: take the first $k$ eigenvectors, treat each node as a point in $k$ dimensions and run **k-means** on those points. Spectral clustering in the unsupervised learning part is exactly this, with the graph built from similarities between points.
-
-**Pros:** solid maths, sees global structure. **Cons:** $k$ must be given in advance; the eigenvectors are expensive on big graphs.
-
-<!-- sim -->
+For $k$ communities: take the $k$ smallest eigenvectors as new coordinates for each node and run k-means on them. The **eigengap** (a big jump between consecutive eigenvalues) hints at how many communities there are. The same method clusters ordinary data: build a similarity graph of the points first (e.g. k nearest neighbours), then apply spectral clustering. This is how it separates shapes like two interlocking rings that k-means can't.
 
 ## Which method when?
 
-| Method | Speed | Needs $k$? | When | Example |
+| Method | Speed | Strengths | Weaknesses | Example use |
 |---|---|---|---|---|
-| **Label propagation** | Very fast | No | Huge graphs, a quick first look | Rough grouping of a social network with billions of edges |
-| **Girvan-Newman** | Very slow | No (dendrogram) | Small graphs, to see the hierarchy | The messaging network of a 200-person company |
-| **Louvain / Leiden** | Fast | No | The default choice | A bank's transfer network with 10 million customers |
-| **Spectral** | Medium | Yes | A few balanced groups, mathematical analysis | Image segmentation, when the number of clusters is known |
-| **Infomap** | Fast | No | Directed, flow-oriented networks | Money flows, web traffic, citation networks |
+| **Girvan–Newman** | slow | Intuitive, gives a hierarchy | Only small graphs | Teaching, a 200-person organisation |
+| **Louvain / Leiden** | fast | Good modularity, hierarchy, huge graphs | Resolution limit; random variation | Customer graphs with millions of nodes |
+| **Label propagation** | fastest | No parameters | Unstable results | Quick first look at a huge graph |
+| **Spectral** | medium (eigenvectors) | Solid theory, works for point data too | Needs $k$; costly for big graphs | Image segmentation, clustering curved shapes |
+| **Stochastic block model** | slow | A probabilistic model; finds non-assortative structure too | Complex to fit | Finding "roles" like hubs vs leaves |
+| **Overlapping methods** (clique percolation, BigCLAM) | varies | A node can belong to several communities | More parameters | A person who belongs to both a family and a work group |
 
-## The limits of modularity
+## How to evaluate communities
 
-**Resolution limit:** modularity can't see communities below a certain size. In a large network, two small but very tight groups (say two separate 5-person fraud rings) can be merged into one community even if they're linked by a single edge. **Fix:** the resolution parameter $\gamma$:
+- **Without ground truth:** modularity, **conductance** (share of a community's edge ends that leave it; lower is better), community size distribution, and a manual look at a few communities.
+- **With ground truth** (known groups): compare partitions with **NMI** (normalised mutual information) or **ARI** (adjusted Rand index), which the clustering-quality topic explains.
+- **Stability:** run the algorithm several times with different seeds; communities that keep reappearing are trustworthy.
 
-$$Q_\gamma = \sum_c \left[ \frac{L_c}{m} - \gamma \left( \frac{d_c}{2m} \right)^2 \right]$$
-
-$\gamma > 1$ gives more, smaller communities; $\gamma < 1$ fewer, larger ones. Try several values of $\gamma$ and check how stable the results are.
-
-**Random graphs can score high Q too:** even a fully random graph can reach a modularity of 0.2-0.3. Compare your Q with what random graphs with the same degree distribution get.
-
-**Overlapping communities:** in reality a person belongs to a family, a workplace and a sports club at once. Classic methods put each node in one community. For overlapping communities: **clique percolation**, splitting and merging ego networks one by one (ego-splitting), or **link communities**, which group edges instead of nodes.
-
-## Evaluating the result
-
-- **With no ground-truth labels** (most cases): modularity, **conductance** (the share of a community's edge ends that point outside it; should be small), the distribution of community sizes, and **meaning**: profile the communities with their features (same city? same employer?).
-- **With ground-truth labels:** **NMI** (normalized mutual information) and **ARI** (adjusted Rand index), as in clustering evaluation. In the karate club, the communities found are compared with the club's real split.
-- **Stability:** rerun with different seeds and slightly perturbed graphs (delete a few edges). Don't trust a community that changes every time.
-
-## In Python
+## Graphs in Python
 
 ```python
 import networkx as nx
-import pandas as pd
 from networkx.algorithms import community as nxc
 
-G = nx.Graph([("Ali", "Banu"), ("Ali", "Can"), ("Banu", "Can"), ("Can", "Deniz"),
-              ("Deniz", "Ece"), ("Deniz", "Fırat"), ("Ece", "Fırat")])
+G = nx.Graph([(1,2), (1,3), (2,3), (4,5), (4,6), (5,6), (3,4)])
+print(nxc.modularity(G, [{1,2,3}, {4,5,6}]))           # 0.357
 
-# Modularity: compare three splits
-splits = {"natural": [{"Ali", "Banu", "Can"}, {"Deniz", "Ece", "Fırat"}],
-          "bad": [{"Ali", "Banu"}, {"Can", "Deniz", "Ece", "Fırat"}],
-          "one group": [set(G)]}
-pd.Series({name: nxc.modularity(G, s) for name, s in splits.items()}).round(3)
+# Louvain (and resolution: higher -> smaller communities)
+parts = nxc.louvain_communities(G, resolution=1.0, seed=0)
+print(parts, nxc.modularity(G, parts))
 
-# Edge betweenness (the first step of Girvan-Newman)
-pd.Series(nx.edge_betweenness_centrality(G, normalized=False)).sort_values(ascending=False)
+# Girvan-Newman: the first split
+first = next(nxc.girvan_newman(G))
+print(first)                                            # ({1,2,3}, {4,5,6})
 
-# Four methods on Zachary's karate club
-K = nx.karate_club_graph()
-truth = [{n for n in K if K.nodes[n]["club"] == c} for c in ("Mr. Hi", "Officer")]
-found = {
-    "label propagation": list(nxc.label_propagation_communities(K)),
-    "Girvan-Newman (2 groups)": list(next(nxc.girvan_newman(K))),
-    "Louvain": nxc.louvain_communities(K, seed=0),
-    "greedy modularity": list(nxc.greedy_modularity_communities(K)),
-}
-pd.DataFrame({name: {"communities": len(c), "modularity": nxc.modularity(K, c)}
-              for name, c in found.items()}).T.round(3)
+# Label propagation
+print(list(nxc.label_propagation_communities(G)))
 
-# The resolution parameter: smaller communities
-[len(nxc.louvain_communities(K, resolution=g, seed=0)) for g in (0.5, 1, 2)]
+# Spectral: the Fiedler vector
+import numpy as np
+L = nx.laplacian_matrix(G, nodelist=[1,2,3,4,5,6]).toarray()
+vals, vecs = np.linalg.eigh(L)
+print(np.round(vals, 3), np.sign(vecs[:, 1]))           # 0, 0.438, ...; signs split the triangles
 
-# Agreement with the real split (NMI)
-from sklearn.metrics import normalized_mutual_info_score
-def labels(c): return [next(i for i, s in enumerate(c) if n in s) for n in K]
-normalized_mutual_info_score(labels(truth), labels(found["Louvain"]))
+# Spectral clustering on point data
+from sklearn.cluster import SpectralClustering
+from sklearn.datasets import make_moons
+X, _ = make_moons(300, noise=0.06, random_state=0)
+labels = SpectralClustering(2, affinity='nearest_neighbors', random_state=0).fit_predict(X)
+
+# Compare with known groups
+from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 ```
 
-For large graphs: `igraph` (`community_leiden`, `community_infomap`), `leidenalg`, `cdlib` (dozens of algorithms and evaluation metrics in one package), GraphFrames `labelPropagation` on Spark, Neo4j GDS.
+## Problems and how to fix them
 
-## Where it shows up in ML
+**1. Results change every run.**
+- *Detect:* Louvain or label propagation give different partitions with different seeds.
+- *Fix:* fix the seed for reproducibility; run many times and keep communities that appear consistently (consensus clustering); prefer Leiden.
 
-- **Detecting fraud rings:** in graphs of transfers or shared devices and phone numbers, communities that are tighter than real customers would be and made of new accounts. Once one fraudster in a community is caught, the other members are reviewed.
-- **Customer segmentation:** segments from relationships instead of features: family accounts, a company's employees, a neighbourhood that shops at the same local stores.
-- **Feature engineering:** community ID, community size, the fraud rate within the community, and the share of a node's edges that leave its community are added to tabular models.
-- **Recommender systems:** communities in the co-purchase graph reveal product categories and bundles.
-- **Graph partitioning:** splitting a big graph across machines (distributed GNN training) while keeping the number of cross-machine edges low.
-- **Scientific networks:** functional modules in protein interaction networks, research fields in citation networks.
+**2. Communities are too big or too small.**
+- *Detect:* one community holds half the graph, or there are thousands of tiny ones.
+- *Fix:* tune the resolution parameter; check the community size distribution; remove hub nodes (e.g. a bank's own account that everyone pays) before detection.
 
-## Problems and fixes
+**3. Communities that are internally disconnected.**
+- *Detect:* `nx.is_connected(G.subgraph(c))` is False for some community.
+- *Fix:* use Leiden, or split such communities into their connected components.
 
-| Problem | How to spot it | Fix |
-|---|---|---|
-| One giant community | 80% of nodes in the same community | Raise the resolution, use Leiden, handle hub nodes separately |
-| Thousands of single-node communities | Many nodes with degree 1 | Remove low-degree nodes first or work on a k-core |
-| Different result every run | Communities drift when the seed changes | Run with many seeds and do **consensus clustering** |
-| Directed / weighted network | The direction of money flow is lost | Weighted Louvain / Leiden, Infomap for directed graphs |
-| The network changes over time | Last month's communities have dissolved | Run on time windows and match communities across windows |
-| Meaningless communities | High Q but the communities share no traits | Compare with random graphs, profile communities with features |
+**4. Finding "communities" in random noise.**
+- *Detect:* modularity is positive but small; random graphs of the same size give similar values.
+- *Fix:* compare with modularity on degree-preserving shuffled graphs; only trust structure clearly above that baseline.
+
+**5. Ignoring weights and direction.**
+- *Detect:* edges carry amounts or call counts, but detection used an unweighted graph.
+- *Fix:* pass `weight=`; for directed graphs use methods that support direction, or symmetrise carefully.
 
 ## Common mistakes
 
-- **Treating modularity as an accuracy metric:** a high Q doesn't always mean meaningful communities.
-- Letting small but important groups disappear because you don't know about the resolution limit.
-- Taking the result of a single run as final.
-- Flattening a **directed** and **weighted** network such as money transfers into a plain undirected graph and losing information.
-- Never profiling the communities: what a community "is" (family? company? fraud ring?) can't be understood without looking at features.
+- **Treating modularity as a probability or accuracy.** It's a relative score for comparing splits of the **same** graph.
+- **Expecting one "true" answer.** Networks often have communities at several scales.
+- **Forgetting that a node can belong to several groups** (family and work); most fast methods force one.
+- **Running k-means on the adjacency matrix rows** instead of using a graph method.
 
 ## Test yourself
 
-<details><summary><b>1. In a transfer network, Louvain found a community of 8 accounts: all opened in the last 2 months, sending each other many small transfers, and their only link outside the community goes to the same account. What does that look like?</b></summary>
+<details><summary><b>1. Why is the modularity of "everyone in one community" always 0?</b></summary>
 
-A typical **fraud ring** or mule network pattern: new accounts, dense internal transfers with no clear economic meaning (to "warm up" the accounts or blur the trail), and a single exit point that moves the money out (a high-betweenness bridge). Look at the community's features (opening channel, device, IP, address) and at what the outside link is. If fraud is confirmed for one member, the others should be reviewed too.
+Then $L_c = m$ and $d_c = 2m$, so $Q = m/m - (2m/2m)^2 = 1 - 1 = 0$. All edges are inside the community, but that's exactly what chance would give too: there's nothing to compare against.
 </details>
 
-<details><summary><b>2. On the same graph, Louvain with resolution 1 gives 12 communities and with resolution 2 gives 45. Which is "right"?</b></summary>
+<details><summary><b>2. In Louvain's first phase, a node has 3 links into community A and 1 link into community B. Is it always moved to A?</b></summary>
 
-Either can be: community structure is usually **hierarchical** (family → neighbourhood → city). The goal decides which scale is useful: looking for fraud rings, you want small, tight groups (high resolution); looking for marketing segments, larger groups. Profile the communities at both levels and check their stability. Because of the resolution limit, seeing small tight groups may require a high resolution.
+Not necessarily. The gain also subtracts the expected number of links, which grows with the community's total degree. If A is huge and B is small, joining B can raise modularity more. In practice, a node usually goes where it has the most links.
 </details>
 
-<details><summary><b>3. Why does Girvan-Newman recompute betweenness after every deleted edge? Wouldn't computing it once and deleting from the highest down be enough?</b></summary>
+<details><summary><b>3. A graph's Laplacian has eigenvalues 0, 0, 0, 1.2, 3.5, … What does this tell you?</b></summary>
 
-When a bridge is deleted, shortest paths shift to other edges. If two groups are joined by two bridges, at first each carries half the paths; delete one and all paths move to the other, doubling its betweenness. Values computed once can't see that shift; the wrong edges get deleted and the communities are split wrongly. Recomputing is the step that makes Girvan-Newman correct, and also what makes it slow.
+Three zero eigenvalues: the graph has 3 connected components. Those are the most obvious "communities"; within each component, further structure would show up in the next smallest eigenvalues.
 </details>

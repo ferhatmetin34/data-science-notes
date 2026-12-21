@@ -5037,6 +5037,87 @@ FIGS.smallworld = el => {
     + `<text x="${F.X(-1.9)}" y="${F.Y(1.0) - 8}" font-size="12" font-weight="700" style="fill:#e0115f">C(β) / C(0)</text><text x="${F.X(-2.1)}" y="${F.Y(0.22)}" font-size="12" font-weight="700" style="fill:var(--h0)">L(β) / L(0)</text>`;
 };
 
+const gForce = (n, adj, iters = 220) => {
+  let pos = adj.map(() => [Math.random(), Math.random()]); const kk = 0.9 / Math.sqrt(n);
+  for (let it = 0; it < iters; it++) { const t = 0.1 * (1 - it / iters) + 0.002, D = pos.map(() => [0, 0]);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1]; const d = Math.hypot(dx, dy) || 1e-3, f = kk * kk / d; dx /= d; dy /= d; D[i][0] += dx * f; D[i][1] += dy * f; D[j][0] -= dx * f; D[j][1] -= dy * f; }
+    adj.forEach((nb, i) => nb.forEach(j => { if (j < i) return; let dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1]; const d = Math.hypot(dx, dy) || 1e-3, f = d * d / kk; dx /= d; dy /= d; D[i][0] -= dx * f; D[i][1] -= dy * f; D[j][0] += dx * f; D[j][1] += dy * f; }));
+    pos = pos.map(([x, y], i) => { const dl = Math.hypot(...D[i]) || 1; return [x + D[i][0] / dl * Math.min(dl, t) + (0.5 - x) * 0.01, y + D[i][1] / dl * Math.min(dl, t) + (0.5 - y) * 0.01]; }); }
+  const xs = pos.map(p => p[0]), ys = pos.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return pos.map(([x, y]) => [(x - x0) / ((x1 - x0) || 1), (y - y0) / ((y1 - y0) || 1)]);
+};
+const gModularity = (adj, lab) => { const m2 = adj.reduce((a, nb) => a + nb.length, 0); if (!m2) return 0; const tot = {}, inn = {}; adj.forEach((nb, i) => { tot[lab[i]] = (tot[lab[i]] || 0) + nb.length; nb.forEach(j => { if (lab[j] === lab[i]) inn[lab[i]] = (inn[lab[i]] || 0) + 1; }); }); return Object.keys(tot).reduce((a, c) => a + (inn[c] || 0) / m2 - (tot[c] / m2) ** 2, 0); };
+
+SIMS.community = {
+  get title() { return L('Community detection: label propagation ve Louvain', 'Community detection: label propagation and Louvain'); },
+  mount(el) {
+    const CC = ['#2a6fdb', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0b7285', '#c2255c', '#5c940d', '#e8590c', '#1864ab', '#862e9c', '#495057'];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('48 kişi, gizli 4 arkadaş grubunda (her grup 12 kişi). "Karışıklık" grupların dışına giden linklerin payı: arttıkça gruplar bulanıklaşır. Bir algoritma seç ve adım adım izle; renkler bulunan community\'ler. Bir node\'a tıklayarak onu elle başka bir community\'ye taşı ve modularity Q\'nun nasıl değiştiğine bak.', '48 people in 4 hidden friend groups (12 each). "Mixing" is the share of links that leave a group: the higher it is, the blurrier the groups. Pick an algorithm and watch it step by step; colours are the communities found. Click a node to move it by hand to another community and see how the modularity Q changes.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('algoritma', 'algorithm')}</span><select data-k="al"><option value="lp">Label propagation</option><option value="lv">Louvain</option></select></label><label><span>${L('karışıklık μ (dışarı giden link payı)', 'mixing μ (share of links leaving a group)')}: <b data-k="mv"></b></span><input type="range" min="0" max="0.7" step="0.05" value="0.2" data-k="mu"></label></div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="all">${L('Sona kadar', 'Run to end')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button><button data-k="nw">${L('Yeni network', 'New network')}</button><button data-k="tr">${L('Gerçek grupları göster', 'Show true groups')}</button></div>
+<svg class="ch" data-k="g" style="cursor:pointer"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), n = 48, G = 4, sz = 12;
+    let adj, pos, truth, lab, steps, done, msg, lvMap, lvA;
+    const gen = () => {
+      const mu = +q('mu').value, kd = 7, pin = (1 - mu) * kd / (sz - 1), pout = mu * kd / (n - sz); truth = [...Array(n).keys()].map(i => Math.floor(i / sz));
+      adj = Array.from({ length: n }, () => []); for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.random() < (truth[i] === truth[j] ? pin : pout)) { adj[i].push(j); adj[j].push(i); }
+      pos = gForce(n, adj); reset();
+    };
+    const reset = () => { lab = [...Array(n).keys()]; steps = 0; done = false; msg = ''; lvMap = [...Array(n).keys()]; lvA = null; draw(); };
+    const relabel = () => { const mp = {}; let c = 0; lab = lab.map(l => mp[l] ?? (mp[l] = c++)); };
+    const lpStep = () => {
+      const ord = [...Array(n).keys()].sort(() => Math.random() - 0.5); let ch = 0;
+      ord.forEach(i => { if (!adj[i].length) return; const cnt = {}; adj[i].forEach(j => { cnt[lab[j]] = (cnt[lab[j]] || 0) + 1; }); const mx = Math.max(...Object.values(cnt)); if ((cnt[lab[i]] || 0) === mx) return; const best = Object.keys(cnt).filter(k => cnt[k] === mx); lab[i] = +best[Math.floor(Math.random() * best.length)]; ch++; });
+      steps++; if (!ch) done = true;
+      msg = ch ? L(`Tur ${steps}: ${ch} kişi etiketini, komşularının en çok sahip olduğu etiketle değiştirdi.`, `Round ${steps}: ${ch} people switched to the label most common among their neighbours.`) : L(`Tur ${steps}: kimse değişmedi; herkesin etiketi komşularının çoğunluğuyla uyumlu. Bitti.`, `Round ${steps}: nobody changed; everyone's label agrees with the majority of their neighbours. Done.`);
+    };
+    const lvStep = () => {
+      if (!lvA) { lvA = Array.from({ length: n }, () => new Map()); adj.forEach((nb, i) => nb.forEach(j => lvA[i].set(j, (lvA[i].get(j) || 0) + 1))); }
+      const N = lvA.length, k = lvA.map(r => [...r.values()].reduce((a, b) => a + b, 0)), m2 = k.reduce((a, b) => a + b, 0), c = [...Array(N).keys()], tot = k.slice();
+      let moved = 0, improved = true, pass = 0;
+      while (improved && pass++ < 30) { improved = false; [...Array(N).keys()].sort(() => Math.random() - 0.5).forEach(i => {
+        const ci = c[i], w = {}; lvA[i].forEach((v, j) => { if (j !== i) w[c[j]] = (w[c[j]] || 0) + v; });
+        tot[ci] -= k[i]; let best = ci, bg = (w[ci] || 0) - tot[ci] * k[i] / m2;
+        Object.keys(w).forEach(cc => { cc = +cc; const g = w[cc] - tot[cc] * k[i] / m2; if (g > bg + 1e-12) { bg = g; best = cc; } });
+        tot[best] += k[i]; if (best !== ci) { c[i] = best; moved++; improved = true; } }); }
+      steps++;
+      const mp = {}; let nc = 0; c.forEach(x => { if (mp[x] === undefined) mp[x] = nc++; });
+      lvMap = lvMap.map(s => mp[c[s]]); lab = lvMap.slice();
+      if (nc === N) { done = true; msg = L(`Seviye ${steps}: hiçbir grup taşınmak istemedi; Q artık artmıyor. Bitti.`, `Level ${steps}: no group wanted to move; Q no longer increases. Done.`); return; }
+      const B = Array.from({ length: nc }, () => new Map()); lvA.forEach((r, i) => r.forEach((v, j) => { const a = mp[c[i]], b = mp[c[j]]; B[a].set(b, (B[a].get(b) || 0) + v); })); lvA = B;
+      msg = L(`Seviye ${steps}: her node, Q'yu en çok artıran komşu community'ye taşındı (${moved} taşıma). Sonra her community tek bir "süper node"a sıkıştırıldı: şimdi ${nc} süper node var. Bir sonraki adım bu küçük graph'ta aynısını yapar.`, `Level ${steps}: each node moved to the neighbouring community that raises Q the most (${moved} moves). Then each community was squeezed into one "super node": there are now ${nc} super nodes. The next step repeats this on that smaller graph.`);
+    };
+    const step = () => { if (done) return; q('al').value === 'lp' ? lpStep() : lvStep(); if (q('al').value === 'lp') relabel(); };
+    const draw = (showTruth) => {
+      q('mv').textContent = (+q('mu').value).toFixed(2);
+      const W = Math.max(300, svg.clientWidth || 600), H = 330, pad = 14, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad), L0 = showTruth ? truth : lab;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px'; let s = '';
+      adj.forEach((nb, i) => nb.forEach(j => { if (j < i) return; const same = L0[i] === L0[j]; s += `<line x1="${X(pos[i][0]).toFixed(1)}" y1="${Y(pos[i][1]).toFixed(1)}" x2="${X(pos[j][0]).toFixed(1)}" y2="${Y(pos[j][1]).toFixed(1)}" stroke="${same ? CC[L0[i] % CC.length] : 'var(--mute)'}" stroke-opacity="${same ? 0.55 : 0.25}" stroke-width="${same ? 1.6 : 1}"/>`; }));
+      const nc = new Set(L0).size; pos.forEach(([x, y], i) => { s += `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="7" fill="${nc >= n ? '#adb5bd' : CC[L0[i] % CC.length]}" stroke="#fff" stroke-width="1.5"/>`; });
+      svg.innerHTML = s;
+      const Q = gModularity(adj, L0), Qt = gModularity(adj, truth), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      let agree = 0, pairs = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { pairs++; if ((L0[i] === L0[j]) === (truth[i] === truth[j])) agree++; }
+      q('kp').innerHTML = tile('a', fmt(Q, 3), L('modularity Q', 'modularity Q')) + tile('', nc, L('community sayısı', 'communities')) + tile('', fmt(Qt, 3), L('gerçek grupların Q\'su', 'Q of the true groups')) + tile('', pct(agree / pairs, 0), L('çiftlerin doğru eşleşmesi (Rand index)', 'pairs matched correctly (Rand index)'));
+      q('t').innerHTML = showTruth ? L('Gerçek (gizli) gruplar. Karışıklık yükseldikçe gruplar arası link\'ler artar ve bunları bulmak zorlaşır; μ yaklaşık 0,5\'i geçince "grup" tanımı neredeyse anlamını yitirir.', 'The true (hidden) groups. As mixing rises, more links run between groups and finding them gets harder; once μ passes about 0.5 the "groups" barely exist any more.') : (msg || L('Başlangıçta herkes kendi community\'sinde (gri). "Adım"a bas.', 'At the start everyone is in their own community (grey). Press "Step".')) + (done ? ' ' + L(`Bulunan Q = ${fmt(Q, 3)}; gerçek grupların Q'su ${fmt(Qt, 3)}. ${q('al').value === 'lp' ? 'Label propagation hızlıdır ama her çalıştırmada farklı sonuç verebilir: "Baştan" ile tekrar dene.' : 'Louvain Q\'yu doğrudan büyütür; çoğu zaman gerçek gruplara çok yakın bir bölüm bulur.'}`, `Found Q = ${fmt(Q, 3)}; the true groups have Q = ${fmt(Qt, 3)}. ${q('al').value === 'lp' ? 'Label propagation is fast but can give a different result on every run: try "Reset" again.' : 'Louvain directly maximises Q; it usually finds a split very close to the true groups.'}`) : '');
+    };
+    svg.addEventListener('click', ev => { const W = Math.max(300, svg.clientWidth || 600), H = 330, pad = 14, r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height; const hit = pos.findIndex(([x, y]) => Math.hypot(pad + x * (W - 2 * pad) - sx, pad + y * (H - 2 * pad) - sy) < 10); if (hit < 0) return; const ls = [...new Set(lab)].sort((a, b) => a - b), ix = ls.indexOf(lab[hit]); lab[hit] = ls[(ix + 1) % ls.length]; relabel(); lvA = null; lvMap = lab.slice(); msg = L(`${hit + 1}. kişiyi elle taşıdın. Q\'ya bak: yanlış gruba taşımak genelde Q\'yu düşürür.`, `You moved person ${hit + 1} by hand. Watch Q: moving someone to the wrong group usually lowers it.`); draw(); });
+    q('st').addEventListener('click', () => { step(); draw(); }); q('all').addEventListener('click', () => { let g = 0; while (!done && g++ < 40) step(); draw(); });
+    q('rs').addEventListener('click', reset); q('nw').addEventListener('click', gen); q('mu').addEventListener('change', gen); q('mu').addEventListener('input', () => { q('mv').textContent = (+q('mu').value).toFixed(2); }); q('al').addEventListener('change', reset);
+    q('tr').addEventListener('click', () => draw(true));
+    gen();
+  }
+};
+
+FIGS.modularity = el => {
+  const N = [{ x: .05, y: .1 }, { x: .05, y: .9 }, { x: .33, y: .5 }, { x: .67, y: .5 }, { x: .95, y: .1 }, { x: .95, y: .9 }].map((p, i) => ({ ...p, l: i + 1 }));
+  const E = [[0, 1], [0, 2], [1, 2], [3, 4], [3, 5], [4, 5], [2, 3]], C = ['#2a6fdb', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0b7285'];
+  const P = [[[0, 0, 0, 1, 1, 1], 'Q = 0,357', 'Q = 0.357', L('İki üçgen: içeride 6 edge, aralarında 1. Beklenenden çok daha fazla iç edge: iyi bölüm.', 'Two triangles: 6 edges inside, 1 between. Far more internal edges than expected: a good split.')], [[0, 0, 0, 0, 0, 0], 'Q = 0', 'Q = 0', L('Herkes tek grupta: hiçbir şey ayırt edilmiyor. Q her zaman 0.', 'Everyone in one group: nothing is distinguished. Q is always 0.')], [[0, 0, 1, 1, 2, 2], 'Q = 0,082', 'Q = 0.082', L('Yanlış eşleşmeler: 7 edge\'den sadece 3\'ü grup içinde.', 'Wrong pairs: only 3 of the 7 edges are inside a group.')], [[0, 1, 2, 3, 4, 5], 'Q = −0,173', 'Q = −0.173', L('Herkes tek başına: hiçbir edge grup içinde değil. Q negatif.', 'Everyone alone: no edge is inside a group. Q is negative.')]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Aynı graph, dört bölüm, dört modularity', 'Same graph, four splits, four modularity values')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${P.map((_, i) => `<div><svg class="ch" data-i="${i}"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div></div>`;
+  P.forEach(([lab, qt, qe, c], i) => { const s = el.querySelector(`[data-i="${i}"]`), W = Math.max(200, s.clientWidth || 240), H = 130; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px'; s.innerHTML = gsvg(W, H, N.map((p, j) => ({ ...p, c: C[lab[j]] })), E.map(([a, b]) => lab[a] === lab[b] ? { a, b, c: C[lab[a]], sw: 3 } : { a, b, dash: 1 }), { r: 13, pad: 20 }); el.querySelector(`[data-c="${i}"]`).innerHTML = `<b style="color:var(--ink)">${L(qt, qe)}</b><br>${c}`; });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
