@@ -9309,6 +9309,78 @@ SIMS.churnlab = {
   }
 };
 
+SIMS.histlab = {
+  get title() { return L('Histogram tabanlı bölme: kutulara ayır, sadece kutu sınırlarını dene', 'Histogram-based splitting: bin the feature, try only the bin edges'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('sipariş sayısı (n)', 'number of orders (n)'), min: 100, max: 3000, step: 100, val: 400, f: x => fmt(x, 0) },
+      { id: 'b', label: L('kutu sayısı (max_bins)', 'number of bins (max_bins)'), opts: [['4', '4'], ['8', '8'], ['16', '16'], ['32', '32'], ['64', '64'], ['255', '255']], val: '8' },
+      { id: 'ms', label: L('8 km üstü siparişlerde mesafenin eksik olma olasılığı', 'chance that the distance is missing for orders above 8 km'), min: 0, max: 0.9, step: 0.05, val: 0.3, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir yemek teslimat şirketinde teslimat süresini mesafeden tahmin eden bir boosting modelinin ilk ağacının ilk bölmesini arıyoruz. Model ortalamayla başladığı için ağaç, her siparişin artığına (gerçek süre − ortalama) uyduruluyor. Klasik yöntem her iki komşu değerin arasındaki eşiği tek tek dener; histogram yöntemi ise mesafeyi önce kutulara ayırır ve sadece kutu sınırlarını dener. Mesafesi bilinmeyen siparişler için en iyi yön (sol veya sağ) ayrıca öğrenilir.', 'At a food delivery company, we look for the first split of the first tree of a boosting model that predicts delivery time from distance. Since the model starts from the mean, the tree is fitted to each order\'s residual (actual time − mean). The classic method tries every threshold between two neighbouring values; the histogram method first bins the distance and only tries the bin edges. For orders with an unknown distance, the best direction (left or right) is learned separately.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const sw = (c, txt, dash) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const dot = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="${c}"/></svg>${txt}</span>`;
+    const gainOf = (GL, HL, GR, HR) => HL > 0 && HR > 0 ? 0.5 * (GL * GL / HL + GR * GR / HR - (GL + GR) * (GL + GR) / (HL + HR)) : -Infinity;
+    const draw = v => {
+      const R = mk(17), nrm = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+      const pts = [];
+      for (let i = 0; i < v.n; i++) { let x = 0; for (let k = 0; k < 2; k++) x -= 2.5 * Math.log(R() || 1e-9); x = Math.min(20, x); const y = 12 + 3 * x + 6 * Math.sin(x / 2.2) + 4 * nrm(); pts.push({ x, y, miss: x > 8 && R() < v.ms }); }
+      const F0 = pts.reduce((s, d) => s + d.y, 0) / pts.length;
+      pts.forEach(d => { d.r = d.y - F0; d.g = -d.r; });
+      const obs = pts.filter(d => !d.miss).sort((a, b) => a.x - b.x), mis = pts.filter(d => d.miss);
+      const Gm = mis.reduce((s, d) => s + d.g, 0), Hm = mis.length, Gall = obs.reduce((s, d) => s + d.g, 0) + Gm, Hall = pts.length;
+      // exact search over midpoints (missing sent to the better side)
+      const exact = []; let GL = 0, HL = 0;
+      for (let i = 0; i < obs.length - 1; i++) { GL += obs[i].g; HL += 1; if (obs[i + 1].x - obs[i].x < 1e-9) continue; const th = (obs[i].x + obs[i + 1].x) / 2, GR = Gall - Gm - GL, HR = Hall - Hm - HL;
+        const gl = gainOf(GL + Gm, HL + Hm, GR, HR), gr = gainOf(GL, HL, GR + Gm, HR + Hm); exact.push({ th, gain: Math.max(gl, gr), dir: gr >= gl ? 'R' : 'L' }); }
+      // histogram: quantile edges
+      const nb = Math.min(+v.b, obs.length), edges = [];
+      for (let k = 1; k < nb; k++) { const pos = k * obs.length / nb, i = Math.min(obs.length - 1, Math.floor(pos)); const e = i > 0 ? (obs[i - 1].x + obs[i].x) / 2 : obs[0].x; if (!edges.length || e > edges[edges.length - 1] + 1e-9) edges.push(e); }
+      const bins = Array.from({ length: edges.length + 1 }, () => ({ G: 0, H: 0, sx: 0 }));
+      obs.forEach(d => { let b = 0; while (b < edges.length && d.x > edges[b]) b++; bins[b].G += d.g; bins[b].H += 1; bins[b].sx += d.x; });
+      const hist = []; GL = 0; HL = 0;
+      for (let b = 0; b < edges.length; b++) { GL += bins[b].G; HL += bins[b].H; const GR = Gall - Gm - GL, HR = Hall - Hm - HL; const gl = gainOf(GL + Gm, HL + Hm, GR, HR), gr = gainOf(GL, HL, GR + Gm, HR + Hm); hist.push({ th: edges[b], gain: Math.max(gl, gr), dir: gr >= gl ? 'R' : 'L' }); }
+      const bE = exact.reduce((a, c) => c.gain > a.gain ? c : a, { gain: -Infinity }), bH = hist.reduce((a, c) => c.gain > a.gain ? c : a, { gain: -Infinity });
+      // top panel
+      const ymin = Math.min(...pts.map(d => d.r)), ymax = Math.max(...pts.map(d => d.r));
+      const fa = frame(q('a'), { x0: 0, x1: 20, y0: ymin - 2, y1: ymax + 2, h: 280, l: 46, tf: t => fmt(t, 0), xl: L('mesafe (km)', 'distance (km)'), yl: L('artık: gerçek süre − ortalama (dk)', 'residual: actual time − mean (min)') });
+      let s = fa.ax + `<line x1="${fa.X(0)}" x2="${fa.X(20)}" y1="${fa.Y(0)}" y2="${fa.Y(0)}" stroke="#495057" stroke-width="1"/>`;
+      edges.forEach(e => { s += `<line x1="${fa.X(e).toFixed(1)}" x2="${fa.X(e).toFixed(1)}" y1="${fa.Y(ymax + 2)}" y2="${fa.Y(ymin - 2)}" stroke="#1c7ed6" stroke-width="1" opacity=".45"/>`; });
+      obs.forEach(d => { s += `<circle cx="${fa.X(d.x).toFixed(1)}" cy="${fa.Y(d.r).toFixed(1)}" r="2.3" fill="#868e96" opacity=".55"/>`; });
+      const lo = [0, ...edges], hi = [...edges, 20];
+      bins.forEach((b, k) => { if (!b.H) return; const m = -b.G / b.H; s += `<line x1="${fa.X(lo[k]).toFixed(1)}" x2="${fa.X(hi[k]).toFixed(1)}" y1="${fa.Y(m).toFixed(1)}" y2="${fa.Y(m).toFixed(1)}" stroke="#1c7ed6" stroke-width="3"/>`; });
+      if (mis.length) { const mm = -Gm / Hm; s += `<line x1="${fa.X(19.2)}" x2="${fa.X(20)}" y1="${fa.Y(mm)}" y2="${fa.Y(mm)}" stroke="#e0115f" stroke-width="4"/><text x="${fa.X(19.6)}" y="${fa.Y(mm) - 7}" text-anchor="end" style="font-size:11px;fill:#e0115f">${L('eksik', 'missing')}</text>`; }
+      s += `<line x1="${fa.X(bE.th)}" x2="${fa.X(bE.th)}" y1="${fa.Y(ymax + 2)}" y2="${fa.Y(ymin - 2)}" stroke="#495057" stroke-width="2" stroke-dasharray="5 4"/>`;
+      s += `<line x1="${fa.X(bH.th)}" x2="${fa.X(bH.th)}" y1="${fa.Y(ymax + 2)}" y2="${fa.Y(ymin - 2)}" stroke="#f08c00" stroke-width="2.5"/>`;
+      q('a').innerHTML = s;
+      // bottom panel: gain vs threshold
+      const gmax = Math.max(bE.gain, bH.gain) * 1.08;
+      const fb = frame(q('b'), { x0: 0, x1: 20, y0: 0, y1: gmax, h: 200, l: 46, tf: t => fmt(t, 0), yf: t => fmt(t / 1000, 1) + 'k', xl: L('denenen eşik (km)', 'threshold tried (km)'), yl: L('bölme kazancı', 'split gain') });
+      let s2 = fb.ax + `<path d="${path(exact.map(e => [e.th, Math.max(0, e.gain)]), fb.X, fb.Y)}" fill="none" stroke="#868e96" stroke-width="1.5"/>`;
+      hist.forEach(h => { s2 += `<circle cx="${fb.X(h.th).toFixed(1)}" cy="${fb.Y(Math.max(0, h.gain)).toFixed(1)}" r="4" fill="#1c7ed6"/>`; });
+      s2 += `<circle cx="${fb.X(bH.th)}" cy="${fb.Y(bH.gain)}" r="6.5" fill="none" stroke="#f08c00" stroke-width="2.5"/><circle cx="${fb.X(bE.th)}" cy="${fb.Y(bE.gain)}" r="4" fill="#495057"/>`;
+      q('b').innerHTML = s2;
+      q('lg').innerHTML = dot('#868e96', L('siparişler (artık)', 'orders (residual)')) + sw('#1c7ed6', L('kutu sınırları ve her kutunun ortalama artığı', 'bin edges and each bin\'s mean residual')) + (mis.length ? sw('#e0115f', L('mesafesi eksik siparişlerin ortalama artığı', 'mean residual of orders with a missing distance')) : '') + sw('#495057', L('tam aramanın en iyi eşiği', 'best threshold of the exact search'), true) + sw('#f08c00', L('histogram aramasının en iyi eşiği', 'best threshold of the histogram search')) + `<span>${L('alt grafik: gri çizgi her eşiğin kazancı (tam arama), mavi noktalar sadece kutu sınırları', 'lower chart: grey line = gain of every threshold (exact search), blue dots = bin edges only')}</span>`;
+      const dirTxt = d => d === 'R' ? L('sağa (uzak tarafa)', 'right (far side)') : L('sola (yakın tarafa)', 'left (near side)');
+      q('kp').innerHTML = tile('a', pct(bH.gain / bE.gain, 1), L('histogram kazancı / tam arama kazancı', 'histogram gain / exact-search gain')) +
+        tile('', fmt(bE.th, 2) + ' / ' + fmt(bH.th, 2) + ' km', L('en iyi eşik: tam / histogram', 'best threshold: exact / histogram')) +
+        tile('', fmt(exact.length, 0) + ' / ' + fmt(hist.length, 0), L('denenen eşik sayısı: tam / histogram', 'thresholds tried: exact / histogram')) +
+        (mis.length ? tile('', dirTxt(bH.dir), L(`${mis.length} eksik siparişin öğrenilen yönü`, `learned direction for ${mis.length} missing orders`)) : '');
+      q('t').innerHTML = L(`Tam arama ${exact.length} eşiği tek tek denedi; histogram yöntemi sadece ${hist.length} kutu sınırını denedi ve en iyi kazancın ${pct(bH.gain / bE.gain, 1)}'ine ulaştı. Her kutu için sadece iki sayı tutulur: içindeki siparişlerin gradyan toplamı (G) ve sayısı (H); bölme kazancı bu toplamlardan hesaplanır, bu yüzden veriyi tekrar tekrar sıralamaya gerek kalmaz. Kutu sayısını 4'e indirince yaklaşımın ne kadar kaba kaldığını, 255'e çıkarınca tam aramaya ne kadar yaklaştığını gör. Mesafesi eksik siparişler (kırmızı) iki tarafa da denenir ve kazancı yüksek olan taraf öğrenilir; burada uzak siparişlerde eksiklik daha sık olduğu için genellikle sağ taraf seçilir.`, `The exact search tried ${exact.length} thresholds one by one; the histogram method tried only ${hist.length} bin edges and reached ${pct(bH.gain / bE.gain, 1)} of the best gain. Only two numbers are kept per bin: the sum of the gradients of the orders in it (G) and their count (H); the split gain is computed from these sums, so the data never has to be sorted again and again. Lower the number of bins to 4 and see how coarse the approximation is; raise it to 255 and see how close it gets to the exact search. Orders with a missing distance (red) are tried on both sides, and the side with the higher gain is learned; here missing values are more common among far orders, so the right side is usually chosen.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
