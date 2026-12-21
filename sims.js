@@ -491,6 +491,96 @@ SIMS.arimalab = {
     draw();
   }
 };
+// ---- ts:prophetlab ----
+SIMS.prophetlab = {
+  get title() { return L('Prophet\'ın trendi: değişim noktaları ve Laplace önseli', 'Prophet\'s trend: changepoints and the Laplace prior'); },
+  mount(el) {
+    const pre = 'pr' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('veri senaryosu', 'data scenario'), opts: [['one', L('tek kırılma (150. gün)', 'one break (day 150)')], ['two', L('iki kırılma (90. ve 200. gün)', 'two breaks (days 90 and 200)')], ['late', L('geç kırılma (250. gün)', 'late break (day 250)')], ['none', L('kırılma yok', 'no break')], ['ar', L('güçlü otokorelasyon (φ = 0,9)', 'strong autocorrelation (φ = 0.9)')]], val: 'one' },
+      { id: 'lt', label: L('τ: changepoint_prior_scale (log ölçek)', 'τ: changepoint_prior_scale (log scale)'), min: -3, max: 0, step: 0.1, val: -1.3, f: x => fmt(Math.pow(10, x), 3) },
+      { id: 'S', label: L('aday değişim noktası sayısı (n_changepoints)', 'number of candidate changepoints (n_changepoints)'), min: 0, max: 40, step: 1, val: 25 },
+      { id: 'rg', label: L('changepoint_range: adayların yayıldığı geçmiş payı', 'changepoint_range: share of history holding candidates'), min: 0.5, max: 1, step: 0.05, val: 0.8, f: x => fmt(x, 2) },
+      { id: 'N', label: L('haftalık Fourier derecesi N', 'weekly Fourier order N'), min: 0, max: 3, step: 1, val: 3 },
+      { id: 'sg', label: L('gürültü σ', 'noise σ'), min: 1, max: 12, step: 1, val: 4 },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 2 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir kafe zincirinin 280 günlük sipariş serisini üretiyoruz ve Prophet\'ın doğrusal modelini (parçalı doğrusal trend ve haftalık Fourier mevsimselliği) Prophet\'ın kendi ölçeklemesi ve Laplace önseliyle kuruyoruz. Sonra 56 gün ileri tahmin yapıp gerçek gelecekle karşılaştırıyoruz. Üstteki grafikte dikey çizgiler aday değişim noktalarıdır: renkli olanlar eğimi gerçekten değiştiren, soluk olanlar önselin sıfıra çektiği adaylardır. Alttaki grafik her adaydaki eğim değişimini (δ) gösterir.', 'We generate a 280-day order series for a café chain and fit Prophet\'s linear model (piecewise linear trend plus weekly Fourier seasonality) with Prophet\'s own scaling and Laplace prior. Then we forecast 56 days ahead and compare with the real future. In the top chart the vertical lines are candidate changepoints: the coloured ones really change the slope, the faint ones were pulled to zero by the prior. The bottom chart shows the slope change (δ) at each candidate.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><svg class="ch" data-k="d"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const NH = 280, NF = 56, NT = NH + NF, WK = [-6, -4, -2, 0, 5, 11, -4];
+    const draw = () => { rd();
+      const r = mulb(P.sd * 7919 + 13), tau = Math.pow(10, P.lt);
+      // gerçek veri
+      const tb = { one: [[150, 0.5]], two: [[90, 0.6], [200, -0.8]], late: [[250, 0.7]], none: [], ar: [] }[P.sc];
+      const y = [], truth = []; let e = 0;
+      for (let i = 0; i < NT; i++) { let g = 120 + 0.25 * i; tb.forEach(([s, d]) => { if (i >= s) g += d * (i - s); }); if (P.sc === 'ar') { g = 160; e = 0.9 * e + nr(r) * P.sg; } else e = nr(r) * P.sg; truth.push(g + WK[i % 7]); y.push(g + WK[i % 7] + e); }
+      // Prophet ölçeklemesi: y / max|y|, t ∈ [0, 1]
+      const ys = Math.max(...y.slice(0, NH).map(Math.abs)), Y = y.slice(0, NH).map(v => v / ys), ts = i => i / (NH - 1);
+      const nc = Math.min(P.S, Math.floor(NH * P.rg) - 1), cps = [];
+      for (let j = 0; j < nc; j++) cps.push(Math.round((j + 1) * Math.floor(NH * P.rg) / (nc + 1)));
+      const col = i => { const t = ts(i), v = [1, t]; cps.forEach(s => v.push(Math.max(0, t - ts(s)))); for (let n = 1; n <= P.N; n++) { v.push(Math.cos(2 * Math.PI * n * i / 7)); v.push(Math.sin(2 * Math.PI * n * i / 7)); } return v; };
+      const X = []; for (let i = 0; i < NH; i++) X.push(col(i));
+      const p = X[0].length, pen = j => j >= 2 && j < 2 + nc, nn = X.map(() => 0);
+      const sq = Array.from({ length: p }, (_, j) => X.reduce((a, x) => a + x[j] * x[j], 0));
+      const b = new Array(p).fill(0), res = Y.slice();
+      const cd = (lam, it) => { for (let k = 0; k < it; k++) { let mx = 0; for (let j = 0; j < p; j++) { if (sq[j] < 1e-12) continue; let z = 0; for (let i = 0; i < NH; i++) z += X[i][j] * res[i]; z += sq[j] * b[j];
+              const ridge = (!pen(j) && j >= 2) ? lam / 100 : 0; let nb = pen(j) ? Math.sign(z) * Math.max(0, Math.abs(z) - lam) / sq[j] : z / (sq[j] + ridge);
+              const dl = nb - b[j]; if (dl !== 0) { for (let i = 0; i < NH; i++) res[i] -= X[i][j] * dl; b[j] = nb; mx = Math.max(mx, Math.abs(dl)); } }
+            if (mx < 1e-9) break; } };
+      // σ'yı da tahmin ederek dönüşümlü MAP: λ = σ² / τ
+      let sig = 0.05; for (let rep = 0; rep < 5; rep++) { cd(sig * sig / tau, 400); sig = Math.sqrt(res.reduce((a, v) => a + v * v, 0) / NH) + 1e-6; }
+      const dl = cps.map((s, j) => b[2 + j]), lamL = dl.reduce((a, v) => a + Math.abs(v), 0) / Math.max(1, nc) + 1e-8;
+      const fit = []; for (let i = 0; i < NT; i++) { const v = col(i); let s = 0; v.forEach((x, j) => s += x * b[j]); fit.push(s * ys); }
+      // tahmin belirsizliği: gelecekte aynı hızla yeni değişim noktaları, δ ~ Laplace(0, ortalama|δ|)
+      const lap = (rr, s) => { const u = rr() - 0.5; return -s * Math.sign(u) * Math.log(1 - 2 * Math.abs(u)); };
+      const T = ts(NT - 1), sims = [], rr = mulb(P.sd * 31 + 3);
+      for (let k = 0; k < 300; k++) { let nch = 0; const lamP = nc * (T - 1); let L0 = Math.exp(-lamP), pp = 1; do { nch++; pp *= rr(); } while (pp > L0); nch--;
+        const nw = Array.from({ length: nch }, () => [1 + rr() * (T - 1), lap(rr, lamL)]);
+        sims.push(Array.from({ length: NF }, (_, h) => { const i = NH + h, t = ts(i); let s = fit[i] / ys; nw.forEach(([c, d]) => { if (t > c) s += d * (t - c); }); return s * ys + nr(rr) * sig * ys; })); }
+      const qt = (a, pq) => { const s = a.slice().sort((u, v) => u - v); return s[Math.floor(pq * (s.length - 1))]; };
+      const lo = [], hi = []; for (let h = 0; h < NF; h++) { const c = sims.map(s => s[h]); lo.push(qt(c, 0.1)); hi.push(qt(c, 0.9)); }
+      // ölçüler
+      const fut = y.slice(NH), mae = fut.reduce((a, v, h) => a + Math.abs(v - fit[NH + h]), 0) / NF, snaive = fut.reduce((a, v, h) => a + Math.abs(v - y[NH - 7 + (h % 7)]), 0) / NF;
+      const cov = fut.filter((v, h) => v >= lo[h] && v <= hi[h]).length / NF, act = dl.filter(v => Math.abs(v) > 1e-6).length;
+      const rs = y.slice(0, NH).map((v, i) => v - fit[i]), rm = rs.reduce((a, v) => a + v, 0) / NH; let c0 = 0, c1 = 0; rs.forEach((v, i) => { c0 += (v - rm) ** 2; if (i) c1 += (v - rm) * (rs[i - 1] - rm); }); const r1 = c1 / c0;
+      // grafikler
+      const all = y.concat(fit, lo, hi), mn = Math.min(...all), mxv = Math.max(...all), pd = (mxv - mn) * 0.05;
+      const F = frame(q('f'), { x0: 0, x1: NT - 1, y0: mn - pd, y1: mxv + pd, h: 270, xl: L('gün', 'day'), yl: L('sipariş: geçmiş (mavi), gerçek gelecek (gri), Prophet (kırmızı), %80 aralık', 'orders: history (blue), real future (grey), Prophet (red), 80% interval'), tf: v => fmt(v, 0) });
+      let s = F.ax + `<rect x="${F.X(NH * P.rg)}" y="${F.Y(mxv + pd)}" width="${F.X(NH - 1) - F.X(NH * P.rg)}" height="${F.Y(mn - pd) - F.Y(mxv + pd)}" fill="#868e96" opacity=".08"/>`;
+      const mxd = Math.max(1e-9, ...dl.map(Math.abs));
+      cps.forEach((c, j) => { const on = Math.abs(dl[j]) > 1e-6; s += `<line x1="${F.X(c)}" x2="${F.X(c)}" y1="${F.Y(mn - pd)}" y2="${F.Y(mxv + pd)}" stroke="${on ? (dl[j] > 0 ? '#2f9e44' : '#e8590c') : '#adb5bd'}" stroke-width="${on ? 1 + 2 * Math.abs(dl[j]) / mxd : 0.6}" stroke-dasharray="${on ? '' : '3 3'}" opacity="${on ? 0.8 : 0.5}"/>`; });
+      const band = [...lo.map((v, h) => [NH + h, v]), ...hi.map((v, h) => [NH + h, v]).reverse()];
+      s += `<path d="${path(band, F.X, F.Y)}Z" fill="#e03131" opacity=".15"/>`;
+      s += `<path d="${path(y.slice(0, NH).map((v, i) => [i, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1"/><path d="${path(fut.map((v, h) => [NH + h, v]), F.X, F.Y)}" fill="none" stroke="#868e96" stroke-width="1"/>`;
+      const trd = []; for (let i = 0; i < NT; i++) { const v = col(i); let sm = b[0] + b[1] * v[1]; for (let j = 0; j < nc; j++) sm += b[2 + j] * v[2 + j]; trd.push([i, sm * ys]); }
+      s += `<path d="${path(fit.map((v, i) => [i, v]), F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="1.3" opacity=".8"/><path d="${path(trd, F.X, F.Y)}" fill="none" stroke="#7048e8" stroke-width="2.2"/><line x1="${F.X(NH - 0.5)}" x2="${F.X(NH - 0.5)}" y1="${F.Y(mn - pd)}" y2="${F.Y(mxv + pd)}" stroke="#212529" stroke-dasharray="5 3"/>`;
+      q('f').innerHTML = s;
+      const dd = dl.map(v => v * ys / (NH - 1)), dm = Math.max(0.05, ...dd.map(Math.abs)) * 1.1;
+      const G = frame(q('d'), { x0: 0, x1: NH - 1, y0: -dm, y1: dm, h: 150, xl: L('aday değişim noktasının günü', 'day of the candidate changepoint'), yl: L('δ: günlük eğim değişimi (sipariş/gün)', 'δ: change in daily slope (orders/day)'), tf: v => fmt(v, 0), yf: v => fmt(v, 2) });
+      let g = G.ax; tb.forEach(([c]) => g += `<line x1="${G.X(c)}" x2="${G.X(c)}" y1="${G.Y(-dm)}" y2="${G.Y(dm)}" stroke="#212529" stroke-dasharray="2 3"/>`);
+      cps.forEach((c, j) => g += `<rect x="${G.X(c) - 2.5}" y="${Math.min(G.Y(0), G.Y(dd[j]))}" width="5" height="${Math.max(0.5, Math.abs(G.Y(dd[j]) - G.Y(0)))}" fill="${dd[j] >= 0 ? '#2f9e44' : '#e8590c'}"/>`);
+      q('d').innerHTML = g;
+      const tile = (c, x, t) => `<div class="${c}"><b>${x}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile('', `${act} / ${nc}`, L('eğimi değiştiren aday (δ ≠ 0)', 'candidates that change the slope (δ ≠ 0)'))
+        + tile(mae < snaive ? 'a' : 'x', `${fmt(mae, 1)} · ${fmt(snaive, 1)}`, L('56 günlük tahmin MAE: Prophet · geçen haftayı tekrarlamak', '56-day forecast MAE: Prophet · repeating last week'))
+        + tile(Math.abs(cov - 0.8) < 0.15 ? 'a' : 'x', pct(cov), L('gerçek geleceğin %80 aralığa düşme oranı', 'share of the real future inside the 80% interval'))
+        + tile(Math.abs(r1) < 0.3 ? 'a' : 'x', fmt(r1, 2), L('kalıntıların 1. gecikme otokorelasyonu', 'lag-1 autocorrelation of residuals'));
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Mor çizgi trend bileşeni g(t), ince kırmızı çizgi trend ile haftalık mevsimin toplamıdır. Gri gölgeli bölge changepoint_range dışında kalan, aday konmayan son dönemdir. Alttaki grafikte noktalı siyah çizgiler gerçek kırılmaların yeridir. ', 'The purple line is the trend component g(t), the thin red line is the trend plus weekly seasonality. The grey shaded area is the last part of the history outside changepoint_range, where no candidates are placed. In the bottom chart the dotted black lines mark the real breaks. ');
+      if (P.sc === 'ar') msg += L('Bu seride trend yok, ama bugünkü değer dünküne çok bağlı. Prophet geçmiş değerleri kullanmadığı için bu bağımlılığı trende kırılmalar ekleyerek açıklamaya çalışır; kalıntıların otokorelasyonu yüksek kalır ve kısa ufuktaki tahmin, dünkü değeri kullanan bir AR modelinden kötüdür.', 'This series has no trend, but today\'s value depends strongly on yesterday\'s. Because Prophet does not use past values, it tries to explain this dependence by adding breaks to the trend; the residual autocorrelation stays high, and the short-horizon forecast is worse than an AR model that uses yesterday\'s value.');
+      else if (P.sc === 'late' && P.rg < 0.9) msg += L('Kırılma 250. günde, yani adayların yayıldığı ilk %' + Math.round(100 * P.rg) + '\'lik bölümün dışında. Model bu kırılmayı göremez ve eski eğimle devam eder. changepoint_range\'i 0,9\'un üstüne çıkarıp farka bak; ama sona çok yakın adaylar az veriyle tahmin edildiği için gelecekteki eğimi oynak hale getirebilir.', 'The break is at day 250, outside the first ' + Math.round(100 * P.rg) + '% of the history where the candidates are placed. The model cannot see this break and continues with the old slope. Raise changepoint_range above 0.9 and look at the difference; but candidates very close to the end are estimated from little data and can make the future slope unstable.');
+      else if (tau < 0.005) msg += L('τ çok küçük: Laplace önseli her eğim değişimini güçlü biçimde sıfıra çeker, trend neredeyse tek bir doğruya dönüşür ve gerçek kırılmalar kaçırılır (eksik uyum).', 'τ is very small: the Laplace prior pulls every slope change strongly to zero, the trend becomes almost a single line and real breaks are missed (underfitting).');
+      else if (tau > 0.3) msg += L('τ büyük: önsel zayıfladığı için pek çok aday eğimi değiştirir ve trend gürültüyü izlemeye başlar. Ayrıca gelecekteki değişimlerin büyüklüğü ortalama |δ| ile ölçeklendiği için %80 aralık genişler.', 'τ is large: because the prior is weak, many candidates change the slope and the trend starts to follow the noise. Also, because the size of future changes is scaled by the mean |δ|, the 80% interval widens.');
+      else msg += L('Laplace önseli, adayların çoğunu tam sıfırda tutup birkaçına eğim değişimi verir; bu, lasso ile aynı seyreklik etkisidir. Gerçek kırılmaların çevresinde renkli çizgilerin toplandığına bak.', 'The Laplace prior keeps most candidates at exactly zero and gives slope changes to a few; this is the same sparsity effect as the lasso. Notice how the coloured lines gather around the real breaks.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================

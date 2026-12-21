@@ -196,7 +196,7 @@ window.CURRICULUM = [
   { id: 'acf-pacf', t: ['Autocorrelation: ACF ve PACF', 'Autocorrelation: ACF and PACF'], n: ['15.3'], c: true, sim: 'acflab', k: [] },
   { id: 'smoothing', t: ['Moving average ve exponential smoothing', 'Moving averages and exponential smoothing'], n: ['15.4'], c: true, sim: 'eslab', k: [] },
   { id: 'arima', t: ['AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX', 'AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX'], n: ['15.5'], c: true, sim: 'arimalab', k: [] },
-  { id: 'prophet', t: ['Prophet: trend, mevsimsellik ve tatil etkileri', 'Prophet: trend, seasonality and holiday effects'], n: [], k: ['Additive model: trend + seasonality + holidays', 'Changepoints', 'Extra regressors', 'When Prophet works and when it does not'] },
+  { id: 'prophet', t: ['Prophet: trend, mevsimsellik ve tatil etkileri', 'Prophet: trend, seasonality and holiday effects'], n: [], c: true, sim: 'prophetlab', k: [] },
   { id: 'var-granger', t: ['VAR ve Granger causality', 'VAR and Granger causality'], n: [], k: [] },
   { id: 'kalman', t: ['Kalman filter', 'Kalman filter'], n: [], k: ['Best estimate from a noisy signal', 'State space models'] },
   { id: 'hmm', t: ['Hidden Markov modelleri', 'Hidden Markov models'], n: [], k: ['Hidden states and emissions', 'Forward algorithm', 'Viterbi decoding', 'Baum-Welch (EM) training'] },
