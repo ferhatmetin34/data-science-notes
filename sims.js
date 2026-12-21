@@ -10934,6 +10934,112 @@ SIMS.kmeanslab = {
   }
 };
 
+SIMS.hdblab = {
+  get title() { return L('Hiyerarşik kümeleme ve DBSCAN: aynı veride iki farklı bakış', 'Hierarchical clustering and DBSCAN: two views of the same data'); },
+  mount(el) {
+    const pre = 'hd' + (uid++) + '_', CL = ['#1c7ed6', '#e8590c', '#2f9e44', '#ae3ec9', '#f59f00', '#0ca678', '#d6336c', '#5c940d'];
+    const C = [
+      { id: 'ds', label: L('veri', 'data'), opts: [['blob', L('üç yuvarlak küme', 'three round clusters')], ['moon', L('iç içe hilaller', 'interleaved crescents')], ['bridge', L('ince bir köprüyle bağlı iki küme', 'two clusters joined by a thin bridge')], ['dens', L('yoğunluğu farklı kümeler', 'clusters of different density')], ['noise', L('dağınık gürültülü kümeler', 'clusters with scattered noise')]], val: 'moon' },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['single', L('hiyerarşik: single linkage', 'hierarchical: single linkage')], ['complete', L('hiyerarşik: complete linkage', 'hierarchical: complete linkage')], ['average', L('hiyerarşik: average linkage', 'hierarchical: average linkage')], ['ward', L('hiyerarşik: Ward', 'hierarchical: Ward')], ['dbscan', 'DBSCAN']], val: 'single' },
+      { id: 'k', label: L('dendrogramı kaç kümede kes', 'cut the dendrogram into how many clusters'), min: 1, max: 6, step: 1, val: 2 },
+      { id: 'eps', label: L('DBSCAN eps (komşuluk yarıçapı)', 'DBSCAN eps (neighbourhood radius)'), min: 0.1, max: 1.5, step: 0.05, val: 0.5 },
+      { id: 'mp', label: L('DBSCAN minPts (kendisi dahil)', 'DBSCAN minPts (including itself)'), min: 2, max: 15, step: 1, val: 5 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Hiyerarşik kümeleme en yakın iki kümeyi adım adım birleştirir ve bu birleşmeleri bir dendrogramda gösterir; dendrogramı bir yükseklikten kesmek kümeleri verir. DBSCAN ise yoğun bölgeleri küme, seyrek bölgelerdeki noktaları gürültü sayar. Yöntemi ve veriyi değiştirerek hangisinin hangi şekilde başarılı olduğunu görebilirsin.', 'Hierarchical clustering merges the two closest clusters step by step and shows these merges in a dendrogram; cutting the dendrogram at a height gives the clusters. DBSCAN instead treats dense regions as clusters and points in sparse regions as noise. Change the method and the data to see which succeeds on which shape.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<svg class="ch" data-k="d" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.step < 1 ? 2 : 0); } };
+    const show = (id, on) => { el.querySelector('#' + pre + id).closest('label').style.display = on ? '' : 'none'; };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gen = (ds, r) => { const o = [], blob = (cx, cy, s, n, g) => { for (let i = 0; i < n; i++) o.push([cx + nr(r) * s, cy + nr(r) * s, g]); };
+      if (ds === 'blob') { blob(2, 2, 0.55, 50, 0); blob(6, 2.5, 0.55, 50, 1); blob(4, 6, 0.55, 50, 2); }
+      if (ds === 'moon') for (let i = 0; i < 160; i++) { const c = i % 2, a = Math.PI * r(); o.push([2.5 + 2 * (c ? 1 - Math.cos(a) : Math.cos(a)) + nr(r) * 0.15, 3.6 + 2 * (c ? 0.5 - Math.sin(a) : Math.sin(a)) + nr(r) * 0.15, c]); }
+      if (ds === 'bridge') { blob(2, 4, 0.6, 65, 0); blob(8, 4, 0.6, 65, 1); for (let i = 0; i < 18; i++) o.push([3 + 4 * i / 17, 4 + nr(r) * 0.05, -1]); }
+      if (ds === 'dens') { blob(2, 2, 0.25, 55, 0); blob(6, 3, 1.1, 55, 1); blob(2.5, 6.5, 0.25, 40, 2); }
+      if (ds === 'noise') { blob(2, 2, 0.45, 45, 0); blob(6, 2.5, 0.45, 45, 1); blob(4, 6, 0.45, 45, 2); for (let i = 0; i < 25; i++) o.push([r() * 8.5, r() * 8.5, -1]); }
+      return o; };
+    let X, Dm, merges, order, kd;
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    // Lance-Williams güncellemesiyle birleştirmeli hiyerarşik kümeleme
+    const agglo = m => { const n = X.length, ward = m === 'ward', D = [], sz = new Array(n).fill(1), act = new Array(n).fill(true), id = [...Array(n).keys()], out = [];
+      for (let i = 0; i < n; i++) { D.push(new Float64Array(n)); for (let j = 0; j < n; j++) { const d = Dm[i][j]; D[i][j] = ward ? d * d : d; } }
+      for (let s = 0; s < n - 1; s++) { let bi = -1, bj = -1, bd = Infinity;
+        for (let i = 0; i < n; i++) if (act[i]) for (let j = i + 1; j < n; j++) if (act[j] && D[i][j] < bd) { bd = D[i][j]; bi = i; bj = j; }
+        const ni = sz[bi], nj = sz[bj];
+        for (let k = 0; k < n; k++) if (act[k] && k !== bi && k !== bj) { const a = D[bi][k], b = D[bj][k], nk = sz[k]; let v;
+          if (m === 'single') v = Math.min(a, b); else if (m === 'complete') v = Math.max(a, b); else if (m === 'average') v = (ni * a + nj * b) / (ni + nj);
+          else v = ((ni + nk) * a + (nj + nk) * b - nk * bd) / (ni + nj + nk);
+          D[bi][k] = D[k][bi] = v; }
+        out.push({ a: id[bi], b: id[bj], h: ward ? Math.sqrt(2 * bd) : bd, n: ni + nj });
+        act[bj] = false; sz[bi] = ni + nj; id[bi] = n + s; }
+      return out; };
+    const leafOrder = () => { const n = X.length, kids = {}; merges.forEach((m, s) => { kids[n + s] = [m.a, m.b]; }); const o = [], st = [2 * n - 2];
+      while (st.length) { const v = st.pop(); if (v < n) o.push(v); else { st.push(kids[v][1]); st.push(kids[v][0]); } } return o; };
+    const cutLabels = k => { const n = X.length, par = [...Array(2 * n - 1).keys()], f = v => { while (par[v] !== v) v = par[v] = par[par[v]]; return v; };
+      merges.slice(0, n - k).forEach((m, s) => { par[f(m.a)] = n + s; par[f(m.b)] = n + s; });
+      const roots = X.map((_, i) => f(i)), cnt = {}; roots.forEach(r => { cnt[r] = (cnt[r] || 0) + 1; });
+      const rank = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), map = {}; rank.forEach((r, i) => { map[r] = i; }); return roots.map(r => map[r]); };
+    const dbscan = (eps, mp) => { const n = X.length, nb = X.map((_, i) => { const o = []; for (let j = 0; j < n; j++) if (Dm[i][j] <= eps) o.push(j); return o; });
+      const core = nb.map(a => a.length >= mp), lab = new Array(n).fill(-1); let c = 0;
+      for (let i = 0; i < n; i++) { if (!core[i] || lab[i] >= 0) continue; const st = [i]; lab[i] = c;
+        while (st.length) { const v = st.pop(); if (!core[v]) continue; for (const w of nb[v]) if (lab[w] < 0) { lab[w] = c; st.push(w); } } c++; }
+      const cnt = new Array(c).fill(0); lab.forEach(l => { if (l >= 0) cnt[l]++; }); const rank = [...Array(c).keys()].sort((a, b) => cnt[b] - cnt[a]), map = {}; rank.forEach((r, i) => { map[r] = i; });
+      return { lab: lab.map(l => l < 0 ? -1 : map[l]), core, c }; };
+    const ari = (g, p) => { const idx = g.map((v, i) => i).filter(i => g[i] >= 0); if (idx.length < 2) return NaN; const c2 = x => x * (x - 1) / 2, tab = {}, ra = {}, cb = {};
+      for (const i of idx) { const a = g[i], b = p[i]; tab[a + '|' + b] = (tab[a + '|' + b] || 0) + 1; ra[a] = (ra[a] || 0) + 1; cb[b] = (cb[b] || 0) + 1; }
+      const sij = Object.values(tab).reduce((s, v) => s + c2(v), 0), sa = Object.values(ra).reduce((s, v) => s + c2(v), 0), sb = Object.values(cb).reduce((s, v) => s + c2(v), 0), e = sa * sb / c2(idx.length), mx = (sa + sb) / 2;
+      return mx === e ? 1 : (sij - e) / (mx - e); };
+    let cache = '';
+    const draw = () => {
+      rd(); const db = P.m === 'dbscan'; show('k', !db); show('eps', db); show('mp', db);
+      const key = P.ds + '|' + P.seed; if (key !== cache) { cache = key; X = gen(P.ds, mulb(P.seed * 7919 + 17)); Dm = X.map(a => X.map(b => dist(a, b))); merges = {}; }
+      if (!db && !merges[P.m]) merges[P.m] = agglo(P.m);
+      let lab, core = null, nClu, noise = 0;
+      if (db) { const r = dbscan(P.eps, P.mp); lab = r.lab; core = r.core; nClu = r.c; noise = lab.filter(l => l < 0).length; }
+      else { const M = merges; merges = M[P.m]; lab = cutLabels(P.k); order = leafOrder(); nClu = P.k; var mg = merges; merges = M; }
+      // saçılım grafiği
+      const svg = q('g'), F = frame(svg, { x0: -0.5, x1: 9.5, y0: -0.5, y1: 9, h: Math.max(260, Math.min(400, (svg.clientWidth || 500) * 0.8)), xl: L('özellik 1', 'feature 1'), yl: L('özellik 2', 'feature 2'), tf: v => fmt(v, 0) });
+      let s = F.ax; const px = (F.X(1) - F.X(0));
+      if (db) X.forEach((x, i) => { if (core[i]) s += `<circle cx="${F.X(x[0])}" cy="${F.Y(x[1])}" r="${P.eps * px}" fill="${CL[lab[i] % CL.length]}" opacity=".06"/>`; });
+      X.forEach((x, i) => { const cx = F.X(x[0]), cy = F.Y(x[1]);
+        if (lab[i] < 0) s += `<path d="M${cx - 3.5},${cy - 3.5}L${cx + 3.5},${cy + 3.5}M${cx - 3.5},${cy + 3.5}L${cx + 3.5},${cy - 3.5}" stroke="#868e96" stroke-width="1.6"/>`;
+        else if (db && !core[i]) s += `<circle cx="${cx}" cy="${cy}" r="3.4" fill="#fff" stroke="${CL[lab[i] % CL.length]}" stroke-width="1.8"/>`;
+        else s += `<circle cx="${cx}" cy="${cy}" r="3.6" fill="${CL[lab[i] % CL.length]}" opacity=".9"/>`; });
+      svg.innerHTML = s;
+      // alt grafik: dendrogram ya da k-uzaklık grafiği
+      const sv2 = q('d'); let s2;
+      if (!db) { const n = X.length, hmax = mg[n - 2].h * 1.05, pos = {}, ht = {}; order.forEach((v, i) => { pos[v] = i; ht[v] = 0; });
+        const G = frame(sv2, { x0: -1, x1: n, y0: 0, y1: hmax, h: 200, xl: L('noktalar (dendrogram sırasıyla)', 'points (in dendrogram order)'), yl: L('birleşme yüksekliği', 'merge height'), tf: () => '', yf: v => fmt(v, v < 10 ? 1 : 0) });
+        s2 = G.ax; const cutH = P.k > 1 ? (mg[n - P.k - 1].h + mg[n - P.k].h) / 2 : hmax;
+        mg.forEach((m, si) => { const id = n + si, xa = pos[m.a], xb = pos[m.b]; pos[id] = (xa + xb) / 2; ht[id] = m.h; const col = m.h <= cutH && P.k > 1 ? '#495057' : '#adb5bd';
+          s2 += `<path d="M${G.X(xa)},${G.Y(ht[m.a])}V${G.Y(m.h)}H${G.X(xb)}V${G.Y(ht[m.b])}" fill="none" stroke="${col}" stroke-width="1"/>`; });
+        order.forEach((v, i) => { s2 += `<rect x="${G.X(i) - 1.5}" y="${G.Y(0) - 5}" width="3" height="5" fill="${CL[lab[v] % CL.length]}"/>`; });
+        if (P.k > 1) s2 += `<line x1="${G.X(-1)}" x2="${G.X(n)}" y1="${G.Y(cutH)}" y2="${G.Y(cutH)}" stroke="#e03131" stroke-width="1.5" stroke-dasharray="5,3"/><text x="${G.X(n) - 2}" y="${G.Y(cutH) - 4}" text-anchor="end" fill="#e03131">${L('kesim', 'cut')}</text>`;
+      } else { const n = X.length, kk = Math.min(P.mp - 1, n - 1); kd = X.map((_, i) => [...Dm[i]].sort((a, b) => a - b)[kk]).sort((a, b) => a - b);
+        const ymax = Math.max(P.eps * 1.2, kd[n - 1] * 1.05), G = frame(sv2, { x0: 0, x1: n, y0: 0, y1: ymax, h: 200, xl: L('noktalar (sıralı)', 'points (sorted)'), yl: L(`${kk}. en yakın komşuya uzaklık`, `distance to the ${kk}th nearest neighbour`), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+        s2 = G.ax + `<path d="${path(kd.map((v, i) => [i, v]), G.X, G.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2"/>`;
+        s2 += `<line x1="${G.X(0)}" x2="${G.X(n)}" y1="${G.Y(P.eps)}" y2="${G.Y(P.eps)}" stroke="#e03131" stroke-width="1.5" stroke-dasharray="5,3"/><text x="${G.X(1)}" y="${G.Y(P.eps) - 4}" fill="#e03131">eps</text>`; }
+      sv2.innerHTML = s2;
+      const g = X.map(x => x[2]), A = ari(g, lab), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', nClu, L('küme sayısı', 'number of clusters')) + (db ? tile('', noise, L('gürültü sayılan nokta', 'points labelled noise')) : tile('', fmt(mg[X.length - P.k] ? mg[X.length - P.k].h : NaN, 2), L('kesimden sonraki ilk birleşmenin yüksekliği', 'height of the first merge above the cut'))) + tile('a', fmt(A, 2), L('ARI: gerçek gruplarla uyum (1 = tam)', 'ARI: agreement with the true groups (1 = perfect)'));
+      const nt = {
+        blob: L('Kümeler yuvarlak ve ayrık: hemen her yöntem doğru sonucu verir. Bu, yöntemleri karşılaştırmak için bir başlangıç noktasıdır.', 'The clusters are round and well separated: almost every method gives the right answer. This is a starting point for comparing the methods.'),
+        moon: L('Hilaller yuvarlak değil. Single linkage ve uygun eps\'li DBSCAN noktadan noktaya zincir kurarak hilalleri bulur; complete, average ve Ward ise yuvarlak kümeler aradığı için hilalleri keser.', 'The crescents are not round. Single linkage and DBSCAN with a suitable eps follow the crescents by chaining from point to point; complete, average and Ward look for round clusters and cut the crescents.'),
+        bridge: L('İki kümeyi ince bir nokta dizisi bağlıyor. Single linkage ve DBSCAN bu köprü üzerinden iki kümeyi tek küme yapar (zincirleme etkisi). Ward ve average köprüye rağmen iki kümeyi ayırır. DBSCAN\'de minPts\'i köprünün taşıyamayacağı kadar büyütmeyi dene.', 'A thin line of points joins the two clusters. Single linkage and DBSCAN merge the two clusters through this bridge (the chaining effect). Ward and average separate the two clusters despite the bridge. In DBSCAN, try raising minPts above what the bridge can carry.'),
+        dens: L('İki sıkı ve bir dağınık küme var. DBSCAN\'de tek bir eps hepsine uymaz: küçük eps dağınık kümeyi gürültüye çevirir, büyük eps sıkı kümeleri birleştirmeye başlar. Bu sorun için HDBSCAN geliştirilmiştir.', 'There are two tight clusters and one spread-out cluster. In DBSCAN no single eps fits them all: a small eps turns the spread-out cluster into noise, while a large eps starts to merge the tight clusters. HDBSCAN was developed for this problem.'),
+        noise: L('Kümelerin arasına 25 rastgele nokta serpilmiş. Hiyerarşik yöntemler her noktayı bir kümeye koymak zorundadır; single linkage gürültü noktalarını tek başına kümeler olarak ayırır. DBSCAN ise bu noktaları gri çarpıyla gürültü olarak işaretler.', 'Twenty-five random points are scattered between the clusters. Hierarchical methods must put every point in some cluster; single linkage splits off the noise points as clusters of their own. DBSCAN instead marks these points as noise with grey crosses.') };
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + (db ? L('Üstte renkler kümeleri gösterir: dolu noktalar çekirdek, içi boş noktalar sınır noktası, gri çarpılar gürültüdür. Soluk daireler çekirdek noktaların eps yarıçaplı komşuluğudur; birbirine değen daireler aynı kümeyi oluşturur. Alttaki eğri, her noktanın minPts − 1. en yakın komşusuna uzaklığını küçükten büyüğe sıralar; eğrinin dikleşmeye başladığı yer eps için iyi bir adaydır. Kesikli kırmızı çizgi seçili eps\'tir. ', 'At the top the colours show the clusters: filled points are core points, hollow points are border points and grey crosses are noise. The faint circles are the eps-radius neighbourhoods of the core points; circles that touch form one cluster. The curve below sorts each point\'s distance to its (minPts − 1)th nearest neighbour from small to large; where the curve starts to rise steeply is a good candidate for eps. The dashed red line is the chosen eps. ')
+        : L('Üstte renkler dendrogramı kestiğin yerdeki kümeleri gösterir. Alttaki dendrogramda her ters U bir birleşmedir ve yüksekliği birleşen iki kümenin uzaklığıdır. Kesikli kırmızı çizgi kesim yeridir: çizginin kestiği dikey dal sayısı küme sayısına eşittir. Altındaki renkli çizgiler noktaların kümesini gösterir. Kesimin üstündeki ilk birleşme yüksek ise kümeler birbirinden belirgin biçimde ayrıktır. ', 'At the top the colours show the clusters where you cut the dendrogram. In the dendrogram below, each upside-down U is a merge and its height is the distance between the two merged clusters. The dashed red line is the cut: the number of vertical branches it crosses equals the number of clusters. The coloured marks underneath show each point\'s cluster. If the first merge above the cut is high, the clusters are clearly separated. ')) + nt[P.ds];
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

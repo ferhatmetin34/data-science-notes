@@ -303,8 +303,9 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ⏳ [OLTP vs OLAP, row vs columnar storage](https://ferhatmetin34.github.io/data-science-notes/#oltp-olap)
 3. ⏳ [Relational modeling: ER diagram, normalization, ACID](https://ferhatmetin34.github.io/data-science-notes/#iliskisel-model) / Relational modeling: ER diagrams, normalization, ACID
 4. ⏳ [NoSQL databases](https://ferhatmetin34.github.io/data-science-notes/#nosql)
-5. ⏳ [Dimensional modeling: star schema, snowflake, SCD](https://ferhatmetin34.github.io/data-science-notes/#boyutsal-model) / Dimensional modeling: star schema, snowflake, SCDs
-6. ⏳ [Data formats: CSV, JSON, Avro, Parquet](https://ferhatmetin34.github.io/data-science-notes/#veri-formatlari)
+5. ⏳ [Elasticsearch ve arama motorları](https://ferhatmetin34.github.io/data-science-notes/#arama-motorlari) / Elasticsearch and search engines
+6. ⏳ [Dimensional modeling: star schema, snowflake, SCD](https://ferhatmetin34.github.io/data-science-notes/#boyutsal-model) / Dimensional modeling: star schema, snowflake, SCDs
+7. ⏳ [Data formats: CSV, JSON, Avro, Parquet](https://ferhatmetin34.github.io/data-science-notes/#veri-formatlari)
 
 ### 29. System design ve distributed systems / System design and distributed systems
 
@@ -317,9 +318,10 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 ### 30. Data storage architecture
 
 1. ⏳ [Data warehouse](https://ferhatmetin34.github.io/data-science-notes/#dwh) / Data warehouses
-2. ⏳ [Data lake ve object storage](https://ferhatmetin34.github.io/data-science-notes/#data-lake) / Data lakes and object storage
-3. ⏳ [Lakehouse, open table formats ve medallion architecture](https://ferhatmetin34.github.io/data-science-notes/#lakehouse) / Lakehouses, open table formats and the medallion architecture
-4. ⏳ [Data architecture patterns: Lambda, Kappa, data mesh, data fabric](https://ferhatmetin34.github.io/data-science-notes/#veri-mimarileri)
+2. ⏳ [Trino/Presto ve MPP mimarisi](https://ferhatmetin34.github.io/data-science-notes/#trino-mpp) / Trino/Presto and the MPP architecture
+3. ⏳ [Data lake ve object storage](https://ferhatmetin34.github.io/data-science-notes/#data-lake) / Data lakes and object storage
+4. ⏳ [Lakehouse, open table formats ve medallion architecture](https://ferhatmetin34.github.io/data-science-notes/#lakehouse) / Lakehouses, open table formats and the medallion architecture
+5. ⏳ [Data architecture patterns: Lambda, Kappa, data mesh, data fabric](https://ferhatmetin34.github.io/data-science-notes/#veri-mimarileri)
 
 ### 31. Data pipelines
 
