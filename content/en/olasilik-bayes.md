@@ -69,6 +69,15 @@ Try your own numbers below. Press "second test" and watch the false alarms melt 
 
 > **In real life:** A bank's fraud model works in a setting where 0.1% of transactions are fraud. With 95% sensitivity and 99% specificity it looks "very good". But of every 100 transactions it flags, only about 9 are real fraud. That is why fraud teams put alerts through a second "test": first automatic rules, then human review.
 
+### Worked example: a noisy channel and a repetition code
+
+A sender transmits bits; 40% are 1s. The channel flips each bit with probability 0.1.
+- **Total probability:** $P(\text{receive } 1) = 0.4 \times 0.9 + 0.6 \times 0.1 = 0.42$.
+- **Bayes:** $P(\text{sent } 1 \mid \text{received } 1) = \dfrac{0.36}{0.42} \approx$ **0.857**. Even after seeing a 1, there's a 14% chance a 0 was sent.
+- **Repetition code:** send every bit 3 times (1 → 111) and decode by majority vote. A decoding error needs at least 2 of 3 flips: $3(0.1)^2(0.9) + (0.1)^3 = $ **0.028** instead of 0.1. The price: 3 times the bandwidth.
+
+> **In real life:** The same math explains why **ensembles** work: three independent classifiers that are each wrong 10% of the time, voting by majority, are wrong only 2.8% of the time. The catch is "independent": models trained on the same data make correlated mistakes, so the real gain is smaller. Noisy labels in a dataset are a "noisy channel" too, and confident learning uses this kind of reasoning to find them.
+
 ## Where does Bayes show up in ML?
 
 | Where | Bayes' role |

@@ -209,6 +209,11 @@ We summarize a distribution with a few numbers called **moments**:
 
 > **In real life:** Stock market returns usually have excess kurtosis between 5 and 10. A risk model that assumes a normal says "a 5% drop happens once in 100 years"; in reality it happens every few years. That is why many banks' risk models failed in the 2008 crisis.
 
+**Names for kurtosis.**
+- **Platykurtic** (excess kurtosis < 0): flatter, thin tails. Uniform: −1.2.
+- **Mesokurtic** (≈ 0): like the normal.
+- **Leptokurtic** (> 0): sharper peak and heavy tails. Student t with few df, the Laplace distribution (+3), financial returns.
+
 ## Multivariate normal: several variables together
 
 Think of height and weight together. Both are normal, but they are positively correlated. A **multivariate normal** is defined by a mean vector $\boldsymbol{\mu}$ and a covariance matrix $\Sigma$:

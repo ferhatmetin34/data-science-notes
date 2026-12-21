@@ -46,6 +46,32 @@ Bu üçünden diğer bütün kurallar çıkar:
 
 > **Gerçek hayatta:** Bir e-ticaret sitesinde ziyaretçilerin %30'u mobil uygulamadan, %40'ı kampanya linkinden geliyor ve %10'u ikisi birden. "Uygulamadan **ya da** kampanyadan gelenler" %30 + %40 = %70 değil, %30 + %40 − %10 = **%60**'tır. İkisinden gelen %10'u iki kez saymamak gerekir.
 
+### Probability space: üç malzeme
+
+Formal olarak bir olasılık modeli bir üçlüdür, $(\Omega, \mathcal{F}, P)$:
+1. **Sample space $\Omega$:** bütün olası sonuçlar.
+2. **Event space $\mathcal{F}$:** hakkında soru sormamıza izin verilen event'lerin (Ω'nın alt kümeleri) topluluğu. Sonlu bir Ω için basitçe bütün alt kümelerdir.
+3. **Probability law $P$:** her event'e bir sayı veren ve üç aksiyoma uyan kural.
+
+### Aksiyomlardan çıkan diğer sonuçlar
+
+| Kural | Formül | Neden |
+|---|---|---|
+| Boş küme | $P(\emptyset) = 0$ | Ω ile ∅ ayrıktır ve birleşimleri Ω'dır |
+| Sınırlılık | $0 \le P(A) \le 1$ | Tümleyen kuralından |
+| Monotonluk | $A \subseteq B \Rightarrow P(A) \le P(B)$ | B = A artı ayrık parça $B \setminus A$ |
+| Fark | $P(B \setminus A) = P(B) - P(A \cap B)$ | "B ama A değil" |
+| Inclusion-exclusion (3 event) | $P(A \cup B \cup C) = P(A) + P(B) + P(C) - P(A \cap B) - P(A \cap C) - P(B \cap C) + P(A \cap B \cap C)$ | Topla, iki kez sayılanı çıkar, üç kez çıkarılanı geri koy |
+
+**Çözümlü örnek (3 event ile inclusion-exclusion).** Bir ankette kullanıcıların %50'si I uygulamasını, %40'ı Y'yi, %30'u T'yi kullanıyor; %20'si I ve Y'yi, %15'i I ve T'yi, %12'si Y ve T'yi, %8'i üçünü de kullanıyor.
+$P(\text{en az biri}) = 0,50 + 0,40 + 0,30 - 0,20 - 0,15 - 0,12 + 0,08 = $ **0,81**. Yani **%19**'u hiçbirini kullanmıyor. Sadece 50 + 40 + 30 = %120 diye toplamak açıkça yanlış: bir olasılık 1'i geçemez.
+
+**Partition.** $A_1, \dots, A_k$ event'leri üst üste binmiyorsa ($A_i \cap A_j = \emptyset$) ve birlikte her şeyi kapsıyorsa ($\bigcup A_i = \Omega$) Ω'nın bir **partition**'ını oluşturur. Örnek: müşterileri "yeni", "geri dönen", "kaybedilmiş" diye ayırmak. O zaman $P(A_1) + \dots + P(A_k) = 1$ ve herhangi bir B event'i partition boyunca parçalara kesilebilir: bu, sonraki konunun **law of total probability**'sidir.
+
+**Olasılık sıfır "imkânsız" demek değildir.** Continuous bir değişkende her tek tam değerin olasılığı 0'dır: bir teslimatın **tam olarak** 3,000000... gün sürme şansı 0'dır, yine de her teslimat tam bir süre sürer. Böyle event'lere **measure zero** denir. Sadece aralıkların ("2,9 ile 3,1 gün arası") olasılığı pozitiftir. Bu yüzden continuous değişkenlerde $P(X < x) = P(X \le x)$.
+
+> **Gerçek hayatta:** Bir veri kalitesi kontrolü şunu raporluyor: satırların %6'sında email, %4'ünde telefon, %2'sinde ikisi de eksik. En az bir iletişim bilgisi eksik olan satırlar: $6 + 4 - 2 = \%8$. Hem SMS **hem** email kampanyası için kullanılabilir satırlar: $100 - 8 = \%92$.
+
 ## Saymak: olası sonuçlar ne kadar?
 
 Eşit olasılıklı sonuçlarda olasılık bir sayma problemidir.

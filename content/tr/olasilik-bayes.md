@@ -69,6 +69,15 @@ Aşağıda kendi sayılarınla dene. "İkinci test" düğmesine bas ve yanlış 
 
 > **Gerçek hayatta:** Bir bankanın dolandırıcılık modeli işlemlerin %0,1'inin dolandırıcılık olduğu bir ortamda çalışıyor. Model %95 sensitivity ve %99 specificity ile "çok iyi" görünüyor. Ama alarm veren her 100 işlemin sadece yaklaşık 9'u gerçek dolandırıcılık. Bu yüzden fraud ekipleri alarmları önce otomatik kurallarla, sonra insan incelemesiyle ikinci bir "teste" sokar.
 
+### Çözümlü örnek: gürültülü bir kanal ve tekrar kodu
+
+Bir verici bit gönderiyor; %40'ı 1. Kanal her biti 0,1 olasılıkla ters çeviriyor.
+- **Total probability:** $P(1 \text{ alınması}) = 0,4 \times 0,9 + 0,6 \times 0,1 = 0,42$.
+- **Bayes:** $P(1 \text{ gönderilmiş} \mid 1 \text{ alınmış}) = \dfrac{0,36}{0,42} \approx$ **0,857**. 1 gördükten sonra bile 0 gönderilmiş olma şansı %14.
+- **Tekrar kodu:** her biti 3 kez gönder (1 → 111) ve çoğunluk oyuyla çöz. Bir çözme hatası 3'te en az 2 ters çevirme ister: 0,1 yerine $3(0,1)^2(0,9) + (0,1)^3 = $ **0,028**. Bedeli: 3 kat bant genişliği.
+
+> **Gerçek hayatta:** Aynı matematik **ensemble**'ların neden çalıştığını açıklar: her biri %10 yanılan üç bağımsız classifier çoğunluk oyuyla sadece %2,8 yanılır. Püf noktası "bağımsız" kelimesi: aynı veriyle eğitilmiş modeller korele hatalar yapar, bu yüzden gerçek kazanç daha küçüktür. Bir veri setindeki gürültülü label'lar da bir "gürültülü kanal"dır ve confident learning onları bulmak için bu tür bir akıl yürütme kullanır.
+
 ## Bayes ML'de nerede?
 
 | Nerede | Bayes'in rolü |

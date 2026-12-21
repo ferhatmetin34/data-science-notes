@@ -39,6 +39,14 @@ For the sum of two dice we count the 36 outcomes: 6 of them give a sum of 7 ((1,
 
 > **In real life:** A pizza shop's "how many pizzas per order" distribution is a PMF: 1 pizza 55%, 2 pizzas 30%, 3 pizzas 10%, 4+ pizzas 5%. The owner plans dough stock from this table.
 
+**Finding a constant with the normalization rule.** Since all probabilities must add up to 1, a PMF given "up to a constant" determines that constant.
+- $p(x) = c \cdot x$ for $x = 1, 2, 3, 4$: $c(1 + 2 + 3 + 4) = 1 \Rightarrow c = 1/10$. Then $P(X \ge 3) = (3 + 4)/10 = 0.7$.
+- $p(k) = c\,(1/2)^k$ for $k = 1, 2, \dots$: $c \sum_k (1/2)^k = c \times 1 = 1 \Rightarrow c = 1$.
+
+A sanity check in practice: if the probabilities in your model add up to 0.9 or 1.1, the model is broken (a missing category, a double count, a bug in a softmax).
+
+**Relative frequency as an estimate of the PMF.** In real data we don't know the PMF; we estimate it by counting. Roll a die 1,000 times and see a six 171 times: $\hat p(6) = 171/1000 = 0.171$. As the number of trials grows, relative frequencies approach the true probabilities (law of large numbers). A histogram of a discrete column is exactly an estimated PMF.
+
 ## PDF: for continuous, "density"
 
 For a continuous variable **the probability of a single point is zero**. The probability that someone is *exactly* 170.000000… cm tall is 0. So we only talk about the probability of **intervals**, and we use a **probability density function (PDF)**:
@@ -71,6 +79,12 @@ Try this in the simulation:
 - With **Sum of two dice**, move a and b. The sum of the pink bars equals the length of the pink vertical line below.
 - Switch to **Bus waiting time**. The median (6.93 min) is smaller than the mean (10 min). Why? See below.
 - With **Height**, put a and b one SD below and above the mean (162 and 178): you'll see about 0.68.
+
+**Properties every CDF has** (and how to check that a function can be a CDF):
+1. It is **non-decreasing**: $x_1 < x_2 \Rightarrow F(x_1) \le F(x_2)$.
+2. $F(x) \to 0$ as $x \to -\infty$ and $F(x) \to 1$ as $x \to +\infty$.
+3. It is right-continuous; for a discrete variable it rises in **jumps** whose heights are the PMF values: $p(x) = F(x) - F(x^-)$.
+4. For a continuous variable, the PDF is its derivative: $f(x) = F'(x)$, and $P(a < X \le b) = F(b) - F(a)$.
 
 ### Quantile: reading the CDF backwards
 
@@ -173,6 +187,29 @@ The CDF of such a variable makes a **jump** at 0 (to 0.90), then rises smoothly 
 $$E[\text{claim}] = 0.90 \times 0 + 0.10 \times 20\,000 = 2\,000 \text{ TL}$$
 
 The insurer must charge at least 2,000 TL in premium (plus costs and profit). For data like this, ML uses **zero-inflated** or **hurdle** models: first a classifier answers "zero or not?", then a regression model answers "if not zero, how much?". The Tweedie loss (available in LightGBM and XGBoost) does both in one model.
+
+With the **Dirac delta** $\delta(x)$ (an infinitely thin spike of area 1 at 0), discrete and mixed variables can be written with a single "density": $f(x) = 0.90\,\delta(x) + 0.10\,g(x)$, where $g$ is the density of the claim size. The spike carries the 90% point mass; the curve carries the rest. To go back from a CDF to this form: find the jumps (they become delta spikes) and differentiate the smooth parts.
+
+## Functions of a random variable: the distribution of Y = g(X)
+
+We often transform variables: Celsius to Fahrenheit, price to log-price, error to squared error, the response time of the **fastest** of several servers. If X is random, $Y = g(X)$ is random too. How do we get its distribution?
+
+**Expectation only (no distribution needed):** $E[g(X)] = \sum_x g(x)\,p(x)$ or $\int g(x) f(x)\,dx$. Example: X takes −1, 0, 1, 2 with probabilities 0.2, 0.3, 0.3, 0.2. For $Y = X^2 - 1$: $E[Y] = 0.2(0) + 0.3(-1) + 0.3(0) + 0.2(3) = 0.3$. Note that $E[X^2] \ne (E[X])^2$ in general.
+
+**Linear transformations:** $Y = aX + b$ gives $E[Y] = aE[X] + b$, $\operatorname{SD}(Y) = |a|\operatorname{SD}(X)$, and the **shape** stays the same (a normal stays normal). °F = 1.8 × °C + 32: a mean of 20 °C with SD 5 becomes 68 °F with SD 9.
+
+**The CDF method (any g):** write $F_Y(y) = P(g(X) \le y)$, rewrite the event in terms of X, use X's CDF, then differentiate if you need the PDF.
+
+**Worked example.** $X \sim \text{Uniform}(0, 1)$ and $Y = X^2$.
+$F_Y(y) = P(X^2 \le y) = P(X \le \sqrt y) = \sqrt y$ for $0 \le y \le 1$, so $f_Y(y) = \dfrac{1}{2\sqrt y}$. Squaring piles values up near 0: $P(Y \le 0.25) = 0.5$. A "uniform" input doesn't give a uniform output.
+
+**Minimum and maximum: the fastest and the slowest server.** Three servers answer independently; each response time is exponential with mean 300 ms.
+- The **fastest** answer: $P(\min > t) = P(X_1 > t)^3 = e^{-3t/300}$: again exponential, with mean **100 ms**. Asking three servers and taking the first answer cuts the average wait by 3.
+- The **slowest** answer (you need all three, e.g. a page built from 3 microservices): $P(\max \le t) = P(X \le t)^3$. For t = 600 ms: a single service is done with probability $1 - e^{-2} = 0.865$, but all three only with $0.865^3 = $ **0.647**. Fan-out makes tail latency much worse.
+
+These "min/max of several variables" are **order statistics**. The same reasoning gives the distribution of the largest claim in a year or the weakest link in a chain.
+
+> **In real life:** Inverse transform sampling is the CDF method backwards: if $U \sim \text{Uniform}(0, 1)$ then $X = -\beta \ln(1 - U)$ is exponential with mean β. Simulation libraries create almost every distribution from uniform random numbers this way.
 
 ## Where is it in machine learning?
 

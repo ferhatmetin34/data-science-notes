@@ -209,6 +209,11 @@ Bir dağılımı birkaç sayıyla özetleriz. Bunlara **moment** denir:
 
 > **Gerçek hayatta:** Borsa getirilerinin excess kurtosis'i genelde 5-10 arasıdır. Normal dağılım varsayan bir risk modeli "%5'lik düşüş 100 yılda bir olur" der; gerçekte her birkaç yılda bir olur. 2008 krizinde birçok bankanın risk modeli bu yüzden çöktü.
 
+**Kurtosis türlerinin adları.**
+- **Platykurtic** (excess kurtosis < 0): daha basık, ince kuyruklar. Uniform: −1,2.
+- **Mesokurtic** (≈ 0): normal gibi.
+- **Leptokurtic** (> 0): daha sivri tepe ve kalın kuyruklar. Az df'li Student t, Laplace dağılımı (+3), finansal getiriler.
+
 ## Multivariate normal: birden fazla değişken birlikte
 
 Boy ve kiloyu birlikte düşün. İkisi de normal, ama aralarında pozitif correlation var. **Multivariate normal**, bir ortalama vektörü $\boldsymbol{\mu}$ ve bir covariance matrix $\Sigma$ ile tanımlanır:

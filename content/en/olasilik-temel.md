@@ -46,6 +46,32 @@ Every other rule follows from these three:
 
 > **In real life:** On an online shop, 30% of visitors come from the mobile app, 40% from a campaign link, and 10% from both. Visitors "from the app **or** the campaign" are not 30% + 40% = 70%, but 30% + 40% − 10% = **60%**. The 10% who came through both must not be counted twice.
 
+### The probability space: three ingredients
+
+Formally, a probability model is a triple $(\Omega, \mathcal{F}, P)$:
+1. **Sample space $\Omega$:** all possible outcomes.
+2. **Event space $\mathcal{F}$:** the collection of events (subsets of Ω) we are allowed to ask about. For finite Ω it's simply all subsets.
+3. **Probability law $P$:** a rule that gives each event a number and obeys the three axioms.
+
+### More consequences of the axioms
+
+| Rule | Formula | Why |
+|---|---|---|
+| Empty set | $P(\emptyset) = 0$ | Ω and ∅ are disjoint and their union is Ω |
+| Boundedness | $0 \le P(A) \le 1$ | From the complement rule |
+| Monotonicity | $A \subseteq B \Rightarrow P(A) \le P(B)$ | B = A plus the disjoint piece $B \setminus A$ |
+| Difference | $P(B \setminus A) = P(B) - P(A \cap B)$ | "B but not A" |
+| Inclusion-exclusion (3 events) | $P(A \cup B \cup C) = P(A) + P(B) + P(C) - P(A \cap B) - P(A \cap C) - P(B \cap C) + P(A \cap B \cap C)$ | Add, remove what was counted twice, put back what was removed three times |
+
+**Worked example (inclusion-exclusion with 3 events).** In a survey, 50% use app I, 40% use Y, 30% use T; 20% use I and Y, 15% I and T, 12% Y and T, and 8% use all three.
+$P(\text{at least one}) = 0.50 + 0.40 + 0.30 - 0.20 - 0.15 - 0.12 + 0.08 = $ **0.81**. So **19%** use none of them. Simply adding 50 + 40 + 30 = 120% is obviously wrong: a probability can't exceed 1.
+
+**Partition.** Events $A_1, \dots, A_k$ form a **partition** of Ω if they don't overlap ($A_i \cap A_j = \emptyset$) and together cover everything ($\bigcup A_i = \Omega$). Example: customers split into "new", "returning", "lapsed". Then $P(A_1) + \dots + P(A_k) = 1$, and any event B can be cut into pieces along the partition: this is the **law of total probability** of the next topic.
+
+**Probability zero is not "impossible".** For a continuous variable, every single exact value has probability 0: the chance that a delivery takes **exactly** 3.000000... days is 0, yet some delivery takes some exact time. Such events are called **measure zero**. Only intervals ("between 2.9 and 3.1 days") have positive probability. That's why for continuous variables $P(X < x) = P(X \le x)$.
+
+> **In real life:** A data-quality check reports: 6% of rows miss the email, 4% miss the phone, 2% miss both. Rows with at least one missing contact: $6 + 4 - 2 = 8\%$. Rows usable for an SMS **and** email campaign: $100 - 8 = 92\%$.
+
 ## Counting: how many possible outcomes?
 
 With equally likely outcomes, probability is a counting problem.

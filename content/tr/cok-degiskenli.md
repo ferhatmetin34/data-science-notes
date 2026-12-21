@@ -23,6 +23,12 @@ Discrete değişkenler için bu bir tablodur. 1.000 müşteriden şu tabloyu ç�
 
 Continuous değişkenler için tablo yerine bir **joint density** $f(x, y)$ vardır: iki boyutlu bir "olasılık dağı". Bir bölgenin olasılığı, o bölgenin üzerindeki hacimdir. Boy ve kilo, bir haritada enlem ve boylam gibi düşün: dağın tepesi en sık görülen boy-kilo kombinasyonudur.
 
+**Çözümlü örnek (continuous bir joint density).** Bir $(X, Y)$ noktası $0 \le x$, $0 \le y$, $x + y \le 1$ üçgeninde uniform olarak seçiliyor. Üçgenin alanı 1/2, yani joint density içeride $f(x, y) = 2$ (dışarıda 0) ve integrali $2 \times 1/2 = 1$.
+- Uniform bir yoğunlukta **olasılık = bölgenin alanı / support'un alanı**. $P(X + Y \le 1/2)$: küçük üçgenin alanı 1/8, yani olasılık $(1/8)/(1/2) = $ **0,25**.
+- X'in marginal'ı: y'yi integralle at: $0 \le x \le 1$ için $f_X(x) = \int_0^{1-x} 2\,dy = 2(1 - x)$. Küçük x daha olası (üçgen orada daha geniş). $E[X] = \int_0^1 x \cdot 2(1-x)\,dx = 1/3$.
+- Conditional: $X = x$ verildiğinde Y, $[0, 1 - x]$ üzerinde uniform'dur.
+- X ve Y **bağımsız değildir**: X = 0,9 olduğunu bilmek Y ≤ 0,1'i zorunlu kılar. Support'un dikdörtgen olmaması bağımlılığın hızlı bir görsel işaretidir.
+
 ## Marginal distribution: birini görmezden gel
 
 Sadece kahveyle ilgileniyorsak, tatlıyı "toplayıp yok ederiz". Her satırı topla:

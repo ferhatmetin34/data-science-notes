@@ -23,6 +23,12 @@ For example, 13.6% of customers bought 2 coffees and 2 desserts.
 
 For continuous variables, instead of a table there is a **joint density** $f(x, y)$: a two-dimensional "probability mountain". The probability of a region is the volume above it. Think of height and weight like latitude and longitude on a map: the peak of the mountain is the most common height-weight combination.
 
+**Worked example (a continuous joint density).** A point $(X, Y)$ is chosen uniformly in the triangle $0 \le x$, $0 \le y$, $x + y \le 1$. The triangle has area 1/2, so the joint density is $f(x, y) = 2$ inside it (and 0 outside), which integrates to $2 \times 1/2 = 1$.
+- For a uniform density, **probability = area of the region / area of the support**. $P(X + Y \le 1/2)$: the small triangle has area 1/8, so the probability is $(1/8)/(1/2) = $ **0.25**.
+- Marginal of X: integrate out y: $f_X(x) = \int_0^{1-x} 2\,dy = 2(1 - x)$ for $0 \le x \le 1$. Small x is more likely (the triangle is wider there). $E[X] = \int_0^1 x \cdot 2(1-x)\,dx = 1/3$.
+- Conditional: given $X = x$, Y is uniform on $[0, 1 - x]$.
+- X and Y are **not independent**: knowing X = 0.9 forces Y ≤ 0.1. The support is not a rectangle, which is a quick visual sign of dependence.
+
 ## Marginal distribution: ignore one of them
 
 If we only care about coffee, we "sum away" dessert. Add up each row:

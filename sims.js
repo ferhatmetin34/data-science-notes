@@ -3989,6 +3989,71 @@ FIGS.dice = el => {
   el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'r') return reset(v); for (let i = 0; i < +a; i++) roll(); draw(); }));
 };
 
+SIMS.ttestlab = {
+  get title() { return L('t-test laboratuvarı: one-sample, Welch ve paired', 't-test lab: one-sample, Welch and paired'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('tasarım', 'design'), opts: [['one', L('One-sample: kahve makinesi 250 ml dolduruyor mu?', 'One-sample: does the coffee machine fill 250 ml?')], ['two', L('İki bağımsız grup: iki kuryenin teslimat süresi', 'Two independent groups: two couriers\' delivery times')], ['pair', L('Paired: aynı çalışanlar eğitimden önce ve sonra', 'Paired: the same employees before and after training')]], val: 'pair' },
+      { id: 'd', label: L('gerçek fark Δ', 'true difference Δ'), min: 0, max: 10, step: 0.5, val: 3, f: x => fmt(x, 1) },
+      { id: 's', label: L('kişiler arası SD', 'SD between people'), min: 1, max: 15, step: 0.5, val: 6, f: x => fmt(x, 1) },
+      { id: 'n', label: L('n (grup başına)', 'n (per group)'), min: 3, max: 60, step: 1, val: 8 },
+      { id: 'r', label: L('ikinci grubun SD oranı (Welch)', 'SD ratio of the second group (Welch)'), min: 0.25, max: 4, step: 0.05, val: 1, f: x => fmt(x, 2) },
+      { id: 'rho', label: L('önce-sonra korelasyonu (paired)', 'before-after correlation (paired)'), min: 0, max: 0.98, step: 0.02, val: 0.9, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir tasarım seç, gerçek farkı ve gürültüyü ayarla, yeni örneklem çek. Aynı veri doğru ve yanlış test ile analiz ediliyor: farkı tile\'larda gör.', 'Pick a design, set the true difference and the noise, draw a new sample. The same data is analysed with the right and the wrong test: see the difference in the tiles.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div><div class="btns"><button class="p" data-a="new">${L('Yeni örneklem', 'New sample')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const pt = (t, df) => 2 * (1 - tCdf(Math.abs(t), df));
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length, vr = a => { const m = mean(a); return a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1); };
+    let v, A = [], B = [];
+    const sample = () => {
+      const n = v.n;
+      if (v.m === 'one') { A = Array.from({ length: n }, () => 250 - v.d + v.s * randn()); B = []; }
+      else if (v.m === 'two') { A = Array.from({ length: n }, () => 30 + v.d + v.s * randn()); B = Array.from({ length: n }, () => 30 + v.s * v.r * randn()); }
+      else { A = []; B = []; for (let i = 0; i < n; i++) { const z1 = randn(), z2 = v.rho * z1 + Math.sqrt(1 - v.rho * v.rho) * randn(); A.push(60 + v.s * z1); B.push(60 + v.d + v.s * z2); } }
+      draw();
+    };
+    const tile = (cls, val, lab) => `<div class="${cls}"><b>${val}</b><span>${lab}</span></div>`;
+    const fp = x => x < 0.0001 ? '< 0,0001'.replace(',', L(',', '.')) : fmt(x, 4);
+    const draw = () => {
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 600), H = 230; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const all = A.concat(B, v.m === 'one' ? [250] : []), lo = Math.min(...all) - 2, hi = Math.max(...all) + 2, Y = y => 200 - (y - lo) / (hi - lo) * 180;
+      const cols = v.m === 'one' ? [W / 2] : [W * 0.33, W * 0.67];
+      let g = nice(lo, hi, 5).map(t => `<text x="34" y="${Y(t) + 4}" text-anchor="end" font-size="10" style="fill:var(--mute)">${fmt(t, 0)}</text><line x1="38" x2="${W - 10}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" opacity=".5"/>`).join('');
+      const jit = i => ((i * 37) % 21 - 10) * 1.6;
+      if (v.m === 'pair') g += A.map((a, i) => `<line x1="${cols[0] + jit(i)}" x2="${cols[1] + jit(i)}" y1="${Y(a)}" y2="${Y(B[i])}" stroke="${B[i] > a ? 'var(--ok)' : '#e0115f'}" stroke-opacity=".6"/>`).join('');
+      const dots = (arr, x, c) => arr.map((a, i) => `<circle cx="${x + jit(i)}" cy="${Y(a)}" r="4.5" fill="${c}" fill-opacity=".8"/>`).join('') + `<line x1="${x - 28}" x2="${x + 28}" y1="${Y(mean(arr))}" y2="${Y(mean(arr))}" stroke="var(--ink)" stroke-width="2.5"/>`;
+      const nm = v.m === 'one' ? [L('ölçülen ml', 'measured ml')] : v.m === 'two' ? [L('kurye A (dk)', 'courier A (min)'), L('kurye B (dk)', 'courier B (min)')] : [L('önce', 'before'), L('sonra', 'after')];
+      g += dots(A, cols[0], 'var(--h0)') + (B.length ? dots(B, cols[1], '#e0115f') : '') + nm.map((t, i) => `<text x="${cols[i]}" y="${H - 6}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${t}</text>`).join('');
+      if (v.m === 'one') g += `<line x1="38" x2="${W - 10}" y1="${Y(250)}" y2="${Y(250)}" stroke="#e0115f" stroke-dasharray="6 4" stroke-width="2"/><text x="${W - 12}" y="${Y(250) - 5}" text-anchor="end" font-size="11" style="fill:#e0115f">μ₀ = 250</text>`;
+      svg.innerHTML = g;
+      const n = v.n; let k = '', t = '';
+      if (v.m === 'one') {
+        const m = mean(A), se = Math.sqrt(vr(A) / n), tt = (m - 250) / se, df = n - 1, pv = pt(tt, df), ts = tQ(0.975, df);
+        k = tile('a', fmt(m, 1), L('örneklem ortalaması', 'sample mean')) + tile('', fmt(tt, 2), `t (df = ${df})`) + tile('x', fp(pv), 'p-value') + tile('', L(`[${fmt(m - ts * se, 1)} ; ${fmt(m + ts * se, 1)}]`, `[${fmt(m - ts * se, 1)}, ${fmt(m + ts * se, 1)}]`), '95% CI');
+        t = L(`H0: μ = 250 ml. H1: μ ≠ 250. t = (x̄ − 250) / (s/√n) = ${fmt(tt, 2)}, p = ${fp(pv)}. ${pv < 0.05 ? 'H0 reddedilir: makine ortalamada 250 ml doldurmuyor.' : 'H0 reddedilemez: bu veriyle makinenin ortalamasının 250\'den farklı olduğu söylenemez.'}`, `H0: μ = 250 ml. H1: μ ≠ 250. t = (x̄ − 250) / (s/√n) = ${fmt(tt, 2)}, p = ${fp(pv)}. ${pv < 0.05 ? 'H0 is rejected: on average the machine does not fill 250 ml.' : 'H0 is not rejected: with this data we can\'t say the machine\'s average differs from 250.'}`);
+      } else if (v.m === 'two') {
+        const ma = mean(A), mb = mean(B), va = vr(A), vb = vr(B), seW = Math.sqrt(va / n + vb / n), tW = (ma - mb) / seW, dfW = (va / n + vb / n) ** 2 / ((va / n) ** 2 / (n - 1) + (vb / n) ** 2 / (n - 1));
+        const sp = Math.sqrt(((n - 1) * va + (n - 1) * vb) / (2 * n - 2)), seS = sp * Math.sqrt(2 / n), tS = (ma - mb) / seS, pW = pt(tW, dfW), pS = pt(tS, 2 * n - 2);
+        k = tile('a', fmt(ma - mb, 2), L('fark (A − B, dk)', 'difference (A − B, min)')) + tile('x', fp(pW), `Welch p (df = ${fmt(dfW, 1)})`) + tile('', fp(pS), `Student p (df = ${2 * n - 2})`) + tile('', `${fmt(Math.sqrt(va), 1)} / ${fmt(Math.sqrt(vb), 1)}`, 'SD A / SD B');
+        t = L(`H0: μ_A = μ_B. H1: μ_A ≠ μ_B. Welch t = ${fmt(tW, 2)}. Grupların SD'leri eşitken Welch ile Student neredeyse aynıdır. SD oranını 1'den uzaklaştır: Student'ın "eşit variance" varsayımı bozulur, Welch ise df'yi düşürerek dürüst kalır. Bu yüzden iki bağımsız grup için varsayılan seçim Welch.`, `H0: μ_A = μ_B. H1: μ_A ≠ μ_B. Welch t = ${fmt(tW, 2)}. When the groups' SDs are equal, Welch and Student are almost the same. Move the SD ratio away from 1: Student's "equal variance" assumption breaks, while Welch stays honest by lowering the df. That's why Welch is the default for two independent groups.`);
+      } else {
+        const D = B.map((b, i) => b - A[i]), md = mean(D), se = Math.sqrt(vr(D) / n), tP = md / se, pP = pt(tP, n - 1);
+        const seU = Math.sqrt(vr(A) / n + vr(B) / n), tU = md / seU, pU = pt(tU, 2 * n - 2);
+        k = tile('a', fmt(md, 2), L('ortalama artış (sonra − önce)', 'mean gain (after − before)')) + tile('x', fp(pP), `paired p (df = ${n - 1})`) + tile('', fp(pU), L('yanlış: bağımsız test p', 'wrong: independent test p')) + tile('', fmt(Math.sqrt(vr(D)), 2), L('farkların SD\'si', 'SD of the differences'));
+        t = L(`H0: μ_fark = 0. H1: μ_fark ≠ 0. Paired t, her kişinin kendi farkına bakar: kişiler arası büyük farklar (SD ${fmt(v.s, 1)}) birbirini götürür, geriye sadece farkların küçük SD'si kalır. Aynı veriyi bağımsız iki grup gibi test etmek bu gürültüyü geri ekler ve p'yi şişirir. Korelasyonu 0'a indir: iki test birbirine yaklaşır.`, `H0: μ_diff = 0. H1: μ_diff ≠ 0. The paired t looks at each person's own difference: the large differences between people (SD ${fmt(v.s, 1)}) cancel out, leaving only the small SD of the differences. Testing the same data as two independent groups adds that noise back and inflates p. Lower the correlation to 0: the two tests come close.`);
+      }
+      q('kp').innerHTML = k; q('t').innerHTML = t;
+      const show = (id, on) => el.querySelector('#' + p + id).closest('label').style.display = on ? '' : 'none';
+      show('r', v.m === 'two'); show('rho', v.m === 'pair');
+    };
+    wire(el.querySelector('.ctl'), C, p, val => { const ch = !v || ['m', 'd', 's', 'n', 'r', 'rho'].some(x => v[x] !== val[x]); v = { ...val }; if (ch) sample(); else draw(); });
+    el.querySelector('[data-a=new]').addEventListener('click', sample);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

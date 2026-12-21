@@ -39,6 +39,14 @@ $$p(x) = P(X = x), \qquad p(x) \ge 0, \qquad \sum_x p(x) = 1$$
 
 > **Gerçek hayatta:** Bir pizza dükkanının "bir siparişte kaç pizza var" dağılımı bir PMF'dir: 1 pizza %55, 2 pizza %30, 3 pizza %10, 4+ pizza %5. Dükkan sahibi hamur stoğunu bu tabloya göre planlar.
 
+**Normalization kuralıyla bir sabiti bulmak.** Bütün olasılıkların toplamı 1 olmak zorunda olduğundan, "bir sabit çarpanına kadar" verilen bir PMF o sabiti belirler.
+- $x = 1, 2, 3, 4$ için $p(x) = c \cdot x$: $c(1 + 2 + 3 + 4) = 1 \Rightarrow c = 1/10$. O zaman $P(X \ge 3) = (3 + 4)/10 = 0,7$.
+- $k = 1, 2, \dots$ için $p(k) = c\,(1/2)^k$: $c \sum_k (1/2)^k = c \times 1 = 1 \Rightarrow c = 1$.
+
+Pratikte bir sağlık kontrolü: modelindeki olasılıkların toplamı 0,9 ya da 1,1 çıkıyorsa model bozuktur (eksik bir kategori, çift sayım, softmax'ta bir bug).
+
+**PMF'in tahmini olarak relative frequency.** Gerçek veride PMF'i bilmeyiz; sayarak tahmin ederiz. Bir zarı 1.000 kez at ve 171 kez altı gör: $\hat p(6) = 171/1000 = 0,171$. Deneme sayısı arttıkça relative frequency'ler gerçek olasılıklara yaklaşır (law of large numbers). Discrete bir sütunun histogramı tam olarak tahmini bir PMF'tir.
+
 ## PDF: continuous için "yoğunluk"
 
 Continuous bir değişkende **tek bir noktanın olasılığı sıfırdır**. Birinin boyunun *tam olarak* 170,000000… cm olma olasılığı 0'dır. Bu yüzden olasılığı sadece **aralıklar** için konuşuruz ve bir **probability density function (PDF)** kullanırız:
@@ -71,6 +79,12 @@ Simülasyonda dene:
 - **İki zarın toplamı**'nda a'yı ve b'yi oynat. Pembe çubukların toplamı, alttaki pembe dikey çizginin boyuna eşittir.
 - **Bekleme süresi**'ne geç. Median (6,93 dk) ortalamadan (10 dk) küçük. Neden? Aşağıda açıklıyoruz.
 - **Boy**'da a ve b'yi ortalamanın bir SD altına ve üstüne (162 ve 178) getir: yaklaşık 0,68 göreceksin.
+
+**Her CDF'in sahip olduğu özellikler** (ve bir fonksiyonun CDF olup olamayacağını kontrol etmek için):
+1. **Azalmayan**dır: $x_1 < x_2 \Rightarrow F(x_1) \le F(x_2)$.
+2. $x \to -\infty$ iken $F(x) \to 0$ ve $x \to +\infty$ iken $F(x) \to 1$.
+3. Sağdan süreklidir; discrete bir değişkende yükseklikleri PMF değerleri olan **sıçramalarla** artar: $p(x) = F(x) - F(x^-)$.
+4. Continuous bir değişkende PDF onun türevidir: $f(x) = F'(x)$ ve $P(a < X \le b) = F(b) - F(a)$.
 
 ### Quantile: CDF'yi tersinden okumak
 
@@ -173,6 +187,29 @@ Böyle bir değişkenin CDF'si 0'da bir **basamak** yapar (0,90'a zıplar), sonr
 $$E[\text{hasar}] = 0{,}90 \times 0 + 0{,}10 \times 20\,000 = 2\,000 \text{ TL}$$
 
 Sigortacı en az 2.000 TL prim (artı masraf ve kâr) istemelidir. Bu tür veriler için ML'de **zero-inflated** ya da **hurdle** modelleri kullanılır: önce "0 mı, değil mi?" sorusunu bir classifier, sonra "0 değilse ne kadar?" sorusunu bir regression modeli cevaplar. Tweedie loss (LightGBM ve XGBoost'ta var) bunu tek modelde yapar.
+
+**Dirac delta** $\delta(x)$ ile (0'da alanı 1 olan sonsuz ince bir sivri uç), discrete ve mixed değişkenler tek bir "yoğunluk" ile yazılabilir: $f(x) = 0,90\,\delta(x) + 0,10\,g(x)$; burada $g$ hasar tutarının yoğunluğudur. Sivri uç %90'lık nokta kütlesini, eğri geri kalanı taşır. Bir CDF'ten bu forma dönmek için: sıçramaları bul (delta uçlarına dönüşürler) ve düzgün kısımların türevini al.
+
+## Bir random variable'ın fonksiyonu: Y = g(X)'in dağılımı
+
+Değişkenleri sık sık dönüştürürüz: Celsius'tan Fahrenheit'a, fiyattan log-fiyata, hatadan kare hataya, birkaç sunucudan **en hızlısının** yanıt süresi. X rastgeleyse $Y = g(X)$ de rastgeledir. Dağılımını nasıl buluruz?
+
+**Sadece expectation (dağılım gerekmez):** $E[g(X)] = \sum_x g(x)\,p(x)$ ya da $\int g(x) f(x)\,dx$. Örnek: X, 0,2, 0,3, 0,3, 0,2 olasılıklarla −1, 0, 1, 2 değerlerini alıyor. $Y = X^2 - 1$ için: $E[Y] = 0,2(0) + 0,3(-1) + 0,3(0) + 0,2(3) = 0,3$. Genel olarak $E[X^2] \ne (E[X])^2$ olduğuna dikkat et.
+
+**Linear dönüşümler:** $Y = aX + b$, $E[Y] = aE[X] + b$ ve $\operatorname{SD}(Y) = |a|\operatorname{SD}(X)$ verir; **şekil** aynı kalır (normal, normal kalır). °F = 1,8 × °C + 32: mean'i 20 °C ve SD'si 5 olan bir değişken mean'i 68 °F ve SD'si 9 olan bir değişkene dönüşür.
+
+**CDF yöntemi (her g için):** $F_Y(y) = P(g(X) \le y)$ yaz, event'i X cinsinden yeniden yaz, X'in CDF'ini kullan, PDF gerekiyorsa türev al.
+
+**Çözümlü örnek.** $X \sim \text{Uniform}(0, 1)$ ve $Y = X^2$.
+$0 \le y \le 1$ için $F_Y(y) = P(X^2 \le y) = P(X \le \sqrt y) = \sqrt y$, yani $f_Y(y) = \dfrac{1}{2\sqrt y}$. Kare almak değerleri 0'ın yakınına yığar: $P(Y \le 0,25) = 0,5$. "Uniform" bir girdi uniform bir çıktı vermez.
+
+**Minimum ve maximum: en hızlı ve en yavaş sunucu.** Üç sunucu bağımsız yanıt veriyor; her birinin yanıt süresi mean'i 300 ms olan bir exponential.
+- **En hızlı** yanıt: $P(\min > t) = P(X_1 > t)^3 = e^{-3t/300}$: yine exponential, mean'i **100 ms**. Üç sunucuya sorup ilk cevabı almak ortalama beklemeyi 3'e böler.
+- **En yavaş** yanıt (üçüne de ihtiyacın var, ör. 3 microservice'ten oluşan bir sayfa): $P(\max \le t) = P(X \le t)^3$. t = 600 ms için: tek bir servis $1 - e^{-2} = 0,865$ olasılıkla bitmiş olur, ama üçü birden sadece $0,865^3 = $ **0,647** olasılıkla. Fan-out, tail latency'yi çok kötüleştirir.
+
+Bu "birkaç değişkenin min/max'ı" **order statistics**'tir. Aynı akıl yürütme bir yıldaki en büyük hasarın ya da bir zincirdeki en zayıf halkanın dağılımını verir.
+
+> **Gerçek hayatta:** Inverse transform sampling, CDF yönteminin tersidir: $U \sim \text{Uniform}(0, 1)$ ise $X = -\beta \ln(1 - U)$, mean'i β olan bir exponential'dır. Simülasyon kütüphaneleri neredeyse her dağılımı uniform rastgele sayılardan bu şekilde üretir.
 
 ## Machine learning'de nerede?
 
