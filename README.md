@@ -223,7 +223,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 1. ✅ [Time series components ve decomposition](https://ferhatmetin34.github.io/data-science-notes/#ts-bilesenler) / Time series components and decomposition
 2. ✅ [Stationarity ve unit root tests](https://ferhatmetin34.github.io/data-science-notes/#duraganlik) / Stationarity and unit root tests
 3. ✅ [Autocorrelation: ACF ve PACF](https://ferhatmetin34.github.io/data-science-notes/#acf-pacf) / Autocorrelation: ACF and PACF
-4. ⏳ [Moving average ve exponential smoothing](https://ferhatmetin34.github.io/data-science-notes/#smoothing) / Moving averages and exponential smoothing
+4. ✅ [Moving average ve exponential smoothing](https://ferhatmetin34.github.io/data-science-notes/#smoothing) / Moving averages and exponential smoothing
 5. ⏳ [AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX](https://ferhatmetin34.github.io/data-science-notes/#arima)
 6. ⏳ [Prophet: trend, mevsimsellik ve tatil etkileri](https://ferhatmetin34.github.io/data-science-notes/#prophet) / Prophet: trend, seasonality and holiday effects
 7. ⏳ [VAR ve Granger causality](https://ferhatmetin34.github.io/data-science-notes/#var-granger) / VAR and Granger causality

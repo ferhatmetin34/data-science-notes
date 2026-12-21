@@ -344,6 +344,89 @@ SIMS.acflab = {
     newQuiz(); draw();
   }
 };
+// ---- ts:eslab ----
+SIMS.eslab = {
+  get title() { return L('Exponential smoothing: SES, Holt ve Holt-Winters', 'Exponential smoothing: SES, Holt and Holt-Winters'); },
+  mount(el) {
+    const pre = 'es' + (uid++) + '_';
+    const C = [
+      { id: 'dg', label: L('veri', 'data'), opts: [['lev', L('sabit seviye + gürültü', 'constant level + noise')], ['rw', L('kayan seviye (rastgele yürüyüş)', 'drifting level (random walk)')], ['tr', L('trend', 'trend')], ['sl', L('yavaşlayan trend', 'slowing trend')], ['sa', L('trend + toplamsal mevsim', 'trend + additive season')], ['sm', L('trend + çarpımsal mevsim', 'trend + multiplicative season')], ['sh', L('ani seviye kayması', 'sudden level shift')]], val: 'tr' },
+      { id: 'me', label: L('yöntem', 'method'), opts: [['ses', 'SES'], ['holt', 'Holt'], ['damp', L('Holt sönümlü (damped)', 'Holt damped')], ['hwa', L('Holt-Winters toplamsal', 'Holt-Winters additive')], ['hwm', L('Holt-Winters çarpımsal', 'Holt-Winters multiplicative')]], val: 'ses' },
+      { id: 'op', label: L('parametreler', 'parameters'), opts: [['man', L('elle (kaydırıcılar)', 'manual (sliders)')], ['opt', L('eğitim hatasını en aza indir', 'minimise training error')]], val: 'man' },
+      { id: 'a', label: 'α (' + L('seviye', 'level') + ')', min: 0.02, max: 1, step: 0.02, val: 0.3, f: x => fmt(x, 2) },
+      { id: 'b', label: 'β (' + L('eğim', 'slope') + ')', min: 0, max: 0.6, step: 0.02, val: 0.1, f: x => fmt(x, 2) },
+      { id: 'g', label: 'γ (' + L('mevsim', 'season') + ')', min: 0, max: 0.8, step: 0.02, val: 0.2, f: x => fmt(x, 2) },
+      { id: 'ph', label: L('φ (sönümleme)', 'φ (damping)'), min: 0.8, max: 1, step: 0.01, val: 0.9, f: x => fmt(x, 2) },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('On yıllık aylık bir seri üretiyoruz; ilk sekiz yıl eğitim, son iki yıl test dönemidir. Seçtiğin yöntem eğitim döneminde her ay bir sonraki ayı tahmin ediyor (turuncu), son eğitim ayından sonra da iki yıl ileriye tahmin yapıyor (kırmızı). Alttaki grafik SES\'in geçmiş gözlemlere verdiği ağırlıkları gösterir.', 'We generate a ten-year monthly series; the first eight years are training and the last two are the test period. In the training period the method you choose forecasts the next month every month (orange), and after the last training month it forecasts two years ahead (red). The bottom chart shows the weights SES gives to past observations.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="y"></svg><svg class="ch" data-k="w"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const N = 120, NT = 96, m = 12, H = N - NT;
+    const gen = (dg, r) => { const y = []; let lv = 100;
+      for (let t = 0; t < N; t++) { const sn = Math.sin(2 * Math.PI * t / m) + 0.4 * Math.cos(4 * Math.PI * t / m); let v;
+        if (dg === 'lev') v = 100 + 4 * nr(r); else if (dg === 'rw') { lv += 2 * nr(r); v = lv + 2 * nr(r); }
+        else if (dg === 'tr') v = 80 + 0.8 * t + 4 * nr(r); else if (dg === 'sl') v = 80 + 90 * (1 - Math.exp(-t / 45)) + 3 * nr(r);
+        else if (dg === 'sa') v = 80 + 0.6 * t + 12 * sn + 3 * nr(r); else if (dg === 'sm') { const tt = 60 + 1.2 * t; v = tt * (1 + 0.25 * sn) * (1 + 0.03 * nr(r)); }
+        else v = (t < 60 ? 100 : 130) + 3 * nr(r);
+        y.push(v); } return y; };
+    // yöntem: tek adım tahminler (eğitim), h adım tahminler
+    const run = (y, me, a, b, g, ph) => { const sea = me === 'hwa' || me === 'hwm', tr = me !== 'ses', dp = me === 'damp' ? ph : 1, mul = me === 'hwm';
+      let l = y.slice(0, m).reduce((s, v) => s + v, 0) / m, bb = tr ? (y.slice(m, 2 * m).reduce((s, v) => s + v, 0) - y.slice(0, m).reduce((s, v) => s + v, 0)) / (m * m) : 0;
+      const s = []; for (let j = 0; j < m; j++) s.push(sea ? (mul ? y[j] / l : y[j] - l) : (mul ? 1 : 0));
+      if (!sea && !tr) l = y[0];
+      const fit = [], start = sea ? m : 1; let sse = 0, cnt = 0;
+      for (let t = 0; t < NT; t++) { const si = s[t % m], f = mul ? (l + dp * bb) * si : l + dp * bb + (sea ? si : 0);
+        fit.push(t < start ? NaN : f); const v = y[t];
+        if (t < start) continue; const e = v - f; sse += e * e; cnt++;
+        const lp = l, bp = bb;
+        l = mul ? a * (v / si) + (1 - a) * (lp + dp * bp) : a * (v - (sea ? si : 0)) + (1 - a) * (lp + dp * bp);
+        if (tr) bb = b * (l - lp) + (1 - b) * dp * bp;
+        if (sea) s[t % m] = mul ? g * (v / (lp + dp * bp)) + (1 - g) * si : g * (v - lp - dp * bp) + (1 - g) * si; }
+      const fc = []; let cum = 0; for (let h = 1; h <= H; h++) { cum += dp ** h; const si = s[(NT + h - 1) % m]; fc.push(mul ? (l + cum * bb) * si : l + cum * bb + (sea ? si : 0)); }
+      return { fit, fc, rmse: Math.sqrt(sse / cnt), sse }; };
+    const optimise = (y, me) => { const grid = v => v; let best = null;
+      const As = [0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1], Bs = me === 'ses' ? [0] : [0, 0.02, 0.05, 0.1, 0.2, 0.4], Gs = me === 'hwa' || me === 'hwm' ? [0, 0.05, 0.1, 0.2, 0.4] : [0], Ps = me === 'damp' ? [0.8, 0.85, 0.9, 0.95, 0.98] : [1];
+      for (const a of As) for (const b of Bs) for (const g of Gs) for (const ph of Ps) { const r = run(y, me, a, b, g, ph); if (!best || r.sse < best.r.sse) best = { a, b, g, ph, r }; }
+      return best; };
+    let cacheK = '', cacheV;
+    const draw = () => { rd();
+      const y = gen(P.dg, mulb(P.sd * 3571 + P.dg.length * 13));
+      let par = { a: P.a, b: P.b, g: P.g, ph: P.ph }, R;
+      if (P.op === 'opt') { const k = [P.dg, P.me, P.sd].join('|'); if (k !== cacheK) { cacheK = k; cacheV = optimise(y, P.me); } par = cacheV; R = cacheV.r; }
+      else R = run(y, P.me, par.a, par.b, par.g, par.ph);
+      const te = y.slice(NT), trmse = Math.sqrt(te.reduce((s, v, i) => s + (v - R.fc[i]) ** 2, 0) / H);
+      const all = y.concat(R.fc.filter(Number.isFinite)), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.06;
+      const F = frame(q('y'), { x0: 0, x1: N, y0: lo - pd, y1: hi + pd, h: 250, xl: L('ay', 'month'), yl: L('veri (mavi), tek adım tahmin (turuncu), 24 ay ileri tahmin (kırmızı)', 'data (blue), one-step forecast (orange), 24-month forecast (red)'), tf: v => fmt(v, 0) });
+      let s = F.ax + `<rect x="${F.X(NT)}" y="${F.T}" width="${F.X(N) - F.X(NT)}" height="${F.Y(lo - pd) - F.T}" fill="#868e96" opacity=".09"/><text x="${F.X(NT) + 4}" y="${F.T + 14}">${L('test', 'test')}</text>`;
+      s += `<path d="${path(y.map((v, i) => [i, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.5"/>`;
+      s += `<path d="${path(R.fit.map((v, i) => [i, v]).filter(p => Number.isFinite(p[1])), F.X, F.Y)}" fill="none" stroke="#e8590c" stroke-width="1.8"/>`;
+      s += `<path d="${path([[NT - 1, R.fit[NT - 1]], ...R.fc.map((v, i) => [NT + i, v])].filter(p => Number.isFinite(p[1])), F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="2.6" stroke-dasharray="7,4"/>`;
+      q('y').innerHTML = s;
+      const a = par.a, J = 20, wts = Array.from({ length: J }, (_, j) => a * (1 - a) ** j);
+      const G = frame(q('w'), { x0: -0.6, x1: J - 0.4, y0: 0, y1: Math.max(0.05, a) * 1.1, h: 150, xl: L('kaç ay önceki gözlem (j)', 'how many months ago (j)'), yl: L('SES ağırlığı α(1−α)^j', 'SES weight α(1−α)^j'), tf: v => Number.isInteger(v) ? fmt(v, 0) : '', yf: v => fmt(v, 2) });
+      const bw = (G.X(1) - G.X(0)) * 0.6; q('w').innerHTML = G.ax + wts.map((w, j) => `<rect x="${G.X(j) - bw / 2}" y="${G.Y(w)}" width="${bw}" height="${G.Y(0) - G.Y(w)}" fill="#7048e8" opacity=".75"/>`).join('');
+      const tile = (c, x, t) => `<div class="${c}"><b>${x}</b><span>${t}</span></div>`;
+      const ps = `α ${fmt(par.a, 2)}` + (P.me !== 'ses' ? ` · β ${fmt(par.b, 2)}` : '') + (P.me === 'hwa' || P.me === 'hwm' ? ` · γ ${fmt(par.g, 2)}` : '') + (P.me === 'damp' ? ` · φ ${fmt(par.ph, 2)}` : '');
+      q('kp').innerHTML = tile('', fmt(R.rmse, 2), L('eğitim RMSE (tek adım)', 'training RMSE (one step)')) + tile(trmse > 2 * R.rmse ? 'x' : 'a', fmt(trmse, 2), L('test RMSE (1–24 ay ileri)', 'test RMSE (1–24 months ahead)')) + tile('', fmt((1 - a) / a, 1), L('verinin ortalama yaşı (ay): (1−α)/α', 'mean age of the data (months): (1−α)/α')) + tile('', ps, P.op === 'opt' ? L('seçilen parametreler', 'chosen parameters') : L('kullanılan parametreler', 'parameters used'));
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Turuncu çizgi her ay, o aya kadarki veriyle bir sonraki ay için yapılan tahmindir; mavi çizgiyi ne kadar yakından izlerse eğitim hatası o kadar küçüktür. Gri bölge test dönemidir ve kırmızı kesikli çizgi oraya yapılan tahmindir. Alttaki mor çubuklar SES\'in her geçmiş gözleme verdiği ağırlıktır; α büyüdükçe ağırlık son birkaç aya yığılır. ', 'The orange line is, every month, the forecast for the next month made with the data up to that month; the closer it follows the blue line, the smaller the training error. The grey area is the test period and the red dashed line is the forecast into it. The purple bars at the bottom are the weights SES gives to each past observation; as α grows the weight piles onto the last few months. ');
+      const hasTr = ['tr', 'sl', 'sa', 'sm'].includes(P.dg), hasSe = P.dg === 'sa' || P.dg === 'sm';
+      if (P.me === 'ses' && hasTr) msg += L('Veride trend var ama SES yalnızca seviyeyi izler: tek adım tahminleri hep bir adım geride kalır ve ileri tahmin düz bir çizgidir. Yöntemi Holt yap.', 'The data has a trend but SES only tracks the level: the one-step forecasts always lag a step behind and the long-range forecast is a flat line. Switch the method to Holt.');
+      else if (hasSe && !(P.me === 'hwa' || P.me === 'hwm')) msg += L('Veride mevsim var ama seçtiğin yöntem mevsimi modellemiyor; tahmin mevsim dalgasını kaçırıyor ve test hatası büyük. Holt-Winters\'ı seç.', 'The data has a season but the method you chose does not model it; the forecast misses the seasonal wave and the test error is large. Choose Holt-Winters.');
+      else if (P.dg === 'sm' && P.me === 'hwa') msg += L('Mevsim dalgası seviyeyle büyüyor; toplamsal Holt-Winters sabit büyüklükte bir dalga varsaydığı için son yıllarda dalgayı küçük tahmin eder. Çarpımsal sürümü dene.', 'The seasonal wave grows with the level; additive Holt-Winters assumes a wave of constant size, so it underestimates the wave in later years. Try the multiplicative version.');
+      else if (P.dg === 'sl' && P.me === 'holt') msg += L('Trend yavaşlıyor ama Holt son eğimi sonsuza kadar uzatır; iki yıl sonrası için tahmin gerçeğin üstüne çıkar. Sönümlü Holt\'u dene: eğim her adımda φ ile çarpılarak küçülür ve tahmin bir seviyeye yaklaşır.', 'The trend is slowing but Holt extends the last slope forever; the forecast two years out ends up above the truth. Try damped Holt: the slope shrinks by φ at every step and the forecast approaches a level.');
+      else if (P.dg === 'sh') msg += L('Seviye 60. ayda aniden 30 birim yükseliyor. α küçükse SES yeni seviyeye çok yavaş uyum sağlar; α büyükse hızla yakalar ama gürültüye de tepki verir. Bu, α seçimindeki temel ödünleşimdir.', 'The level jumps by 30 units in month 60. With a small α SES adapts to the new level very slowly; with a large α it catches up quickly but also reacts to noise. This is the basic trade-off in choosing α.');
+      else if (P.dg === 'lev' && P.me === 'ses') msg += L('Seviye sabit olduğunda en iyi tahmin bütün geçmişin ortalamasıdır; küçük bir α buna yaklaşır. "Eğitim hatasını en aza indir" seçeneği küçük bir α seçecektir.', 'When the level is constant the best forecast is the average of the whole past; a small α approaches that. The "minimise training error" option will pick a small α.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
