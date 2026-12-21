@@ -7683,6 +7683,57 @@ SIMS.logitlab = {
   }
 };
 
+SIMS.softmaxlab = {
+  get title() { return L('Üç sınıf: softmax bölgeleri ve macro / micro metrikler', 'Three classes: softmax regions and macro / micro metrics'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('yöntem', 'method'), opts: [['soft', L('softmax (multinomial)', 'softmax (multinomial)')], ['ovr', 'one-vs-rest']], val: 'soft' },
+      { id: 'im', label: L('C sınıfının payı', 'share of class C'), opts: [['0.33', L('dengeli (%33)', 'balanced (33%)')], ['0.1', '%10'], ['0.03', '%3']], val: '0.1' },
+      { id: 'sep', label: L('sınıfların ayrışması', 'class separation'), opts: [['1.2', L('zayıf', 'weak')], ['2', L('orta', 'medium')], ['3', L('güçlü', 'strong')]], val: '2' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('300 gözlem, üç sınıf (A mavi, B yeşil, C kırmızı). Arka plan modelin her noktada seçtiği sınıf; renk ne kadar koyuysa model o kadar emin. Sağda confusion matrix (satır = gerçek, sütun = tahmin). Azınlık sınıfı C\'yi küçült ve macro ile micro F1\'in nasıl ayrıştığına bak.', '300 observations, three classes (A blue, B green, C red). The background shows the class the model picks at each point; the darker the colour, the more confident the model. On the right, the confusion matrix (row = true, column = predicted). Shrink the minority class C and watch macro and micro F1 drift apart.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><div data-k="cm"></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const COL = ['#1c7ed6', '#0a9f6e', '#e0115f'], NM = ['A', 'B', 'C'];
+    const draw = v => {
+      const R = mk(v.seed * 23 + 1), sep = +v.sep, sc = +v.im, n = 300, nc = Math.max(4, Math.round(n * sc)), na = Math.round((n - nc) / 2), nb = n - nc - na;
+      const ctr = [[-1, -0.6], [1, -0.6], [0, 1]].map(c => c.map(x => x * sep)), X = [], Y = [];
+      [na, nb, nc].forEach((cnt, k) => { for (let i = 0; i < cnt; i++) { X.push([ctr[k][0] + R.g(), ctr[k][1] + R.g()]); Y.push(k); } });
+      const feat = x => [1, x[0], x[1]];
+      let W;
+      const softmax = z => { const m = Math.max(...z), e = z.map(v2 => Math.exp(v2 - m)), s = e.reduce((a, b) => a + b, 0); return e.map(v2 => v2 / s); };
+      if (v.m === 'soft') { W = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let it = 0; it < 400; it++) { const G = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; X.forEach((x, i) => { const f = feat(x), pr = softmax(W.map(w => w[0] * f[0] + w[1] * f[1] + w[2] * f[2])); for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) G[k][j] += (pr[k] - (Y[i] === k ? 1 : 0)) * f[j]; }); for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) W[k][j] -= 0.5 * (G[k][j] / n + 0.001 * (j ? W[k][j] : 0)); } }
+      else { W = [0, 1, 2].map(k => { let w = [0, 0, 0]; for (let it = 0; it < 400; it++) { const g = [0, 0, 0]; X.forEach((x, i) => { const f = feat(x), pp = 1 / (1 + Math.exp(-(w[0] * f[0] + w[1] * f[1] + w[2] * f[2]))); for (let j = 0; j < 3; j++) g[j] += (pp - (Y[i] === k ? 1 : 0)) * f[j]; }); for (let j = 0; j < 3; j++) w[j] -= 0.5 * (g[j] / n + 0.001 * (j ? w[j] : 0)); } return w; }); }
+      const prob = x => { const f = feat(x), z = W.map(w => w[0] * f[0] + w[1] * f[1] + w[2] * f[2]); if (v.m === 'soft') return softmax(z); const s = z.map(t => 1 / (1 + Math.exp(-t))), tot = s.reduce((a, b) => a + b, 0); return s.map(t => t / tot); };
+      const pred = X.map(x => { const pr = prob(x); return pr.indexOf(Math.max(...pr)); });
+      const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; Y.forEach((y, i) => M[y][pred[i]]++);
+      const E = 2.2 + 1.6 * sep, fa = frame(q('a'), { x0: -E, x1: E, y0: -E, y1: E, h: 300, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: 'x₁', yl: 'x₂' });
+      let bg = ''; const Gd = 34, cw = (fa.X(E) - fa.X(-E)) / Gd, ch = (fa.Y(-E) - fa.Y(E)) / Gd;
+      for (let i = 0; i < Gd; i++) for (let j = 0; j < Gd; j++) { const x1 = -E + (i + 0.5) * 2 * E / Gd, x2 = -E + (j + 0.5) * 2 * E / Gd, pr = prob([x1, x2]), k = pr.indexOf(Math.max(...pr)); bg += `<rect x="${fa.X(-E) + i * cw}" y="${fa.Y(E) + (Gd - 1 - j) * ch}" width="${cw + 0.5}" height="${ch + 0.5}" fill="${COL[k]}" opacity="${0.08 + 0.35 * (pr[k] - 1 / 3) * 1.5}"/>`; }
+      q('a').innerHTML = fa.ax + bg + X.map((x, i) => `<circle cx="${fa.X(Math.max(-E, Math.min(E, x[0])))}" cy="${fa.Y(Math.max(-E, Math.min(E, x[1])))}" r="${Y[i] === 2 ? 4 : 3}" fill="${COL[Y[i]]}" stroke="${pred[i] !== Y[i] ? 'var(--ink)' : '#fff'}" stroke-width="${pred[i] !== Y[i] ? 1.4 : 0.6}" opacity=".85"/>`).join('');
+      const prec = [0, 1, 2].map(k => { const c = M[0][k] + M[1][k] + M[2][k]; return c ? M[k][k] / c : 0; }), rec = [0, 1, 2].map(k => M[k][k] / M[k].reduce((a, b) => a + b, 0)), f1 = prec.map((pp, k) => pp + rec[k] ? 2 * pp * rec[k] / (pp + rec[k]) : 0), sup = M.map(r => r.reduce((a, b) => a + b, 0));
+      const acc = (M[0][0] + M[1][1] + M[2][2]) / n, macro = f1.reduce((a, b) => a + b, 0) / 3, weighted = f1.reduce((a, b, k) => a + b * sup[k], 0) / n;
+      const cell = (val, diag, k) => `<td style="padding:6px 10px;text-align:center;border:1px solid var(--border, #ddd);font-weight:${diag ? 700 : 400};background:${diag ? 'rgba(10,159,110,.15)' : val ? 'rgba(224,17,95,.08)' : 'transparent'}">${val}</td>`;
+      q('cm').innerHTML = `<table style="border-collapse:collapse;margin:8px auto;font-size:14px"><tr><td></td>${NM.map((nm, k) => `<th style="padding:4px 10px;color:${COL[k]}">${L('tahmin', 'pred')} ${nm}</th>`).join('')}<th style="padding:4px 8px">recall</th><th style="padding:4px 8px">F1</th></tr>` +
+        M.map((r, i) => `<tr><th style="padding:4px 10px;color:${COL[i]}">${L('gerçek', 'true')} ${NM[i]} (${sup[i]})</th>${r.map((val, j) => cell(val, i === j)).join('')}<td style="padding:4px 8px;text-align:center">${fmt(rec[i], 2)}</td><td style="padding:4px 8px;text-align:center">${fmt(f1[i], 2)}</td></tr>`).join('') +
+        `<tr><th style="padding:4px 10px">precision</th>${prec.map(pp => `<td style="padding:4px 10px;text-align:center">${fmt(pp, 2)}</td>`).join('')}<td></td><td></td></tr></table>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', pct(acc), L('accuracy = micro F1', 'accuracy = micro F1')) + tile(macro < acc - 0.08 ? 'x' : 'a', fmt(macro, 3), L('macro F1 (sınıflar eşit ağırlıkta)', 'macro F1 (classes weighted equally)')) + tile('', fmt(weighted, 3), L('weighted F1 (sınıf büyüklüğüyle)', 'weighted F1 (by class size)')) + tile(rec[2] < 0.5 ? 'x' : 'a', fmt(rec[2], 2), L('C sınıfının recall\'u', 'recall of class C'));
+      let T = sc < 0.2 ? L(`C sınıfı yalnızca ${sup[2]} gözlem. Accuracy (${pct(acc)}) ve weighted F1 büyük sınıflara bakıyor ve iyi görünüyor; macro F1 (${fmt(macro, 3)}) üç sınıfı eşit saydığı için C'deki başarısızlığı gösteriyor. Azınlık sınıfı önemliyse macro F1'e ve sınıf bazında recall'a bak.`, `Class C has only ${sup[2]} observations. Accuracy (${pct(acc)}) and weighted F1 look at the big classes and look good; macro F1 (${fmt(macro, 3)}) counts the three classes equally and shows the failure on C. If the minority class matters, look at macro F1 and per-class recall.`)
+        : L('Dengeli veride accuracy, weighted ve macro F1 birbirine yakın. C\'nin payını %3\'e indir.', 'On balanced data accuracy, weighted and macro F1 are close. Lower C\'s share to 3%.');
+      if (v.m === 'ovr') T += ' ' + L('One-vs-rest her sınıf için ayrı bir "bu sınıf mı, değil mi" modeli kuruyor ve en yüksek skoru seçiyor; olasılıklar toplamı 1 olacak şekilde sonradan normalize ediliyor. Softmax üç sınıfı tek modelde birlikte öğreniyor.', 'One-vs-rest fits a separate "this class or not" model for each class and picks the highest score; probabilities are normalized afterwards to sum to 1. Softmax learns the three classes together in one model.');
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
