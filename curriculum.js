@@ -213,6 +213,7 @@ window.CURRICULUM = [
   { id: 'normalizasyon', t: ['Initialization ve normalization: BatchNorm, LayerNorm, vanishing/exploding gradient', 'Initialization and normalization: BatchNorm, LayerNorm, vanishing/exploding gradients'], n: [], c: true, sim: 'initlab', k: [] },
   { id: 'egitim', t: ['Deep learning\'de regularization: dropout, weight decay, early stopping, data augmentation', 'Regularization in deep learning: dropout, weight decay, early stopping, data augmentation'], n: ['14.2'], c: true, sim: 'reglab', k: [] },
   { id: 'cnn', t: ['Convolutional Neural Networks (CNN)', 'Convolutional Neural Networks (CNN)'], n: ['14.3'], c: true, sim: 'convlab', k: [] },
+  { id: 'grad-cam', t: ['Grad-CAM: CNN görüntünün neresine bakıyor?', 'Grad-CAM: where in the image is a CNN looking?'], n: [], c: true, sim: 'gcamlab', k: [] },
   { id: 'rnn', t: ['RNN ve LSTM', 'RNN and LSTM'], n: [], c: true, sim: 'rnnlab', k: [] },
   { id: 'transformer', t: ['Attention ve Transformer: encoder, decoder, BERT, GPT, T5', 'Attention and the Transformer: encoder, decoder, BERT, GPT, T5'], n: [], c: true, sim: 'attnlab', k: [] },
   { id: 'autoencoder', t: ['Autoencoder ve embedding\'ler', 'Autoencoders and embeddings'], n: [], c: true, sim: 'aelab', k: [] },

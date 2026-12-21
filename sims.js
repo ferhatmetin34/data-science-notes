@@ -15035,6 +15035,44 @@ SIMS.linklab = {
   }
 };
 
+SIMS.gcamlab = {
+  get title() { return L('Grad-CAM: filtre haritalarını ağırlıklarla toplamak', 'Grad-CAM: adding up filter maps with weights'); },
+  mount(el) {
+    const pre = 'gc' + (uid++) + '_', N = 8;
+    const C = [
+      { id: 'a1', label: L('α₁: "şekil" filtresinin ağırlığı', 'α₁: weight of the "shape" filter'), min: -1, max: 1, step: 0.05, val: 0.8, f: v => fmt(v, 2) },
+      { id: 'a2', label: L('α₂: "köşe işareti" filtresinin ağırlığı', 'α₂: weight of the "corner mark" filter'), min: -1, max: 1, step: 0.05, val: 0.1, f: v => fmt(v, 2) },
+      { id: 'a3', label: L('α₃: "arka plan dokusu" filtresinin ağırlığı', 'α₃: weight of the "background texture" filter'), min: -1, max: 1, step: 0.05, val: -0.3, f: v => fmt(v, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Son conv katmanının üç filtresi var ve her biri 8×8 bir aktivasyon haritası üretiyor: biri şeklin olduğu yerde, biri sol üst köşedeki işarette, biri arka planın her yerinde biraz yanıyor. Grad-CAM her haritayı kendi α ağırlığıyla çarpıp toplar ve negatif kalan yerleri sıfırlar (ReLU). α, sınıf skorunun o filtreye ne kadar duyarlı olduğudur; gerçek bir ağda gradyanlardan hesaplanır, burada kaydırıcıyla sen veriyorsun.', 'The last conv layer has three filters, and each produces an 8×8 activation map: one lights up where the shape is, one on the mark in the top-left corner, one a little everywhere in the background. Grad-CAM multiplies each map by its weight α, adds them up and sets the negative places to zero (ReLU). α is how sensitive the class score is to that filter; in a real network it is computed from gradients, here you set it with the slider.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:640px;display:block;margin:auto"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const blob = (r0, c0, s) => Array.from({ length: N * N }, (_, i) => Math.exp(-(((i / N | 0) - r0) ** 2 + (i % N - c0) ** 2) / (2 * s * s)));
+    const A1 = blob(4.5, 3.5, 1.1), A2 = blob(0, 0, 0.7), A3 = Array.from({ length: N * N }, (_, i) => 0.35 + 0.25 * Math.sin(1.7 * i) * Math.cos(0.9 * i));
+    const obj = i => { const r = i / N | 0, c = i % N; return r >= 3 && r <= 6 && c >= 2 && c <= 5; }, cor = i => (i / N | 0) <= 1 && i % N <= 1;
+    const col = (v, div) => { if (div) { const t = Math.max(-1, Math.min(1, v)); return t >= 0 ? `rgba(228,87,86,${t})` : `rgba(76,120,168,${-t})`; } return `rgba(245,133,24,${Math.max(0, Math.min(1, v))})`; };
+    const grid = (x0, vals, scale, div, title) => { const s = 16; let h = `<text x="${x0 + N * s / 2}" y="14" text-anchor="middle" font-size="11" fill="currentColor">${title}</text>`;
+      vals.forEach((v, i) => { h += `<rect x="${x0 + (i % N) * s}" y="${22 + (i / N | 0) * s}" width="${s - 1}" height="${s - 1}" fill="${col(v / scale, div)}" stroke="rgba(128,128,128,.25)"/>`; });
+      return h; };
+    wire(el, C, pre, v => {
+      const S = A1.map((x, i) => v.a1 * x + v.a2 * A2[i] + v.a3 * A3[i]), R = S.map(x => Math.max(0, x));
+      const mx = Math.max(...S.map(Math.abs), 1e-9), mr = Math.max(...R), tot = R.reduce((a, b) => a + b, 0);
+      const svg = q('g'); svg.setAttribute('viewBox', '0 0 660 160');
+      svg.innerHTML = grid(0, A1, 1, false, 'A¹ ' + L('şekil', 'shape')) + grid(134, A2, 1, false, 'A² ' + L('köşe', 'corner')) + grid(268, A3, 1, false, 'A³ ' + L('doku', 'texture'))
+        + grid(402, S, mx, true, 'Σ αₖ Aᵏ') + grid(536, R, mr || 1, false, 'ReLU → Grad-CAM')
+        + `<text x="330" y="158" text-anchor="middle" font-size="10" fill="currentColor">${L('kırmızı: pozitif katkı, mavi: negatif katkı (ReLU bunları siler)', 'red: positive contribution, blue: negative contribution (ReLU removes these)')}</text>`;
+      const so = tot ? R.filter((_, i) => obj(i)).reduce((a, b) => a + b, 0) / tot : 0, sc = tot ? R.filter((_, i) => cor(i)).reduce((a, b) => a + b, 0) / tot : 0;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', tot ? pct(so, 0) : '—', L('haritanın şekil üstündeki payı', 'share of the map on the shape')) + tile('x', tot ? pct(sc, 0) : '—', L('köşe işaretindeki payı', 'share on the corner mark'))
+        + tile('', tot ? R.filter(x => x > 0).length + ' / 64' : '0 / 64', L('sıfır olmayan hücre', 'non-zero cells'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + (!tot ? L('Bütün toplam negatif kaldı, ReLU her şeyi sildi: harita boş. Bu, hiçbir bölgenin bu sınıfın skorunu artırmadığı anlamına gelir; gerçek ağlarda yanlış sınıfa bakıldığında sık görülür.', 'The whole sum stayed negative and ReLU removed everything: the map is empty. It means no region increases this class score; in real networks you often see this when looking at the wrong class.')
+        : sc > 0.3 ? L('Haritanın büyük kısmı köşe işaretinde. Model sınıfı şekilden değil işaretten tanıyor olabilir: buna kısayol (shortcut) denir. Bunu doğrulamak için işareti silip ya da yer değiştirip modelin tahmininin değişip değişmediğine bakılır.', 'A large part of the map is on the corner mark. The model may recognize the class from the mark, not the shape: this is called a shortcut. To confirm it, remove or move the mark and see whether the prediction changes.')
+        : L('İlk üç kare filtrelerin ne gördüğü, dördüncü kare ağırlıklı toplam, beşinci kare sonuç. α₃ negatifken arka plan mavi olur ve ReLU onu siler; α₃\'ü pozitife çekince harita her yere yayılır ve şekli ayırt etmek zorlaşır. α₂\'yi büyütünce haritanın köşeye kaydığını gör.', 'The first three squares are what the filters see, the fourth is the weighted sum, the fifth is the result. With α₃ negative the background turns blue and ReLU removes it; push α₃ positive and the map spreads everywhere so the shape is hard to pick out. Increase α₂ and watch the map shift to the corner.'));
+    });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
