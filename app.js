@@ -169,6 +169,126 @@ for (const b of document.querySelectorAll('.lang button')) b.addEventListener('c
   const y = scrollY; shell(); route(true); window.scrollTo({ top: y, behavior: 'instant' });
 });
 
+// ---- arama / search ----
+// Büyük/küçük harf, Türkçe karakter ve küçük yazım hatalarına toleranslı istemci tarafı arama.
+const norm = s => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const toks = s => norm(s).split(' ').filter(w => w.length > 0);
+const lev = (a, b, max) => { // sınırlı Levenshtein (yer değiştirme dahil)
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j), pp = null;
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + 1);
+      cur.push(v); if (v < best) best = v;
+    }
+    if (best > max) return max + 1;
+    pp = prev; prev = cur;
+  }
+  return prev[b.length];
+};
+// bir sorgu kelimesinin bir metin kelimesine ne kadar uyduğu: 1 tam/önek, 0.8 içerir, 0.6 bulanık, 0 yok
+const wmatch = (q, w) => {
+  if (w === q || w.startsWith(q)) return 1;
+  if (q.length >= 4 && w.includes(q)) return 0.8;
+  if (q.length < 4) return 0;
+  const max = q.length >= 8 ? 2 : 1;
+  for (let L2 = q.length - max; L2 <= q.length + max; L2++) { if (L2 < 1 || L2 > w.length) continue; if (lev(q, w.slice(0, L2), max) <= max) return 0.6; }
+  return 0;
+};
+// Türkçe ↔ İngilizce sık eş anlamlılar: sorguya eklenir / common TR-EN synonyms added to the query
+const SYN = { 'isi haritasi': 'heatmap', 'dirsek yontemi': 'elbow method', 'dirsek': 'elbow', 'karar agaci': 'decision tree', 'rastgele orman': 'random forest', 'sinir agi': 'neural network',
+  'kumeleme': 'clustering', 'siniflandirma': 'classification', 'eksik veri': 'missing', 'aykiri': 'outlier', 'esik': 'threshold', 'agirlik': 'weight',
+  'zaman serisi': 'time series', 'sabit varyans': 'heteroscedasticity', 'degisen varyans': 'heteroscedasticity', 'heteroskedastisite': 'heteroscedasticity',
+  'carpiklik': 'skewness', 'basiklik': 'kurtosis', 'guven araligi': 'confidence interval', 'hipotez': 'hypothesis', 'ozellik': 'feature', 'sepet': 'basket' };
+let SIDX = null, SDOCS = null, VOC = null;
+async function sindex() {
+  if (SDOCS) return SDOCS;
+  if (!SIDX) { try { const r = await fetch('search-index.json?v=' + window.V); SIDX = r.ok ? await r.json() : {}; } catch { SIDX = {}; } }
+  VOC = new Map();
+  SDOCS = ALL.map((t, di) => {
+    const ex = SIDX[t.id] || {}, f = [];
+    const add = (txt, w, tk) => { tk = tk || toks(txt); if (!tk.length) return; const fi = f.length; f.push({ txt, w }); for (const x of new Set(tk)) { let p = VOC.get(x); if (!p) VOC.set(x, p = []); p.push(di, fi); } };
+    add(t.t[0], 10); add(t.t[1], 10); add(t.id.replace(/-/g, ' '), 8); add(t.part.p[0], 3); add(t.part.p[1], 3);
+    (t.k || []).forEach(k => add(k, 4));
+    if (t.a) add(t.a, 6); // sadece arama için takma adlar / search-only aliases
+    (t.n || []).forEach(n => NOTES[n] && add(NOTES[n].title, 5));
+    (ex.tr || []).forEach(x => add(x, 3)); (ex.en || []).forEach(x => add(x, 3));
+    if (ex.w) add('', 1, ex.w.split(' '));
+    return { t, f };
+  });
+  return SDOCS;
+}
+function qalts(qs) { // sorgu + eş anlamlısı yerine konmuş hali / the query, plus a version with synonyms swapped in
+  const n = ' ' + norm(qs) + ' '; let alt = n;
+  for (const [k, v] of Object.entries(SYN)) alt = alt.split(' ' + k + ' ').join(' ' + v + ' ');
+  const out = [n.trim()]; if (alt !== n) out.push(alt.trim());
+  const j = n.trim().replace(/\b([a-z0-9]) (?=[a-z0-9])/g, '$1'); if (!out.includes(j)) out.push(j); // t sne -> tsne
+  return out;
+}
+function search(qs) {
+  const best = new Map();
+  for (const q of qalts(qs)) for (const r of search1(q)) { const o = best.get(r.t.id); if (!o || r.score > o.score) best.set(r.t.id, r); }
+  const res = [...best.values()].sort((a, b) => b.score - a.score);
+  const top = res.length ? res[0].score : 0;
+  return res.filter(x => x.score >= top * 0.2).slice(0, 12);
+}
+function search1(qs) {
+  let tk = toks(qs); if (tk.some(x => x.length > 1)) tk = tk.filter(x => x.length > 1);
+  const G = tk.map(x => [x]); if (!G.length) return [];
+  const per = G.map(() => new Map()); // grup -> doc -> {s, fi}
+  G.forEach((grp, gi) => {
+    for (const q of grp) {
+      for (const [w, post] of VOC) {
+        if (q.length >= 4 && w[0] !== q[0] && !w.includes(q)) continue; // yazım hatası çoğu zaman ilk harfte olmaz
+        const m = wmatch(q, w); if (!m) continue;
+        for (let i = 0; i < post.length; i += 2) {
+          const d = post[i], fi = post[i + 1], sc = m * SDOCS[d].f[fi].w, cur = per[gi].get(d);
+          if (!cur || sc > cur.s) per[gi].set(d, { s: sc, fi });
+        }
+      }
+    }
+  });
+  const tot = new Map();
+  per.forEach(mp => mp.forEach((v, d) => { const o = tot.get(d) || { score: 0, hits: 0, ctx: null, cs: 0 }; o.score += v.s; o.hits++; const fl = SDOCS[d].f[v.fi]; if (fl.txt && fl.w <= 5 && v.s > o.cs) { o.cs = v.s; o.ctx = fl.txt; } tot.set(d, o); }));
+  const res = [];
+  tot.forEach((o, d) => { let sc = o.score; if (o.hits < G.length) sc *= 0.35 * o.hits / G.length; if (SDOCS[d].t.c) sc *= 1.1; res.push({ t: SDOCS[d].t, score: sc, ctx: o.ctx }); });
+  return res;
+}
+const hl = (txt, qs) => { // eşleşen kelimeleri işaretle (normalize edilmiş karşılaştırma)
+  const Q = toks(qs);
+  return txt.split(/(\s+)/).map(w => { const n = norm(w); return n && Q.some(q => wmatch(q, n.split(' ')[0]) >= 0.6) ? `<mark>${esc(w)}</mark>` : esc(w); }).join('');
+};
+{
+  const qi = $('q'), box = $('qres'); let sel = -1, items = [];
+  const ph = () => { qi.placeholder = LANG === 'en' ? 'Search topics (e.g. moran, heterosked)' : 'Konu ara (ör. regresyn, moran)'; qi.setAttribute('aria-label', LANG === 'en' ? 'Search' : 'Ara'); };
+  ph(); for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click', ph);
+  const close = () => { box.hidden = true; sel = -1; };
+  const paint = () => items.forEach((a, i) => a.classList.toggle('on', i === sel));
+  const run = async () => {
+    const v = qi.value.trim(); if (!v) { close(); return; }
+    await sindex(); if (qi.value.trim() !== v) return;
+    const L = LI(), r = search(v);
+    box.innerHTML = r.length ? r.map(x => `<a href="#${x.t.id}" role="option"><i class="dot ${status(x.t) === 'e' ? '' : status(x.t)}"></i><b>${hl(x.t.t[L], v)}</b><small>${x.t.pi + 1}. ${esc(x.t.part.p[L])}${x.ctx && norm(x.ctx) !== norm(x.t.t[L]) ? ' · ' + hl(x.ctx, v) : ''}</small></a>`).join('')
+      : `<div class="none">${LANG === 'en' ? 'No matching topic' : 'Eşleşen konu yok'}</div>`;
+    items = [...box.querySelectorAll('a')]; sel = items.length ? 0 : -1; paint(); box.hidden = false;
+  };
+  let tm; qi.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(run, 90); });
+  qi.addEventListener('focus', () => { sindex(); if (qi.value.trim()) run(); });
+  qi.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && items.length) { sel = (sel + 1) % items.length; paint(); items[sel].scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' && items.length) { sel = (sel - 1 + items.length) % items.length; paint(); items[sel].scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
+    else if (e.key === 'Enter' && sel >= 0 && items[sel]) { location.hash = items[sel].getAttribute('href'); qi.value = ''; close(); qi.blur(); e.preventDefault(); }
+    else if (e.key === 'Escape') { qi.value = ''; close(); qi.blur(); }
+  });
+  box.addEventListener('click', e => { if (e.target.closest('a')) { qi.value = ''; close(); qi.blur(); } });
+  document.addEventListener('click', e => { if (!e.target.closest('.srch')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== qi && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); qi.focus(); } });
+  window.SEARCH = { norm, wmatch, search: async q => { await sindex(); return search(q).map(x => x.t.id); } };
+}
+
 async function load() {
   shell();
   const res = await fetch('notes.md?v=' + window.V);

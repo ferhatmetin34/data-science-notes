@@ -4,6 +4,8 @@
 
 Interactive, bilingual (Turkish / English) study site covering data science and machine learning topic by topic, with simulations.
 
+Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve küçük yazım hatalarına toleranslıdır (`/` tuşu kutuya odaklar). Arama indeksi `python3 tools/build_search.py` ile `search-index.json` olarak üretilir. / The search box at the top ignores case, Turkish characters and small typos (`/` focuses it); its index is built into `search-index.json` by `tools/build_search.py`.
+
 ## İçindekiler / Contents
 
 36 bölüm, 239 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
