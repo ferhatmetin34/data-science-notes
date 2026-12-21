@@ -10990,7 +10990,7 @@ SIMS.hdblab = {
       const cnt = new Array(c).fill(0); lab.forEach(l => { if (l >= 0) cnt[l]++; }); const rank = [...Array(c).keys()].sort((a, b) => cnt[b] - cnt[a]), map = {}; rank.forEach((r, i) => { map[r] = i; });
       return { lab: lab.map(l => l < 0 ? -1 : map[l]), core, c }; };
     const ari = (g, p) => { const idx = g.map((v, i) => i).filter(i => g[i] >= 0); if (idx.length < 2) return NaN; const c2 = x => x * (x - 1) / 2, tab = {}, ra = {}, cb = {};
-      for (const i of idx) { const a = g[i], b = p[i]; tab[a + '|' + b] = (tab[a + '|' + b] || 0) + 1; ra[a] = (ra[a] || 0) + 1; cb[b] = (cb[b] || 0) + 1; }
+      for (const i of idx) { const a = g[i], b = p[i] < 0 ? 'n' + i : p[i]; tab[a + '|' + b] = (tab[a + '|' + b] || 0) + 1; ra[a] = (ra[a] || 0) + 1; cb[b] = (cb[b] || 0) + 1; }
       const sij = Object.values(tab).reduce((s, v) => s + c2(v), 0), sa = Object.values(ra).reduce((s, v) => s + c2(v), 0), sb = Object.values(cb).reduce((s, v) => s + c2(v), 0), e = sa * sb / c2(idx.length), mx = (sa + sb) / 2;
       return mx === e ? 1 : (sij - e) / (mx - e); };
     let cache = '';
