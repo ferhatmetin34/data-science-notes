@@ -13142,6 +13142,82 @@ SIMS.linanlab = {
   }
 };
 
+SIMS.ellab = {
+  get title() { return L('Portföy kayıp dağılımı: beklenen kayıp, beklenmeyen kayıp ve Vasicek formülü', 'Portfolio loss distribution: expected loss, unexpected loss and the Vasicek formula'); },
+  mount(el) {
+    const pre = 'el' + (uid++) + '_';
+    const C = [
+      { id: 'pd', label: 'PD', min: 0.002, max: 0.15, step: 0.001, val: 0.02, f: v => pct(v, 1) },
+      { id: 'lgd', label: 'LGD', min: 0.1, max: 0.9, step: 0.05, val: 0.45, f: v => pct(v, 0) },
+      { id: 'n', label: L('kredi sayısı (eşit büyüklükte)', 'number of loans (equal size)'), opts: [['20', '20'], ['50', '50'], ['200', '200'], ['1000', '1.000'], ['5000', '5.000']], val: '1000' },
+      { id: 'rs', label: L('varlık korelasyonu nereden?', 'asset correlation from'), opts: [['man', L('elle (aşağıdaki kaydırıcı)', 'manual (slider below)')], ['corp', L('Basel kurumsal formülü', 'Basel corporate formula')], ['mort', L('Basel konut kredisi (0,15)', 'Basel residential mortgage (0.15)')], ['qrre', L('Basel kredi kartı, QRRE (0,04)', 'Basel credit cards, QRRE (0.04)')], ['oth', L('Basel diğer bireysel formülü', 'Basel other retail formula')]], val: 'man' },
+      { id: 'rho', label: L('varlık korelasyonu ρ (elle)', 'asset correlation ρ (manual)'), min: 0, max: 0.4, step: 0.01, val: 0.15, f: v => fmt(v, 2) },
+      { id: 'q', label: L('güven düzeyi', 'confidence level'), opts: [['0.99', '%99'], ['0.995', '%99,5'], ['0.999', '%99,9']], val: '0.999' },
+      { id: 'seed', label: L('yeni simülasyon', 'new simulation'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Eşit büyüklükte kredilerden oluşan bir portföyün bir yıllık kaybını 10.000 kez simüle ediyoruz. Her senaryoda önce ekonominin durumu Z çekilir, sonra her kredi bu duruma bağlı olasılıkla temerrüde düşer. Çubuklar simüle edilen kayıp oranlarının dağılımı, mor eğri sonsuz sayıda kredi için Vasicek dağılımıdır.', 'We simulate the one-year loss of a portfolio of equal-sized loans 10,000 times. In each scenario the state of the economy Z is drawn first, then each loan defaults with a probability that depends on that state. The bars show the distribution of simulated loss rates; the purple curve is the Vasicek distribution for an infinite number of loans.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const qn = p => { // Acklam'ın ters normal yaklaşımı
+      const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239],
+        b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+        c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783],
+        d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], pl = 0.02425;
+      if (p < pl) { const t = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5]) / ((((d[0] * t + d[1]) * t + d[2]) * t + d[3]) * t + 1); }
+      if (p > 1 - pl) return -qn(1 - p);
+      const t = p - 0.5, r = t * t; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * t / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const Rof = (rs, pd, man) => {
+      if (rs === 'corp') { const w = (1 - Math.exp(-50 * pd)) / (1 - Math.exp(-50)); return 0.12 * w + 0.24 * (1 - w); }
+      if (rs === 'mort') return 0.15; if (rs === 'qrre') return 0.04;
+      if (rs === 'oth') { const w = (1 - Math.exp(-35 * pd)) / (1 - Math.exp(-35)); return 0.03 * w + 0.16 * (1 - w); }
+      return man; };
+    const draw = P => {
+      const pd = P.pd, lgd = P.lgd, n = +P.n, rho = Rof(P.rs, pd, P.rho), qq = +P.q, S = 10000, r = mulb(P.seed * 7919 + n);
+      const th = qn(pd), sr = Math.sqrt(rho), s1 = Math.sqrt(1 - rho), loss = new Float64Array(S);
+      for (let s = 0; s < S; s++) {
+        const z = nr(r), p = Phi((th - sr * z) / s1); let D = 0;
+        if (n * p * (1 - p) > 15) D = Math.min(n, Math.max(0, Math.round(n * p + Math.sqrt(n * p * (1 - p)) * nr(r))));
+        else for (let i = 0; i < n; i++) if (r() < p) D++;
+        loss[s] = lgd * D / n; }
+      const srt = Array.from(loss).sort((a, b) => a - b), mean = srt.reduce((a, b) => a + b, 0) / S, sd = Math.sqrt(srt.reduce((a, b) => a + (b - mean) ** 2, 0) / S);
+      const varS = srt[Math.min(S - 1, Math.ceil(qq * S) - 1)], el_ = pd * lgd;
+      const vq = lgd * Phi((th + sr * qn(qq)) / s1), K = Math.max(0, lgd * (Phi((th + sr * qn(0.999)) / s1) - pd));
+      // temerrüt korelasyonu: P(iki kredi birlikte) = E[p(Z)^2]
+      let j2 = 0; const G = 800; for (let i = 0; i <= G; i++) { const z = -8 + 16 * i / G, w = (i === 0 || i === G ? 0.5 : 1) * 16 / G; j2 += w * Phi((th - sr * z) / s1) ** 2 * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI); }
+      const rD = rho > 0 ? (j2 - pd * pd) / (pd * (1 - pd)) : 0, sdF = lgd * Math.sqrt(pd * (1 - pd) * (rD + (1 - rD) / n));
+      const xmax = Math.max(srt[Math.floor(0.9995 * S)] * 1.15, vq * 1.25, el_ * 3, 0.002);
+      const NB = 50, h = new Array(NB).fill(0), bw = xmax / NB; srt.forEach(v => { const b = Math.min(NB - 1, Math.floor(v / bw)); h[b]++; });
+      const dens = h.map(c => c / S / bw);
+      const vdens = x => { const u = x / lgd; if (u <= 0 || u >= 1 || rho < 1e-3) return 0; const iu = qn(u); return Math.sqrt((1 - rho) / rho) * Math.exp(0.5 * iu * iu - (s1 * iu - th) ** 2 / (2 * rho)) / lgd; };
+      const vc = rho >= 1e-3 ? curve(vdens, xmax / 400, xmax * 0.999, 240) : [];
+      const ymax = Math.max(...dens.slice(1), ...vc.map(p => p[1]).filter(v => v < Infinity).sort((a, b) => b - a).slice(5, 6), 1) * 1.1;
+      const svg = q('g'), F = frame(svg, { x0: 0, x1: xmax, y0: 0, y1: ymax, h: 300, yt: false, tf: v => pct(v, xmax < 0.03 ? 1 : 0), xl: L('yıllık kayıp oranı (kaybın toplam EAD\'ye oranı)', 'annual loss rate (loss as a share of total EAD)'), yl: L('olasılık yoğunluğu', 'probability density') });
+      let s = F.ax;
+      dens.forEach((d, b) => { const x0 = b * bw, hh = Math.min(d, ymax); s += `<rect x="${F.X(x0) + 0.5}" y="${F.Y(hh)}" width="${Math.max(0.5, F.X(bw) - F.X(0) - 1)}" height="${F.Y(0) - F.Y(hh)}" fill="${x0 + bw > varS ? '#e03131' : '#868e96'}" opacity="${x0 + bw > varS ? 0.55 : 0.45}"/>`; });
+      if (vc.length) s += `<path d="${path(vc.map(p => [p[0], Math.min(p[1], ymax)]), F.X, F.Y)}" fill="none" stroke="#7048e8" stroke-width="2"/>`;
+      const vl = (x, col, dash, lab, yy) => { if (x > xmax) return ''; return `<line x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(0)}" y2="${F.Y(ymax)}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="5 4"' : ''}/><text x="${F.X(x) + 4}" y="${F.T + yy}" fill="${col}" style="font-size:12px">${lab}</text>`; };
+      s += vl(el_, '#1971c2', false, 'EL', 14) + vl(varS, '#e03131', false, 'VaR', 30) + (rho >= 1e-3 ? vl(vq, '#7048e8', true, 'Vasicek', 46) : '');
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, qs = pct(qq, qq === 0.999 || qq === 0.995 ? 1 : 0);
+      q('kp').innerHTML = tile('a', pct(el_, 2), L('beklenen kayıp EL = PD × LGD', 'expected loss EL = PD × LGD') + ` (${L('simülasyon', 'simulation')} ${pct(mean, 2)})`)
+        + tile('', pct(varS, 2), L(`simüle edilen ${qs} kayıp (VaR)`, `simulated ${qs} loss (VaR)`))
+        + tile('', rho >= 1e-3 ? pct(vq, 2) : '–', L(`Vasicek formülü, ${qs} (sonsuz kredi)`, `Vasicek formula, ${qs} (infinite loans)`))
+        + tile(varS - el_ > 2.5 * Math.max(vq - el_, 1e-9) && rho >= 1e-3 ? 'x' : '', pct(varS - el_, 2), L('beklenmeyen kayıp UL = VaR − EL', 'unexpected loss UL = VaR − EL'))
+        + tile('', pct(K, 2), L(`Basel sermayesi K (%99,9, ρ = ${fmt(rho, 3)})`, `Basel capital K (99.9%, ρ = ${fmt(rho, 3)})`))
+        + tile('', fmt(rD, 4), L('temerrüt korelasyonu', 'default correlation'))
+        + tile('', `${pct(sd, 2)} / ${pct(sdF, 2)}`, L('kayıp oranının std. sapması: simülasyon / formül', 'std. dev. of the loss rate: simulation / formula'));
+      let m;
+      if (rho < 1e-3 && n >= 1000) m = L('Korelasyon sıfır ve kredi sayısı büyük: büyük sayılar yasası çalışır, kayıp oranı EL çevresinde dar bir tepeye sıkışır ve beklenmeyen kayıp neredeyse kaybolur. Gerçek portföylerde bu tablo görülmez; korelasyonu 0,05 bile yapınca kuyruğun nasıl uzadığına bak.', 'Zero correlation and many loans: the law of large numbers works, the loss rate collapses into a narrow peak around EL and unexpected loss almost disappears. Real portfolios never look like this; set the correlation to just 0.05 and watch the tail grow.');
+      else if (n <= 50 && rho >= 1e-3) m = L('Kredi sayısı az: kayıplar kesikli sıçramalarla artar ve simüle edilen VaR çoğu zaman Vasicek formülünden büyüktür. Formül sonsuz sayıda küçük kredi varsayar; tek tek kredilerin ağırlığından gelen bu fark yoğunlaşma riskidir.', 'Few loans: losses jump in discrete steps and the simulated VaR is usually above the Vasicek formula. The formula assumes infinitely many small loans; this gap, caused by the weight of individual loans, is concentration risk.');
+      else m = L('Kredi sayısını artırmak bağımsız riski (tek tek borçluların şansını) yok eder, ama ortak ekonomik faktörden gelen riski yok edemez: n büyüdükçe simüle edilen VaR Vasicek çizgisine yaklaşır ve orada durur. Korelasyonu artırınca dağılım sağa çarpık hale gelir ve kuyruk uzar; EL değişmezken beklenmeyen kayıp büyür.', 'Adding loans removes idiosyncratic risk (the luck of individual borrowers) but not the risk from the common economic factor: as n grows the simulated VaR approaches the Vasicek line and stops there. Raising the correlation makes the distribution right-skewed and stretches the tail; EL stays the same while unexpected loss grows.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri çubuklar 10.000 senaryonun kayıp oranlarının dağılımıdır; kırmızı çubuklar seçilen güven düzeyinin ötesindeki en kötü senaryolardır. Mavi çizgi beklenen kaybı (EL), kırmızı çizgi simüle edilen kuyruk kaybını (VaR), kesikli mor çizgi Vasicek formülünün verdiği aynı kuyruk kaybını gösterir. Mavi ile kırmızı çizgi arasındaki mesafe beklenmeyen kayıptır ve bankanın sermayeyle karşılaması gereken kısımdır. ', 'The grey bars are the distribution of loss rates over 10,000 scenarios; the red bars are the worst scenarios beyond the chosen confidence level. The blue line is expected loss (EL), the red line the simulated tail loss (VaR) and the dashed purple line the same tail loss from the Vasicek formula. The distance between the blue and red lines is unexpected loss, the part the bank must cover with capital. ') + m;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
