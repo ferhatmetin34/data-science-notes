@@ -5880,6 +5880,63 @@ SIMS.selbias = {
   }
 };
 
+SIMS.imblab = {
+  get title() { return L('Dengesiz veri: resampling, class weight ve threshold', 'Imbalanced data: resampling, class weights and the threshold'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'r', label: L('azınlık sınıfın oranı (fraud)', 'share of the minority class (fraud)'), min: 0.01, max: 0.5, step: 0.01, val: 0.03, f: x => pct(x, 0) },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['none', L('hiçbir şey (threshold 0,5)', 'nothing (threshold 0.5)')], ['thr', L('hiçbir şey + threshold\'u F1\'e göre seç', 'nothing + pick the threshold by F1')], ['cw', L('class weight (balanced)', 'class weight (balanced)')], ['under', L('random undersampling (1:1)', 'random undersampling (1:1)')], ['over', L('random oversampling (1:1)', 'random oversampling (1:1)')], ['smote', 'SMOTE (1:1)']], val: 'none' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('3.000 işlem, iki feature. Kırmızılar fraud, griler normal. Lojistik regression eğitiliyor ve siyah çizgi modelin "fraud" dediği bölgenin sınırı. Kutucuklar ayrı bir 3.000 işlemlik test setinden. Son kutucuk, modelin ortalama fraud olasılığını gerçek fraud oranıyla karşılaştırıyor (kalibrasyon).', '3,000 transactions, two features. Red is fraud, grey is normal. A logistic regression is trained, and the black line is the boundary of the region the model calls "fraud". The tiles come from a separate test set of 3,000 transactions. The last tile compares the model\'s average fraud probability with the true fraud rate (calibration).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni veri', 'New data')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 3000;
+    let U1, U2, key = '', D = null;
+    const mk = r => { const a = []; for (let i = 0; i < N; i++) { const y = Math.random() < r ? 1 : 0; a.push(y ? [1.7 + 0.8 * randn(), 1.2 + 0.8 * randn(), 1] : [randn(), randn(), 0]); } return a; };
+    const fit = (P, W) => { let b = [0, 0, 0]; for (let it = 0; it < 25; it++) { const g = [0, 0, 0], H = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; P.forEach((d, i) => { const x = [1, d[0], d[1]], z = b[0] + b[1] * d[0] + b[2] * d[1], pr = 1 / (1 + Math.exp(-z)), w = W ? W[i] : 1, r = w * (d[2] - pr), s = w * pr * (1 - pr); for (let a = 0; a < 3; a++) { g[a] += r * x[a]; for (let c = 0; c < 3; c++) H[a][c] += s * x[a] * x[c]; } }); for (let a = 0; a < 3; a++) H[a][a] += 1e-6;
+        // solve H d = g (3x3)
+        const M = H.map((row, i) => row.concat([g[i]])); for (let i = 0; i < 3; i++) { let piv = i; for (let k = i + 1; k < 3; k++) if (Math.abs(M[k][i]) > Math.abs(M[piv][i])) piv = k; [M[i], M[piv]] = [M[piv], M[i]]; for (let k = 0; k < 3; k++) if (k !== i) { const f = M[k][i] / M[i][i]; for (let c = i; c < 4; c++) M[k][c] -= f * M[i][c]; } } const dlt = M.map((row, i) => row[3] / row[i]); b = b.map((v, i) => v + dlt[i]); if (Math.hypot(...dlt) < 1e-7) break; } return b; };
+    const prob = (b, d) => 1 / (1 + Math.exp(-(b[0] + b[1] * d[0] + b[2] * d[1])));
+    const smote = (min, n) => { const out = []; for (let t = 0; t < n; t++) { const a = min[Math.floor(Math.random() * min.length)], nn = min.map(m => [(m[0] - a[0]) ** 2 + (m[1] - a[1]) ** 2, m]).sort((x, y) => x[0] - y[0]).slice(1, 6); const b = nn.length ? nn[Math.floor(Math.random() * nn.length)][1] : a, u = Math.random(); out.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), 1, 1]); } return out; };
+    const draw = v => {
+      if (key !== String(v.r) || !D) { D = { tr: mk(v.r), te: mk(v.r) }; key = String(v.r); }
+      const tr = D.tr, te = D.te, pos = tr.filter(d => d[2]), neg = tr.filter(d => !d[2]);
+      let P = tr, W = null, extra = [];
+      if (v.m === 'cw') { const wp = tr.length / (2 * Math.max(1, pos.length)), wn = tr.length / (2 * neg.length); W = tr.map(d => d[2] ? wp : wn); }
+      else if (v.m === 'under') P = pos.concat(neg.slice().sort(() => Math.random() - 0.5).slice(0, pos.length));
+      else if (v.m === 'over') { const add = []; for (let i = 0; i < neg.length - pos.length; i++) add.push(pos[Math.floor(Math.random() * pos.length)]); P = tr.concat(add); }
+      else if (v.m === 'smote') { extra = smote(pos, neg.length - pos.length); P = tr.concat(extra); }
+      const b = fit(P, W);
+      let thr = 0.5;
+      if (v.m === 'thr') { let best = -1; for (let t = 0.02; t < 0.98; t += 0.01) { let tp = 0, fp = 0, fn = 0; tr.forEach(d => { const yh = prob(b, d) >= t; if (yh && d[2]) tp++; else if (yh) fp++; else if (d[2]) fn++; }); const f1 = tp ? 2 * tp / (2 * tp + fp + fn) : 0; if (f1 > best) { best = f1; thr = t; } } }
+      let tp = 0, fp = 0, fn = 0, tn = 0, ps = 0; te.forEach(d => { const pr = prob(b, d); ps += pr; const yh = pr >= thr; if (yh && d[2]) tp++; else if (yh) fp++; else if (d[2]) fn++; else tn++; });
+      const prec = tp + fp ? tp / (tp + fp) : 0, rec = tp + fn ? tp / (tp + fn) : 0, f1 = tp ? 2 * tp / (2 * tp + fp + fn) : 0, acc = (tp + tn) / te.length, rate = te.filter(d => d[2]).length / te.length, mp = ps / te.length;
+      const g = q('g'), f = frame(g, { x0: -3.5, x1: 5, y0: -3.5, y1: 4.5, h: 330, l: 36, tf: x => fmt(x, 0), xl: 'x₁', yl: 'x₂' });
+      let s = f.ax;
+      neg.forEach(d => s += `<circle cx="${f.X(d[0]).toFixed(1)}" cy="${f.Y(d[1]).toFixed(1)}" r="2" fill="#adb5bd" opacity=".5"/>`);
+      if (v.m === 'smote') extra.slice(0, 600).forEach(d => s += `<circle cx="${f.X(d[0]).toFixed(1)}" cy="${f.Y(d[1]).toFixed(1)}" r="2.2" fill="none" stroke="#f08c00" opacity=".7"/>`);
+      pos.forEach(d => s += `<circle cx="${f.X(d[0]).toFixed(1)}" cy="${f.Y(d[1]).toFixed(1)}" r="3" fill="#e0115f" opacity=".85"/>`);
+      const lt = Math.log(thr / (1 - thr)), yAt = x => (lt - b[0] - b[1] * x) / b[2];
+      if (Math.abs(b[2]) > 1e-9) s += `<line x1="${f.X(-3.5)}" y1="${f.Y(Math.max(-30, Math.min(30, yAt(-3.5))))}" x2="${f.X(5)}" y2="${f.Y(Math.max(-30, Math.min(30, yAt(5))))}" stroke="var(--ink)" stroke-width="2.5"/>`;
+      g.innerHTML = `<defs><clipPath id="${p}c"><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}"/></clipPath></defs>` + s.replace(f.ax, f.ax + `<g clip-path="url(#${p}c)">`) + '</g>';
+      const tile = (c, a, bb) => `<div class="${c}"><b>${a}</b><span>${bb}</span></div>`;
+      q('kp').innerHTML = tile('', pct(acc, 1), 'accuracy') + tile(prec < 0.3 ? 'x' : '', pct(prec, 0), 'precision') + tile(rec < 0.3 ? 'x' : '', pct(rec, 0), 'recall') + tile('', fmt(f1, 2), 'F1') + tile(Math.abs(mp - rate) / rate > 0.5 ? 'x' : 'a', `${pct(mp, 1)} / ${pct(rate, 1)}`, L('ortalama olasılık / gerçek oran', 'mean probability / true rate'));
+      const T = {
+        none: L(`Accuracy %${fmt(100 * acc, 1)} ama recall %${fmt(100 * rec, 0)}: model fraud'ların çoğunu kaçırıyor. Herkese "normal" deseydi accuracy yine %${fmt(100 * (1 - rate), 1)} olurdu. Olasılıklar ise doğru kalibre: ortalama olasılık gerçek orana eşit. Sorun model değil, 0,5 threshold'u.`, `Accuracy ${pct(acc, 1)} but recall ${pct(rec, 0)}: the model misses most fraud. Saying "normal" to everyone would also give ${pct(1 - rate, 1)} accuracy. The probabilities, though, are well calibrated: the mean probability equals the true rate. The problem is not the model, it is the 0.5 threshold.`),
+        thr: L(`Aynı model, sadece threshold ${fmt(thr, 2)}'ye indi: recall %${fmt(100 * rec, 0)}, precision %${fmt(100 * prec, 0)}. Hiç veri değiştirmeden ve olasılıkları bozmadan, resampling yöntemleriyle benzer bir sonuç.`, `The same model, only the threshold moved down to ${fmt(thr, 2)}: recall ${pct(rec, 0)}, precision ${pct(prec, 0)}. A result similar to the resampling methods, without touching the data and without distorting the probabilities.`),
+        cw: L(`Class weight, her fraud'a ~${fmt(tr.length / (2 * Math.max(1, pos.length)), 0)} kat ağırlık veriyor. Sınır normal bölgeye doğru kaydı: recall arttı, precision düştü. Ama ortalama olasılık %${fmt(100 * mp, 1)}, gerçek oran %${fmt(100 * rate, 1)}: model fraud'u gerçekte olduğundan çok daha sık sanıyor. Olasılık gerekiyorsa düzeltme şart.`, `Class weight gives each fraud ~${fmt(tr.length / (2 * Math.max(1, pos.length)), 0)}× weight. The boundary moved into the normal region: recall up, precision down. But the mean probability is ${pct(mp, 1)} against a true rate of ${pct(rate, 1)}: the model thinks fraud is far more common than it really is. If you need probabilities, correct them.`),
+        under: L(`Undersampling, normal işlemlerin çoğunu attı (eğitimde ${pos.length} + ${pos.length} işlem kaldı). Sınır class weight ile benzer yere kaydı, ama model çok daha az veriyle eğitildi: "Yeni veri"ye basınca sınırın ne kadar oynadığına bak. Olasılıklar yine şişik.`, `Undersampling threw most normal transactions away (${pos.length} + ${pos.length} left for training). The boundary moved to about the same place as with class weights, but the model trained on far less data: press "New data" and watch how much the boundary jumps. The probabilities are inflated again.`),
+        over: L('Oversampling, fraud\'ları kopyalayarak çoğalttı. Lojistik regression için sonuç class weight ile neredeyse aynı (bir örneği 30 kez kopyalamak, ona 30 kat ağırlık vermekle aynı şey). Esnek modellerde (derin ağaçlar) kopyalar ezberlenir ve overfit olur.', 'Oversampling multiplied the fraud cases by copying them. For logistic regression the result is almost the same as class weights (copying an example 30 times is the same as giving it 30× weight). In flexible models (deep trees) the copies get memorized and the model overfits.'),
+        smote: L('SMOTE, her fraud ile ona en yakın fraud\'lar arasındaki doğru üzerinde sentetik noktalar üretiyor (turuncu halkalar). Kopyalamaktan daha çeşitli, ama azınlık sınıfın dışbükey alanını dolduruyor: gerçek fraud\'ların gürültüsünü ve aykırılarını da çoğaltabilir. Doğrusal bir modelde sonuç yine class weight\'a yakın.', 'SMOTE generates synthetic points on the line between each fraud and its nearest fraud neighbours (orange rings). More varied than copying, but it fills in the convex region of the minority class: it can also multiply the noise and outliers among real frauds. With a linear model the result is again close to class weights.') };
+      q('t').innerHTML = T[v.m];
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { D = null; draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -90,7 +90,7 @@ window.CURRICULUM = [
   { id: 'olcekleme', t: ['Feature scaling ve transformations', 'Feature scaling and transformations'], n: ['6.3'], c: true, sim: 'scaleknn', k: [] },
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
   { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },
-  { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], k: ['Undersampling, oversampling, SMOTE', 'Class weights'] },
+  { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], c: true, sim: 'imblab', k: [] },
   { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], k: ['Target leakage', 'Preventing it with pipelines'] },
  ]},
  { p: ['ML temelleri', 'ML fundamentals'], d: ['Her modelde geçerli olan fikirler.', 'Ideas that hold for every model.'], topics: [
