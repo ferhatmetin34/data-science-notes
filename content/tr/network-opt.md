@@ -2,9 +2,9 @@
 
 Lojistiğin, enerjinin, iletişimin ve trafiğin ortak bir dili vardır: bir şey (mal, elektrik, veri, insan) bir yerden başka bir yere, kapasitesi ve maliyeti olan bağlantılar üzerinden akar. Bu yapıyı **ağ (network)** olarak modelleriz: düğümler yerleri (depolar, kavşaklar, sunucular), yönlü kenarlar (yaylar) bağlantıları temsil eder. **Ağ optimizasyonu**, bu tür ağlar üzerindeki akışları en ucuz, en hızlı ya da en büyük yapacak biçimde planlayan problemlerin incelenmesidir: ürünleri depolardan marketlere taşımak (ulaştırma), görevleri kişilere dağıtmak (atama), iki nokta arasındaki en kısa yolu bulmak, bir boru hattından ya da yol ağından geçebilecek en büyük akışı hesaplamak ve bir aracın bütün müşterileri en kısa turla dolaşmasını sağlamak (gezgin satıcı ve araç rotalama).
 
-Bu problemlerin çoğu [doğrusal programın](#linear-programming) özel bir yapısıdır ve bu yapı iki büyük hediye verir. Birincisi, akış korunumu kısıtlarının matrisi tamamen birimseldir; bu yüzden tam sayılı veriyle kurulan problemin doğrusal programlama çözümü kendiliğinden tam sayıdır ve [tam sayılı programlamanın](#integer-programming) zorluğuna girmeye gerek kalmaz. İkincisi, yapı o kadar özeldir ki genel simpleksten çok daha hızlı, kombinatoryal algoritmalar (Macar yöntemi, artırma yolu algoritmaları, ağ simpleksi) geliştirilebilmiştir. Gezgin satıcı problemi ise bu güzel dünyanın sınırındadır: aynı ağ dilinde tanımlanır ama NP-zordur. Bu sayfa minimum maliyetli akış modelini kurar, tam sayılılığın ve düğüm potansiyellerinin nereden geldiğini gösterir, ulaştırma, atama ve maksimum akış problemlerini elle çözer ve OR-Tools'un ağ ve rota çözücüleriyle doğrular. En kısa yol algoritmalarının ayrıntısı [en kısa yol sayfasında](#shortest-path) anlatılır.
+Bu problemlerin çoğu [linear program'ın](#linear-programming) özel bir yapısıdır ve bu yapı iki büyük hediye verir. Birincisi, akış korunumu kısıtlarının matrisi totally unimodular'dır; bu yüzden tam sayılı veriyle kurulan problemin linear programming çözümü kendiliğinden tam sayıdır ve [integer programming'in](#integer-programming) zorluğuna girmeye gerek kalmaz. İkincisi, yapı o kadar özeldir ki genel simpleksten çok daha hızlı, kombinatoryal algoritmalar (Macar yöntemi, artırma yolu algoritmaları, ağ simpleksi) geliştirilebilmiştir. Gezgin satıcı problemi ise bu güzel dünyanın sınırındadır: aynı ağ dilinde tanımlanır ama NP-zordur. Bu sayfa minimum maliyetli akış modelini kurar, tam sayılılığın ve düğüm potansiyellerinin nereden geldiğini gösterir, ulaştırma, atama ve maksimum akış problemlerini elle çözer ve OR-Tools'un ağ ve rota çözücüleriyle doğrular. En kısa yol algoritmalarının ayrıntısı [en kısa yol sayfasında](#shortest-path) anlatılır.
 
-**Kısaca:** ağ optimizasyonu, kapasiteli ve maliyetli bağlantılar üzerindeki akışları planlar; çoğu ağ problemi tam sayı çözüm veren özel doğrusal programlardır ve hızlı özel algoritmalarla çözülür, gezgin satıcı ve rota problemleri ise NP-zordur.
+**Kısaca:** ağ optimizasyonu, kapasiteli ve maliyetli bağlantılar üzerindeki akışları planlar; çoğu ağ problemi tam sayı çözüm veren özel linear program'lardır ve hızlı özel algoritmalarla çözülür, gezgin satıcı ve rota problemleri ise NP-zordur.
 
 ## Minimum maliyetli akış modeli
 
@@ -38,13 +38,13 @@ Bilinen ağ problemlerinin hepsi bu modelin özel bir hâlidir:
 
 ## Ağ problemlerinde çözüm neden tam sayı çıkar?
 
-Akış korunumu kısıtlarının katsayı matrisine **düğüm-yay geliş matrisi (node-arc incidence matrix)** denir: her sütun bir yaya karşılık gelir ve yalnızca iki sıfırdan farklı eleman içerir, yayın başladığı düğümde $+1$, bittiği düğümde $-1$. Bu matris **tamamen birimseldir**: her kare alt matrisinin determinantı 0, $+1$ ya da $-1$'dir.
+Akış korunumu kısıtlarının katsayı matrisine **düğüm-yay geliş matrisi (node-arc incidence matrix)** denir: her sütun bir yaya karşılık gelir ve yalnızca iki sıfırdan farklı eleman içerir, yayın başladığı düğümde $+1$, bittiği düğümde $-1$. Bu matris **totally unimodular'dır**: her kare alt matrisinin determinantı 0, $+1$ ya da $-1$'dir.
 
 Kanıtın fikri tümevarımdır. $k \times k$ bir alt matris alalım. Bir sütunu tamamen sıfırsa determinant 0'dır. Bir sütununda tek bir sıfırdan farklı eleman varsa, determinant o sütuna göre açılır ve $\pm 1$ çarpı daha küçük bir alt matrisin determinantı olur; tümevarım varsayımıyla bu 0 ya da $\pm 1$'dir. Her sütunda iki sıfırdan farklı eleman varsa ($+1$ ve $-1$), bütün satırların toplamı sıfır vektörüdür; satırlar doğrusal bağımlıdır ve determinant 0'dır.
 
-Doğrusal programın temel çözümleri $x_B = B^{-1} b$ ile hesaplanır ve Cramer kuralına göre $B^{-1}$'in elemanları tam sayıların $\det B = \pm 1$'e bölümüdür. Dolayısıyla arzlar, talepler ve kapasiteler tam sayıysa her temel çözüm, yani doğrusal programın her köşesi, tam sayıdır. Buna **tam sayılılık teoremi** denir: ağ akışı problemlerinde tam sayı koşulunu modele yazmaya gerek yoktur. 7 kamyonu 3 depoya dağıtırken simpleks 2,5 kamyon önermez.
+Linear programın temel çözümleri $x_B = B^{-1} b$ ile hesaplanır ve Cramer kuralına göre $B^{-1}$'in elemanları tam sayıların $\det B = \pm 1$'e bölümüdür. Dolayısıyla arzlar, talepler ve kapasiteler tam sayıysa her temel çözüm, yani linear program'ın her köşesi, tam sayıdır. Buna **tam sayılılık teoremi** denir: ağ akışı problemlerinde tam sayı koşulunu modele yazmaya gerek yoktur. 7 kamyonu 3 depoya dağıtırken simpleks 2,5 kamyon önermez.
 
-**Kısaca:** geliş matrisinin her sütununda bir $+1$ ve bir $-1$ olduğu için matris tamamen birimseldir; tam sayılı veriyle her köşe tam sayıdır ve ağ problemleri doğrusal programlamayla tam sayı olarak çözülür.
+**Kısaca:** geliş matrisinin her sütununda bir $+1$ ve bir $-1$ olduğu için matris totally unimodular'dır; tam sayılı veriyle her köşe tam sayıdır ve ağ problemleri linear programming ile tam sayı olarak çözülür.
 
 ## Dualite: düğüm potansiyelleri ve fiyatlar
 
@@ -55,7 +55,7 @@ Minimum maliyetli akışın duali, her düğüme bir **potansiyel** (fiyat) $\pi
 - $\pi_i - \pi_j \le c_{ij}$: malı $i$'den $j$'ye taşıyarak fiyat farkından taşıma maliyetinden fazla kazanmak mümkün değildir (arbitraj yoktur).
 - $\bar{c}_{ij} \ge 0$: dual olurluluk; $\bar{c}_{ij} = 0$ olan yaylar "sıfır kârla" kullanılabilir.
 
-Tamamlayıcı gevşeklik iki çözümü birbirine bağlar: akış yalnızca indirgenmiş maliyeti sıfır olan yaylardan geçer. Ekonomik yorum açıktır: en iyi planda mal yalnızca iki yer arasındaki fiyat farkının taşıma maliyetini tam karşıladığı yollardan taşınır. En kısa yol probleminde potansiyeller başlangıçtan uzaklıklardır: $d_j \le d_i + c_{ij}$ eşitsizliği hem dual kısıttır hem de [Bellman-Ford ve Dijkstra algoritmalarının](#shortest-path) "gevşetme" adımında kontrol edilen koşuldur. Bu algoritmalar aslında dual olurlu potansiyelleri adım adım inşa eder.
+Complementary slackness iki çözümü birbirine bağlar: akış yalnızca indirgenmiş maliyeti sıfır olan yaylardan geçer. Ekonomik yorum açıktır: en iyi planda mal yalnızca iki yer arasındaki fiyat farkının taşıma maliyetini tam karşıladığı yollardan taşınır. En kısa yol probleminde potansiyeller başlangıçtan uzaklıklardır: $d_j \le d_i + c_{ij}$ eşitsizliği hem dual kısıttır hem de [Bellman-Ford ve Dijkstra algoritmalarının](#shortest-path) "gevşetme" adımında kontrol edilen koşuldur. Bu algoritmalar aslında dual olurlu potansiyelleri adım adım inşa eder.
 
 **Kısaca:** dual değişkenler düğüm potansiyelleridir; hiçbir yayda fiyat farkı taşıma maliyetini aşamaz, akış yalnızca indirgenmiş maliyeti sıfır olan yaylardan geçer ve en kısa yolda potansiyeller uzaklıklara eşittir.
 
@@ -122,18 +122,18 @@ Maksimum akış birçok problemin içinde gizlidir: iki parçalı eşleştirme (
 
 ## Gezgin satıcı ve araç rotalama
 
-**Gezgin satıcı problemi (traveling salesman problem, TSP)**, verilen noktaların her birini tam bir kez ziyaret edip başlangıca dönen en kısa turu arar. Atama problemine çok benzer görünür: her düğümden tam bir yay çıkmalı ve her düğüme tam bir yay girmelidir. Fark, atama çözümünün birbirinden kopuk küçük döngüler (**alt turlar**) olabilmesidir; örneğin 1→2→1 ve 3→4→5→3. Tek bir tur elde etmek için **alt tur yok etme** kısıtları gerekir. Dantzig, Fulkerson ve Johnson'ın (1954) formülasyonu her boş olmayan $S$ düğüm kümesi için $\sum_{i, j \in S} x_{ij} \le |S| - 1$ yazar; bu kısıtlar üstel sayıdadır ama çok güçlüdür ve kesme düzlemi olarak yalnızca ihlal edilenler eklenir. Miller, Tucker ve Zemlin'in (MTZ) formülasyonu ise her düğüme bir sıra değişkeni $u_i$ verip $u_i - u_j + n\, x_{ij} \le n - 1$ yazar; kısıt sayısı polinomdur ama gevşetmesi çok zayıftır.
+**Gezgin satıcı problemi (traveling salesman problem, TSP)**, verilen noktaların her birini tam bir kez ziyaret edip başlangıca dönen en kısa turu arar. Atama problemine çok benzer görünür: her düğümden tam bir yay çıkmalı ve her düğüme tam bir yay girmelidir. Fark, atama çözümünün birbirinden kopuk küçük döngüler (**alt turlar**) olabilmesidir; örneğin 1→2→1 ve 3→4→5→3. Tek bir tur elde etmek için **alt tur yok etme** kısıtları gerekir. Dantzig, Fulkerson ve Johnson'ın (1954) formülasyonu her boş olmayan $S$ düğüm kümesi için $\sum_{i, j \in S} x_{ij} \le |S| - 1$ yazar; bu kısıtlar üstel sayıdadır ama çok güçlüdür ve cutting plane olarak yalnızca ihlal edilenler eklenir. Miller, Tucker ve Zemlin'in (MTZ) formülasyonu ise her düğüme bir sıra değişkeni $u_i$ verip $u_i - u_j + n\, x_{ij} \le n - 1$ yazar; kısıt sayısı polinomdur ama relaxation'ı çok zayıftır.
 
 **Terimler:**
 - $x_{ij} \in \{0, 1\}$: turda $i$'den hemen sonra $j$'ye gidilip gidilmediği.
 - $S$: düğümlerin bir alt kümesi; kısıt, $S$'nin içinde kapalı bir döngü oluşmasını engeller.
 - $u_i$: MTZ formülasyonunda $i$ düğümünün turdaki sırası; $x_{ij} = 1$ ise $u_j \ge u_i + 1$ olmasını zorlar.
 
-TSP NP-zordur, ama kesin çözüm küçük örneklerde mümkündür. Held ve Karp'ın (1962) [dinamik programlama](#dynamic-programming) algoritması "başlangıçtan çıkıp $S$ kümesini ziyaret ederek $k$ noktasında biten en kısa yol" değerlerini tablolayarak $O(n^2 2^n)$ sürede çözer; bu, $n!$'den çok daha azdır ama 30 noktanın üstünde pratik değildir. Concorde gibi dal ve kes çözücüleri on binlerce noktalı örnekleri kesin çözmüştür. Gerçek uygulamalarda çoğunlukla sezgisel yöntemler kullanılır: **en yakın komşu** gibi kurucu yöntemler hızlı bir tur verir, **2-opt** iki yayı söküp çaprazlamayı düzelterek turu kısaltır, [tabu araması](#tabu-search), [benzetimli tavlama](#simulated-annealing) ve **yönlendirilmiş yerel arama (guided local search)** gibi metasezgiseller yerel en iyiden kaçar.
+TSP NP-zordur, ama kesin çözüm küçük örneklerde mümkündür. Held ve Karp'ın (1962) [dynamic programming](#dynamic-programming) algoritması "başlangıçtan çıkıp $S$ kümesini ziyaret ederek $k$ noktasında biten en kısa yol" değerlerini tablolayarak $O(n^2 2^n)$ sürede çözer; bu, $n!$'den çok daha azdır ama 30 noktanın üstünde pratik değildir. Concorde gibi branch and cut çözücüleri on binlerce noktalı örnekleri kesin çözmüştür. Gerçek uygulamalarda çoğunlukla sezgisel yöntemler kullanılır: **en yakın komşu** gibi kurucu yöntemler hızlı bir tur verir, **2-opt** iki yayı söküp çaprazlamayı düzelterek turu kısaltır, [tabu araması](#tabu-search), [benzetimli tavlama](#simulated-annealing) ve **yönlendirilmiş yerel arama (guided local search)** gibi metasezgiseller yerel en iyiden kaçar.
 
 **Araç rotalama problemi (vehicle routing problem, VRP)** TSP'yi birden çok araca genişletir: bir depodan çıkan araçlar müşterilere hizmet eder, her aracın kapasitesi sınırlıdır (kapasiteli VRP), müşterilerin zaman pencereleri olabilir (VRPTW). OR-Tools'un rota çözücüsü bu problemlerin hepsini aynı çerçevede modeller: maliyet bir geri çağırma (callback) fonksiyonuyla verilir, kapasite ve zaman gibi biriken büyüklükler **boyut (dimension)** olarak eklenir, bir başlangıç stratejisi ve bir metasezgisel seçilir.
 
-**Kısaca:** gezgin satıcı problemi atama kısıtlarına alt tur yok etme kısıtları eklenerek modellenir ve NP-zordur; küçük örnekler Held-Karp ya da dal ve kes ile kesin, büyükler kurucu yöntemler, 2-opt ve metasezgisellerle çözülür, araç rotalama ise kapasite ve zaman boyutlarıyla aynı çerçevede ele alınır.
+**Kısaca:** gezgin satıcı problemi atama kısıtlarına alt tur yok etme kısıtları eklenerek modellenir ve NP-zordur; küçük örnekler Held-Karp ya da branch and cut ile kesin, büyükler kurucu yöntemler, 2-opt ve metasezgisellerle çözülür, araç rotalama ise kapasite ve zaman boyutlarıyla aynı çerçevede ele alınır.
 
 ## Kaynaklar nerede ayrışıyor?
 
@@ -143,7 +143,7 @@ TSP NP-zordur, ama kesin çözüm küçük örneklerde mümkündür. Held ve Kar
 | İndirgenmiş maliyetin işareti | Bazı kaynaklar $c_{ij} - \pi_i + \pi_j$, bazıları $c_{ij} + \pi_i - \pi_j$ yazar; potansiyelin "fiyat" mı "uzaklık" mı olduğuna göre işaret değişir | Hangi tanım kullanılırsa kullanılsın, en iyi çözümde akışın indirgenmiş maliyeti sıfır olan yaylardan geçtiğini kontrol et |
 | Ulaştırma probleminin çözümü | Yöneylem araştırması ders kitapları kuzeybatı köşe, Vogel ve MODI'yi ayrıntılı öğretir; modern kaynaklar ağ simpleksi ya da genel LP çözücüsü önerir | Elle anlamak için MODI, uygulamada min-cost-flow çözücüsü |
 | Maksimum akışın karmaşıklığı | Giriş kitapları Edmonds-Karp'ı verir; algoritma kitapları itme-yeniden etiketleme (push-relabel) ve daha yeni neredeyse doğrusal zamanlı algoritmaları öne çıkarır | Küçük ve orta ağlarda fark önemsizdir; çok büyük ağlarda çözücünün push-relabel kullandığından emin ol (OR-Tools kullanır) |
-| TSP formülasyonu | Bazı ders notları MTZ formülasyonunu "standart" olarak öğretir; uygulama literatürü gevşetmesi çok zayıf olduğu için DFJ kesmelerini ya da rota çözücülerini önerir | Küçük öğretim örneklerinde MTZ yeterlidir; gerçek problemlerde özel rota çözücüsü ya da kesme tabanlı yöntem kullan |
+| TSP formülasyonu | Bazı ders notları MTZ formülasyonunu "standart" olarak öğretir; uygulama literatürü relaxation'ı çok zayıf olduğu için DFJ kesmelerini ya da rota çözücülerini önerir | Küçük öğretim örneklerinde MTZ yeterlidir; gerçek problemlerde özel rota çözücüsü ya da kesme tabanlı yöntem kullan |
 
 **Kısaca:** kaynaklar arz ve indirgenmiş maliyetin işaret kurallarında, ulaştırma probleminin çözüm yönteminde, maksimum akış algoritmasında ve TSP formülasyonunda farklılaşır; işaretleri kontrol etmek ve büyük problemlerde özel çözücüleri tercih etmek gerekir.
 
@@ -165,7 +165,7 @@ Denemeye değer birkaç şey:
 
 ## Python ile
 
-Kod beş adımdan oluşuyor. İlk adımda ulaştırma problemi GLOP ile çözülüyor, çözümün kendiliğinden tam sayı çıktığı ve dual değerlerin potansiyeller olduğu gösteriliyor, aynı problem OR-Tools'un minimum maliyetli akış çözücüsüyle tekrarlanıyor. İkinci adımda atama problemi çözülüp bütün permütasyonlarla karşılaştırılıyor. Üçüncü adımda festival ağının maksimum akışı ve minimum kesimi bulunuyor. Dördüncü adımda 12 noktalı bir gezgin satıcı problemi OR-Tools ile çözülüp Held-Karp dinamik programlamasının kesin sonucuyla doğrulanıyor ve 60 noktada en yakın komşu, yerel iyileştirme ve yönlendirilmiş yerel arama karşılaştırılıyor. Beşinci adımda üç araçlı kapasiteli bir araç rotalama problemi çözülüyor.
+Kod beş adımdan oluşuyor. İlk adımda ulaştırma problemi GLOP ile çözülüyor, çözümün kendiliğinden tam sayı çıktığı ve dual değerlerin potansiyeller olduğu gösteriliyor, aynı problem OR-Tools'un minimum maliyetli akış çözücüsüyle tekrarlanıyor. İkinci adımda atama problemi çözülüp bütün permütasyonlarla karşılaştırılıyor. Üçüncü adımda festival ağının maksimum akışı ve minimum kesimi bulunuyor. Dördüncü adımda 12 noktalı bir gezgin satıcı problemi OR-Tools ile çözülüp Held-Karp dynamic programmingnın kesin sonucuyla doğrulanıyor ve 60 noktada en yakın komşu, yerel iyileştirme ve yönlendirilmiş yerel arama karşılaştırılıyor. Beşinci adımda üç araçlı kapasiteli bir araç rotalama problemi çözülüyor.
 
 ```python
 import numpy as np, pandas as pd, itertools
@@ -274,23 +274,23 @@ araç turu: [0, 11, 8, 9, 4, 0] yük: 13
 toplam mesafe: 506
 ```
 
-Sonuçları okuyalım. GLOP'un ulaştırma çözümü elle bulduğumuz planla aynıdır ve hiçbir tam sayı kısıtı yazmadığımız hâlde değerler tam sayıdır: tamamen birimsellik iş başında. Maliyet 630'dur. Çözücünün verdiği potansiyeller ($u = (0, -2)$, $v = (4, 5, 9)$) bizim elle bulduklarımızdan ($u = (2, 0)$, $v = (2, 3, 7)$) farklı görünür, ama her biri ötekine sabit eklenerek elde edilir ve kullanılan her hücrede $u_i + v_j = c_{ij}$ eşitliği iki takımda da sağlanır. Minimum maliyetli akış çözücüsü de 630'u verir.
+Sonuçları okuyalım. GLOP'un ulaştırma çözümü elle bulduğumuz planla aynıdır ve hiçbir tam sayı kısıtı yazmadığımız hâlde değerler tam sayıdır: total unimodularity iş başında. Maliyet 630'dur. Çözücünün verdiği potansiyeller ($u = (0, -2)$, $v = (4, 5, 9)$) bizim elle bulduklarımızdan ($u = (2, 0)$, $v = (2, 3, 7)$) farklı görünür, ama her biri ötekine sabit eklenerek elde edilir ve kullanılan her hücrede $u_i + v_j = c_{ij}$ eşitliği iki takımda da sağlanır. Minimum maliyetli akış çözücüsü de 630'u verir.
 
 Atama probleminde 1. teknisyen 2. işe, 2. teknisyen 3. işe, 3. teknisyen 1. işe atanır ve toplam süre 16 dakikadır. Altı permütasyonun hepsinin listesi 16'nın gerçekten en küçük değer olduğunu doğrular; Macar yönteminin elle bulduğu dual sınır da 16'dır.
 
 Maksimum akış 18'dir. Kaynak tarafı $\{S, A, B, D\}$'dir ve kesim kenarları A→C, D→C ve D→T'dir; kapasiteleri toplamı yine 18'dir. Çözücünün bulduğu kesim, elle yaptığımız artırmaların sonunda ulaşılabilen kümeyle aynıdır.
 
-Gezgin satıcı probleminde 12 noktalı örnek için OR-Tools'un bulduğu 342'lik tur, Held-Karp dinamik programlamasının kesin olarak hesapladığı en iyi değere eşittir; bu, sezgisel yöntemin bu boyutta en iyiyi bulduğunu kanıtlar. 60 noktada en yakın komşu turu 787'dir; OR-Tools'un varsayılan yerel iyileştirmesi (2-opt benzeri hamleler) bunu 651'e, yani yaklaşık %17 kısaltır ve 2 saniyelik yönlendirilmiş yerel arama 649'a indirir. En büyük kazanç kurucu yöntemden yerel aramaya geçerken gelir; metasezgisel son yüzdeleri toplar.
+Gezgin satıcı probleminde 12 noktalı örnek için OR-Tools'un bulduğu 342'lik tur, Held-Karp dynamic programmingnın kesin olarak hesapladığı en iyi değere eşittir; bu, sezgisel yöntemin bu boyutta en iyiyi bulduğunu kanıtlar. 60 noktada en yakın komşu turu 787'dir; OR-Tools'un varsayılan yerel iyileştirmesi (2-opt benzeri hamleler) bunu 651'e, yani yaklaşık %17 kısaltır ve 2 saniyelik yönlendirilmiş yerel arama 649'a indirir. En büyük kazanç kurucu yöntemden yerel aramaya geçerken gelir; metasezgisel son yüzdeleri toplar.
 
 Araç rotalama örneğinde üç araç 11 müşteriye hizmet eder; araçların yükleri 15, 13 ve 13 koliyle 15'lik kapasitenin içindedir ve toplam mesafe 506'dır. Tek araçlı turun (342) üzerine çıkan mesafe, kapasite kısıtının bedelidir: her araç depoya dönmek zorundadır.
 
-**Kısaca:** kod, ağ problemlerinin doğrusal programlama ile kendiliğinden tam sayı çözüm verdiğini, potansiyellerin bir sabite kadar belirli olduğunu, maksimum akışın minimum kesime eşit olduğunu, rota çözücüsünün küçük TSP'de kesin en iyiye ulaştığını ve kapasitenin rota maliyetini nasıl artırdığını gösterir.
+**Kısaca:** kod, ağ problemlerinin linear programming ile kendiliğinden tam sayı çözüm verdiğini, potansiyellerin bir sabite kadar belirli olduğunu, maksimum akışın minimum kesime eşit olduğunu, rota çözücüsünün küçük TSP'de kesin en iyiye ulaştığını ve kapasitenin rota maliyetini nasıl artırdığını gösterir.
 
 ## Sık görülen sorunlar ve nasıl çözülür?
 
 **Ulaştırma modeli olursuz çıkıyor.** Toplam arz toplam talebe eşit değildir ve kısıtlar eşitlik olarak yazılmıştır. Arz fazlaysa maliyeti sıfır olan hayalî bir talep noktası, talep fazlaysa karşılanmayan talep başına ceza maliyeti olan hayalî bir kaynak ekle ya da arz kısıtlarını $\le$ olarak yaz.
 
-**Akış çözümü kesirli çıkıyor.** Model saf bir ağ modeli değildir: bir yan kısıt (örneğin iki ürünün aynı kamyonu paylaşması ya da bütçe kısıtı) tamamen birimselliği bozmuştur. Yan kısıt gerçekten gerekliyse tam sayı değişkenleri kullan ([tam sayılı programlama](#integer-programming)) ya da yan kısıtı Lagrange gevşetmesiyle amaca taşıyıp ağ yapısını koru.
+**Akış çözümü kesirli çıkıyor.** Model saf bir ağ modeli değildir: bir yan kısıt (örneğin iki ürünün aynı kamyonu paylaşması ya da bütçe kısıtı) total unimodularity'yi bozmuştur. Yan kısıt gerçekten gerekliyse tam sayı değişkenleri kullan ([integer programming](#integer-programming)) ya da yan kısıtı Lagrange relaxation ile amaca taşıyıp ağ yapısını koru.
 
 **OR-Tools'un ağ çözücüleri kesirli maliyet ya da kapasite kabul etmiyor.** `SimpleMinCostFlow` ve `SimpleMaxFlow` tam sayılarla çalışır. Değerleri ortak bir çarpanla (örneğin 100) ölçekleyip tam sayıya çevir; sonucu geri bölerken yuvarlama hatalarına dikkat et.
 
@@ -319,17 +319,17 @@ Her satırdan ve sütundan çıkarılan sabitler her atamanın maliyetini aynı 
 Her akış her kesimin kapasitesinden küçük ya da eşit olduğundan, değeri 25 olan akış en büyük akıştır ve kapasitesi 25 olan kesim en küçük kesimdir. İkisi birbirinin en iyi olduğunun kanıtıdır.
 </details>
 
-<details><summary>4. Atama probleminin doğrusal programlama gevşetmesi neden kesirli çözüm vermez, ama gezgin satıcı probleminin atama kısıtlarıyla kurulmuş gevşetmesi neden yetmez?</summary>
+<details><summary>4. Atama probleminin linear programming relaxation'ı neden kesirli çözüm vermez, ama gezgin satıcı probleminin atama kısıtlarıyla kurulmuş relaxation'ı neden yetmez?</summary>
 
-Atama kısıtlarının matrisi tamamen birimseldir ve her köşe tam sayılı bir atamadır. Gezgin satıcı probleminde de bu kısıtlar tam sayı çözüm verir, ama tam sayılı atama birden çok kopuk döngüden oluşabilir; tek bir tur şartı alt tur kısıtlarını gerektirir ve bu kısıtlar tamamen birimselliği bozar.
+Atama kısıtlarının matrisi totally unimodular'dır ve her köşe tam sayılı bir atamadır. Gezgin satıcı probleminde de bu kısıtlar tam sayı çözüm verir, ama tam sayılı atama birden çok kopuk döngüden oluşabilir; tek bir tur şartı alt tur kısıtlarını gerektirir ve bu kısıtlar total unimodularity'yi bozar.
 </details>
 
 <details><summary>5. Bir şirket 50 adaya 50 pozisyonu, her aday en fazla bir pozisyona ve her pozisyon tam bir adaya gidecek biçimde, yalnızca uygun eşleşmelerden yararlanarak atamak istiyor. Kaç eşleşme yapılabileceğini nasıl bulursun?</summary>
 
-Kaynaktan her adaya kapasitesi 1 olan, her adaydan uygun olduğu pozisyonlara kapasitesi 1 olan ve her pozisyondan hedefe kapasitesi 1 olan yaylar kurulur. Maksimum akış, yapılabilecek en fazla eşleşme sayısıdır; tamamen birimsellik sayesinde akış tam sayıdır ve doğrudan eşleşmeleri verir.
+Kaynaktan her adaya kapasitesi 1 olan, her adaydan uygun olduğu pozisyonlara kapasitesi 1 olan ve her pozisyondan hedefe kapasitesi 1 olan yaylar kurulur. Maksimum akış, yapılabilecek en fazla eşleşme sayısıdır; total unimodularity sayesinde akış tam sayıdır ve doğrudan eşleşmeleri verir.
 </details>
 
 <details><summary>6. Held-Karp algoritması 20 noktalı bir TSP için yaklaşık kaç alt problem çözer? Kaba kuvvet aramasıyla karşılaştır.</summary>
 
-Alt problemler (küme, son nokta) çiftleridir: yaklaşık $2^{19} \times 19 \approx 10^7$ durum ve her biri 19 öncülü dener, toplam yaklaşık $1{,}9 \times 10^8$ işlem. Kaba kuvvet $19!/2 \approx 6 \times 10^{16}$ turu dener. Dinamik programlama yüz milyonlarca kat hızlıdır ama yine de üsteldir.
+Alt problemler (küme, son nokta) çiftleridir: yaklaşık $2^{19} \times 19 \approx 10^7$ durum ve her biri 19 öncülü dener, toplam yaklaşık $1{,}9 \times 10^8$ işlem. Kaba kuvvet $19!/2 \approx 6 \times 10^{16}$ turu dener. Dynamic programming yüz milyonlarca kat hızlıdır ama yine de üsteldir.
 </details>

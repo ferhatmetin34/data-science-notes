@@ -13953,6 +13953,41 @@ SIMS.tsanlab = {
   }
 };
 
+SIMS.optintro = {
+  get title() { return L('Feasible set, local ve global optimum', 'Feasible set, local and global optimum'); },
+  mount(el) {
+    const f = x => 0.05 * (x - 2) ** 2 * (x - 8) ** 2 + 0.3 * x + 2, d = x => 0.1 * (x - 2) * (x - 8) * (2 * x - 10) + 0.3;
+    const p = 'd' + (uid++) + '_';
+    const C = [{ id: 'a', label: L('kısıt: x ≥ alt sınır', 'constraint: x ≥ lower bound'), min: 0, max: 9, step: 0.1, val: 0, f: x => fmt(x, 1) },
+      { id: 'x0', label: L('local search başlangıcı x₀', 'local search start x₀'), min: 0, max: 10, step: 0.1, val: 6, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Amaç fonksiyonunu en küçük yapmak istiyoruz. Kısıt, x\'in bir alt sınırdan küçük olmasını yasaklıyor. Local search yalnızca ayağının altındaki eğime bakarak iniyor. Başlangıcı ve sınırı değiştir: local search\'ün vardığı nokta ile feasible set\'in global minimumu her zaman aynı mı?', 'We want to minimize the objective. The constraint forbids x below a lower bound. Local search goes downhill by looking only at the slope under its feet. Change the start and the bound: does local search always end at the global minimum of the feasible set?')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="l"></b><span>${L('local search: x, f(x)', 'local search: x, f(x)')}</span></div><div><b data-k="g"></b><span>${L('global: x, f(x)', 'global: x, f(x)')}</span></div></div>
+ <p class="note" data-k="t"></p></div><div><svg class="ch" data-c="a" role="img" aria-label="objective with feasible set"></svg></div></div>`;
+    const sa = el.querySelector('[data-c=a]'), q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const a = v.a, cl = x => Math.max(a, Math.min(10, x));
+      let x = cl(v.x0); const xs = [x];
+      for (let i = 0; i < 60; i++) { const n = cl(x - 0.3 * d(x)); if (Math.abs(n - x) < 1e-6) break; x = n; xs.push(x); }
+      let gx = a, gf = f(a);
+      for (let i = 0; i <= 2000; i++) { const t = a + (10 - a) * i / 2000; if (f(t) < gf) { gf = f(t); gx = t; } }
+      const G = frame(sa, { x0: 0, x1: 10, y0: 0, y1: 16, h: 260, l: 36, xl: 'x', yl: 'f(x)' });
+      let g = G.ax + `<rect x="${G.X(0)}" y="${G.Y(16)}" width="${Math.max(0, G.X(a) - G.X(0))}" height="${G.Y(0) - G.Y(16)}" fill="var(--ink)" opacity=".12"/>`;
+      g += `<path d="${path(curve(f, 0, 10, 200).filter(p => p[1] <= 16), G.X, G.Y)}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+      xs.forEach((t, i) => { g += `<circle cx="${G.X(t)}" cy="${G.Y(f(t))}" r="${i ? 4 : 7}" fill="${i ? 'var(--ha)' : 'var(--h0)'}" opacity=".85"/>`; });
+      g += `<text x="${G.X(gx)}" y="${G.Y(gf) + 6}" text-anchor="middle" font-size="22" fill="#2e7d32">★</text>`;
+      sa.innerHTML = g;
+      const lx = xs.at(-1);
+      q('l').textContent = fmt(lx, 2) + ' ; ' + fmt(f(lx), 3); q('g').textContent = fmt(gx, 2) + ' ; ' + fmt(gf, 3);
+      const same = Math.abs(lx - gx) < 0.05, act = gx - a < 0.01 && d(a) > 0;
+      q('t').innerHTML = (same ? L('Local search <b>global minimuma</b> ulaştı.', 'Local search reached the <b>global minimum</b>.') : L('Local search <b>yalnızca bir local minimumda</b> durdu; daha derin çukur başka yerde.', 'Local search stopped at <b>only a local minimum</b>; the deeper valley is elsewhere.'))
+        + ' ' + (act ? L('Global minimum kısıtın sınırında: kısıt <b>active</b>.', 'The global minimum sits on the boundary: the constraint is <b>active</b>.') : L('Kısıt optimumda sınırında değil (inactive): kaldırılsa çözüm değişmezdi.', 'The constraint is not at its limit at the optimum (inactive): removing it would not change the solution.'));
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -1,18 +1,18 @@
 ## Bu konu neden var?
 
-**Doğrusal programlama (linear programming, LP)**, amaç fonksiyonu ve bütün kısıtları karar değişkenlerinin doğrusal fonksiyonları olan optimizasyon problemlerinin modellenmesi ve çözülmesidir. "Programlama" kelimesi burada bilgisayar programı yazmak değil, eski anlamıyla "planlama" demektir. Leonid Kantorovich 1939'da kontrplak fabrikalarının üretimini planlarken bu tür problemleri tanımladı; George Dantzig 1947'de ABD Hava Kuvvetleri'nin lojistik planlaması için **simpleks yöntemini** geliştirdi. Bugün havayolu ekip planlamasından rafineri karışımlarına, tedarik zinciri ağlarından reklam bütçesi dağıtımına kadar milyonlarca değişkenli doğrusal programlar her gün çözülür.
+**Linear programming (LP)**, amaç fonksiyonu ve bütün kısıtları karar değişkenlerinin doğrusal fonksiyonları olan optimizasyon problemlerinin modellenmesi ve çözülmesidir. "Programlama" kelimesi burada bilgisayar programı yazmak değil, eski anlamıyla "planlama" demektir. Leonid Kantorovich 1939'da kontrplak fabrikalarının üretimini planlarken bu tür problemleri tanımladı; George Dantzig 1947'de ABD Hava Kuvvetleri'nin lojistik planlaması için **simpleks yöntemini** geliştirdi. Bugün havayolu ekip planlamasından rafineri karışımlarına, tedarik zinciri ağlarından reklam bütçesi dağıtımına kadar milyonlarca değişkenli linear program'lar her gün çözülür.
 
-Doğrusal programlar [konveks optimizasyonun](#convex-opt) en basit ve en iyi anlaşılmış sınıfıdır. Olurlu bölge bir çok yüzlüdür, amaç fonksiyonu düzdür ve bu sade yapı çok güçlü sonuçlar verir: en iyi çözüm her zaman bir köşededir, köşeler sonlu sayıdadır ve simpleks yöntemi köşeden köşeye yürüyerek en iyisine ulaşır. Her doğrusal programın bir dual programı vardır ve dual değişkenler kaynakların ekonomik değerini, yani gölge fiyatlarını verir. Bu sayfa bir problemi doğrusal program olarak kurmaktan başlayıp grafik çözüm, standart biçim, simpleks yönteminin elle uygulanması, dualite ve duyarlılık analizine kadar ilerler; örnekleri Google'ın OR-Tools kütüphanesindeki GLOP çözücüsüyle doğrular. [Tam sayılı programlama](#integer-programming) ve [ağ optimizasyonu](#network-opt) sayfaları bu temelin üzerine kurulur.
+Linear program'lar [konveks optimizasyonun](#convex-opt) en basit ve en iyi anlaşılmış sınıfıdır. Olurlu bölge bir çok yüzlüdür, amaç fonksiyonu düzdür ve bu sade yapı çok güçlü sonuçlar verir: en iyi çözüm her zaman bir köşededir, köşeler sonlu sayıdadır ve simpleks yöntemi köşeden köşeye yürüyerek en iyisine ulaşır. Her linear program'ın bir dual programı vardır ve dual değişkenler kaynakların ekonomik değerini, yani shadow price'larını verir. Bu sayfa bir problemi linear program olarak kurmaktan başlayıp grafik çözüm, standart biçim, simpleks yönteminin elle uygulanması, dualite ve duyarlılık analizine kadar ilerler; örnekleri Google'ın OR-Tools kütüphanesindeki GLOP çözücüsüyle doğrular. [Integer programming](#integer-programming) ve [ağ optimizasyonu](#network-opt) sayfaları bu temelin üzerine kurulur.
 
-**Kısaca:** doğrusal programlama, doğrusal bir amacı doğrusal kısıtlar altında en iyi yapan planı bulur; en iyi çözüm bir köşededir, simpleks yöntemi köşeleri dolaşarak onu bulur ve dual program her kaynağın değerini söyler.
+**Kısaca:** linear programming, doğrusal bir amacı doğrusal kısıtlar altında en iyi yapan planı bulur; en iyi çözüm bir köşededir, simpleks yöntemi köşeleri dolaşarak onu bulur ve dual program her kaynağın değerini söyler.
 
-## Bir problemi doğrusal program olarak kurmak
+## Bir problemi linear program olarak kurmak
 
 Bir doğrusal model üç parçadan oluşur. **Karar değişkenleri** bizim seçtiğimiz miktarlardır. **Amaç fonksiyonu** bu değişkenlerin doğrusal bir birleşimidir ve en büyük ya da en küçük yapılır. **Kısıtlar** ise değişkenlerin doğrusal birleşimleri için konan alt ya da üst sınırlar ve eşitliklerdir. Modelin doğrusal olabilmesi için dört varsayım gerekir:
 
 - **Orantılılık:** bir faaliyetin kâra ve kaynak kullanımına katkısı miktarıyla orantılıdır; ikinci kilonun maliyeti birinciyle aynıdır, sabit kurulum maliyeti ya da miktar indirimi yoktur.
 - **Toplanabilirlik:** toplam kâr ve toplam kaynak kullanımı, faaliyetlerin katkılarının toplamıdır; iki ürün arasında etkileşim terimi yoktur.
-- **Bölünebilirlik:** değişkenler kesirli değer alabilir (4,5 kg kahve gibi). Değer tam sayı olmak zorundaysa [tam sayılı programlama](#integer-programming) gerekir.
+- **Bölünebilirlik:** değişkenler kesirli değer alabilir (4,5 kg kahve gibi). Değer tam sayı olmak zorundaysa [integer programming](#integer-programming) gerekir.
 - **Kesinlik:** bütün katsayılar biliniyor kabul edilir. Belirsizlik varsa duyarlılık analizi, dayanıklı optimizasyon ya da [stokastik yöntemler](#stochastic-or) kullanılır.
 
 Bu sayfa boyunca kullanacağımız örnek küçük bir kahve kavurucusu. İki harman üretiyor: Klasik ve Espresso. Klasik harmanın her kilosu 2 kg Brezilya, 1 kg Etiyopya çekirdeği ve 1 saat kavurma ister ve 30 TL kâr bırakır. Espresso harmanın her kilosu 1 kg Brezilya, 2 kg Etiyopya ve 1 saat ister ve 40 TL kâr bırakır. Bu hafta stokta 16 kg Brezilya ve 14 kg Etiyopya çekirdeği var, kavurma makinesi 9 saat çalışabilir. Karar değişkenleri $x_1$ (Klasik, kg) ve $x_2$ (Espresso, kg) olur:
@@ -35,7 +35,7 @@ $$
 
 Gerçek problemler her zaman bu kadar doğrudan doğrusal görünmez, ama birçok "doğrusal olmayan" görünüm yeniden yazılarak doğrusal hâle getirilebilir. En sık kullanılan üç hile şunlardır:
 
-- **Mutlak değer:** $\min |y - a^\top x|$ yerine yeni bir $e \ge 0$ değişkeni ve iki kısıt $e \ge y - a^\top x$, $e \ge a^\top x - y$ yazılır; $e$ en küçük yapılırken iki kısıttan biri sınıra oturur ve $e$ tam olarak mutlak değere eşit olur. Bu hile, aykırı değerlere dayanıklı **mutlak sapma regresyonunu** (LAD, L1 regresyon) bir doğrusal programa çevirir.
+- **Mutlak değer:** $\min |y - a^\top x|$ yerine yeni bir $e \ge 0$ değişkeni ve iki kısıt $e \ge y - a^\top x$, $e \ge a^\top x - y$ yazılır; $e$ en küçük yapılırken iki kısıttan biri sınıra oturur ve $e$ tam olarak mutlak değere eşit olur. Bu hile, aykırı değerlere dayanıklı **mutlak sapma regresyonunu** (LAD, L1 regresyon) bir linear programa çevirir.
 - **En kötüyü en iyi yapmak (minimax):** $\min \max_k (a_k^\top x)$ yerine yeni bir $t$ değişkeni ve her $k$ için $t \ge a_k^\top x$ yazılıp $t$ en küçük yapılır. Örneğin en yoğun deponun yükünü azaltmak bu biçimdedir.
 - **İşareti serbest değişken:** $x$ negatif de olabiliyorsa $x = x^+ - x^-$, $x^+, x^- \ge 0$ yazılır.
 
@@ -57,9 +57,9 @@ Köşeleri ve oradaki kârı listeleyelim. Her köşe iki sınır doğrusunun ke
 
 En iyi plan D köşesidir: 4 kg Klasik ve 5 kg Espresso, 320 TL kâr. Bu noktada Etiyopya çekirdeği ve kavurma saati tamamen kullanılır; Brezilya çekirdeğinden $2 \cdot 4 + 5 = 13$ kg kullanılır ve 3 kg artar.
 
-En iyi çözümün neden bir köşede olduğu kısaca şöyle gösterilir. Olurlu bölgedeki her nokta köşelerin konveks birleşimi olarak yazılabilir: $x = \sum_k \theta_k v_k$, $\theta_k \ge 0$, $\sum_k \theta_k = 1$. Amaç doğrusal olduğu için $c^\top x = \sum_k \theta_k\, c^\top v_k$ olur, yani bir noktanın kârı köşelerin kârlarının ağırlıklı ortalamasıdır. Ağırlıklı ortalama en büyük köşe değerini aşamaz; dolayısıyla en iyi değere bir köşede mutlaka ulaşılır. Bu sonuca **doğrusal programlamanın temel teoremi** denir (Luenberger ve Ye bunu "olurlu bir çözüm varsa temel olurlu bir çözüm de vardır, en iyi çözüm varsa en iyi temel olurlu çözüm de vardır" diye ifade eder).
+En iyi çözümün neden bir köşede olduğu kısaca şöyle gösterilir. Olurlu bölgedeki her nokta köşelerin konveks birleşimi olarak yazılabilir: $x = \sum_k \theta_k v_k$, $\theta_k \ge 0$, $\sum_k \theta_k = 1$. Amaç doğrusal olduğu için $c^\top x = \sum_k \theta_k\, c^\top v_k$ olur, yani bir noktanın kârı köşelerin kârlarının ağırlıklı ortalamasıdır. Ağırlıklı ortalama en büyük köşe değerini aşamaz; dolayısıyla en iyi değere bir köşede mutlaka ulaşılır. Bu sonuca **linear programming'in temel teoremi** denir (Luenberger ve Ye bunu "olurlu bir çözüm varsa temel olurlu bir çözüm de vardır, en iyi çözüm varsa en iyi temel olurlu çözüm de vardır" diye ifade eder).
 
-Grafik çözüm, bir doğrusal programın karşılaşabileceği dört durumu da gösterir:
+Grafik çözüm, bir linear program'ın karşılaşabileceği dört durumu da gösterir:
 
 - **Tek en iyi çözüm:** eş-kâr doğrusu çokgene yalnızca bir köşede dokunur (örneğimiz).
 - **Birden çok en iyi çözüm:** eş-kâr doğrusu bir kenara paraleldir. Klasik'in kârı 20 TL olsaydı amaç $20x_1 + 40x_2$ Etiyopya kısıtına ($x_1 + 2x_2 = 14$) paralel olurdu ve D ile E arasındaki bütün noktalar 280 TL verirdi.
@@ -138,7 +138,7 @@ Kahve örneğinde başlangıç köşesi orijindir: hiç üretim yok, bütün kay
 | $x_1$ | 1 | 0 | 0 | −1 | 2 | 4 |
 | $z$ | 0 | 0 | 0 | 10 | 20 | 320 |
 
-Son satırda negatif katsayı kalmadı: D köşesindeyiz ve bu köşe en iyidir. Plan $x_1 = 4$, $x_2 = 5$, kâr 320 TL; 3 kg Brezilya çekirdeği artar. Son satırdaki boşluk sütunları ayrıca çok değerli bir bilgi taşır: $s_1$, $s_2$, $s_3$'ün katsayıları 0, 10 ve 20'dir. Bunlar üç kaynağın **gölge fiyatlarıdır** ve aşağıda dualite ile ortaya çıkacak.
+Son satırda negatif katsayı kalmadı: D köşesindeyiz ve bu köşe en iyidir. Plan $x_1 = 4$, $x_2 = 5$, kâr 320 TL; 3 kg Brezilya çekirdeği artar. Son satırdaki boşluk sütunları ayrıca çok değerli bir bilgi taşır: $s_1$, $s_2$, $s_3$'ün katsayıları 0, 10 ve 20'dir. Bunlar üç kaynağın **shadow price'larıdır** ve aşağıda dualite ile ortaya çıkacak.
 
 ### Matris biçimi, dejenerelik ve başlangıç köşesi
 
@@ -146,11 +146,11 @@ Büyük problemlerde tablonun tamamı tutulmaz. **Düzeltilmiş simpleks (revise
 
 Bir temel değişkenin değeri sıfır olabilir; bu durumda köşe **dejeneredir** ve gerekenden fazla kısıt aynı noktadan geçer. Dejenere bir köşede oran testi sıfır verebilir: taban değişir ama nokta yerinde kalır, kâr artmaz. Bu kötü şansın en uç hâli **döngüdür (cycling)**: yöntem aynı köşede bir taban dizisini sonsuza kadar tekrarlar. **Bland kuralı** (giren ve çıkan değişkende hep en küçük sıra numaralı adayı seç) döngüyü kesin olarak önler; pratik çözücüler ise küçük sayısal bozulmalar ya da sözlük sıralı oran testleri kullanır.
 
-Orijin her zaman olurlu değildir; örneğin $x_1 + x_2 \ge 3$ gibi bir kısıt orijini dışarıda bırakır. O zaman önce bir başlangıç köşesi bulunması gerekir. **İki aşamalı yöntemin** birinci aşamasında her sorunlu kısıta bir **yapay değişken** eklenir ve bu yapay değişkenlerin toplamı en küçük yapılır. Toplam sıfıra inerse olurlu bir köşe bulunmuştur ve ikinci aşama asıl amaçla devam eder; sıfıra inmezse problem olursuzdur. **Büyük M yöntemi** aynı işi yapay değişkenlere amaçta çok büyük bir ceza vererek tek aşamada yapar ama sayısal olarak daha kırılgandır.
+Orijin her zaman olurlu değildir; örneğin $x_1 + x_2 \ge 3$ gibi bir kısıt orijini dışarıda bırakır. O zaman önce bir başlangıç köşesi bulunması gerekir. **İki aşamalı yöntemin** birinci aşamasında her sorunlu kısıta bir **yapay değişken** eklenir ve bu yapay değişkenlerin toplamı en küçük yapılır. Toplam sıfıra inerse olurlu bir köşe bulunmuştur ve ikinci aşama asıl amaçla devam eder; sıfıra inmezse problem olursuzdur. **Big M yöntemi** aynı işi yapay değişkenlere amaçta çok büyük bir ceza vererek tek aşamada yapar ama sayısal olarak daha kırılgandır.
 
 ### Simpleks ne kadar hızlıdır?
 
-Pratikte simpleks yöntemi genellikle kısıt sayısının küçük bir katı kadar pivotta biter. Ama en kötü durum üsteldir: Klee ve Minty 1972'de $n$ boyutlu, hafifçe bozulmuş bir küp kurdular; Dantzig kuralı bu küpün $2^n$ köşesinin hepsini dolaşır ve $2^n - 1$ pivot yapar (aşağıdaki kod $n = 6$ için 63 pivot sayar). Bu boşluğu iki gelişme kapattı. 1979'da Khachiyan'ın elipsoid yöntemi, 1984'te Karmarkar'ın iç nokta yöntemi doğrusal programlamanın polinom zamanda çözülebildiğini gösterdi; Spielman ve Teng'in "pürüzsüzleştirilmiş analizi" ise rastgele küçük bozulmalar altında simpleksin beklenen pivot sayısının polinom olduğunu kanıtladı. Bugünkü çözücüler hem simpleks (özellikle dual simpleks) hem de iç nokta yöntemlerini içerir ve probleme göre birini seçer.
+Pratikte simpleks yöntemi genellikle kısıt sayısının küçük bir katı kadar pivotta biter. Ama en kötü durum üsteldir: Klee ve Minty 1972'de $n$ boyutlu, hafifçe bozulmuş bir küp kurdular; Dantzig kuralı bu küpün $2^n$ köşesinin hepsini dolaşır ve $2^n - 1$ pivot yapar (aşağıdaki kod $n = 6$ için 63 pivot sayar). Bu boşluğu iki gelişme kapattı. 1979'da Khachiyan'ın elipsoid yöntemi, 1984'te Karmarkar'ın iç nokta yöntemi linear programming'in polinom zamanda çözülebildiğini gösterdi; Spielman ve Teng'in "pürüzsüzleştirilmiş analizi" ise rastgele küçük bozulmalar altında simpleksin beklenen pivot sayısının polinom olduğunu kanıtladı. Bugünkü çözücüler hem simpleks (özellikle dual simpleks) hem de iç nokta yöntemlerini içerir ve probleme göre birini seçer.
 
 **Kısaca:** simpleks, indirgenmiş kârı pozitif olan bir değişkeni tabana sokar, en küçük oran testiyle çıkacak değişkeni seçer ve pivotlarla köşeden köşeye ilerler; dejenerelikte Bland kuralı döngüyü önler, olurlu başlangıç yoksa iki aşamalı yöntem kullanılır ve en kötü durum üstel olsa da pratikte hızlıdır.
 
@@ -172,29 +172,29 @@ $$
 - $w$: bütün kaynakların toplam kira bedeli.
 - Her dual kısıt: bir ürünün kullandığı kaynakların değeri, o ürünün kârından az olamaz.
 
-Dualin kuruluşunda simetrik bir şablon vardır: asıl problem en büyüklemeyse dual en küçüklemedir; asıl problemin her kısıtı bir dual değişken, her değişkeni bir dual kısıt olur; amaç katsayıları ile sağ taraflar yer değiştirir; katsayı matrisi transpoze edilir. $\le$ kısıtların dual değişkenleri negatif olmaz, eşitlik kısıtlarınınki işaretçe serbesttir. Bu şablon [konveks optimizasyon sayfasındaki](#convex-opt) Lagrange dualinin doğrusal programlara uygulanmış hâlidir: Lagrange fonksiyonu $c^\top x + y^\top(b - Ax)$, $x \ge 0$ üzerinde ancak $A^\top y \ge c$ iken sınırlı kalır ve o zaman değeri $b^\top y$ olur.
+Dualin kuruluşunda simetrik bir şablon vardır: asıl problem en büyüklemeyse dual en küçüklemedir; asıl problemin her kısıtı bir dual değişken, her değişkeni bir dual kısıt olur; amaç katsayıları ile sağ taraflar yer değiştirir; katsayı matrisi transpoze edilir. $\le$ kısıtların dual değişkenleri negatif olmaz, eşitlik kısıtlarınınki işaretçe serbesttir. Bu şablon [konveks optimizasyon sayfasındaki](#convex-opt) Lagrange dualinin linear program'lara uygulanmış hâlidir: Lagrange fonksiyonu $c^\top x + y^\top(b - Ax)$, $x \ge 0$ üzerinde ancak $A^\top y \ge c$ iken sınırlı kalır ve o zaman değeri $b^\top y$ olur.
 
-**Zayıf dualite** burada tek satırlık bir hesaptır. $x$ asıl problem için, $y$ dual için olurlu olsun. $Ax \le b$ ve $y \ge 0$ olduğundan $y^\top A x \le y^\top b$; $A^\top y \ge c$ ve $x \ge 0$ olduğundan $c^\top x \le y^\top A x$. İkisi birlikte $c^\top x \le b^\top y$ verir: her olurlu üretim planının kârı, her olurlu fiyat teklifinin toplamından küçüktür. **Güçlü dualite teoremi** ise, iki problemden biri sonlu bir en iyi değere sahipse diğerinin de sahip olduğunu ve iki değerin eşit olduğunu söyler. Doğrusal programlarda Slater gibi ek bir koşul gerekmez.
+**Zayıf dualite** burada tek satırlık bir hesaptır. $x$ asıl problem için, $y$ dual için olurlu olsun. $Ax \le b$ ve $y \ge 0$ olduğundan $y^\top A x \le y^\top b$; $A^\top y \ge c$ ve $x \ge 0$ olduğundan $c^\top x \le y^\top A x$. İkisi birlikte $c^\top x \le b^\top y$ verir: her olurlu üretim planının kârı, her olurlu fiyat teklifinin toplamından küçüktür. **Güçlü dualite teoremi** ise, iki problemden biri sonlu bir en iyi değere sahipse diğerinin de sahip olduğunu ve iki değerin eşit olduğunu söyler. Linear programlarda Slater gibi ek bir koşul gerekmez.
 
 Örneğimizde dual çözüm $y = (0;\, 10;\, 20)$'dir ve $w = 16 \cdot 0 + 14 \cdot 10 + 9 \cdot 20 = 320$, tam olarak en yüksek kâra eşittir. Bu sayılar simpleks tablosunun son satırındaki boşluk sütunlarında zaten vardı: en iyi tablo hem asıl hem dual çözümü birlikte verir.
 
-**Tamamlayıcı gevşeklik** iki çözümün birbirine nasıl kenetlendiğini söyler: bir kaynak artıyorsa (boşluğu pozitifse) fiyatı sıfırdır; bir ürün üretiliyorsa ($x_j > 0$) onun dual kısıtı tam eşitlikle sağlanır, yani kaynaklarının değeri kârına eşittir. Kontrol edelim: Brezilya çekirdeğinden 3 kg arttığı için $y_1 = 0$; iki ürün de üretildiği için $0 + 10 + 20 = 30$ ve $0 + 20 + 20 = 40$ eşitlikleri tutar. Bu koşullar en iyi çözümü doğrulamak için de kullanılır: bir aday plan ve bir aday fiyat vektörü olurluysa ve tamamlayıcı gevşekliği sağlıyorsa, ikisi de en iyidir.
+**Complementary slackness** iki çözümün birbirine nasıl kenetlendiğini söyler: bir kaynak artıyorsa (boşluğu pozitifse) fiyatı sıfırdır; bir ürün üretiliyorsa ($x_j > 0$) onun dual kısıtı tam eşitlikle sağlanır, yani kaynaklarının değeri kârına eşittir. Kontrol edelim: Brezilya çekirdeğinden 3 kg arttığı için $y_1 = 0$; iki ürün de üretildiği için $0 + 10 + 20 = 30$ ve $0 + 20 + 20 = 40$ eşitlikleri tutar. Bu koşullar en iyi çözümü doğrulamak için de kullanılır: bir aday plan ve bir aday fiyat vektörü olurluysa ve complementary slackness'ı sağlıyorsa, ikisi de en iyidir.
 
-**Kısaca:** dual program kaynakları en ucuza fiyatlamaya çalışır; her olurlu fiyat teklifi her olurlu planın kârından büyüktür (zayıf dualite), en iyi değerler eşittir (güçlü dualite) ve tamamlayıcı gevşeklik artan kaynağın fiyatının sıfır, üretilen ürünün kaynak değerinin kârına eşit olduğunu söyler.
+**Kısaca:** dual program kaynakları en ucuza fiyatlamaya çalışır; her olurlu fiyat teklifi her olurlu planın kârından büyüktür (zayıf dualite), en iyi değerler eşittir (güçlü dualite) ve complementary slackness artan kaynağın fiyatının sıfır, üretilen ürünün kaynak değerinin kârına eşit olduğunu söyler.
 
-## Duyarlılık analizi ve gölge fiyatlar
+## Duyarlılık analizi ve shadow pricelar
 
-Bir doğrusal programın katsayıları çoğunlukla tahmindir; "kâr 30 değil 35 olsa plan değişir mi?", "bir saat fazla kavurma zamanı kaç lira eder?" soruları çözümün kendisi kadar önemlidir. **Duyarlılık analizi**, en iyi tabanın (yani hangi kısıtların aktif olduğunun) hangi değişiklikler altında aynı kaldığını inceler.
+Bir linear program'ın katsayıları çoğunlukla tahmindir; "kâr 30 değil 35 olsa plan değişir mi?", "bir saat fazla kavurma zamanı kaç lira eder?" soruları çözümün kendisi kadar önemlidir. **Duyarlılık analizi**, en iyi tabanın (yani hangi kısıtların aktif olduğunun) hangi değişiklikler altında aynı kaldığını inceler.
 
-**Sağ taraf değişiklikleri ve gölge fiyat.** Kavurma saatini $9 + \Delta$ yapalım. Taban aynı kaldığı sürece temel değişkenler $\mathbf{x}_B = B^{-1}(\mathbf{b} + \Delta \mathbf{e}_3)$ olur; $B^{-1}\mathbf{e}_3$ son tablodaki $s_3$ sütunudur: $(-3, -1, 2)$. Buna göre $s_1 = 3 - 3\Delta$, $x_2 = 5 - \Delta$, $x_1 = 4 + 2\Delta$ olur. Hepsinin negatif olmaması için $-2 \le \Delta \le 1$ gerekir: taban 7 ile 10 saat arasında geçerlidir. Bu aralıkta her saat kârı tam 20 TL artırır; 10 saatte plan $(6;\, 4)$ ve kâr 340 TL olur. 10 saatin ötesinde Brezilya çekirdeği de tükenir, kavurma saati artık bağlayıcı değildir ve fiyatı sıfıra düşer. Etiyopya çekirdeği için aynı hesap ($s_2$ sütunu $(1, 1, -1)$) 11 ile 18 kg arasında 10 TL/kg fiyat verir.
+**Sağ taraf değişiklikleri ve shadow price.** Kavurma saatini $9 + \Delta$ yapalım. Taban aynı kaldığı sürece temel değişkenler $\mathbf{x}_B = B^{-1}(\mathbf{b} + \Delta \mathbf{e}_3)$ olur; $B^{-1}\mathbf{e}_3$ son tablodaki $s_3$ sütunudur: $(-3, -1, 2)$. Buna göre $s_1 = 3 - 3\Delta$, $x_2 = 5 - \Delta$, $x_1 = 4 + 2\Delta$ olur. Hepsinin negatif olmaması için $-2 \le \Delta \le 1$ gerekir: taban 7 ile 10 saat arasında geçerlidir. Bu aralıkta her saat kârı tam 20 TL artırır; 10 saatte plan $(6;\, 4)$ ve kâr 340 TL olur. 10 saatin ötesinde Brezilya çekirdeği de tükenir, kavurma saati artık bağlayıcı değildir ve fiyatı sıfıra düşer. Etiyopya çekirdeği için aynı hesap ($s_2$ sütunu $(1, 1, -1)$) 11 ile 18 kg arasında 10 TL/kg fiyat verir.
 
-Aralığın uç noktaları özeldir. 7 saatte plan $(0;\, 7)$ köşesine gelir ve bu köşeden üç kısıt geçer ($x_1 = 0$, Etiyopya ve kavurma): köşe dejeneredir. Kavurma saatini 7'nin altına indirirsek yalnızca Espresso üretilebilir ve her saat 40 TL kaybettirir; 7'nin üstüne çıkarırsak her saat 20 TL kazandırır. Gölge fiyat bu noktada tek bir sayı değil, $[20, 40]$ aralığıdır ve çözücü ikisinden birini raporlar (aşağıdaki kodda GLOP 40 verir).
+Aralığın uç noktaları özeldir. 7 saatte plan $(0;\, 7)$ köşesine gelir ve bu köşeden üç kısıt geçer ($x_1 = 0$, Etiyopya ve kavurma): köşe dejeneredir. Kavurma saatini 7'nin altına indirirsek yalnızca Espresso üretilebilir ve her saat 40 TL kaybettirir; 7'nin üstüne çıkarırsak her saat 20 TL kazandırır. Shadow price bu noktada tek bir sayı değil, $[20, 40]$ aralığıdır ve çözücü ikisinden birini raporlar (aşağıdaki kodda GLOP 40 verir).
 
 **Amaç katsayısı değişiklikleri.** Klasik'in kârı $c_1$ değişirse olurlu bölge değişmez, yalnızca eş-kâr doğrusunun eğimi değişir. D köşesi, eş-kâr doğrusunun eğimi iki aktif kısıtın (Etiyopya, eğim $-1/2$; kavurma, eğim $-1$) eğimleri arasında kaldığı sürece en iyidir: $1/2 \le c_1/40 \le 1$, yani $20 \le c_1 \le 40$. Aynı mantıkla Espresso'nun kârı 30 ile 60 TL arasında kaldıkça plan değişmez. Aralığın dışına çıkınca en iyi köşe komşuya atlar: $c_1 = 45$'te $(7;\, 2)$, $c_1 = 85$'te $(8;\, 0)$.
 
 **İndirgenmiş maliyet.** Üretilmeyen bir ürünün indirgenmiş kârı (negatifse), o ürünün kârının kaç lira artması gerektiğini söyler: ancak bu kadar artarsa üretime girer. Örneğin üçüncü bir harman 2 kg Brezilya, 2 kg Etiyopya ve 1 saat isteseydi, kaynaklarının değeri $0 \cdot 2 + 10 \cdot 2 + 20 \cdot 1 = 40$ TL olurdu; kârı 40 TL'yi geçmedikçe üretime girmesi kârlı değildir.
 
-**Kısaca:** gölge fiyat, tabanın değişmediği bir aralıkta kaynağın bir birim artışının kârı ne kadar artırdığını söyler; aralık son tablonun boşluk sütunundan hesaplanır, dejenere uç noktalarda fiyat bir aralığa dönüşür ve amaç katsayılarının aralığı aktif kısıtların eğimlerinden okunur.
+**Kısaca:** shadow price, tabanın değişmediği bir aralıkta kaynağın bir birim artışının kârı ne kadar artırdığını söyler; aralık son tablonun boşluk sütunundan hesaplanır, dejenere uç noktalarda fiyat bir aralığa dönüşür ve amaç katsayılarının aralığı aktif kısıtların eğimlerinden okunur.
 
 ## Kaynaklar nerede ayrışıyor?
 
@@ -203,11 +203,11 @@ Aralığın uç noktaları özeldir. 7 saatte plan $(0;\, 7)$ köşesine gelir v
 | "Standart biçim" adı | Luenberger ve Ye ile Bertsimas ve Tsitsiklis standart biçimi $\min c^\top x$, $Ax = b$, $x \ge 0$ olarak tanımlar; Hillier ve Lieberman ile birçok giriş kitabı $\max c^\top x$, $Ax \le b$, $x \ge 0$ biçimine standart (ya da kanonik) der | Bir kitabın formülünü kullanmadan önce hangi biçimi standart saydığına bak; min ↔ max dönüşümü amacı −1 ile çarpmaktır |
 | Tablonun son satırı | Bazı kaynaklar $z - c^\top x = 0$ satırını tutar ve negatif katsayıyı giren aday sayar; bazıları $c_j - z_j$ satırını tutar ve pozitif katsayıya bakar | İşaret kuralı değişse de karar aynıdır: kârı artıran değişken girer |
 | Giren değişken kuralı | Ders kitapları çoğunlukla Dantzig kuralını öğretir; pratik çözücüler en dik kenar (steepest edge) ya da Devex fiyatlamasını kullanır | Elle çözerken Dantzig, büyük problemde çözücünün varsayılanı; kural pivot sayısını değiştirir, sonucu değiştirmez |
-| Gölge fiyatın işareti | Kitaplarda en büyükleme problemi için gölge fiyat pozitif yazılır; çözücüler dual değeri amaç yönüne ve kısıt tipine göre işaretler (SciPy'nin `marginals` alanı en küçükleme biçimine göre negatif verir) | Sağ tarafı küçük bir miktar değiştirip yeniden çöz ve amaç değişimiyle karşılaştır |
-| Dejenere noktada gölge fiyat | Giriş metinleri gölge fiyatı tek bir sayı olarak tanımlar; Bertsimas ve Tsitsiklis dejenere durumda dual çözümün tek olmadığını ve fiyatın sol ve sağ türev olarak ayrıştığını vurgular | Çözücünün verdiği fiyatı aralığın yalnızca bir ucu olarak düşün; iki yönde küçük değişiklikle kontrol et |
+| Shadow priceın işareti | Kitaplarda en büyükleme problemi için shadow price pozitif yazılır; çözücüler dual değeri amaç yönüne ve kısıt tipine göre işaretler (SciPy'nin `marginals` alanı en küçükleme biçimine göre negatif verir) | Sağ tarafı küçük bir miktar değiştirip yeniden çöz ve amaç değişimiyle karşılaştır |
+| Dejenere noktada shadow price | Giriş metinleri shadow price'ı tek bir sayı olarak tanımlar; Bertsimas ve Tsitsiklis dejenere durumda dual çözümün tek olmadığını ve fiyatın sol ve sağ türev olarak ayrıştığını vurgular | Çözücünün verdiği fiyatı aralığın yalnızca bir ucu olarak düşün; iki yönde küçük değişiklikle kontrol et |
 | Simpleksin karmaşıklığı | Bazı kaynaklar simpleksi "pratikte doğrusal" diye anlatır; karmaşıklık teorisi en kötü durumun üstel olduğunu (Klee-Minty) ve polinom garantinin iç nokta yöntemlerinden geldiğini vurgular | İkisi de doğru: tipik problemde simpleks hızlıdır, özel yapılı ya da çok büyük problemlerde iç nokta çözücüsünü de dene |
 
-**Kısaca:** kaynaklar standart biçimin tanımında, tablonun işaret kuralında, pivot kuralında ve gölge fiyatın işaretinde farklılaşır; dejenere noktalarda fiyatın tek olmadığını ve simpleksin en kötü durumunun üstel olduğunu unutmamak gerekir.
+**Kısaca:** kaynaklar standart biçimin tanımında, tablonun işaret kuralında, pivot kuralında ve shadow price'ın işaretinde farklılaşır; dejenere noktalarda fiyatın tek olmadığını ve simpleksin en kötü durumunun üstel olduğunu unutmamak gerekir.
 
 ## Simülasyon: grafik çözüm ve simpleks yolu
 
@@ -217,18 +217,18 @@ Simülasyonda kahve kavurucusunun problemi çalışıyor. İki harmanın kârın
 
 Denemeye değer birkaç şey:
 
-- **Varsayılan ayar:** Dantzig kuralı iki pivotta (0; 0) → (0; 7) → (4; 5) yolunu izler ve 320 TL'de durur. Gölge fiyatlar Brezilya 0, Etiyopya 10, kavurma 20 TL'dir; elle yaptığımız tablonun son satırıyla aynıdır.
+- **Varsayılan ayar:** Dantzig kuralı iki pivotta (0; 0) → (0; 7) → (4; 5) yolunu izler ve 320 TL'de durur. Shadow pricelar Brezilya 0, Etiyopya 10, kavurma 20 TL'dir; elle yaptığımız tablonun son satırıyla aynıdır.
 - **Kuralı Bland yap:** yöntem önce $x_1$'i sokar ve (8; 0) → (7; 2) → (4; 5) yolunu izler; aynı köşeye üç pivotta varır. Kural yolu değiştirir, sonucu değiştirmez.
-- **Kavurma saatini 10'a çıkar:** plan (6; 4), kâr 340 TL olur ve 9 saattekinden 20 TL fazladır, tam gölge fiyat kadar. Bu noktada üç kaynak da tükenir ve köşe dejeneredir; 12 saate çıkınca kâr artmaz, çünkü artık Brezilya çekirdeği yetmez.
+- **Kavurma saatini 10'a çıkar:** plan (6; 4), kâr 340 TL olur ve 9 saattekinden 20 TL fazladır, tam shadow price kadar. Bu noktada üç kaynak da tükenir ve köşe dejeneredir; 12 saate çıkınca kâr artmaz, çünkü artık Brezilya çekirdeği yetmez.
 - **Kavurma saatini 7'ye indir:** plan (0; 7)'ye kayar. İkinci pivot dejeneredir: $x_1$ tabana sıfır değeriyle girer ve nokta yerinden oynamaz (ok çizilmez), pivot sayısı yine 2'dir.
 - **Klasik'in kârını önce 20'ye, sonra 45'e, sonra 85'e çıkar:** 20'de eş-kâr doğrusu Etiyopya sınırına paralel olur ve (0; 7) ile (4; 5) eşit kârlıdır (çözücü birini seçer); 45'te en iyi köşe (7; 2)'ye, 85'te (8; 0)'a atlar. Duyarlılık analizindeki [20, 40] aralığının dışına çıkıldığında köşenin değiştiğini görürsün.
-- **Brezilya stokunu 12'ye indir:** bu kaynak artık bağlayıcı olur, plan (3,33; 5,33)'e ve gölge fiyatlar 6,67 / 16,67 / 0'a değişir. Kesirli plan, bölünebilirlik varsayımının sonucudur.
+- **Brezilya stokunu 12'ye indir:** bu kaynak artık bağlayıcı olur, plan (3,33; 5,33)'e ve shadow pricelar 6,67 / 16,67 / 0'a değişir. Kesirli plan, bölünebilirlik varsayımının sonucudur.
 
 **Kısaca:** en iyi köşe kâr katsayılarının eğimine ve stokların şekline bağlıdır; pivot kuralı yolu değiştirir ama varılan köşeyi değiştirmez, dejenere köşelerde yöntem yerinde sayan pivotlar yapar.
 
 ## Python ile
 
-Kod beş adımdan oluşuyor. İlk adımda simpleks yöntemini tablo biçiminde uygulayan kısa bir fonksiyon kahve problemini çözüyor ve aynı fonksiyon Klee-Minty küplerinde pivot sayısını sayıyor. İkinci adımda aynı problem OR-Tools GLOP ile çözülüyor; dual değerler, kaynak kullanımı ve indirgenmiş maliyetler okunuyor, kavurma saati değiştirilerek gölge fiyatın geçerlilik aralığı kontrol ediliyor. Üçüncü adım çok dönemli bir üretim-stok planı, dördüncü adım mutlak sapma regresyonunun doğrusal program olarak çözümü, beşinci adım ise çözücülerin olursuz ve sınırsız problemleri nasıl bildirdiği.
+Kod beş adımdan oluşuyor. İlk adımda simpleks yöntemini tablo biçiminde uygulayan kısa bir fonksiyon kahve problemini çözüyor ve aynı fonksiyon Klee-Minty küplerinde pivot sayısını sayıyor. İkinci adımda aynı problem OR-Tools GLOP ile çözülüyor; dual değerler, kaynak kullanımı ve indirgenmiş maliyetler okunuyor, kavurma saati değiştirilerek shadow price'ın geçerlilik aralığı kontrol ediliyor. Üçüncü adım çok dönemli bir üretim-stok planı, dördüncü adım mutlak sapma regresyonunun linear program olarak çözümü, beşinci adım ise çözücülerin olursuz ve sınırsız problemleri nasıl bildirdiği.
 
 ```python
 import numpy as np, pandas as pd
@@ -351,21 +351,21 @@ olursuz problem, GLOP: INFEASIBLE
 sınırsız problem, GLOP: INFEASIBLE | ön işleme kapalı GLOP: UNBOUNDED | CLP: UNBOUNDED
 ```
 
-Sonuçları okuyalım. Elle yazdığımız simpleks fonksiyonu tablodaki iki adımı aynen izler ve gölge fiyatları tablonun son satırından 0, 10, 20 olarak okur. Klee-Minty küplerinde pivot sayısı her boyutta ikiye katlanır: 7, 15, 31, 63. Bu küçük deney, simpleksin en kötü durumunun neden üstel sayıldığını gösterir.
+Sonuçları okuyalım. Elle yazdığımız simpleks fonksiyonu tablodaki iki adımı aynen izler ve shadow price'ları tablonun son satırından 0, 10, 20 olarak okur. Klee-Minty küplerinde pivot sayısı her boyutta ikiye katlanır: 7, 15, 31, 63. Bu küçük deney, simpleksin en kötü durumunun neden üstel sayıldığını gösterir.
 
-GLOP aynı planı ve aynı dual değerleri verir; Brezilya çekirdeğinin 13 kg'ı kullanılmış ve fiyatı sıfırdır. Kavurma saatini değiştirdiğimiz tablo, duyarlılık analizindeki 7-10 saat aralığını doğrular: 8, 9 ve 10 saatte her saat kârı 20 TL artırır, 11 saatte fiyat sıfıra düşer. 7 saatte GLOP gölge fiyatı 40 olarak raporlar; bu, dejenere köşede fiyat aralığının ([20, 40]) sol ucudur. 10 saatte de köşe dejeneredir ve GLOP bu kez 20'yi seçmiştir.
+GLOP aynı planı ve aynı dual değerleri verir; Brezilya çekirdeğinin 13 kg'ı kullanılmış ve fiyatı sıfırdır. Kavurma saatini değiştirdiğimiz tablo, duyarlılık analizindeki 7-10 saat aralığını doğrular: 8, 9 ve 10 saatte her saat kârı 20 TL artırır, 11 saatte fiyat sıfıra düşer. 7 saatte GLOP shadow price'ı 40 olarak raporlar; bu, dejenere köşede fiyat aralığının ([20, 40]) sol ucudur. 10 saatte de köşe dejeneredir ve GLOP bu kez 20'yi seçmiştir.
 
-Dondurma planı, doğrusal programlamanın zamanı nasıl modellediğini gösterir. Haziranda talep yalnızca 300 iken normal mesai sonuna kadar (500) kullanılır ve fazlası stoğa konur. Haziranda üretilip ağustosa kadar bekleyen bir kilonun maliyeti $10 + 2 + 2 = 14$ TL'dir; ağustosta fazla mesaiyle üretmek 15 TL olduğu için stoklamak daha ucuzdur. Toplam maliyet $10 \cdot 2000 + 15 \cdot 300 + 2 \cdot 400 = 25\,300$ TL'dir. Böyle bir planı elle bulmak zordur, çünkü her ayın kararı sonraki ayları etkiler; doğrusal program bütün ayları aynı anda dengeler.
+Dondurma planı, linear programming'in zamanı nasıl modellediğini gösterir. Haziranda talep yalnızca 300 iken normal mesai sonuna kadar (500) kullanılır ve fazlası stoğa konur. Haziranda üretilip ağustosa kadar bekleyen bir kilonun maliyeti $10 + 2 + 2 = 14$ TL'dir; ağustosta fazla mesaiyle üretmek 15 TL olduğu için stoklamak daha ucuzdur. Toplam maliyet $10 \cdot 2000 + 15 \cdot 300 + 2 \cdot 400 = 25\,300$ TL'dir. Böyle bir planı elle bulmak zordur, çünkü her ayın kararı sonraki ayları etkiler; linear program bütün ayları aynı anda dengeler.
 
 Mutlak sapma regresyonunda son gözlem (8; 40) bariz bir aykırı değerdir. En küçük kareler eğimi 3,98'e çeker; LAD ise eğimi 1,98'de tutar ve geri kalan noktaların gerçek eğilimini (aykırı değer çıkarılınca en küçük kareler eğimi 1,97'dir) korur. LAD çözümü 1. ve 6. noktalardan tam olarak geçer: iki parametreli bir modelde en iyi çözüm bir köşededir ve köşede iki artık sıfırdır. Temel teoremin regresyondaki yansıması budur.
 
 Son satır pratik bir tuzağı gösterir. Sınırsız bir problemde GLOP, ön işleme açıkken "INFEASIBLE" der; ön işleme kapatılınca ya da CLP çözücüsüyle doğru durum olan "UNBOUNDED" görülür. Ön işleme adımı problemi küçültürken "asıl ya da dual olursuz" ayrımını yapamayabilir. Bir çözücü beklenmedik biçimde olursuz derse, değişkenlere büyük ama sonlu sınırlar koyup yeniden çözmek nedenini hemen gösterir.
 
-**Kısaca:** kod, elle simpleksin GLOP ile aynı sonucu verdiğini, gölge fiyatın yalnızca belirli bir aralıkta geçerli olduğunu, doğrusal programın çok dönemli kararları birlikte dengelediğini, L1 regresyonun bir doğrusal program olduğunu ve çözücü durum kodlarının dikkatle okunması gerektiğini gösterir.
+**Kısaca:** kod, elle simpleksin GLOP ile aynı sonucu verdiğini, shadow price'ın yalnızca belirli bir aralıkta geçerli olduğunu, linear program'ın çok dönemli kararları birlikte dengelediğini, L1 regresyonun bir linear program olduğunu ve çözücü durum kodlarının dikkatle okunması gerektiğini gösterir.
 
 ## Sık görülen sorunlar ve nasıl çözülür?
 
-**Çözüm kesirli çıkıyor ama kesirli üretim anlamsız.** Bölünebilirlik varsayımı tutmuyor. Değerler büyükse (binlerce birim) yuvarlamak çoğunlukla yeterlidir; küçükse ya da değişkenler evet-hayır kararıysa [tam sayılı programlama](#integer-programming) kullan. Yuvarlanmış çözümün olurlu kaldığını mutlaka kontrol et.
+**Çözüm kesirli çıkıyor ama kesirli üretim anlamsız.** Bölünebilirlik varsayımı tutmuyor. Değerler büyükse (binlerce birim) yuvarlamak çoğunlukla yeterlidir; küçükse ya da değişkenler evet-hayır kararıysa [integer programming](#integer-programming) kullan. Yuvarlanmış çözümün olurlu kaldığını mutlaka kontrol et.
 
 **Çözücü "infeasible" diyor ama problem olurlu olmalı.** Çoğunlukla bir birim hatası, ters yazılmış bir eşitsizlik ya da eşitlik olması gerekmeyen bir eşitlik vardır. Her kısıta negatif olmayan bir gevşeklik değişkeni ekleyip gevşekliklerin toplamını en küçük yap; hangi kısıtların gevşediği çatışmayı gösterir. GLOP'ta sınırsız problemlerin de bu kodla dönebileceğini unutma; değişkenlere sonlu sınırlar koyarak ayır.
 
@@ -373,11 +373,11 @@ Son satır pratik bir tuzağı gösterir. Sınırsız bir problemde GLOP, ön i�
 
 **Model doğru ama sonuç uç bir köşede ve gerçekçi değil.** Doğrusal model, en kârlı faaliyete her kaynağı yığmayı sever (bir ürüne hiç yer bırakmamak gibi). Bu bir hata değil doğrusal amacın doğasıdır. Gerçekte var olan kısıtları ekle (en az üretim, pazar payı, çeşitlilik) ya da azalan getiriyi parçalı doğrusal bir amaçla modelle.
 
-**Gölge fiyatla yapılan tahmin tutmuyor.** Değişiklik, tabanın geçerli olduğu aralığın dışına çıkmıştır ya da köşe dejeneredir. Çözücünün sağladığı aralık bilgisini kullan (OR-Tools'ta yoksa sağ tarafı birkaç değerle tarayarak bul) ve büyük değişikliklerde problemi yeniden çöz.
+**Shadow pricela yapılan tahmin tutmuyor.** Değişiklik, tabanın geçerli olduğu aralığın dışına çıkmıştır ya da köşe dejeneredir. Çözücünün sağladığı aralık bilgisini kullan (OR-Tools'ta yoksa sağ tarafı birkaç değerle tarayarak bul) ve büyük değişikliklerde problemi yeniden çöz.
 
-**Büyük modelde çözüm yavaş ya da sayısal uyarı veriyor.** Katsayılar çok farklı ölçeklerde (milyon ve binde bir) olabilir. Birimleri yeniden ölçekle, gereksiz büyük "büyük M" sabitlerinden kaçın, iç nokta yöntemini dene ve modeli kurarken seyrek yapıyı koru (her kısıtta yalnızca gerçekten ilgili değişkenler yer alsın).
+**Büyük modelde çözüm yavaş ya da sayısal uyarı veriyor.** Katsayılar çok farklı ölçeklerde (milyon ve binde bir) olabilir. Birimleri yeniden ölçekle, gereksiz büyük "big M" sabitlerinden kaçın, iç nokta yöntemini dene ve modeli kurarken seyrek yapıyı koru (her kısıtta yalnızca gerçekten ilgili değişkenler yer alsın).
 
-**Kısaca:** kesirli çözümde tam sayı modeline geç, olursuz ve sınırsız durumlarda gevşeklik değişkenleri ve sonlu sınırlarla nedeni bul, uç çözümlerde eksik iş kurallarını ekle, gölge fiyatları yalnızca geçerlilik aralığında kullan ve ölçeklemeye dikkat et.
+**Kısaca:** kesirli çözümde tam sayı modeline geç, olursuz ve sınırsız durumlarda gevşeklik değişkenleri ve sonlu sınırlarla nedeni bul, uç çözümlerde eksik iş kurallarını ekle, shadow price'ları yalnızca geçerlilik aralığında kullan ve ölçeklemeye dikkat et.
 
 ## Kendini sına
 
@@ -386,7 +386,7 @@ Son satır pratik bir tuzağı gösterir. Sınırsız bir problemde GLOP, ön i�
 $\max 20x_1 + 30x_2$; $x_1 + 2x_2 \le 10$, $2x_1 + x_2 \le 14$, $x \ge 0$. Köşeler (0; 0), (7; 0), (6; 2), (0; 5) ve kârları 0, 140, 180, 150'dir. En iyi plan 6 kg simit ve 2 kg poğaça, 180 TL'dir. (6; 2) iki kısıtın kesişimidir: $x_1 + 2x_2 = 10$ ve $2x_1 + x_2 = 14$'ten $x_1 = 6$, $x_2 = 2$.
 </details>
 
-<details><summary>2. Aynı fırın probleminin dualini yaz ve gölge fiyatları bul. Toplam fiyatın 180 TL olduğunu kontrol et.</summary>
+<details><summary>2. Aynı fırın probleminin dualini yaz ve shadow price'ları bul. Toplam fiyatın 180 TL olduğunu kontrol et.</summary>
 
 $\min 10y_1 + 14y_2$; $y_1 + 2y_2 \ge 20$, $2y_1 + y_2 \ge 30$, $y \ge 0$. İki ürün de üretildiği için iki dual kısıt eşitlikle sağlanır: $y_1 + 2y_2 = 20$ ve $2y_1 + y_2 = 30$'dan $y_1 = 40/3 \approx 13{,}33$ (fırın saati), $y_2 = 10/3 \approx 3{,}33$ (un) bulunur. $10 \cdot 13{,}33 + 14 \cdot 3{,}33 = 133{,}3 + 46{,}7 = 180$.
 </details>
@@ -396,22 +396,22 @@ $\min 10y_1 + 14y_2$; $y_1 + 2y_2 \ge 20$, $2y_1 + y_2 \ge 30$, $y \ge 0$. İki 
 Oran testi uygulanamaz, çünkü giren değişken artarken hiçbir temel değişken azalmaz; değişken sonsuza kadar artırılabilir ve kâr sınırsız büyür. Problem sınırsızdır ve tablodaki sütun, kârın sonsuza gittiği yönü verir.
 </details>
 
-<details><summary>4. Kahve örneğinde Brezilya çekirdeğinin gölge fiyatı neden sıfırdır? Stok 16'dan 10'a inerse fiyat yine sıfır mı kalır?</summary>
+<details><summary>4. Kahve örneğinde Brezilya çekirdeğinin shadow price'ı neden sıfırdır? Stok 16'dan 10'a inerse fiyat yine sıfır mı kalır?</summary>
 
-En iyi planda Brezilya çekirdeğinden 13 kg kullanılır ve 3 kg artar; tamamlayıcı gevşeklik gereği artan bir kaynağın fiyatı sıfırdır. Stok 13'ün altına inerse bu kısıt bağlayıcı olur, taban değişir ve fiyat pozitifleşir (simülasyonda stok 12'de Brezilya'nın fiyatı 6,67'dir).
+En iyi planda Brezilya çekirdeğinden 13 kg kullanılır ve 3 kg artar; complementary slackness gereği artan bir kaynağın fiyatı sıfırdır. Stok 13'ün altına inerse bu kısıt bağlayıcı olur, taban değişir ve fiyat pozitifleşir (simülasyonda stok 12'de Brezilya'nın fiyatı 6,67'dir).
 </details>
 
 <details><summary>5. Dejenere bir köşe nedir ve simpleks yöntemine ne yapar?</summary>
 
-Dejenere köşede bir ya da daha fazla temel değişken sıfırdır; düzlemde bu, köşeden gerekenden fazla kısıt doğrusunun geçmesi demektir. Simpleks bu köşede oran testinde sıfır bulabilir ve taban değişirken nokta yerinde kalır. Kötü durumda aynı tabanlar arasında döngü oluşabilir; Bland kuralı bunu önler. Ayrıca dejenere köşede gölge fiyat tek değildir.
+Dejenere köşede bir ya da daha fazla temel değişken sıfırdır; düzlemde bu, köşeden gerekenden fazla kısıt doğrusunun geçmesi demektir. Simpleks bu köşede oran testinde sıfır bulabilir ve taban değişirken nokta yerinde kalır. Kötü durumda aynı tabanlar arasında döngü oluşabilir; Bland kuralı bunu önler. Ayrıca dejenere köşede shadow price tek değildir.
 </details>
 
-<details><summary>6. LAD regresyonunu doğrusal program olarak yazarken neden her gözlem için iki kısıt gerekir? En iyi çözümde iki kısıttan hangisi aktiftir?</summary>
+<details><summary>6. LAD regresyonunu linear program olarak yazarken neden her gözlem için iki kısıt gerekir? En iyi çözümde iki kısıttan hangisi aktiftir?</summary>
 
 $e_i \ge |y_i - \hat{y}_i|$ koşulu tek bir doğrusal kısıtla yazılamaz; $e_i \ge y_i - \hat{y}_i$ ve $e_i \ge \hat{y}_i - y_i$ birlikte bu koşula denktir. $e_i$ toplamı en küçük yapılırken her gözlemde artığın işaretine uyan kısıt aktiftir ve $e_i$ tam olarak mutlak artığa eşit olur.
 </details>
 
 <details><summary>7. Simpleks yönteminin en kötü durumda üstel sayıda adım attığı biliniyorsa neden hâlâ bu kadar yaygın?</summary>
 
-En kötü durumlar (Klee-Minty gibi) özel olarak kurulmuş problemlerdir; gerçek problemlerde pivot sayısı genellikle kısıt sayısının küçük bir katıdır. Spielman ve Teng'in pürüzsüzleştirilmiş analizi, küçük rastgele bozulmalar altında beklenen adım sayısının polinom olduğunu gösterir. Ayrıca simpleks köşe çözümleri, kesin dual değerleri ve hızlı yeniden başlatma (bir kısıt eklenince önceki tabandan devam etme) sağlar; bu özellikler tam sayılı programlamada vazgeçilmezdir.
+En kötü durumlar (Klee-Minty gibi) özel olarak kurulmuş problemlerdir; gerçek problemlerde pivot sayısı genellikle kısıt sayısının küçük bir katıdır. Spielman ve Teng'in pürüzsüzleştirilmiş analizi, küçük rastgele bozulmalar altında beklenen adım sayısının polinom olduğunu gösterir. Ayrıca simpleks köşe çözümleri, kesin dual değerleri ve hızlı yeniden başlatma (bir kısıt eklenince önceki tabandan devam etme) sağlar; bu özellikler integer programming'de vazgeçilmezdir.
 </details>
