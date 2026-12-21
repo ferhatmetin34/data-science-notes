@@ -1777,6 +1777,53 @@ SIMS.roles = {
   }
 };
 
+
+// Problem framing: pick the threshold by money, not accuracy
+SIMS.framing = {
+  get title() { return L('Doğru metric: accuracy değil, kâr', 'The right metric: profit, not accuracy'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const C = [{ id: 'th', label: L('model eşiği (bu skorun üstüne teklif)', 'model threshold (offer above this score)'), min: 0.05, max: 0.95, step: 0.01, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'v', label: L('kurtarılan müşterinin değeri (TL)', 'value of a saved customer (TL)'), min: 200, max: 5000, step: 100, val: 2000, f: x => fmt(x, 0) },
+      { id: 'c', label: L('teklifin maliyeti (TL / kişi)', 'cost of the offer (TL / person)'), min: 10, max: 500, step: 10, val: 100, f: x => fmt(x, 0) },
+      { id: 's', label: L('teklifi alan ayrılacak müşteriyi kalma ihtimali', 'chance the offer keeps a leaving customer'), min: 0.05, max: 1, step: 0.05, val: 0.3, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('10.000 müşterinin %5\'i önümüzdeki ay ayrılacak. Bir model her müşteriye bir risk skoru veriyor; eşiğin üstündekilere indirim teklif ediliyor. Hangi eşik en iyi? Accuracy\'nin en yüksek olduğu eşik ile kârın en yüksek olduğu eşik farklı.', '5% of 10,000 customers will leave next month. A model gives each customer a risk score; customers above the threshold get a discount offer. Which threshold is best? The threshold with the highest accuracy and the one with the highest profit are different.')}</p>
+<div class="sg"><div class="ctl">${controls(C, p)}
+ <div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="pr"></b><span>${L('bu eşikte kâr', 'profit at this threshold')}</span></div><div><b data-k="ac"></b><span>accuracy</span></div><div><b data-k="bt"></b><span>${L('en kârlı eşik', 'most profitable threshold')}</span></div><div><b data-k="ba"></b><span>${L('en yüksek accuracy eşiği', 'highest accuracy threshold')}</span></div></div></div>
+ <div><svg class="ch" data-k="g" role="img" aria-label="profit curve"></svg><svg class="ch" data-k="b" role="img" aria-label="strategies"></svg></div></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 10000, pc = 0.05, mu1 = 0.65, mu0 = 0.35, sd = 0.15;
+    const at = (th, v) => { const tp = N * pc * (1 - Phi((th - mu1) / sd)), fp = N * (1 - pc) * (1 - Phi((th - mu0) / sd)), fn = N * pc - tp, tn = N * (1 - pc) - fp;
+      return { tp, fp, fn, tn, profit: tp * v.s * v.v - (tp + fp) * v.c, acc: (tp + tn) / N }; };
+    const money = x => (x < 0 ? '−' : '') + fmt(Math.abs(x) / 1000, 0) + L(' bin TL', 'k TL');
+    const draw = v => {
+      const pts = [], ac = []; let best = [0, -1e18], bestA = [0, 0];
+      for (let i = 0; i <= 90; i++) { const th = 0.05 + i * 0.01, r = at(th, v); pts.push([th, r.profit]); ac.push([th, r.acc]); if (r.profit > best[1]) best = [th, r.profit]; if (r.acc > bestA[1] + 1e-12) bestA = [th, r.acc]; }
+      const lo = Math.min(0, ...pts.map(d => d[1])), hi = Math.max(1000, ...pts.map(d => d[1]));
+      const G = frame(q('g'), { x0: 0.05, x1: 0.95, y0: lo, y1: hi * 1.1, h: 220, l: 62, yf: money, tf: x => fmt(x, 1), xl: L('eşik', 'threshold'), yl: L('kâr', 'profit') });
+      const cur = at(v.th, v);
+      let g = G.ax + `<line x1="${G.X(0.05)}" x2="${G.X(0.95)}" y1="${G.Y(0)}" y2="${G.Y(0)}" stroke="var(--mute)" stroke-dasharray="4 4"/><path d="${path(pts, G.X, G.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/>`;
+      g += `<line x1="${G.X(best[0])}" x2="${G.X(best[0])}" y1="${G.Y(lo)}" y2="${G.Y(hi * 1.1)}" stroke="#2a9d8f" stroke-width="2" stroke-dasharray="5 4"/><line x1="${G.X(bestA[0])}" x2="${G.X(bestA[0])}" y1="${G.Y(lo)}" y2="${G.Y(hi * 1.1)}" stroke="#f2a900" stroke-width="2" stroke-dasharray="5 4"/>`;
+      g += `<circle cx="${G.X(v.th)}" cy="${G.Y(cur.profit)}" r="7" fill="var(--ha)" stroke="#fff" stroke-width="2"/>`;
+      q('g').innerHTML = g;
+      // strategies
+      const all = N * pc * v.s * v.v - N * v.c, none = 0, rule = (() => { const tp = N * pc * 0.4, fp = 900; return tp * v.s * v.v - (tp + fp) * v.c; })();
+      const S = [[L('Kimseye teklif yok', 'Offer to no one'), none, 'var(--mute)'], [L('Herkese teklif', 'Offer to everyone'), all, '#7b2cbf'], [L('Basit kural (sözleşmesi bitenler)', 'Simple rule (contract ending)'), rule, '#f2a900'], [L('Model, en iyi eşik', 'Model, best threshold'), best[1], '#2a9d8f']];
+      const bl = Math.min(0, ...S.map(d => d[1])), bh = Math.max(1, ...S.map(d => d[1]));
+      const svgB = q('b'), W = Math.max(280, svgB.clientWidth || 500), H = 150; svgB.setAttribute('viewBox', `0 0 ${W} ${H}`); svgB.style.height = H + 'px';
+      const lw = Math.min(210, W * 0.45), X = x => lw + 10 + (x - bl) / (bh - bl) * (W - lw - 80);
+      let b = `<line x1="${X(0)}" x2="${X(0)}" y1="4" y2="${H - 4}" stroke="var(--mute)"/>`;
+      S.forEach(([n, val, col], i) => { const y = 10 + i * 34; b += `<text x="${lw}" y="${y + 17}" text-anchor="end" font-size="12" style="fill:var(--ink)">${n}</text><rect x="${Math.min(X(0), X(val))}" y="${y + 4}" width="${Math.abs(X(val) - X(0))}" height="20" rx="4" fill="${col}"/><text x="${Math.max(X(0), X(val)) + 6}" y="${y + 18}" font-size="12" font-weight="700" style="fill:var(--ink)">${money(val)}</text>`; });
+      svgB.innerHTML = b;
+      q('pr').textContent = money(cur.profit); q('ac').textContent = pct(cur.acc, 1); q('bt').textContent = fmt(best[0], 2); q('ba').textContent = fmt(bestA[0], 2);
+      q('t').innerHTML = L(`Bu eşikte ${fmt(cur.tp + cur.fp, 0)} kişiye teklif gidiyor; bunların ${fmt(cur.tp, 0)}'i gerçekten ayrılacaktı (TP), ${fmt(cur.fp, 0)}'i zaten kalacaktı (FP, boşa harcanan teklif). ${fmt(cur.fn, 0)} ayrılacak müşteri kaçırılıyor (FN). <b style="color:#f2a900">Sarı çizgi</b> en yüksek accuracy: çok az kişiye teklif vermek, çünkü %95 zaten kalıyor ve her yanlış alarm accuracy\'yi düşürüyor. <b style="color:#2a9d8f">Yeşil çizgi</b> en yüksek kâr. Teklifin maliyetini ya da müşterinin değerini değiştir: en iyi eşik kayar, accuracy\'ninki kaymaz.`,
+        `At this threshold ${fmt(cur.tp + cur.fp, 0)} people get the offer; ${fmt(cur.tp, 0)} of them really were leaving (TP), ${fmt(cur.fp, 0)} would have stayed anyway (FP, wasted offers). ${fmt(cur.fn, 0)} leaving customers are missed (FN). The <b style="color:#f2a900">yellow line</b> is the highest accuracy: offering to very few people, because 95% stay anyway and every false alarm lowers accuracy. The <b style="color:#2a9d8f">green line</b> is the highest profit. Change the offer cost or the customer value: the best threshold moves, accuracy\'s does not.`);
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
