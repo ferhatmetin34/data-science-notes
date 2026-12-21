@@ -12275,7 +12275,6 @@ SIMS.cvxlab = {
   }
 };
 
-<<<<<<< Updated upstream
 SIMS.overlab = {
   get title() { return L('Oversampling: sentetik örnekler nereye düşüyor?', 'Oversampling: where do the synthetic examples land?'); },
   mount(el) {
@@ -12416,7 +12415,11 @@ SIMS.annlab = {
       else if (P.M <= 3) msg = L('Bağlantı sayısı çok azken graf parçalara ayrılabilir ve arama sorguya ulaşamadan yerel bir minimumda durur. M\'yi artırmak grafın bağlılığını ve recall\'u artırır, karşılığında bellek ve kurulum süresi büyür.', 'With very few links the graph can break into pieces and the search stops in a local minimum before reaching the query. Raising M improves connectivity and recall, at the cost of memory and build time.');
       else msg = L('Turuncu noktalar aramada uzaklığı hesaplanan düğümlerdir; mavi çizgiler bulunan ilk üç komşunun graf bağlantılarıdır. efSearch arama sırasında tutulan aday listesinin uzunluğudur: artırınca recall yükselir, iş yaklaşık doğrusal artar.', 'Orange points are the nodes whose distance was computed during the search; blue lines are the graph links of the first three neighbours found. efSearch is the length of the candidate list kept during the search: raising it increases recall, and the work grows roughly linearly.');
       q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri noktalar hiç bakılmayan vektörler, turuncular uzaklığı hesaplananlardır. Yıldızın gerçek en yakın 10 komşusundan bulunanlar mavi dolu, kaçırılanlar kırmızı halkayla gösterilir. Göstergeler 100 sorgunun ortalamasıdır; resim yalnızca ilk sorguyu gösterir. Gerçek embedding\'ler yüzlerce boyutludur ve orada sorun daha zordur, ama recall ile iş arasındaki takas aynıdır. ', 'Grey points are vectors that were never checked; orange ones had their distance computed. Of the star\'s 10 true nearest neighbours, those found are filled blue and those missed have a red ring. The tiles are averages over 100 queries; the picture shows only the first query. Real embeddings have hundreds of dimensions and the problem is harder there, but the trade-off between recall and work is the same. ') + msg;
-=======
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 SIMS.lplab = {
   get title() { return L('Doğrusal programlama: grafik çözüm ve simpleks yolu', 'Linear programming: graphical solution and the simplex path'); },
   mount(el) {
@@ -12488,7 +12491,6 @@ SIMS.lplab = {
       if (S.degen) msg += L('En iyi köşede bir temel değişken sıfır: köşe dejenere. Burada üçten fazla kısıt aynı noktadan geçer ve gölge fiyat tek bir sayı değildir; sağ tarafı bir yönde artırınca ve azaltınca farklı fiyatlar görürsün.', 'At the optimal corner a basic variable is zero: the corner is degenerate. More constraints than needed pass through this point and the shadow price is not a single number; raising or lowering the right-hand side gives different prices.');
       else msg += L('Gölge fiyatı sıfırdan büyük olan kaynaklar tamamen kullanılıyor (aktif kısıt); fiyatı sıfır olan kaynakta artan stok var ve o kaynaktan bir birim fazlası kârı değiştirmez.', 'Resources with a positive shadow price are fully used (active constraints); a resource with zero price has stock left over, and one more unit of it does not change the profit.');
       q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Renkli çizgiler üç kaynağın sınırıdır; her biri altındaki bölgeye izin verir ve yeşil çokgen hepsinin kesişimidir. Köşelerin yanındaki sayılar o köşedeki kârdır. Simpleks yöntemi orijinden (hiç üretim yok) başlar ve her adımda kârı artıran komşu köşeye geçer; oklardaki numaralar adım sırasıdır. Kesikli doğru, en iyi kârı veren bütün planların doğrusudur ve çokgene yalnızca en iyi köşede dokunur. Kâr katsayılarını değiştirmek bu doğrunun eğimini, stokları değiştirmek çokgenin kendisini değiştirir. ', 'The coloured lines are the limits of the three resources; each allows the region below it and the green polygon is their intersection. The numbers next to the corners are the profit at that corner. The simplex method starts at the origin (no production) and at each step moves to a neighbouring corner with higher profit; the numbers on the arrows give the order of the steps. The dashed line contains every plan with the best profit and touches the polygon only at the best corner. Changing the profits tilts this line; changing the stocks reshapes the polygon. ') + msg;
->>>>>>> Stashed changes
     };
     wire(el, C, pre, draw);
   }
