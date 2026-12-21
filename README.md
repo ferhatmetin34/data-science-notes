@@ -83,7 +83,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 5. ✅ [Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik) / Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman
 6. ✅ [Chi-square tests](https://ferhatmetin34.github.io/data-science-notes/#ki-kare)
 7. ✅ [ANOVA ve multiple comparisons](https://ferhatmetin34.github.io/data-science-notes/#anova) / ANOVA and multiple comparisons
-8. ⏳ [Multiple testing: Bonferroni, FDR ve p-hacking](https://ferhatmetin34.github.io/data-science-notes/#coklu-test) / Multiple testing: Bonferroni, FDR and p-hacking
+8. ✅ [Multiple testing: Bonferroni, FDR ve p-hacking](https://ferhatmetin34.github.io/data-science-notes/#coklu-test) / Multiple testing: Bonferroni, FDR and p-hacking
 9. ✅ [A/B testing ve experiment design](https://ferhatmetin34.github.io/data-science-notes/#ab-testi) / A/B testing and experiment design
 10. ⏳ [Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling](https://ferhatmetin34.github.io/data-science-notes/#bandit)
 

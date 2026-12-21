@@ -6534,6 +6534,54 @@ SIMS.aelab = {
   }
 };
 
+SIMS.multitest = {
+  get title() { return L('Çoklu test: Bonferroni, Holm ve Benjamini-Hochberg', 'Multiple testing: Bonferroni, Holm and Benjamini-Hochberg'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('test sayısı m', 'number of tests m'), opts: [['10', '10'], ['20', '20'], ['100', '100'], ['1000', '1.000']], val: '100' },
+      { id: 'pi', label: L('gerçek etkisi olan testlerin payı', 'share of tests with a real effect'), min: 0, max: 0.5, step: 0.05, val: 0.1, f: x => pct(x, 0) },
+      { id: 'd', label: L('gerçek etkinin büyüklüğü (z birimi)', 'size of the real effect (z units)'), min: 1, max: 5, step: 0.25, val: 3, f: x => fmt(x, 2) },
+      { id: 'mt', label: L('yöntem', 'method'), opts: [['none', L('düzeltme yok (her p < 0,05)', 'no correction (each p < 0.05)')], ['bonf', 'Bonferroni'], ['holm', 'Holm'], ['bh', 'Benjamini-Hochberg (FDR)']], val: 'none' },
+      { id: 'seed', label: L('yeni veri (tohum)', 'new data (seed)'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('m tane test yapılıyor; bazılarında gerçek bir etki var (kırmızı), geri kalanında yok (gri, H₀ doğru). Noktalar p-value\'lar, küçükten büyüğe sıralı (dikey eksen log ölçek). Kesikli çizgiler: düzeltmesiz eşik 0,05 (turuncu), Bonferroni 0,05/m (mor), Benjamini-Hochberg doğrusu (k/m)·0,05 (yeşil). Seçili yöntemin reddettiği testler içi dolu. Alttaki iki kutu aynı ayarla 300 kez tekrarlanan deneyden.', 'm tests are run; some have a real effect (red), the rest don\'t (grey, H₀ true). The points are the p-values sorted from smallest to largest (vertical axis on a log scale). Dashed lines: the uncorrected threshold 0.05 (orange), Bonferroni 0.05/m (purple), the Benjamini-Hochberg line (k/m)·0.05 (green). Tests rejected by the selected method are filled. The last two tiles come from repeating the experiment 300 times with the same settings.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), A = 0.05;
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }; };
+    const pv = z => Math.max(1e-16, 2 * (1 - Phi(Math.abs(z))));
+    const run = (m, n1, d, g) => { const T = []; for (let i = 0; i < m; i++) { const t = i < n1; T.push({ t, p: pv((t ? d : 0) + g()) }); } return T.sort((a, b) => a.p - b.p); };
+    const reject = (T, mt) => { const m = T.length; let k = 0;
+      if (mt === 'none') k = T.filter(x => x.p < A).length;
+      else if (mt === 'bonf') k = T.filter(x => x.p <= A / m).length;
+      else if (mt === 'holm') { while (k < m && T[k].p <= A / (m - k)) k++; }
+      else { for (let i = m - 1; i >= 0; i--) if (T[i].p <= (i + 1) / m * A) { k = i + 1; break; } }
+      return k; };
+    const draw = v => {
+      const m = +v.m, n1 = Math.round(v.pi * m), T = run(m, n1, v.d, mk(v.seed * 7919)), k = reject(T, v.mt);
+      const V = T.slice(0, k).filter(x => !x.t).length, S = k - V;
+      const show = Math.min(m, Math.max(30, Math.min(100, 3 * Math.max(k, n1)))), lo = -8;
+      const fr = frame(q('g'), { x0: 0, x1: show + 1, y0: lo, y1: 0, h: 320, tf: x => fmt(x, 0), yf: y => '10^' + fmt(y, 0), xl: L(`sıra k (ilk ${show} test)`, `rank k (first ${show} tests)`), yl: 'p' });
+      const ly = x => Math.max(lo, Math.log10(x)), ln = (f, c) => `<path d="${path(curve(x => ly(f(x)), 0.5, show + 0.5, 200), fr.X, fr.Y)}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6 4"/>`;
+      let s = fr.ax + ln(() => A, '#f08c00') + ln(() => A / m, '#7048e8') + ln(x => x / m * A, '#0a9f6e');
+      T.slice(0, show).forEach((x, i) => { const c = x.t ? '#e0115f' : '#868e96'; s += `<circle cx="${fr.X(i + 1)}" cy="${fr.Y(ly(x.p))}" r="4" fill="${i < k ? c : 'none'}" stroke="${c}" stroke-width="1.6"/>`; });
+      q('g').innerHTML = s;
+      let fw = 0, fdr = 0, pw = 0; const g2 = mk(v.seed * 104729 + 1);
+      for (let r = 0; r < 300; r++) { const T2 = run(m, n1, v.d, g2), k2 = reject(T2, v.mt), V2 = T2.slice(0, k2).filter(x => !x.t).length; if (V2 > 0) fw++; fdr += k2 ? V2 / k2 : 0; pw += n1 ? (k2 - V2) / n1 : 0; }
+      fw /= 300; fdr /= 300; pw /= 300;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile('', `${k}`, L('keşif (reddedilen H₀)', 'discoveries (H₀ rejected)')) + tile(V ? 'x' : 'a', `${V}`, L('bunlardan sahte olan', 'of which false')) + tile('', n1 ? `${S} / ${n1}` : '—', L('bulunan gerçek etkiler', 'real effects found')) + tile(fw > 0.06 ? 'x' : 'a', pct(fw, 0), L('FWER: en az bir sahte keşif olasılığı (300 deney)', 'FWER: chance of at least one false discovery (300 runs)')) + tile(fdr > 0.06 ? 'x' : 'a', pct(fdr, 1), L('FDR: keşiflerin ortalama sahte payı (300 deney)', 'FDR: average false share of discoveries (300 runs)')) + (n1 ? tile('', pct(pw, 0), L('power: gerçek etkilerin bulunma oranı (300 deney)', 'power: share of real effects found (300 runs)')) : '');
+      const T0 = { none: L(`Düzeltme yok: her test %5 hata payıyla. ${m - n1} gerçekten boş testin yaklaşık %5'i, yani ${fmt((m - n1) * 0.05, 1)} tanesi, tesadüfen "anlamlı" çıkar. En az bir sahte keşif olasılığı ${pct(fw, 0)}.`, `No correction: each test with a 5% error rate. About 5% of the ${m - n1} truly empty tests, i.e. ${fmt((m - n1) * 0.05, 1)} of them, come out "significant" by chance. The chance of at least one false discovery is ${pct(fw, 0)}.`),
+        bonf: L(`Bonferroni her p'yi 0,05/${m} = ${fmt(A / m, A / m < 0.001 ? 5 : 4)} ile karşılaştırıyor: en az bir sahte keşif olasılığı %5'in altında kalıyor, ama gerçek etkilerin de çoğunu kaçırabiliyor (power ${pct(pw, 0)}). m büyüdükçe bu bedel artıyor.`, `Bonferroni compares each p with 0.05/${m} = ${fmt(A / m, A / m < 0.001 ? 5 : 4)}: the chance of at least one false discovery stays under 5%, but it may miss many real effects too (power ${pct(pw, 0)}). The cost grows with m.`),
+        holm: L('Holm sıralı p\'leri 0,05/m, 0,05/(m−1), ... ile karşılaştırıp ilk başarısızlıkta duruyor. Aynı FWER garantisini veriyor ve her zaman Bonferroni kadar ya da ondan fazla keşif yapıyor; Bonferroni yerine kullanmamak için bir sebep yok.', 'Holm compares the sorted p-values with 0.05/m, 0.05/(m−1), ... and stops at the first failure. It gives the same FWER guarantee and always makes at least as many discoveries as Bonferroni; there is no reason to use Bonferroni instead.'),
+        bh: L(`Benjamini-Hochberg yeşil doğrunun altında kalan en büyük sıralı p'yi buluyor ve ondan küçük her şeyi reddediyor. Garanti farklı: "hiç hata yapma" değil, "keşiflerimin ortalama en fazla %5'i sahte olsun". Çok sayıda testte Bonferroni'den çok daha fazla gerçek etki buluyor (power ${pct(pw, 0)}). Gerçek etki payını 0'a çek: o zaman BH de FWER'i korur.`, `Benjamini-Hochberg finds the largest sorted p-value below the green line and rejects everything smaller. The guarantee is different: not "make no errors" but "on average at most 5% of my discoveries are false". With many tests it finds far more real effects than Bonferroni (power ${pct(pw, 0)}). Set the share of real effects to 0: then BH controls the FWER too.`) };
+      q('t').innerHTML = T0[v.mt];
+    };
+    let tm, first = true; wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 100); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
