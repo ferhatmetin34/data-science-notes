@@ -427,6 +427,70 @@ SIMS.eslab = {
     draw();
   }
 };
+// ---- ts:arimalab ----
+SIMS.arimalab = {
+  get title() { return L('ARIMA tahmin yelpazesi: ψ ağırlıkları belirsizliği nasıl biriktirir?', 'The ARIMA forecast fan: how the ψ weights accumulate uncertainty'); },
+  mount(el) {
+    const pre = 'ar' + (uid++) + '_';
+    const C = [
+      { id: 'ph', label: 'φ (AR)', min: -0.9, max: 0.95, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 'th', label: 'θ (MA)', min: -0.9, max: 0.9, step: 0.05, val: 0.3, f: x => fmt(x, 2) },
+      { id: 'd', label: L('d: fark sayısı', 'd: number of differences'), min: 0, max: 2, step: 1, val: 0 },
+      { id: 'c', label: L('sabit c (d = 1 iken sürüklenme)', 'constant c (drift when d = 1)'), min: -0.5, max: 1, step: 0.05, val: 0, f: x => fmt(x, 2) },
+      { id: 'se', label: L('mevsimsel kısım (m = 12)', 'seasonal part (m = 12)'), opts: [['no', L('yok', 'none')], ['sma', L('(0,1,1)₁₂: mevsimsel fark + MA', '(0,1,1)₁₂: seasonal difference + MA')], ['sar', L('(1,0,0)₁₂: mevsimsel AR, Φ = 0,7', '(1,0,0)₁₂: seasonal AR, Φ = 0.7')]], val: 'no' },
+      { id: 'sd', label: L('yeni geçmiş', 'new history'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Seçtiğin ARIMA modelinden 120 aylık bir geçmiş üretip gerçek model parametreleriyle 36 ay ileri tahmin yapıyoruz. Koyu ve açık bantlar %80 ve %95 tahmin aralıklarıdır; ince gri çizgiler aynı modelden üretilmiş 20 olası gelecektir. Alttaki grafik ψ ağırlıklarını gösterir: bir şokun h adım sonraki değeri ne kadar etkilediği.', 'We generate a 120-month history from the ARIMA model you choose and forecast 36 months ahead with the true model parameters. The dark and light bands are the 80% and 95% forecast intervals; the thin grey lines are 20 possible futures generated from the same model. The bottom chart shows the ψ weights: how much a shock affects the value h steps later.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><svg class="ch" data-k="p"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const mulp = (a, b) => { const o = new Array(a.length + b.length - 1).fill(0); a.forEach((x, i) => b.forEach((y, j) => o[i + j] += x * y)); return o; };
+    const NH = 120, H = 36;
+    const draw = () => { rd();
+      // AR polinomu: (1 - φB)(1 - B)^d (seasonal), MA: (1 + θB)(seasonal)
+      let ar = [1, -P.ph], ma = [1, P.th];
+      for (let i = 0; i < P.d; i++) ar = mulp(ar, [1, -1]);
+      if (P.se === 'sma') { const s = new Array(13).fill(0); s[0] = 1; s[12] = -1; ar = mulp(ar, s); const t = new Array(13).fill(0); t[0] = 1; t[12] = -0.6; ma = mulp(ma, t); }
+      if (P.se === 'sar') { const s = new Array(13).fill(0); s[0] = 1; s[12] = -0.7; ar = mulp(ar, s); }
+      const a = ar.slice(1).map(v => -v), b = ma.slice(1);
+      const r = mulb(P.sd * 4049 + 7), TOT = NH + 300, y = [], e = [];
+      for (let t = 0; t < TOT; t++) { const et = nr(r); e.push(et); let v = P.c + et; a.forEach((ai, i) => { if (t - i - 1 >= 0) v += ai * y[t - i - 1]; }); b.forEach((bj, j) => { if (t - j - 1 >= 0) v += bj * e[t - j - 1]; }); y.push(v); }
+      const hist = y.slice(TOT - NH), eh = e.slice(TOT - NH);
+      // tahmin: gelecek şoklar 0
+      const fc = (rr) => { const yy = y.slice(), ee = e.slice(), out = []; for (let h = 1; h <= H; h++) { const t = yy.length, et = rr ? nr(rr) : 0; ee.push(et); let v = P.c + et; a.forEach((ai, i) => v += ai * yy[t - i - 1]); b.forEach((bj, j) => { if (t - j - 1 >= 0) v += bj * ee[t - j - 1]; }); yy.push(v); out.push(v); } return out; };
+      const mean = fc(null), paths = Array.from({ length: 20 }, (_, k) => fc(mulb(P.sd * 977 + k * 31 + 5)));
+      const psi = [1]; for (let j = 1; j < H; j++) { let v = j - 1 < b.length ? b[j - 1] : 0; for (let i = 1; i <= a.length && i <= j; i++) v += a[i - 1] * psi[j - i]; psi.push(v); }
+      const sdh = []; let cs = 0; for (let h = 0; h < H; h++) { cs += psi[h] ** 2; sdh.push(Math.sqrt(cs)); }
+      const show = hist.slice(-60), x0 = NH - 60, all = show.concat(mean.map((m, i) => m + 2 * sdh[i]), mean.map((m, i) => m - 2 * sdh[i]), ...paths);
+      const lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.05 + 0.1;
+      const F = frame(q('f'), { x0, x1: NH + H, y0: lo - pd, y1: hi + pd, h: 260, xl: L('ay', 'month'), yl: L('son 60 ay (mavi), tahmin (kırmızı), %80 ve %95 aralıkları', 'last 60 months (blue), forecast (red), 80% and 95% intervals'), tf: v => fmt(v, 0) });
+      const band = z => { const up = mean.map((m, i) => [NH + i, m + z * sdh[i]]), dn = mean.map((m, i) => [NH + i, m - z * sdh[i]]).reverse(); return path([[NH - 1, hist[NH - 1]], ...up, ...dn, [NH - 1, hist[NH - 1]]], F.X, F.Y) + 'Z'; };
+      let s = F.ax + `<path d="${band(1.96)}" fill="#e03131" opacity=".12"/><path d="${band(1.2816)}" fill="#e03131" opacity=".18"/>`;
+      paths.forEach(pp => s += `<path d="${path([[NH - 1, hist[NH - 1]], ...pp.map((v, i) => [NH + i, v])], F.X, F.Y)}" fill="none" stroke="#868e96" stroke-width=".8" opacity=".55"/>`);
+      s += `<path d="${path(show.map((v, i) => [x0 + i, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.7"/><path d="${path([[NH - 1, hist[NH - 1]], ...mean.map((v, i) => [NH + i, v])], F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="2.4"/>`;
+      q('f').innerHTML = s;
+      const pm = Math.max(1.05, ...psi.map(Math.abs)) * 1.05, pmin = Math.min(0, ...psi) * 1.05;
+      const G = frame(q('p'), { x0: -0.6, x1: H - 0.4, y0: pmin, y1: pm, h: 160, xl: L('adım j', 'step j'), yl: L('ψ_j: bugünkü şokun j adım sonraki etkisi', 'ψ_j: effect of today\'s shock j steps later'), tf: v => Number.isInteger(v) ? fmt(v, 0) : '', yf: v => fmt(v, 1) });
+      const bw = (G.X(1) - G.X(0)) * 0.6; q('p').innerHTML = G.ax + psi.map((v, j) => `<rect x="${G.X(j) - bw / 2}" y="${Math.min(G.Y(0), G.Y(v))}" width="${bw}" height="${Math.abs(G.Y(v) - G.Y(0))}" fill="#7048e8" opacity=".75"/>`).join('');
+      const tile = (c, x, t) => `<div class="${c}"><b>${x}</b><span>${t}</span></div>`;
+      const cover = paths.filter(pp => Math.abs(pp[H - 1] - mean[H - 1]) <= 1.96 * sdh[H - 1]).length;
+      q('kp').innerHTML = tile('', `${fmt(1.96 * sdh[0], 2)} · ${fmt(1.96 * sdh[11], 2)} · ${fmt(1.96 * sdh[H - 1], 2)}`, L('%95 aralığın yarı genişliği: 1, 12 ve 36 ay ileri (σ = 1)', '95% interval half-width: 1, 12 and 36 months ahead (σ = 1)')) + tile('', fmt(mean[H - 1], 2), L('36 ay sonrası için tahmin', 'forecast 36 months ahead')) + tile('', `${cover} / 20`, L('36. ayda %95 aralığın içinde kalan olası gelecek', 'possible futures inside the 95% interval at month 36'));
+      const stat = P.d === 0 && P.se !== 'sma';
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Kırmızı çizgi koşullu beklenen değerdir: geleceğin ortalama olarak nerede olacağı. Bantlar bu beklentinin çevresindeki belirsizliği, gri çizgiler ise gerçekte izlenebilecek tek tek yolları gösterir; gerçek gelecek bu çizgilerden biri gibi dalgalı olacaktır, kırmızı çizgi gibi düzgün değil. ', 'The red line is the conditional expected value: where the future will be on average. The bands show the uncertainty around this expectation and the grey lines show individual paths that could really occur; the real future will be wiggly like one of these lines, not smooth like the red line. ');
+      if (stat) msg += L(`Model durağan (d = 0): ψ ağırlıkları sıfıra söner, tahmin uzun vadede sürecin ortalamasına (${fmt(P.c / (1 - P.ph), 2)}) yaklaşır ve aralık sabit bir genişliğe oturur. Uzak geleceği tahmin etmek, ortalamayı tahmin etmekle aynı şeydir.`, `The model is stationary (d = 0): the ψ weights die out, the forecast approaches the process mean (${fmt(P.c / (1 - P.ph), 2)}) in the long run, and the interval settles at a fixed width. Forecasting the distant future is the same as forecasting the mean.`);
+      else if (P.d === 1 && P.se !== 'sma') msg += L('d = 1: ψ ağırlıkları sönmez, bir sabit değere oturur; yani her şok seride kalıcı bir iz bırakır. Aralığın genişliği ufukla birlikte yaklaşık √h hızıyla büyür. c sıfırdan farklıysa tahmin bir doğru boyunca sürüklenir.', 'd = 1: the ψ weights do not die out but settle at a constant value; every shock leaves a permanent mark on the series. The width of the interval grows with the horizon roughly at the rate √h. If c is non-zero, the forecast drifts along a straight line.');
+      else if (P.d === 2) msg += L('d = 2: ψ ağırlıkları doğrusal büyür, aralık neredeyse h^1,5 hızıyla açılır. İki kez fark alınmış modeller uzun ufukta çok geniş ve çoğu zaman gerçekçi olmayan aralıklar verir; d = 2 nadiren gerekir.', 'd = 2: the ψ weights grow linearly and the interval opens at almost the rate h^1.5. Twice-differenced models give very wide and often unrealistic intervals at long horizons; d = 2 is rarely needed.');
+      if (P.se === 'sma') msg += L(' Mevsimsel fark alındığı için tahmin, son yılın desenini tekrarlayarak ilerler ve 12. adımda ψ ağırlıklarında belirgin bir sıçrama görünür.', ' Because a seasonal difference was taken, the forecast moves forward by repeating last year\'s pattern, and a clear jump appears in the ψ weights at step 12.');
+      if (P.se === 'sar') msg += L(' Mevsimsel AR, tahminde yıllık dalgayı korur ama durağan olduğu için dalga yıldan yıla söner.', ' A seasonal AR keeps the yearly wave in the forecast, but because it is stationary the wave fades from year to year.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
