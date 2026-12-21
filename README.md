@@ -251,7 +251,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ⏳ [Topic modeling: LDA ve embedding tabanlı yöntemler](https://ferhatmetin34.github.io/data-science-notes/#topic-modeling) / Topic modeling: LDA and embedding-based methods
 3. ✅ [Bir LLM nasıl çalışır](https://ferhatmetin34.github.io/data-science-notes/#llm) / How an LLM works
 4. ⏳ [Prompt engineering ve LLM API parametreleri](https://ferhatmetin34.github.io/data-science-notes/#prompt) / Prompt engineering and LLM API parameters
-5. ⏳ [RAG: semantic search ile LLM'e bilgi vermek](https://ferhatmetin34.github.io/data-science-notes/#rag) / RAG: giving an LLM knowledge with semantic search
+5. ✅ [RAG: semantic search ile LLM'e bilgi vermek](https://ferhatmetin34.github.io/data-science-notes/#rag) / RAG: giving an LLM knowledge with semantic search
 6. ⏳ [Fine-tuning: ne zaman, nasıl (LoRA)](https://ferhatmetin34.github.io/data-science-notes/#llm-uyarlama) / Fine-tuning: when and how (LoRA)
 7. ⏳ [Function calling, agents, MCP ve security](https://ferhatmetin34.github.io/data-science-notes/#ajanlar) / Function calling, agents, MCP and security
 8. ⏳ [LLMOps: evaluation, monitoring ve maliyet](https://ferhatmetin34.github.io/data-science-notes/#llmops) / LLMOps: evaluation, monitoring and cost

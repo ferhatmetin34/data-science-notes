@@ -12341,6 +12341,85 @@ SIMS.overlab = {
   }
 };
 
+SIMS.annlab = {
+  get title() { return L('Vektör arama: tam arama, IVF ve HNSW grafı', 'Vector search: exact search, IVF and an HNSW graph'); },
+  mount(el) {
+    const pre = 'an' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('yöntem', 'method'), opts: [['ivf', L('IVF (kümelere bölünmüş dizin)', 'IVF (index split into clusters)')], ['hnsw', L('HNSW grafı (en alt katman)', 'HNSW graph (bottom layer)')], ['flat', L('tam arama (her vektöre bak)', 'exact search (check every vector)')]], val: 'ivf' },
+      { id: 'ds', label: L('veri', 'data'), opts: [['cl', L('kümelenmiş (konulara ayrılmış belgeler)', 'clustered (documents in topics)')], ['un', L('düzgün dağılmış', 'uniformly spread')]], val: 'cl' },
+      { id: 'n', label: L('vektör sayısı', 'number of vectors'), min: 500, max: 4000, step: 500, val: 2000 },
+      { id: 'nl', label: L('IVF: küme sayısı (nlist)', 'IVF: number of clusters (nlist)'), min: 4, max: 100, step: 1, val: 40 },
+      { id: 'np', label: L('IVF: bakılan küme sayısı (nprobe)', 'IVF: clusters searched (nprobe)'), min: 1, max: 20, step: 1, val: 2 },
+      { id: 'M', label: L('HNSW: düğüm başına bağlantı (M)', 'HNSW: links per node (M)'), min: 2, max: 16, step: 1, val: 6 },
+      { id: 'ef', label: L('HNSW: arama genişliği (efSearch)', 'HNSW: search width (efSearch)'), min: 10, max: 80, step: 1, val: 16 },
+      { id: 'hs', label: L('HNSW: komşu seçimi', 'HNSW: neighbour selection'), opts: [['h', L('sezgisel (uzak bağlantıları korur)', 'heuristic (keeps long links)')], ['n', L('yalnızca en yakın M komşu', 'only the M nearest neighbours')]], val: 'h' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her nokta bir belge parçasının embedding\'idir; gösterebilmek için iki boyuta indirdik. Yıldız bir sorgudur ve amaç ona en yakın 10 vektörü bulmaktır. Tam arama her vektörle uzaklık hesaplar ve kesin sonuç verir. IVF vektörleri önceden k-means ile kümelere ayırır ve yalnızca sorguya en yakın nprobe kümenin içine bakar. HNSW her vektörü birkaç komşusuna bağlayan bir graf kurar ve aramada bu graf üzerinde sorguya doğru yürür. Göstergeler 100 farklı sorgunun ortalamasıdır.', 'Each point is the embedding of a document chunk, reduced to two dimensions so that we can draw it. The star is a query and the goal is to find its 10 nearest vectors. Exact search computes the distance to every vector and gives the exact result. IVF splits the vectors into clusters with k-means beforehand and looks only inside the nprobe clusters closest to the query. HNSW builds a graph that links each vector to a few neighbours and walks along this graph towards the query. The tiles are averages over 100 different queries.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), cache = {};
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const gen = (ds, n, seed) => { const r = mulb(seed * 4111 + (ds === 'cl' ? 1 : 2)), cen = Array.from({ length: 12 }, () => [r(), r()]), pt = () => { if (ds === 'un') return [r(), r()]; const c = cen[Math.floor(r() * 12)]; return [c[0] + 0.05 * nr(r), c[1] + 0.05 * nr(r)]; };
+      return { X: Array.from({ length: n }, pt), Q: Array.from({ length: 100 }, pt) }; };
+    const kmeans = (X, k, seed) => { const r = mulb(seed * 17 + k); let c = Array.from({ length: k }, () => X[Math.floor(r() * X.length)].slice()), a = new Int32Array(X.length);
+      for (let it = 0; it < 12; it++) { const s = Array.from({ length: k }, () => [0, 0, 0]);
+        X.forEach((x, i) => { let b = 0, bd = Infinity; c.forEach((cc, j) => { const d = d2(x, cc); if (d < bd) { bd = d; b = j; } }); a[i] = b; s[b][0] += x[0]; s[b][1] += x[1]; s[b][2]++; });
+        c = c.map((cc, j) => s[j][2] ? [s[j][0] / s[j][2], s[j][1] / s[j][2]] : cc); }
+      const lists = Array.from({ length: k }, () => []); a.forEach((j, i) => lists[j].push(i)); return { c, lists }; };
+    // NSW (HNSW'nin en alt katmanı): her yeni nokta grafta aranır ve en yakın M noktaya bağlanır
+    const beam = (X, G, x, ep, ef) => { let nd = 0; const seen = new Set([ep]), dist = i => { nd++; return d2(X[i], x); };
+      let cand = [[dist(ep), ep]], res = [[cand[0][0], ep]];
+      while (cand.length) { cand.sort((a, b) => a[0] - b[0]); const [dc, c] = cand.shift(); res.sort((a, b) => a[0] - b[0]); if (res.length >= ef && dc > res[res.length - 1][0]) break;
+        for (const nb of G[c]) if (!seen.has(nb)) { seen.add(nb); const d = dist(nb); if (res.length < ef || d < res[res.length - 1][0]) { cand.push([d, nb]); res.push([d, nb]); res.sort((a, b) => a[0] - b[0]); if (res.length > ef) res.pop(); } } }
+      return { res, nd, seen }; };
+    // HNSW'nin komşu seçme sezgiseli: aday, seçilmiş bir komşuya tabandan daha yakınsa atlanır; böylece kümeler arası uzun bağlantılar korunur
+    const pick = (b, cand, M) => { if (!HEUR) return cand.slice(0, M); const out = []; for (const c of cand) { if (out.length >= M) break; const dc = d2(X0[c], X0[b]); if (out.every(o => d2(X0[c], X0[o]) > dc)) out.push(c); } return out; };
+    let X0 = null, HEUR = true;
+    const build = (X, M) => { X0 = X; const G = X.map(() => []);
+      for (let i = 1; i < X.length; i++) { const { res } = beam(X, G, X[i], 0, 40), nb = pick(i, res.map(v => v[1]).filter(j => j < i), M);
+        G[i] = nb.slice(); for (const j of nb) { G[j].push(i); if (G[j].length > 2 * M) G[j] = pick(j, G[j].sort((a, b) => d2(X[a], X[j]) - d2(X[b], X[j])), 2 * M); } }
+      return G; };
+    const draw = P => {
+      const key = P.ds + P.n + '_' + P.seed; if (!cache[key]) cache[key] = gen(P.ds, P.n, P.seed); const { X, Q } = cache[key];
+      const truth = x => X.map((p, i) => [d2(p, x), i]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(v => v[1]);
+      let run;
+      if (P.m === 'flat') run = x => ({ ids: truth(x), nd: X.length, vis: null });
+      else if (P.m === 'ivf') { const kk = key + 'k' + P.nl; if (!cache[kk]) cache[kk] = kmeans(X, P.nl, P.seed); const I = cache[kk];
+        run = x => { const order = I.c.map((c, j) => [d2(c, x), j]).sort((a, b) => a[0] - b[0]).slice(0, Math.min(P.np, P.nl)).map(v => v[1]), cand = order.flatMap(j => I.lists[j]);
+          return { ids: cand.map(i => [d2(X[i], x), i]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(v => v[1]), nd: I.c.length + cand.length, vis: new Set(cand), cells: order, I }; }; }
+      else { const gk = key + 'g' + P.M + P.hs; HEUR = P.hs === 'h'; if (!cache[gk]) cache[gk] = build(X, P.M); const G = cache[gk];
+        run = x => { const b = beam(X, G, x, 0, Math.max(10, P.ef)); return { ids: b.res.slice(0, 10).map(v => v[1]), nd: b.nd, vis: b.seen, G }; }; }
+      let rec = 0, nd = 0; Q.forEach(x => { const t = new Set(truth(x)), o = run(x); rec += o.ids.filter(i => t.has(i)).length / 10; nd += o.nd; }); rec /= Q.length; nd /= Q.length;
+      const x0 = Q[0], o = run(x0), t0 = truth(x0), got = new Set(o.ids);
+      const svg = q('g'), F = frame(svg, { x0: -0.1, x1: 1.1, y0: -0.1, y1: 1.1, h: 340, tf: () => '', yt: false });
+      let g = '';
+      if (P.m === 'ivf') { const vis = new Set(o.cells); X.forEach((p, i) => { const inC = o.vis.has(i); g += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="${inC ? 2.4 : 1.7}" fill="${inC ? '#ffa94d' : '#ced4da'}"/>`; });
+        o.I.c.forEach((c, j) => { g += `<rect x="${F.X(c[0]) - 3.5}" y="${F.Y(c[1]) - 3.5}" width="7" height="7" fill="${vis.has(j) ? '#e8590c' : 'none'}" stroke="#495057" stroke-width="1"/>`; }); }
+      else if (P.m === 'hnsw') { const vis = o.vis; X.forEach((p, i) => { g += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="${vis.has(i) ? 2.4 : 1.7}" fill="${vis.has(i) ? '#ffa94d' : '#ced4da'}"/>`; });
+        o.ids.slice(0, 3).forEach(i => o.G[i].forEach(j => { g += `<line x1="${F.X(X[i][0])}" y1="${F.Y(X[i][1])}" x2="${F.X(X[j][0])}" y2="${F.Y(X[j][1])}" stroke="#74c0fc" stroke-width=".8"/>`; })); }
+      else X.forEach(p => { g += `<circle cx="${F.X(p[0])}" cy="${F.Y(p[1])}" r="1.9" fill="#ffa94d"/>`; });
+      t0.forEach(i => { g += `<circle cx="${F.X(X[i][0])}" cy="${F.Y(X[i][1])}" r="4.5" fill="${got.has(i) ? '#1c7ed6' : 'none'}" stroke="${got.has(i) ? '#1c7ed6' : '#c92a2a'}" stroke-width="1.8"/>`; });
+      const sx = F.X(x0[0]), sy = F.Y(x0[1]); g += `<path d="M${sx},${sy - 8}L${sx + 2.5},${sy - 2.5}L${sx + 8},${sy - 2}L${sx + 4},${sy + 2}L${sx + 5},${sy + 8}L${sx},${sy + 5}L${sx - 5},${sy + 8}L${sx - 4},${sy + 2}L${sx - 8},${sy - 2}L${sx - 2.5},${sy - 2.5}Z" fill="#212529"/>`;
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(rec, 3), L('ortalama recall@10', 'mean recall@10')) + tile('', fmt(nd, 0), L('sorgu başına uzaklık hesabı', 'distance computations per query')) + tile('', pct(nd / X.length, 1), L('tam aramaya göre iş', 'work relative to exact search')) + tile('x', fmt(X.length / nd, 1) + '×', L('hızlanma (uzaklık sayısına göre)', 'speed-up (by distance count)'));
+      let msg;
+      if (P.m === 'flat') msg = L('Tam arama her zaman recall@10 = 1 verir, ama her sorguda bütün vektörlere bakar. Bir milyon belge parçasında bu, sorgu başına bir milyon uzaklık hesabı demektir.', 'Exact search always gives recall@10 = 1, but it looks at every vector for every query. With a million document chunks that is a million distance computations per query.');
+      else if (P.m === 'ivf' && P.np === 1) msg = L('nprobe = 1 iken sorgu bir kümenin kenarına yakınsa gerçek komşuların bir kısmı komşu kümede kalır ve kaçırılır (kırmızı halkalar). nprobe\'u 2–4\'e çıkarmak recall\'u hızla yükseltir; iş ise bakılan küme sayısıyla doğrusal artar.', 'With nprobe = 1, if the query is near the edge of a cluster some true neighbours sit in the next cluster and are missed (red rings). Raising nprobe to 2–4 increases recall quickly, while the work grows linearly with the number of clusters searched.');
+      else if (P.m === 'ivf') msg = L('Turuncu noktalar bakılan kümelerin içindekilerdir; içi dolu turuncu kareler bu kümelerin merkezleridir. Küme sayısı arttıkça her küme küçülür ve aynı nprobe ile daha az iş yapılır, ama kenar etkisi yüzünden recall düşer; bu yüzden nlist ile nprobe birlikte ayarlanır.', 'Orange points are those inside the searched clusters; filled orange squares are the centres of these clusters. More clusters make each cluster smaller, so the same nprobe does less work, but recall falls because of edge effects; that is why nlist and nprobe are tuned together.');
+      else if (P.hs === 'n') msg = L('Her düğüm yalnızca en yakın komşularına bağlanınca bağlantıların neredeyse hepsi küme içinde kalır; kümeler arasındaki köprüler budanır ve arama başladığı kümeden çıkamayabilir. HNSW makalesindeki sezgisel seçim, bir adayı ancak seçilmiş komşulardan çok tabana yakınsa alır; böylece farklı yönlere giden uzun bağlantılar korunur.', 'When each node links only to its nearest neighbours, almost all links stay inside a cluster; the bridges between clusters are pruned and the search may be unable to leave the cluster it started in. The heuristic in the HNSW paper takes a candidate only if it is closer to the base than to the neighbours already chosen, so long links in different directions are kept.');
+      else if (P.M <= 3) msg = L('Bağlantı sayısı çok azken graf parçalara ayrılabilir ve arama sorguya ulaşamadan yerel bir minimumda durur. M\'yi artırmak grafın bağlılığını ve recall\'u artırır, karşılığında bellek ve kurulum süresi büyür.', 'With very few links the graph can break into pieces and the search stops in a local minimum before reaching the query. Raising M improves connectivity and recall, at the cost of memory and build time.');
+      else msg = L('Turuncu noktalar aramada uzaklığı hesaplanan düğümlerdir; mavi çizgiler bulunan ilk üç komşunun graf bağlantılarıdır. efSearch arama sırasında tutulan aday listesinin uzunluğudur: artırınca recall yükselir, iş yaklaşık doğrusal artar.', 'Orange points are the nodes whose distance was computed during the search; blue lines are the graph links of the first three neighbours found. efSearch is the length of the candidate list kept during the search: raising it increases recall, and the work grows roughly linearly.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri noktalar hiç bakılmayan vektörler, turuncular uzaklığı hesaplananlardır. Yıldızın gerçek en yakın 10 komşusundan bulunanlar mavi dolu, kaçırılanlar kırmızı halkayla gösterilir. Göstergeler 100 sorgunun ortalamasıdır; resim yalnızca ilk sorguyu gösterir. Gerçek embedding\'ler yüzlerce boyutludur ve orada sorun daha zordur, ama recall ile iş arasındaki takas aynıdır. ', 'Grey points are vectors that were never checked; orange ones had their distance computed. Of the star\'s 10 true nearest neighbours, those found are filled blue and those missed have a red ring. The tiles are averages over 100 queries; the picture shows only the first query. Real embeddings have hundreds of dimensions and the problem is harder there, but the trade-off between recall and work is the same. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
