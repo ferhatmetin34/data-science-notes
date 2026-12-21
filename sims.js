@@ -5406,6 +5406,72 @@ SIMS.rddlab = {
   }
 };
 
+// ================= 8.5 Double machine learning =================
+SIMS.dmllab = {
+  get title() { return L('Double ML: 200 tekrarda dört tahmin', 'Double ML: four estimators over 200 repetitions'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'k', label: L('ML modelinin esnekliği: komşu sayısı k (küçük = esnek, overfit)', 'ML model flexibility: neighbours k (small = flexible, overfits)'), min: 2, max: 150, step: 1, val: 8, f: x => fmt(x, 0) },
+      { id: 'nl', label: L('confounding\'in non-linear gücü', 'strength of the non-linear confounding'), min: 0, max: 3, step: 0.25, val: 1, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her tekrarda 400 müşteri: X (ör. müşteri profili) hem indirim miktarını D hem harcamayı Y non-linear şekilde etkiliyor; indirimin gerçek etkisi θ = 1. Dört yöntem aynı data üzerinde: <b>naive</b> (Y ~ D), <b>linear kontrol</b> (Y ~ D + X), <b>sadece Y residual\'ı</b> (Y\'den X\'in etkisini ML ile çıkarıp ham D\'ye regress etmek) ve <b>DML</b> (hem Y\'nin hem D\'nin residual\'ı, cross-fitting ile: her yarının residual\'ı diğer yarıda eğitilen modelden). ML modeli basit bir k-nearest-neighbors. Histogramlar 200 tekrarın tahminlerini gösteriyor; kırmızı çizgi gerçek değer.', 'In each repetition, 400 customers: X (say, the customer profile) affects both the discount D and the spending Y non-linearly; the true effect of the discount is θ = 1. Four methods on the same data: <b>naive</b> (Y ~ D), <b>linear control</b> (Y ~ D + X), <b>only Y residualized</b> (remove X\'s effect from Y with ML, then regress on raw D) and <b>DML</b> (residuals of both Y and D, with cross-fitting: each half\'s residuals come from a model trained on the other half). The ML model is a simple k-nearest-neighbours. The histograms show the 200 repetitions\' estimates; the red line is the truth.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('200 yeni tekrar', '200 new repetitions')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 400, R = 200;
+    let seed = 0;
+    const knn = (xs, ys, xq, k, self) => { // xs sorted; average of k nearest
+      const n = xs.length, out = new Array(xq.length);
+      for (let t = 0; t < xq.length; t++) { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (xs[m] < xq[t]) lo = m + 1; else hi = m; }
+        let a = lo - 1, b = lo, s = 0, c = 0, skip = self ? 0 : -1;
+        while (c < Math.min(k, n)) { if (a < 0) { s += ys[b++]; } else if (b >= n) { s += ys[a--]; } else if (xq[t] - xs[a] <= xs[b] - xq[t]) { s += ys[a--]; } else { s += ys[b++]; } c++; }
+        out[t] = s / c; }
+      return out; };
+    const slope = (r1, r2) => { let a = 0, b = 0; for (let i = 0; i < r1.length; i++) { a += r1[i] * r2[i]; b += r1[i] * r1[i]; } return a / b; };
+    const ols2 = (y, d, x) => { const n = y.length, m = a => a.reduce((s, v) => s + v, 0) / n, my = m(y), md = m(d), mx = m(x); let dd = 0, xx = 0, dx = 0, dy = 0, xy = 0; for (let i = 0; i < n; i++) { const a = d[i] - md, b = x[i] - mx, c = y[i] - my; dd += a * a; xx += b * b; dx += a * b; dy += a * c; xy += b * c; } return (xx * dy - dx * xy) / (dd * xx - dx * dx); };
+    let res = null;
+    const run = v => {
+      res = { naive: [], lin: [], noCF: [], cf: [] }; // noCF = only Y residualized (not orthogonal)
+      for (let r = 0; r < R; r++) {
+        const X = [], D = [], Y = [];
+        for (let i = 0; i < N; i++) { const x = -2 + 4 * Math.random(), h = x * x + Math.sin(3 * x), g = 2 * v.nl * h, m = v.nl * h; const d = m + randn(); X.push(x); D.push(d); Y.push(1 * d + g + randn()); }
+        const md = D.reduce((a, b) => a + b, 0) / N, my = Y.reduce((a, b) => a + b, 0) / N;
+        res.naive.push(slope(D.map(d => d - md), Y.map(y => y - my)));
+        res.lin.push(ols2(Y, D, X));
+        const idx = [...Array(N).keys()].sort((a, b) => X[a] - X[b]), xs = idx.map(i => X[i]), ds = idx.map(i => D[i]), ys = idx.map(i => Y[i]);
+        const fA = [], fB = []; idx.forEach((i, j) => (Math.random() < 0.5 ? fA : fB).push(i));
+        const fit = (tr, te) => { const t = tr.slice().sort((a, b) => X[a] - X[b]), tx = t.map(i => X[i]), qx = te.map(i => X[i]); return [knn(tx, t.map(i => D[i]), qx, v.k, false), knn(tx, t.map(i => Y[i]), qx, v.k, false)]; };
+        const [mA, gA] = fit(fB, fA), [mB, gB] = fit(fA, fB), rD = [], rY = [];
+        fA.forEach((i, j) => { rD.push(D[i] - mA[j]); rY.push(Y[i] - gA[j]); }); fB.forEach((i, j) => { rD.push(D[i] - mB[j]); rY.push(Y[i] - gB[j]); });
+        res.cf.push(slope(rD, rY));
+        const Dall = fA.concat(fB).map(i => D[i]), mdd = Dall.reduce((a, b) => a + b, 0) / N; res.noCF.push(slope(Dall.map(d => d - mdd), rY));
+      }
+    };
+    const draw = v => {
+      run(v);
+      const all = [].concat(res.naive, res.lin, res.noCF, res.cf), lo = Math.min(0.4, ...all), hi = Math.max(1.6, ...all.filter(Number.isFinite));
+      const g = q('g'), rows = [['naive', res.naive, '#868e96'], [L('linear kontrol', 'linear control'), res.lin, '#f08c00'], [L('sadece Y residual\'ı', 'only Y residualized'), res.noCF, '#7048e8'], [L('DML (iki residual)', 'DML (both residuals)'), res.cf, '#0a9f6e']];
+      const W = Math.max(300, g.clientWidth || 600), H = 280, Lm = 150, X0 = x => Lm + (x - lo) / (hi - lo) * (W - Lm - 14), rh = (H - 30) / 4;
+      g.setAttribute('viewBox', `0 0 ${W} ${H}`); g.style.height = H + 'px';
+      let s = '';
+      rows.forEach(([n, a, c], r) => { const B = 40, cnt = new Array(B).fill(0); a.forEach(v => { const k = Math.floor((v - lo) / (hi - lo) * B); if (k >= 0 && k < B) cnt[k]++; }); const mx = Math.max(...cnt), y0 = 10 + (r + 1) * rh; s += `<text x="${Lm - 8}" y="${y0 - rh / 2 + 4}" text-anchor="end" font-size="12" style="fill:var(--ink)">${n}</text>`; cnt.forEach((v2, k) => { const hh = v2 / mx * (rh - 6); s += `<rect x="${X0(lo + k * (hi - lo) / B)}" y="${y0 - hh}" width="${(W - Lm - 14) / B - 1}" height="${hh}" fill="${c}" opacity=".85"/>`; }); s += `<line x1="${Lm}" x2="${W - 14}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>`; });
+      s += `<line x1="${X0(1)}" x2="${X0(1)}" y1="8" y2="${H - 22}" stroke="#e0115f" stroke-width="2.5"/>`;
+      nice(lo, hi, 6).forEach(t => s += `<text x="${X0(t)}" y="${H - 6}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${fmt(t, 1)}</text>`);
+      g.innerHTML = s;
+      const st = a => { const m = a.reduce((x, y) => x + y, 0) / a.length, sd = Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); return [m, sd]; };
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = rows.map(([n, a], i) => { const [m, sd] = st(a); return tile(i === 3 ? 'a' : Math.abs(m - 1) > 0.1 ? 'x' : '', `${fmt(m, 2)} ± ${fmt(sd, 2)}`, `${n}: ${L('ortalama ± std', 'mean ± sd')}`); }).join('');
+      const [mn] = st(res.noCF), [mc] = st(res.cf), [mz] = st(res.naive);
+      q('t').innerHTML = v.nl === 0 ? L('Confounding yok: bütün yöntemler gerçek değerin etrafında. Non-linear gücü artır.', 'No confounding: every method lands around the truth. Turn up the non-linear strength.')
+        : v.k > 100 ? L('k çok büyük: ML modeli fazla düz, non-linear confounding\'i yakalayamıyor; residual\'larda confounding kalıyor ve DML de kayıyor. Nuisance modellerinin yeterince iyi olması gerekir.', 'k is very large: the ML model is too smooth to capture the non-linear confounding; confounding stays in the residuals and DML drifts too. The nuisance models have to be good enough.')
+        : L(`Naive (${fmt(mz, 2)}) ve linear kontrol yanlı: X\'in etkisi U şeklinde (x² + sin 3x), düz bir X terimi bunu temizleyemiyor. Sadece Y\'yi residual\'lamak (${fmt(mn, 2)}) da yanlış: D\'nin X\'ten gelen kısmı regresyonda kalıyor ve tahmini bozuyor. DML iki residual\'ı karşılaştırıyor ve gerçek değere iniyor (${fmt(mc, 2)}). k\'yı 150\'ye çekersen ML modeli zayıflar ve DML de kayar.`, `Naive (${fmt(mz, 2)}) and linear control are biased: X acts in a U shape (x² + sin 3x), which a straight-line X term can\'t clean out. Residualizing only Y (${fmt(mn, 2)}) is wrong too: the part of D that comes from X stays in the regression and distorts the estimate. DML compares the two residuals and lands on the truth (${fmt(mc, 2)}). Push k to 150 and the ML model gets too weak, so DML drifts as well.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => draw(w.read()));
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

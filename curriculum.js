@@ -81,7 +81,7 @@ window.CURRICULUM = [
   { id: 'propensity', t: ['Propensity score: matching ve weighting (IPW)', 'Propensity scores: matching and weighting (IPW)'], n: [], c: true, sim: 'pslab', k: [] },
   { id: 'did', t: ['Difference-in-differences ve synthetic control', 'Difference-in-differences and synthetic control'], n: [], c: true, sim: 'didlab', k: [] },
   { id: 'iv-rdd', t: ['Instrumental variables ve regression discontinuity', 'Instrumental variables and regression discontinuity'], n: [], c: true, sim: 'rddlab', k: [] },
-  { id: 'double-ml', t: ['Double/Debiased Machine Learning (DML)', 'Double/Debiased Machine Learning (DML)'], n: [], k: ['Neyman orthogonality', 'Cross-fitting'] },
+  { id: 'double-ml', t: ['Double/Debiased Machine Learning (DML)', 'Double/Debiased Machine Learning (DML)'], n: [], c: true, sim: 'dmllab', k: [] },
   { id: 'uplift', t: ['Uplift modeling, meta-learners ve causal forests', 'Uplift modeling, meta-learners and causal forests'], n: [], k: ['S-, T-, X-learner', 'Heterogeneous treatment effects'] },
  ]},
  { p: ['Data preprocessing ve feature engineering', 'Data preprocessing and feature engineering'], d: ['Modelin kalitesini çoğu zaman burası belirler.', 'This is where model quality is usually decided.'], topics: [
