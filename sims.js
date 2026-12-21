@@ -5216,6 +5216,54 @@ SIMS.fraudprop = {
   }
 };
 
+// ================= 16.9 Graph ML: message passing =================
+SIMS.msgpass = {
+  get title() { return L('Message passing: komşulardan öğrenmek, katman katman', 'Message passing: learning from neighbours, layer by layer'); },
+  mount(el) {
+    const C = [
+      { id: 'k', label: L('katman sayısı (kaç adım öteden bilgi gelsin)', 'number of layers (how many hops of information)'), min: 0, max: 80, step: 1, val: 0, f: x => fmt(x, 0) },
+      { id: 'nz', label: L('feature gürültüsü', 'feature noise'), min: 0.2, max: 3, step: 0.1, val: 1.5, f: x => fmt(x, 1) },
+      { id: 'hm', label: L('homophily: edge\'lerin grup içinde kalma oranı', 'homophily: share of edges within a group'), min: 0.1, max: 0.95, step: 0.05, val: 0.85, f: x => pct(x, 0) }];
+    const p = 'v' + (uid++) + '_';
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki grup var (ör. normal ve dolandırıcı hesaplar; gerçek grup node\'un kenar rengi). Her node\'un tek bir feature\'ı var: grup ortalaması +1 ya da −1, üstüne gürültü. Node\'un içi feature\'ın o anki değerini gösteriyor (mavi negatif, kırmızı pozitif). Tahmin basit: değer 0\'dan büyükse kırmızı grup. Her katmanda her node, kendisinin ve komşularının ortalamasını alır. Katmanları artır: gürültü komşularla ortalanınca azalır, doğruluk artar. Çok artırırsan herkes aynı değere yakınsar (oversmoothing). Homophily\'yi düşür: komşular çoğunlukla diğer gruptan olunca ortalama almak zarar verir.', 'There are two groups (say normal and fraudulent accounts; the true group is the node\'s outline). Each node has a single feature: the group mean of +1 or −1, plus noise. The fill shows the feature\'s current value (blue negative, red positive). The prediction is simple: above 0 means the red group. At each layer every node takes the average of itself and its neighbours. Add layers: averaging with neighbours cancels noise and accuracy rises. Add too many and everyone converges to the same value (oversmoothing). Lower the homophily: when most neighbours are from the other group, averaging hurts.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni graph ve gürültü', 'New graph and noise')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), N = 40;
+    let grp, P, z, key = '';
+    const gen = (nz, hm) => {
+      grp = []; P = []; z = [];
+      for (let i = 0; i < N; i++) { const g = i < N / 2 ? 0 : 1; grp.push(g); P.push([(g ? .55 : .05) + .4 * Math.random(), .05 + .9 * Math.random()]); z.push(randn()); }
+      const S = new Set(); this.E = [];
+      for (let i = 0; i < N; i++) for (let t = 0; t < 2; t++) { const same = Math.random() < hm; let j; do { j = Math.floor(Math.random() * N); } while (j === i || (grp[j] === grp[i]) !== same); const kk = Math.min(i, j) + ',' + Math.max(i, j); if (!S.has(kk)) { S.add(kk); this.E.push([i, j]); } }
+    };
+    const draw = v => {
+      const k2 = v.hm + '|' + (this._nw || 0); if (k2 !== key) { key = k2; gen(v.nz, v.hm); }
+      const E = this.E, adj = Array.from({ length: N }, () => []); E.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+      let h = z.map((e, i) => (grp[i] ? 1 : -1) + v.nz * e); const h0 = h.slice();
+      for (let l = 0; l < v.k; l++) h = h.map((x, i) => (x + adj[i].reduce((a, j) => a + h[j], 0)) / (1 + adj[i].length));
+      const acc = a => a.filter((x, i) => (x > 0 ? 1 : 0) === grp[i]).length / N, mean = h.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(h.reduce((a, b) => a + (b - mean) ** 2, 0) / N);
+      const gap = Math.abs(h.filter((_, i) => grp[i]).reduce((a, b) => a + b, 0) / (N / 2) - h.filter((_, i) => !grp[i]).reduce((a, b) => a + b, 0) / (N / 2));
+      const W = Math.max(300, svg.clientWidth || 600), H = 300, pad = 16, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const col = x => { const t = Math.max(-1, Math.min(1, x / 1.5)); return t > 0 ? `rgb(${255},${Math.round(255 - 200 * t)},${Math.round(255 - 180 * t)})` : `rgb(${Math.round(255 + 220 * t)},${Math.round(255 + 120 * t)},${255})`; };
+      let s = E.map(([a, b]) => `<line x1="${X(P[a][0])}" y1="${Y(P[a][1])}" x2="${X(P[b][0])}" y2="${Y(P[b][1])}" stroke="${grp[a] === grp[b] ? 'var(--mute)' : '#f08c00'}" stroke-width="1.2" opacity=".55"/>`).join('');
+      for (let i = 0; i < N; i++) { const ok = (h[i] > 0 ? 1 : 0) === grp[i]; s += `<circle cx="${X(P[i][0])}" cy="${Y(P[i][1])}" r="8" fill="${col(h[i])}" stroke="${grp[i] ? '#e0115f' : '#2457c5'}" stroke-width="2.5"/>${ok ? '' : `<text x="${X(P[i][0])}" y="${Y(P[i][1]) + 4}" text-anchor="middle" font-size="11" font-weight="700" style="fill:#000">×</text>`}`; }
+      s += `<line x1="${X(.5)}" x2="${X(.5)}" y1="${Y(0)}" y2="${Y(1)}" stroke="var(--line)" stroke-dasharray="4 4"/>`;
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', pct(acc(h0), 0), L('doğruluk: sadece kendi feature\'ı', 'accuracy: own feature only')) + tile('a', pct(acc(h), 0), L(`doğruluk: ${v.k} katmandan sonra`, `accuracy: after ${v.k} layers`)) + tile('', fmt(gap, 2), L('iki grubun ortalama farkı', 'gap between group means')) + tile(v.k >= 15 ? 'x' : '', fmt(sd, 2), L('değerlerin yayılımı (std)', 'spread of values (std)'));
+      q('t').innerHTML = v.hm < 0.4 ? L('<b>Heterophily:</b> turuncu edge\'ler gruplar arası bağlantılar ve artık çoğunlukta. Komşuların ortalaması diğer grubun bilgisini taşıyor, bu yüzden katman eklemek doğruluğu düşürüyor. Dolandırıcıların normal müşterilerle bağlantı kurarak "kamufle olması" tam olarak bu sorunu yaratır; heterophily için tasarlanmış GNN\'ler kendi feature\'ını komşulardan ayrı tutar.', '<b>Heterophily:</b> the orange edges link the two groups and they are now the majority. The neighbours\' average carries the other group\'s information, so adding layers lowers accuracy. Fraudsters "camouflaging" by linking to normal customers create exactly this problem; GNNs designed for heterophily keep a node\'s own feature separate from its neighbours\'.')
+        : v.k === 0 ? L('0 katman: her node sadece kendi gürültülü feature\'ına bakıyor; × işaretliler yanlış sınıflanan node\'lar. Katman sayısını 1, 2, 3 yap ve × işaretlerinin azaldığını gör.', '0 layers: each node looks only at its own noisy feature; the nodes marked × are misclassified. Set the layers to 1, 2, 3 and watch the × marks disappear.')
+        : v.k >= 15 ? L('<b>Oversmoothing:</b> çok sayıda katmandan sonra her node, graph\'ın büyük bir kısmının ortalamasını alıyor; değerler birbirine yaklaşıyor (yayılım ve grup farkı küçülüyor). Gerçek GNN\'lerin genelde sadece 2-3 katmanı olmasının sebebi bu.', '<b>Oversmoothing:</b> after many layers each node averages over a large part of the graph; values crowd together (the spread and the group gap shrink). This is why real GNNs usually have only 2-3 layers.')
+        : L(`${v.k} katman: her node ${v.k} adım uzaklığa kadar komşularının bilgisini topladı. Aynı gruptaki komşuların gürültüleri birbirini götürdü, doğruluk ${pct(acc(h0), 0)}'dan ${pct(acc(h), 0)}'a çıktı. GNN\'ler bu ortalamaya öğrenilen ağırlıklar ve non-linearity ekler.`, `${v.k} layers: each node has gathered information from neighbours up to ${v.k} hops away. Noise from same-group neighbours cancelled out and accuracy rose from ${pct(acc(h0), 0)} to ${pct(acc(h), 0)}. GNNs add learned weights and non-linearities to this averaging.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { this._nw = (this._nw || 0) + 1; draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

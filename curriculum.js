@@ -147,7 +147,7 @@ window.CURRICULUM = [
   { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], c: true, sim: 'netmodels', k: [] },
   { id: 'community', t: ['Community detection', 'Community detection'], n: [], c: true, sim: 'commlab', k: [] },
   { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], c: true, sim: 'fraudprop', k: [] },
-  { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], k: [] },
+  { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], c: true, sim: 'msgpass', k: [] },
  ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [
   { id: 'anomali-istatistik', t: ['Statistical methods ve extreme value analysis', 'Statistical methods and extreme value analysis'], n: [], k: ['Z-score, IQR, Grubbs test', 'Extreme value theory', 'Angle-based and depth-based methods'] },
