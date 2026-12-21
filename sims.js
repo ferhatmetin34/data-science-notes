@@ -893,6 +893,64 @@ SIMS.spectrumlab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:tsmllab ----
+SIMS.tsmllab = {
+  get title() { return L('Lag features ile ağaç modeli: trendi neden devam ettiremez?', 'A tree model with lag features: why can it not continue a trend?'); },
+  mount(el) {
+    const pre = 'tm' + (uid++) + '_';
+    const C = [
+      { id: 'b', label: L('trend eğimi (aylık)', 'trend slope (per month)'), min: 0, max: 2, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'tg', label: L('hedef (target)', 'target'), opts: [['lvl', L('düzey y_t', 'level y_t')], ['dif', L('fark Δy_t = y_t − y_{t−1}', 'difference Δy_t = y_t − y_{t−1}')]], val: 'lvl' },
+      { id: 'dp', label: L('ağaç derinliği', 'tree depth'), min: 1, max: 6, step: 1, val: 4 },
+      { id: 'sg', label: L('gürültü σ', 'noise σ'), min: 1, max: 10, step: 1, val: 2 },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Trendli ve mevsimsel 120 aylık bir satış serisinin ilk 96 ayıyla, lag₁, lag₁₂ ve ay özelliklerini kullanan bir regression tree ve lag₁ ile lag₁₂ kullanan doğrusal bir AR modeli eğitiyoruz; sonra son 24 ayı recursive biçimde tahmin ediyoruz. Kesikli yatay çizgi eğitim verisinin en büyük değeridir.', 'Using the first 96 months of a 120-month sales series with trend and seasonality, we train a regression tree on the features lag₁, lag₁₂ and month, and a linear AR model on lag₁ and lag₁₂; then we forecast the last 24 months recursively. The dashed horizontal line is the largest value in the training data.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    // en küçük kareler ağacı (CART), iki özellik
+    const grow = (X, Y, d) => { const m = Y.reduce((a, v) => a + v, 0) / Y.length; if (d === 0 || Y.length < 8) return { v: m };
+      let best = null; for (let j = 0; j < X[0].length; j++) { const idx = X.map((_, i) => i).sort((a, b) => X[a][j] - X[b][j]); let sl = 0, sl2 = 0; const tot = Y.reduce((a, v) => a + v, 0), tot2 = Y.reduce((a, v) => a + v * v, 0);
+        for (let k = 0; k < idx.length - 1; k++) { const y = Y[idx[k]]; sl += y; sl2 += y * y; const nl = k + 1, nrr = idx.length - nl; if (nl < 4 || nrr < 4 || X[idx[k]][j] === X[idx[k + 1]][j]) continue;
+          const sse = tot2 - sl * sl / nl - (tot - sl) ** 2 / nrr; if (!best || sse < best.s) best = { s: sse, j, t: (X[idx[k]][j] + X[idx[k + 1]][j]) / 2 }; } }
+      if (!best) return { v: m }; const L0 = [], L1 = [], R0 = [], R1 = []; X.forEach((x, i) => { if (x[best.j] <= best.t) { L0.push(x); L1.push(Y[i]); } else { R0.push(x); R1.push(Y[i]); } });
+      return { j: best.j, t: best.t, l: grow(L0, L1, d - 1), r: grow(R0, R1, d - 1) }; };
+    const pr = (nd, x) => nd.v !== undefined ? nd.v : pr(x[nd.j] <= nd.t ? nd.l : nd.r, x);
+    const ols = (X, Y) => { const k = 3, A = Array.from({ length: k }, () => new Array(k + 1).fill(0)); X.forEach((x0, i) => { const x = [1, x0[0], x0[1]]; for (let a = 0; a < k; a++) { for (let b = 0; b < k; b++) A[a][b] += x[a] * x[b]; A[a][k] += x[a] * Y[i]; } });
+      for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < k; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= k; j++) A[r][j] -= f * A[c][j]; } }
+      return A.map((row, i) => row[k] / row[i]); };
+    const draw = () => { rd();
+      const N = 120, NT = 96, r = mulb(P.sd * 1301 + 9), y = [];
+      for (let t = 0; t < N; t++) y.push(100 + P.b * t + 15 * Math.sin(2 * Math.PI * t / 12) + P.sg * nr(r));
+      const tr = y.slice(0, NT), dif = P.tg === 'dif';
+      const base = dif ? tr.map((v, i) => i ? v - tr[i - 1] : 0) : tr;
+      const X = [], Y = []; for (let i = 13; i < NT; i++) { X.push([base[i - 1], base[i - 12], i % 12]); Y.push(base[i]); }
+      const tree = grow(X, Y, P.dp), beta = ols(X, Y);
+      const fc = f => { const s = base.slice(), lv = tr.slice(); for (let h = 0; h < N - NT; h++) { const i = s.length, x = [s[i - 1], s[i - 12], i % 12], v = f(x); s.push(v); lv.push(dif ? lv[lv.length - 1] + v : v); } return lv.slice(NT); };
+      const ft = fc(x => pr(tree, x)), fl = fc(x => beta[0] + beta[1] * x[0] + beta[2] * x[1]), fs = y.slice(NT - 12, NT).concat(y.slice(NT - 12, NT)).map((v, i) => v);
+      const te = y.slice(NT), mae = f => f.reduce((a, v, i) => a + Math.abs(v - te[i]), 0) / te.length;
+      const mxT = Math.max(...tr), all = y.concat(ft, fl), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.05;
+      const F = frame(q('f'), { x0: 0, x1: N - 1, y0: lo - pd, y1: hi + pd, h: 270, xl: L('ay', 'month'), yl: L('satış: geçmiş (mavi), gerçek gelecek (gri), ağaç (kırmızı), doğrusal AR (yeşil)', 'sales: history (blue), real future (grey), tree (red), linear AR (green)'), tf: v => fmt(v, 0), yf: v => fmt(v, 0) });
+      q('f').innerHTML = F.ax + `<line x1="${F.X(0)}" x2="${F.X(N - 1)}" y1="${F.Y(mxT)}" y2="${F.Y(mxT)}" stroke="#868e96" stroke-dasharray="5 3"/><line x1="${F.X(NT - 0.5)}" x2="${F.X(NT - 0.5)}" y1="${F.Y(lo - pd)}" y2="${F.Y(hi + pd)}" stroke="#212529" stroke-dasharray="3 3"/>`
+        + `<path d="${path(tr.map((v, t) => [t, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.3"/><path d="${path(te.map((v, h) => [NT + h, v]), F.X, F.Y)}" fill="none" stroke="#868e96" stroke-width="1.3"/>`
+        + `<path d="${path(ft.map((v, h) => [NT + h, v]), F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="2.2"/><path d="${path(fl.map((v, h) => [NT + h, v]), F.X, F.Y)}" fill="none" stroke="#2f9e44" stroke-width="2.2"/>`;
+      const tile = (c, v, t) => `<div class="${c}"><b>${v}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile(mae(ft) < mae(fs) ? 'a' : 'x', fmt(mae(ft), 2), L('ağacın 24 aylık MAE değeri', 'the tree\'s 24-month MAE'))
+        + tile('', fmt(mae(fl), 2), L('doğrusal AR modelinin MAE değeri', 'MAE of the linear AR model'))
+        + tile('', fmt(mae(fs), 2), L('mevsimsel naif (geçen yılı tekrarla) MAE', 'seasonal naive (repeat last year) MAE'))
+        + tile('', `${fmt(Math.max(...ft), 1)} · ${fmt(mxT, 1)}`, L('ağacın en büyük tahmini · eğitimdeki en büyük değer', 'largest tree forecast · largest training value'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Bir regression tree her yaprakta eğitim hedeflerinin ortalamasını verir; bu yüzden tahminleri hiçbir zaman eğitimde görülen hedeflerin aralığının dışına çıkamaz. ', 'A regression tree returns the mean of the training targets in each leaf, so its forecasts can never leave the range of targets seen in training. ');
+      if (!dif && P.b > 0.2) m += L('Hedef düzey olduğu için kırmızı çizgi kesikli çizginin altında kalır ve trend kesilir; serinin geleceği eğitim aralığının üstündedir. Hedefi farka çevirip değişime bak: ağaç artık aylık artışları öğrenir ve bunlar toplanınca trend devam eder.', 'Because the target is the level, the red line stays below the dashed line and the trend is cut off; the future of the series lies above the training range. Switch the target to the difference and watch the change: the tree now learns monthly increments, and summing them continues the trend.');
+      else if (dif) m += L('Hedef fark olduğu için ağaç aylık değişimi tahmin eder ve tahminler önceki değere eklenir; trend korunur ve tahmin eğitimdeki en büyük değeri geçebilir. Bu, ARIMA\'daki fark almanın ağaç modelleri için karşılığıdır. Bedeli de var: farklar düzeyden daha gürültülüdür ve her adımın hatası sonraki adımlara eklenir. Gürültüyü 6 ya da daha yükseğe çıkarıp yeni veriyle birkaç seri denersen bazılarında bu birikimin farkın kazancını yediğini görürsün.', 'Because the target is the difference, the tree forecasts the monthly change and the forecasts are added to the previous value; the trend is preserved and the forecast can exceed the largest training value. This is the tree-model counterpart of differencing in ARIMA. It has a price: differences are noisier than levels and each step\'s error is added to every later step. Raise the noise to 6 or more and try a few new series, and in some of them this accumulation eats the gain from differencing.');
+      else m += L('Trend yokken gelecek eğitim aralığının içinde kalır ve ağaç düzeyle de iyi çalışır.', 'Without a trend the future stays inside the training range, and the tree works well with the level too.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================

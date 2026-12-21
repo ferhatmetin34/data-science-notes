@@ -201,7 +201,7 @@ window.CURRICULUM = [
   { id: 'kalman', t: ['Kalman filtresi ve durum uzayı modelleri', 'Kalman filter and state space models'], n: [], c: true, sim: 'kalmanlab', k: [] },
   { id: 'hmm', t: ['Gizli Markov modelleri', 'Hidden Markov models'], n: [], c: true, sim: 'hmmlab', k: [] },
   { id: 'sinyal', t: ['Sinyal dönüşümleri: Fourier transform ve wavelet', 'Signal transformations: Fourier and wavelets'], n: [], c: true, sim: 'spectrumlab', k: [] },
-  { id: 'ts-ml', t: ['ML ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], k: ['Lag features', 'Forecasting with RNN and LSTM'] },
+  { id: 'ts-ml', t: ['Makine öğrenmesi ve deep learning ile time series forecasting', 'Time series forecasting with ML and deep learning'], n: [], c: true, sim: 'tsmllab', k: [] },
   { id: 'ts-backtest', t: ['Zaman serisinde çapraz doğrulama ve geriye dönük test', 'Time series cross-validation and backtesting'], n: [], c: true, sim: 'backtestlab', k: [] },
  ]},
  { p: ['Deep learning', 'Deep learning'], d: ['Neural network\'lerden Transformer\'a.', 'From neural networks to Transformers.'], topics: [
