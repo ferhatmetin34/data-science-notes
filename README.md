@@ -8,7 +8,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ## İçindekiler / Contents
 
-37 bölüm, 256 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
+37 bölüm, 258 konu. ✅ = sayfası yazıldı (written), ⏳ = sırada (coming).
 
 ### 1. Başlarken / Getting started
 
@@ -103,10 +103,12 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 1. ✅ [Missing data: mechanisms ve imputation](https://ferhatmetin34.github.io/data-science-notes/#eksik-veri) / Missing data: mechanisms and imputation
 2. ✅ [Outlier handling](https://ferhatmetin34.github.io/data-science-notes/#aykiri-deger)
 3. ✅ [Feature scaling ve transformations](https://ferhatmetin34.github.io/data-science-notes/#olcekleme) / Feature scaling and transformations
-4. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
-5. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
-6. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
-7. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
+4. ⏳ [Discretization (binning)](https://ferhatmetin34.github.io/data-science-notes/#discretization)
+5. ✅ [Categorical encoding ve feature engineering](https://ferhatmetin34.github.io/data-science-notes/#kodlama) / Categorical encoding and feature engineering
+6. ✅ [Feature selection](https://ferhatmetin34.github.io/data-science-notes/#ozellik-secimi)
+7. ✅ [Imbalanced data ve subsampling](https://ferhatmetin34.github.io/data-science-notes/#dengesiz-veri) / Imbalanced data and subsampling
+8. ⏳ [Resampling teknikleri: SMOTE ailesi ve undersampling](https://ferhatmetin34.github.io/data-science-notes/#resampling) / Resampling techniques: the SMOTE family and undersampling
+9. ✅ [Data leakage](https://ferhatmetin34.github.io/data-science-notes/#leakage)
 
 ### 10. ML temelleri / ML fundamentals
 

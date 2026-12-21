@@ -88,9 +88,11 @@ window.CURRICULUM = [
   { id: 'eksik-veri', t: ['Missing data: mechanisms ve imputation', 'Missing data: mechanisms and imputation'], n: ['6.1', '6.2'], c: true, sim: 'misslab', k: [] },
   { id: 'aykiri-deger', t: ['Outlier handling', 'Outlier handling'], n: [], c: true, sim: 'outlierlab', k: [] },
   { id: 'olcekleme', t: ['Feature scaling ve transformations', 'Feature scaling and transformations'], n: ['6.3'], c: true, sim: 'scaleknn', k: [] },
+  { id: 'discretization', t: ['Discretization (binning)', 'Discretization (binning)'], n: [], k: ['Unsupervised: equal width, equal frequency, k-means binning', 'Supervised: MDLP, ChiMerge, tree-based binning', 'Monotonic binning for WoE (link to the scorecard page)'] },
   { id: 'kodlama', t: ['Categorical encoding ve feature engineering', 'Categorical encoding and feature engineering'], n: [], c: true, sim: 'encodelab', k: [] },
   { id: 'ozellik-secimi', t: ['Feature selection', 'Feature selection'], n: ['6.6'], c: true, sim: 'selbias', k: [] },
   { id: 'dengesiz-veri', t: ['Imbalanced data ve subsampling', 'Imbalanced data and subsampling'], n: ['6.5'], c: true, sim: 'imblab', k: [] },
+  { id: 'resampling', t: ['Resampling teknikleri: SMOTE ailesi ve undersampling', 'Resampling techniques: the SMOTE family and undersampling'], n: [], k: ['Random oversampling, SMOTE, Borderline-SMOTE, ADASYN, SMOTE-NC, SMOTE+Tomek/ENN', 'Random undersampling, Tomek links, ENN, NearMiss 1-2-3, cluster centroids, one-sided selection', 'Comparison on the same data', 'Resampling breaks calibration; resample inside CV only'] },
   { id: 'leakage', t: ['Data leakage', 'Data leakage'], n: ['6.4'], c: true, sim: 'leaklab', k: [] },
  ]},
  { p: ['ML temelleri', 'ML fundamentals'], d: ['Her modelde geçerli olan fikirler.', 'Ideas that hold for every model.'], topics: [
