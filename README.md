@@ -141,7 +141,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 ### 13. Ensemble methods
 
 1. ✅ [Bagging ve Random Forest](https://ferhatmetin34.github.io/data-science-notes/#bagging) / Bagging and Random Forest
-2. ⏳ [Boosting: AdaBoost ve Gradient Boosting](https://ferhatmetin34.github.io/data-science-notes/#boosting) / Boosting: AdaBoost and Gradient Boosting
+2. ✅ [Boosting: AdaBoost ve Gradient Boosting](https://ferhatmetin34.github.io/data-science-notes/#boosting) / Boosting: AdaBoost and Gradient Boosting
 3. ⏳ [Histogram-based gradient boosting](https://ferhatmetin34.github.io/data-science-notes/#hist-boosting)
 4. ⏳ [XGBoost, LightGBM, CatBoost](https://ferhatmetin34.github.io/data-science-notes/#xgboost)
 5. ⏳ [Voting, stacking ve blending](https://ferhatmetin34.github.io/data-science-notes/#stacking) / Voting, stacking and blending
