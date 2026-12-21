@@ -12006,6 +12006,73 @@ SIMS.sparselab = {
   }
 };
 
+SIMS.outlab = {
+  get title() { return L('Tek değişkenli aykırı değer testleri: z-skoru, MAD, IQR ve ESD', 'Univariate outlier tests: z-score, MAD, IQR and ESD'); },
+  mount(el) {
+    const pre = 'ol' + (uid++) + '_';
+    const C = [
+      { id: 'me', label: L('yöntem', 'method'), opts: [['z', L('z-skoru (ortalama ve standart sapma)', 'z-score (mean and standard deviation)')], ['mz', L('düzeltilmiş z-skoru (medyan ve MAD)', 'modified z-score (median and MAD)')], ['iqr', L('IQR çitleri (Tukey)', 'IQR fences (Tukey)')], ['esd', L('genelleştirilmiş ESD testi (α = 0,05)', 'generalised ESD test (α = 0.05)')]], val: 'z' },
+      { id: 'th', label: L('eşik: z ve MAD için skor sınırı, IQR için çit katsayısı k', 'threshold: score limit for z and MAD, fence factor k for IQR'), min: 1, max: 6, step: 0.5, val: 3 },
+      { id: 'ds', label: L('normal verinin dağılımı', 'distribution of the normal data'), opts: [['norm', L('normal', 'normal')], ['logn', L('sağa çarpık (lognormal)', 'right-skewed (lognormal)')], ['t3', L('kalın kuyruklu (t, 3 sd)', 'heavy-tailed (t, 3 df)')]], val: 'norm' },
+      { id: 'k', label: L('eklenen aykırı değer sayısı', 'number of injected outliers'), min: 0, max: 40, step: 1, val: 3 },
+      { id: 'd', label: L('aykırı değerlerin uzaklığı (normal verinin standart sapması cinsinden)', 'distance of the outliers (in standard deviations of the normal data)'), min: 2, max: 15, step: 0.5, val: 6 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('200 normal gözlemin yanına seçtiğin sayıda aykırı değer ekleniyor (kırmızı halkalı noktalar). Yöntem eşiği aşan noktaları işaretliyor (turuncu). Aykırı değer sayısını artırınca ortalama ve standart sapmanın bu değerlere doğru çekildiğini, z-skorunun onları gözden kaçırmaya başladığını (maskeleme), medyan ve MAD\'in ise etkilenmediğini görebilirsin.', 'A chosen number of outliers is added to 200 normal observations (points with red rings). The method marks the points beyond its threshold (orange). As you add more outliers you can see the mean and standard deviation being pulled towards them and the z-score starting to miss them (masking), while the median and MAD are unaffected.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'th' || c.id === 'd' ? 1 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const qt = (a, x) => { const s = [...a].sort((p, q2) => p - q2), h = (s.length - 1) * x, i = Math.floor(h); return s[i] + (h - i) * ((s[Math.min(i + 1, s.length - 1)]) - s[i]); };
+    const tq = (p, v) => { const z = invPhi(p); return z + (z ** 3 + z) / (4 * v) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * v * v); };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 6151 + 7), X = [], out = [];
+      for (let i = 0; i < 200; i++) { let v;
+        if (P.ds === 'norm') v = nr(r);
+        else if (P.ds === 'logn') v = (Math.exp(0.6 * nr(r)) - 1.197) / 0.795;
+        else { const z = nr(r), c = nr(r) ** 2 + nr(r) ** 2 + nr(r) ** 2; v = z / Math.sqrt(c / 3) / Math.sqrt(3); }
+        X.push(v); out.push(false); }
+      for (let i = 0; i < P.k; i++) { X.push(P.d + 0.3 * nr(r)); out.push(true); }
+      const n = X.length, mean = X.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(X.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+      const med = qt(X, 0.5), mad = qt(X.map(v => Math.abs(v - med)), 0.5), q1 = qt(X, 0.25), q3 = qt(X, 0.75), iqr = q3 - q1;
+      let flag = new Array(n).fill(false), lo = -Infinity, hi = Infinity;
+      if (P.me === 'z') { lo = mean - P.th * sd; hi = mean + P.th * sd; }
+      else if (P.me === 'mz') { lo = med - P.th * mad / 0.6745; hi = med + P.th * mad / 0.6745; }
+      else if (P.me === 'iqr') { lo = q1 - P.th * iqr; hi = q3 + P.th * iqr; }
+      if (P.me !== 'esd') X.forEach((v, i) => flag[i] = v < lo || v > hi);
+      else { const idx = X.map((_, i) => i); let rem = [...idx], cand = [], last = 0; const R = Math.min(60, n - 3);
+        for (let i = 1; i <= R; i++) { const m = rem.reduce((a, j) => a + X[j], 0) / rem.length, s = Math.sqrt(rem.reduce((a, j) => a + (X[j] - m) ** 2, 0) / (rem.length - 1));
+          let bj = rem[0]; for (const j of rem) if (Math.abs(X[j] - m) > Math.abs(X[bj] - m)) bj = j;
+          const Ri = Math.abs(X[bj] - m) / s, nn = n - i + 1, p = 1 - 0.05 / (2 * nn), t = tq(p, nn - 2), lam = (nn - 1) * t / Math.sqrt((nn - 2 + t * t) * nn);
+          cand.push(bj); rem = rem.filter(j => j !== bj); if (Ri > lam) last = i; }
+        cand.slice(0, last).forEach(j => flag[j] = true); }
+      const tp = flag.filter((f, i) => f && out[i]).length, fp = flag.filter((f, i) => f && !out[i]).length;
+      // çizim: noktalar yatay eksende, dikeyde rastgele yayılmış
+      const lo2 = Math.min(-4, ...X) - 0.3, hi2 = Math.max(4, ...X) + 0.3, svg = q('g');
+      const F = frame(svg, { x0: lo2, x1: hi2, y0: 0, y1: 1, h: 230, xl: L('değer', 'value'), yt: false, tf: v => fmt(v, 0) });
+      const jr = mulb(99); let s = F.ax;
+      const vl = (x, c, t) => x > lo2 && x < hi2 ? `<line x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(0)}" y2="${F.Y(1)}" stroke="${c}" stroke-dasharray="5,3" stroke-width="1.5"/><text x="${F.X(x) + 3}" y="${F.Y(0.97)}" fill="${c}">${t}</text>` : '';
+      if (P.me !== 'esd') s += vl(lo, '#e8590c', L('alt sınır', 'lower')) + vl(hi, '#e8590c', L('üst sınır', 'upper'));
+      s += vl(mean, '#1c7ed6', L('ortalama', 'mean')) + `<line x1="${F.X(med)}" x2="${F.X(med)}" y1="${F.Y(0)}" y2="${F.Y(0.85)}" stroke="#2f9e44" stroke-width="1.5"/><text x="${F.X(med) + 3}" y="${F.Y(0.82)}" fill="#2f9e44">${L('medyan', 'median')}</text>`;
+      X.forEach((v, i) => { const y = 0.06 + 0.7 * jr(); s += `<circle cx="${F.X(v)}" cy="${F.Y(y)}" r="3.4" fill="${flag[i] ? '#fd7e14' : '#adb5bd'}" stroke="${out[i] ? '#e03131' : '#fff'}" stroke-width="${out[i] ? 1.8 : 0.5}"/>`; });
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', P.k ? tp + ' / ' + P.k : '–', L('yakalanan aykırı değer', 'outliers caught')) + tile(fp ? 'x' : '', fp, L('yanlış alarm (normal gözlem işaretlendi)', 'false alarms (normal observations flagged)'))
+        + tile('', fmt(mean, 2) + ' / ' + fmt(sd, 2), L('ortalama / standart sapma', 'mean / standard deviation')) + tile('', fmt(med, 2) + ' / ' + fmt(mad, 2), L('medyan / MAD', 'median / MAD'));
+      let msg;
+      if (P.me === 'z' && P.k >= 15 && tp < P.k) msg = L(`Maskeleme: ${P.k} aykırı değer standart sapmayı ${fmt(sd, 2)}'ye şişirdi ve ortalamayı ${fmt(mean, 2)}'ye kaydırdı. Eşik bu yüzden aykırı değerlerin ötesine kaydı ve z-skoru onları göremiyor. Düzeltilmiş z-skoru ya da ESD testi bu durumdan çok daha az etkilenir.`, `Masking: ${P.k} outliers inflated the standard deviation to ${fmt(sd, 2)} and moved the mean to ${fmt(mean, 2)}. The threshold has therefore slid beyond the outliers and the z-score cannot see them. The modified z-score or the ESD test is far less affected.`);
+      else if (P.ds !== 'norm' && fp > 3) msg = L(`Veri normal dağılmadığı için eşik normal gözlemlerin bir kısmını da (${fp} tanesini) aykırı sayıyor. Çarpık veride önce logaritma gibi bir dönüşüm uygulamak ya da eşiği dağılıma göre (örneğin uç değer teorisiyle) belirlemek gerekir.`, `Because the data is not normal, the threshold also counts some normal observations (${fp} of them) as outliers. With skewed data, first apply a transformation such as a logarithm, or set the threshold according to the distribution (for example with extreme value theory).`);
+      else if (P.me === 'esd') msg = L('Genelleştirilmiş ESD testi en uç noktayı çıkarıp ortalama ve standart sapmayı yeniden hesaplayarak ilerler; bu yüzden aykırı değerler birbirini maskeleyemez. Ancak test normal dağılım varsayar.', 'The generalised ESD test proceeds by removing the most extreme point and recomputing the mean and standard deviation, so outliers cannot mask each other. The test does assume a normal distribution, however.');
+      else msg = L('Medyan ve MAD aykırı değerlerden neredeyse etkilenmez; ortalama ve standart sapma ise her aykırı değerle biraz daha kayar. Eşiği küçültmek daha çok aykırı değer yakalar ama yanlış alarmları da artırır.', 'The median and MAD are almost unaffected by outliers, while the mean and standard deviation shift a little more with every outlier. Lowering the threshold catches more outliers but also raises the false alarms.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her nokta bir gözlemdir; yatay konumu değerini gösterir, dikey konum yalnızca noktalar üst üste binmesin diye rastgeledir. Kırmızı halkalı noktalar sonradan eklenen gerçek aykırı değerlerdir, turuncu dolgulu noktalar yöntemin işaretledikleridir. Turuncu kesikli çizgiler eşiklerdir; mavi çizgi ortalamayı, yeşil çizgi medyanı gösterir. ', 'Each point is an observation; its horizontal position is its value, and the vertical position is random only so that points do not overlap. Points with red rings are the true outliers added afterwards; orange-filled points are those the method flags. The orange dashed lines are the thresholds; the blue line marks the mean and the green line the median. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
