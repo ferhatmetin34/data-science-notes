@@ -144,7 +144,7 @@ window.CURRICULUM = [
   { id: 'shortest-path', t: ['Shortest path: Dijkstra, Bellman-Ford, Floyd-Warshall', 'Shortest paths: Dijkstra, Bellman-Ford, Floyd-Warshall'], n: [], c: true, sim: 'dijkstra', k: [] },
   { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], c: true, sim: 'mstlab', k: [] },
   { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], c: true, sim: 'centrality', k: [] },
-  { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], k: ['Density and clustering coefficient', 'Random graphs', 'Small-world networks', 'Scale-free networks and hubs', 'Cliques and independent sets'] },
+  { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], c: true, sim: 'netmodels', k: [] },
   { id: 'community', t: ['Community detection', 'Community detection'], n: [], k: ['Modularity', 'Louvain and label propagation', 'Spectral clustering'] },
   { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], k: ['Fraud rings in payment networks', 'Link prediction', 'Graph features for tabular models'] },
   { id: 'graph-ml', t: ['Graph ML ve GNN', 'Graph ML and GNNs'], n: [], k: [] },

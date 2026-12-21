@@ -4955,6 +4955,88 @@ FIGS.pagerank = el => {
   q('t').addEventListener('input', draw); draw();
 };
 
+const gStats = (n, adj, alive) => {
+  const A = i => adj[i].filter(j => alive[j]), ids = [...Array(n).keys()].filter(i => alive[i]);
+  let cs = 0; ids.forEach(i => { const nb = A(i), k = nb.length; if (k < 2) return; let t = 0; const S = new Set(nb); nb.forEach(u => A(u).forEach(w => { if (S.has(w)) t++; })); cs += t / (k * (k - 1)); });
+  const seen = new Array(n).fill(-1); let best = [], c = 0;
+  ids.forEach(i => { if (seen[i] >= 0) return; const comp = [i]; seen[i] = c; for (let h = 0; h < comp.length; h++) A(comp[h]).forEach(w => { if (seen[w] < 0) { seen[w] = c; comp.push(w); } }); if (comp.length > best.length) best = comp; c++; });
+  let tot = 0, pairs = 0; best.forEach(s => { const d = new Array(n).fill(-1); d[s] = 0; const Q = [s]; for (let h = 0; h < Q.length; h++) A(Q[h]).forEach(w => { if (d[w] < 0) { d[w] = d[Q[h]] + 1; Q.push(w); } }); best.forEach(t => { if (t !== s) { tot += d[t]; pairs++; } }); });
+  const m = ids.reduce((a, i) => a + A(i).length, 0) / 2;
+  return { C: ids.length ? cs / ids.length : 0, Lp: pairs ? tot / pairs : 0, giant: best.length, m, ids, deg: ids.map(i => A(i).length) };
+};
+const gMake = (model, n, k, beta) => {
+  const E = new Set(), key = (a, b) => a < b ? a + '-' + b : b + '-' + a, add = (a, b) => { if (a !== b) E.add(key(a, b)); };
+  if (model === 'er') { const p = k / (n - 1); for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.random() < p) add(i, j); }
+  else if (model === 'ws') { const h = Math.max(1, Math.round(k / 2)); for (let i = 0; i < n; i++) for (let s = 1; s <= h; s++) add(i, (i + s) % n); [...E].forEach(e => { if (Math.random() < beta) { const [a] = e.split('-').map(Number); let b, g = 0; do { b = Math.floor(Math.random() * n); g++; } while ((b === a || E.has(key(a, b))) && g < 50); if (g < 50) { E.delete(e); add(a, b); } } }); }
+  else { const m0 = Math.max(1, Math.round(k / 2)), tg = []; for (let i = 0; i <= m0; i++) for (let j = i + 1; j <= m0; j++) { add(i, j); tg.push(i, j); } for (let v = m0 + 1; v < n; v++) { const ch = new Set(); let g = 0; while (ch.size < m0 && g++ < 200) ch.add(tg[Math.floor(Math.random() * tg.length)]); ch.forEach(u => { add(v, u); tg.push(v, u); }); } }
+  const adj = Array.from({ length: n }, () => []); E.forEach(e => { const [a, b] = e.split('-').map(Number); adj[a].push(b); adj[b].push(a); }); return adj;
+};
+
+SIMS.netmodels = {
+  get title() { return L('Üç network modeli: random, small world, scale-free', 'Three network models: random, small world, scale-free'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('60 node\'luk bir network üret ve yapısına bak. Random (Erdős–Rényi): her çift aynı olasılıkla bağlı. Small world (Watts–Strogatz): komşularla bağlı bir halka, bazı edge\'ler rastgele yeniden bağlanmış. Scale-free (Barabási–Albert): yeni gelen node\'lar zaten popüler olanlara bağlanır. Sonra node silerek dayanıklılığı test et: rastgele arıza mı, hub\'lara saldırı mı?', 'Generate a 60-node network and look at its structure. Random (Erdős–Rényi): every pair is linked with the same probability. Small world (Watts–Strogatz): a ring linked to neighbours, with some edges randomly rewired. Scale-free (Barabási–Albert): newcomers link to nodes that are already popular. Then test robustness by removing nodes: random failure or an attack on the hubs?')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('model', 'model')}</span><select data-k="md"><option value="er">${L('Random (Erdős–Rényi)', 'Random (Erdős–Rényi)')}</option><option value="ws">${L('Small world (Watts–Strogatz)', 'Small world (Watts–Strogatz)')}</option><option value="ba" selected>${L('Scale-free (Barabási–Albert)', 'Scale-free (Barabási–Albert)')}</option></select></label><label><span>${L('ortalama degree', 'average degree')}: <b data-k="kv"></b></span><input type="range" min="2" max="8" step="2" value="4" data-k="k"></label><label data-k="bl"><span>${L('rewiring olasılığı β', 'rewiring probability β')}: <b data-k="bv"></b></span><input type="range" min="0" max="1" step="0.01" value="0.05" data-k="b"></label></div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni network', 'New network')}</button><button data-k="rf">${L('Rastgele arıza: %10 sil', 'Random failure: remove 10%')}</button><button data-k="at">${L('Saldırı: en büyük %10 hub\'ı sil', 'Attack: remove top 10% hubs')}</button><button data-k="rs">${L('Geri getir', 'Restore')}</button></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), n = 60;
+    let adj, alive, pos, base;
+    const layout = () => {
+      const md = q('md').value; if (md === 'ws') { pos = adj.map((_, i) => [0.5 + 0.47 * Math.cos(2 * Math.PI * i / n), 0.5 + 0.47 * Math.sin(2 * Math.PI * i / n)]); return; }
+      pos = adj.map(() => [Math.random(), Math.random()]); const kk = 0.9 / Math.sqrt(n);
+      for (let it = 0; it < 220; it++) { const t = 0.1 * (1 - it / 220) + 0.002, D = pos.map(() => [0, 0]);
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1]; const d = Math.hypot(dx, dy) || 1e-3, f = kk * kk / d; dx /= d; dy /= d; D[i][0] += dx * f; D[i][1] += dy * f; D[j][0] -= dx * f; D[j][1] -= dy * f; }
+        adj.forEach((nb, i) => nb.forEach(j => { if (j < i) return; let dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1]; const d = Math.hypot(dx, dy) || 1e-3, f = d * d / kk; dx /= d; dy /= d; D[i][0] -= dx * f; D[i][1] -= dy * f; D[j][0] += dx * f; D[j][1] += dy * f; }));
+        pos = pos.map(([x, y], i) => { const dl = Math.hypot(...D[i]) || 1; return [x + D[i][0] / dl * Math.min(dl, t) + (0.5 - x) * 0.01, y + D[i][1] / dl * Math.min(dl, t) + (0.5 - y) * 0.01]; }); }
+      const xs = pos.map(p => p[0]), ys = pos.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      pos = pos.map(([x, y]) => [(x - x0) / ((x1 - x0) || 1), (y - y0) / ((y1 - y0) || 1)]);
+    };
+    const gen = () => { q('bl').style.display = q('md').value === 'ws' ? '' : 'none'; adj = gMake(q('md').value, n, +q('k').value, +q('b').value); alive = new Array(n).fill(true); layout(); base = gStats(n, adj, alive); draw(''); };
+    const draw = act => {
+      q('kv').textContent = q('k').value; q('bv').textContent = (+q('b').value).toFixed(2);
+      const W = Math.max(280, svg.clientWidth || 400), H = 300, pad = 12, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad), S = gStats(n, adj, alive);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const dmax = Math.max(1, ...adj.map(a => a.length)); let s = '';
+      adj.forEach((nb, i) => nb.forEach(j => { if (j < i || !alive[i] || !alive[j]) return; s += `<line x1="${X(pos[i][0]).toFixed(1)}" y1="${Y(pos[i][1]).toFixed(1)}" x2="${X(pos[j][0]).toFixed(1)}" y2="${Y(pos[j][1]).toFixed(1)}" stroke="var(--mute)" stroke-opacity=".45" stroke-width="1"/>`; }));
+      adj.forEach((nb, i) => { const k = nb.length, r = (q('md').value === 'ws' ? 2.5 : 3) + (q('md').value === 'ws' ? 3.5 : 7) * Math.sqrt(k / dmax); s += alive[i] ? `<circle cx="${X(pos[i][0]).toFixed(1)}" cy="${Y(pos[i][1]).toFixed(1)}" r="${r.toFixed(1)}" fill="${k >= 0.6 * dmax && dmax > 6 ? '#e0115f' : 'var(--h0)'}" stroke="#fff" stroke-width="1"/>` : `<circle cx="${X(pos[i][0]).toFixed(1)}" cy="${Y(pos[i][1]).toFixed(1)}" r="3" fill="none" stroke="#adb5bd" stroke-dasharray="2 2"/>`; });
+      svg.innerHTML = s;
+      const hs = q('h'), md = Math.max(...S.deg, 1), cnt = new Array(md + 1).fill(0); S.deg.forEach(d => cnt[d]++);
+      const F = frame(hs, { x0: -0.5, x1: md + 0.5, y0: 0, y1: Math.max(...cnt) + 1, h: 300, l: 34, tf: v => Number.isInteger(v) && v >= 0 ? v : '', yf: v => Number.isInteger(v) ? v : '', xl: 'degree', yl: L('node sayısı', 'nodes') });
+      hs.innerHTML = F.ax + cnt.map((c, d) => c ? `<rect x="${F.X(d - 0.4)}" y="${F.Y(c)}" width="${Math.max(2, F.X(0.4) - F.X(-0.4))}" height="${F.Y(0) - F.Y(c)}" fill="${d >= 0.6 * dmax && dmax > 6 ? '#e0115f' : 'var(--h0)'}" fill-opacity=".7"/>` : '').join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, na = S.ids.length;
+      q('kp').innerHTML = tile('', fmt(2 * S.m / Math.max(1, na), 2), L('ortalama degree', 'average degree')) + tile('', Math.max(...S.deg, 0), L('en büyük degree', 'largest degree')) + tile('a', fmt(S.C, 2), L('clustering coefficient (ort.)', 'clustering coefficient (avg)')) + tile('', fmt(S.Lp, 2), L('ortalama shortest path', 'average shortest path')) + tile(S.giant < 0.8 * na ? 'x' : '', `${S.giant} / ${na}`, L('en büyük component', 'largest component'));
+      const md0 = q('md').value;
+      let t = { er: L('Random network: degree\'ler ortalamanın etrafında toplanır (çan şekli), hub yok. Clustering düşük (yaklaşık p), path\'ler kısa. Ortalama degree 1\'in altına inerse network parçalanır: dev component ancak ortalama degree > 1 olunca ortaya çıkar.', 'Random network: degrees cluster around the average (a bell shape), with no hubs. Clustering is low (about p) and paths are short. If the average degree drops below 1 the network falls apart: a giant component only appears once the average degree is above 1.'), ws: L('β = 0: düzenli bir halka. Clustering yüksek (komşuların komşuları da komşu) ama path\'ler uzun. β\'yı 0,01–0,1 arasına çek: birkaç kısayol ortalama path\'i hızla düşürür, clustering ise neredeyse aynı kalır. Bu "small world": yerel olarak sıkı, global olarak kısa.', 'β = 0: a regular ring. Clustering is high (neighbours of neighbours are neighbours) but paths are long. Move β to 0.01–0.1: a few shortcuts make the average path drop fast, while clustering barely changes. That\'s a "small world": tight locally, short globally.'), ba: L('Scale-free network: çoğu node\'un birkaç linki var, birkaç kırmızı hub\'ın ise çok sayıda. Histogram uzun bir sağ kuyruk gösterir: "zengin daha da zenginleşir" (preferential attachment). Hub\'lar path\'leri çok kısaltır.', 'Scale-free network: most nodes have a few links, a few red hubs have many. The histogram shows a long right tail: "the rich get richer" (preferential attachment). Hubs make paths very short.') }[md0];
+      if (act === 'rf') t = L(`Rastgele %10 sildin: en büyük component ${base.giant}'dan ${S.giant}'a. Rastgele seçilen node büyük ihtimalle önemsiz bir node olduğu için scale-free network'ler rastgele arızalara çok dayanıklıdır.`, `You removed a random 10%: the largest component went from ${base.giant} to ${S.giant}. A randomly chosen node is most likely an unimportant one, so scale-free networks are very robust to random failures.`);
+      if (act === 'at') t = L(`En büyük hub'ları sildin: en büyük component ${base.giant}'dan ${S.giant}'a, ortalama path ${fmt(base.Lp, 2)}'den ${fmt(S.Lp, 2)}'ye. Scale-free network'lerin Aşil topuğu budur: hedefli saldırıya karşı kırılgandırlar. Aynı deneyi random network'te yap ve farkı karşılaştır.`, `You removed the biggest hubs: the largest component went from ${base.giant} to ${S.giant}, and the average path from ${fmt(base.Lp, 2)} to ${fmt(S.Lp, 2)}. That's the Achilles' heel of scale-free networks: they are fragile against targeted attacks. Try the same on a random network and compare.`);
+      q('t').innerHTML = t;
+    };
+    const removeTop = (byDeg) => { const ids = [...Array(n).keys()].filter(i => alive[i]), kk = Math.round(0.1 * n); const S = byDeg ? ids.sort((a, b) => adj[b].filter(j => alive[j]).length - adj[a].filter(j => alive[j]).length) : ids.sort(() => Math.random() - 0.5); S.slice(0, kk).forEach(i => { alive[i] = false; }); };
+    q('nw').addEventListener('click', gen); q('md').addEventListener('change', gen); q('k').addEventListener('change', gen); q('b').addEventListener('change', gen);
+    q('k').addEventListener('input', () => { q('kv').textContent = q('k').value; }); q('b').addEventListener('input', () => { q('bv').textContent = (+q('b').value).toFixed(2); });
+    q('rf').addEventListener('click', () => { removeTop(false); draw('rf'); }); q('at').addEventListener('click', () => { removeTop(true); draw('at'); }); q('rs').addEventListener('click', () => { alive.fill(true); draw(''); });
+    gen();
+  }
+};
+
+FIGS.smallworld = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Small world: birkaç kısayol yeter', 'Small world: a few shortcuts are enough')}</h3>
+<p class="lead">${L('200 node\'luk halka, her node 6 komşusuna bağlı. x ekseni rewiring olasılığı β (log ölçek). Mavi: ortalama shortest path, kırmızı: clustering coefficient; ikisi de β = 0 değerine bölünmüş. Ortadaki gri bölgede path\'ler zaten kısalmış, clustering ise hâlâ yüksek: small world.', 'A ring of 200 nodes, each linked to its 6 nearest neighbours. The x-axis is the rewiring probability β (log scale). Blue: average shortest path, red: clustering coefficient; both divided by their value at β = 0. In the grey middle zone paths are already short while clustering is still high: the small world.')}</p>
+<svg class="ch" data-k="g"></svg></div>`;
+  const s = el.querySelector('[data-k=g]'), n = 200, B = [], Lv = [], Cv = [];
+  for (let e = -4; e <= 0.001; e += 0.333) B.push(10 ** e);
+  const all = new Array(n).fill(true); let L0, C0;
+  [0, ...B].forEach((b, i) => { let lsum = 0, csum = 0; const R = b === 0 ? 1 : 8; for (let r = 0; r < R; r++) { const st = gStats(n, gMake('ws', n, 6, b), all); lsum += st.Lp; csum += st.C; } if (i === 0) { L0 = lsum; C0 = csum; } else { Lv.push(lsum / R / L0); Cv.push(csum / R / C0); } });
+  const F = frame(s, { x0: -4, x1: 0, y0: 0, y1: 1.05, h: 260, l: 40, tf: v => Number.isInteger(v) ? (v === 0 ? '1' : '10' + ['⁻⁴', '⁻³', '⁻²', '⁻¹'][v + 4]) : '', yf: v => fmt(v, 1), xl: L('rewiring olasılığı β', 'rewiring probability β'), yl: L('β = 0\'a göre', 'relative to β = 0') });
+  const lx = B.map(Math.log10);
+  s.innerHTML = `<rect x="${F.X(-2.7)}" y="${F.Y(1.05)}" width="${F.X(-1.2) - F.X(-2.7)}" height="${F.Y(0) - F.Y(1.05)}" fill="var(--soft,#f1f3f5)"/>` + F.ax
+    + `<path d="${path(lx.map((x, i) => [x, Lv[i]]), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.5"/>` + lx.map((x, i) => `<circle cx="${F.X(x)}" cy="${F.Y(Lv[i])}" r="4" fill="var(--h0)"/>`).join('')
+    + `<path d="${path(lx.map((x, i) => [x, Cv[i]]), F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/>` + lx.map((x, i) => `<rect x="${F.X(x) - 4}" y="${F.Y(Cv[i]) - 4}" width="8" height="8" fill="#e0115f"/>`).join('')
+    + `<text x="${F.X(-1.9)}" y="${F.Y(1.0) - 8}" font-size="12" font-weight="700" style="fill:#e0115f">C(β) / C(0)</text><text x="${F.X(-2.1)}" y="${F.Y(0.22)}" font-size="12" font-weight="700" style="fill:var(--h0)">L(β) / L(0)</text>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

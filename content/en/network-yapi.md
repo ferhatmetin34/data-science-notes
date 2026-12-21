@@ -1,269 +1,210 @@
-## Why does this topic matter?
+## Why this topic?
 
-Centrality looks at single nodes: "how important is this node?". This topic looks at **the shape of the whole network**:
+The previous topics looked at single nodes and paths. This one zooms out: **what does the whole network look like?** Is it dense or sparse? Do friends of friends know each other? Is everyone a few steps from everyone? Are there a few giant hubs?
 
-- How **densely knit** is it? (density)
-- Are your friends' friends also friends with each other? (clustering)
-- How many steps separate any two people? (path length, diameter)
-- Do all nodes have a similar number of links, or are there a few giant **hubs**? (degree distribution)
+These questions matter because the answers predict behaviour. A rumour spreads differently in a network of tight cliques than in one with a few hubs. A power grid fails differently from the internet. And for ML, structural statistics are features, sanity checks for graph data, and the reason some graph methods work and others don't.
 
-The answers decide **how the network behaves**: how fast a rumour spreads, what happens when an airport closes, how fraudsters cluster. On this page each term is shown first on a small, concrete graph with numbers, and then we move on to three famous network models (random, small world, scale-free).
+> **In real life:** Before analysing a new transaction network, a fraud analyst first checks a handful of numbers: how many accounts and transfers, the degree distribution, the clustering, the size of the largest component. If 40% of accounts sit in one tightly knit component with an unusually high clustering coefficient, that's worth a look before any model is trained.
 
-> **In real life:** The idea that "everyone on Earth is at most six handshakes from everyone else" (six degrees of separation) is a small-world claim. Facebook's 2016 measurement put the average distance between two users at about **3.5**. And in that network, most of your friends also know each other. Short paths together with tight clusters is the main subject of this page.
+## Density
 
-## Three example networks
+$$\text{density} = \frac{m}{n(n-1)/2} \quad \text{(undirected)}, \qquad \frac{m}{n(n-1)} \quad \text{(directed)}$$
 
-We'll use three small networks throughout the page.
+The share of possible edges that actually exist: 1 for a complete graph, near 0 for most real networks.
 
-**1. A group of friends** (a social network). Ali, Banu and Can are friends from university; Deniz, Ece and Fırat are colleagues. Can and Deniz are cousins.
+- *Example (small):* the five friends from the basics topic have 6 of 10 possible friendships: density 0.6.
+- *Example (large):* a social network with 1 billion users and an average of 200 friends has density about $200 / 10^9 = 2 \times 10^{-7}$. Real networks are **sparse**, which is why we store them as adjacency lists, not matrices.
 
-```mermaid
-flowchart LR
-    A((Ali)) --- B((Banu))
-    A --- C((Can))
-    B --- C
-    C --- D((Deniz))
-    D --- E((Ece))
-    D --- F((Fırat))
-    E --- F
-```
-
-**2. A metro line** (a transport network): 6 stations on a single line, S1–S2–S3–S4–S5–S6.
-
-**3. An airline network** (hub-and-spoke): flights from Istanbul to Ankara, İzmir, Antalya, Trabzon, Van and Diyarbakır, with no direct flights between those cities.
-
-## Density: how full is the network?
-
-**Intuition:** what share of all possible links actually exist? If everyone in a group of 6 knew everyone, there would be $6 \cdot 5 / 2 = 15$ friendships.
-
-$$\text{density} = \frac{m}{n(n-1)/2}$$
-
-($m$: number of edges, $n$: number of nodes. In a directed graph the denominator is $n(n-1)$.)
-
-| Network | n | m | Possible edges | Density |
-|---|---|---|---|---|
-| Group of friends | 6 | 7 | 15 | 7/15 = **0.47** |
-| Metro line | 6 | 5 | 15 | 5/15 = **0.33** |
-| Airline (1 hub + 6 cities) | 7 | 6 | 21 | 6/21 = **0.29** |
-
-Real large networks are **very sparse**. If each of a bank's 10 million customers sent money to 20 people on average, the transfer network's density would be $20 / 10^7 = 0.000002$. That's why large graphs are stored as **adjacency lists** or sparse matrices, not dense matrices.
+Density alone can mislead: it falls automatically as networks grow, because nobody can have a billion friends. The **average degree** $2m/n$ is usually a better number to compare networks of different sizes.
 
 ## Clustering coefficient: do my friends know each other?
 
-**Intuition:** think of one person's friends. Are those friends also friends with each other? If they all know each other, there is a tight **circle**; if none do, the person links groups that don't otherwise touch.
+The **local clustering coefficient** of node $v$:
 
-The **local clustering coefficient** is the share of possible edges among a node's neighbours that actually exist:
+$$C(v) = \frac{\text{number of edges among } v\text{'s neighbours}}{k(k-1)/2}$$
 
-$$C_v = \frac{\text{edges among the neighbours}}{k_v (k_v - 1) / 2}$$
+where $k$ is $v$'s degree. It's the share of pairs of $v$'s friends who are also friends with each other: the density of $v$'s ego network without $v$.
 
-($k_v$: the degree of v.) Each edge among the neighbours closes a **triangle** with v.
+**Worked example** (the five friends: Ali–Ece, Ali–Su, Ece–Can, Ece–Su, Ece–Ada, Su–Ada):
 
-**Step by step, in the group of friends:**
-
-- **Ali:** neighbours Banu and Can. At most 1 edge could exist between them; Banu–Can does. $C = 1/1 =$ **1**.
-- **Can:** neighbours Ali, Banu, Deniz. At most $3 \cdot 2 / 2 = 3$ edges among them: Ali–Banu (yes), Ali–Deniz (no), Banu–Deniz (no). $C = 1/3 =$ **0.33**.
-- **Deniz:** neighbours Can, Ece, Fırat. Ece–Fırat exists, the other two don't. $C =$ **0.33**.
-- Banu, Ece and Fırat are like Ali: **1**.
-
-| Person | Degree | Possible neighbour pairs | Existing | $C_v$ |
+| Node | Neighbours | Pairs among them | Pairs that are friends | $C(v)$ |
 |---|---|---|---|---|
-| Ali, Banu, Ece, Fırat | 2 | 1 | 1 | 1 |
-| Can, Deniz | 3 | 3 | 1 | 0.33 |
+| Ali | Ece, Su | 1 | Ece–Su ✓ | 1/1 = 1 |
+| Ece | Ali, Can, Su, Ada | 6 | Ali–Su, Su–Ada | 2/6 = 0.33 |
+| Can | Ece | 0 | (degree 1) | 0 |
+| Su | Ali, Ece, Ada | 3 | Ali–Ece, Ece–Ada | 2/3 = 0.67 |
+| Ada | Ece, Su | 1 | Ece–Su ✓ | 1 |
 
-**Average clustering:** $(4 \times 1 + 2 \times 0.33) / 6 =$ **0.78**.
+- **Average clustering** = (1 + 0.33 + 0 + 0.67 + 1) / 5 = **0.60**.
+- **Global clustering (transitivity)** = 3 × (number of triangles) / (number of connected triples) = 3 × 2 / 11 = **0.55**. There are 2 triangles (Ali–Ece–Su and Ece–Su–Ada), and the connected triples are $\sum_v k(k-1)/2 = 1 + 6 + 0 + 3 + 1 = 11$.
 
-Can and Deniz have low clustering because both **connect two groups**. Compare with betweenness from the centrality page: bridge nodes usually have low clustering and high betweenness.
+Ece has the most friends but the lowest clustering among nodes with 2+ friends: Ece's friends come from different circles. That's typical of **brokers**, and it's why low clustering often goes with high betweenness.
 
-**Global clustering (transitivity):** one number for the whole network, the probability that "the ends of two edges leaving a node are also linked":
+> **In real life:** Social networks have high clustering because of **triadic closure**: if two people share a friend, they're likely to meet and become friends. That's the logic behind "People you may know". In a transaction network, unusually high clustering in a small group of accounts can mean they were created to trade among themselves.
 
-$$T = \frac{3 \times \text{number of triangles}}{\text{number of connected triples}}$$
+## The friendship paradox
 
-The group of friends has 2 triangles (Ali-Banu-Can and Deniz-Ece-Fırat). Connected triples (two edges with a node in the middle) number $k(k-1)/2$ per node: $1 + 1 + 3 + 3 + 1 + 1 = 10$. $T = 3 \times 2 / 10 =$ **0.6**. That differs from the average local clustering (0.78): average clustering weights every node equally, transitivity weights high-degree nodes more.
+**On average, your friends have more friends than you do.** It sounds like an insult but it's maths: popular people appear in many friend lists, so when you average over "friends of people", popular people are counted many times.
 
-The metro line and the airline network have no triangles: clustering is **0**. No station's two neighbours are linked; no two cities connected to Istanbul have a direct flight.
+*Worked example:* in the five-friends graph the average degree is 12 / 5 = 2.4. Now list every friend of every person and average their degrees: $\sum k^2 / \sum k = (4 + 16 + 1 + 9 + 4) / 12 = 34 / 12 \approx 2.83$. Higher, as promised.
 
-## Path length and diameter: how far apart is everyone?
+*Practical use:* to detect an outbreak early, monitor **friends of randomly chosen people** rather than the random people themselves. The friends are more central and get infected earlier.
 
-**Intuition:** pick two people at random; how many steps separate them? The average over all pairs is the **average path length**; the distance of the farthest pair is the **diameter**.
+## Random graphs: the baseline
 
-$$\bar\ell = \frac{1}{\binom{n}{2}} \sum_{u < v} d(u, v), \qquad \text{diameter} = \max_{u, v} d(u, v)$$
+To know whether a network is "unusual", compare it with a **random graph** of the same size. In the **Erdős–Rényi** model $G(n, p)$, every possible edge exists independently with probability $p$.
 
-**Group of friends:** distances from Ali are Banu 1, Can 1, Deniz 2, Ece 3, Fırat 3. Summing the distances of all 15 pairs gives 27: $\bar\ell = 27/15 =$ **1.8**. The farthest pairs, like Ali–Ece, sit at the two ends of the cousin bridge: diameter **3**.
+| Property | Random graph | Example |
+|---|---|---|
+| Degree distribution | Binomial (≈ Poisson): most nodes near the average $\bar k = (n-1)p$, no hubs | In a random graph with $\bar k = 10$, a node with degree 50 essentially never appears |
+| Clustering | About $p$: tiny in big sparse graphs | $n = 10^6$, $\bar k = 100$: $C \approx 0.0001$, while real social networks have $C \approx 0.1$–0.5 |
+| Average path length | Short: about $\ln n / \ln \bar k$ | $n = 10^6$, $\bar k = 100$: about 3 steps |
+| Giant component | Appears suddenly when $\bar k > 1$; the graph is fully connected once $\bar k > \ln n$ | Like water freezing: a phase transition |
 
-**Metro line:** 5 stops from S1 to S6. The 15 pair distances sum to 35: $\bar\ell =$ **2.33**, diameter **5**.
+The lesson: random graphs get **short paths** right but **clustering** and **hubs** wrong. Real networks differ from random ones in exactly those two ways, and the next two models explain each.
 
-**Adding a loop to the metro:** link S6 back to S1 and the line becomes a circle: $\bar\ell$ drops to **1.8** and the diameter to **3**. A single edge cut the average trip by 23%.
+## Small-world networks
 
-**Airline:** each city is 1 flight from Istanbul and 2 from every other city. $\bar\ell =$ **1.71**, diameter **2**. Hub-and-spoke networks give very short paths, but depend heavily on the hub (see below).
+In a famous 1960s experiment, people were asked to get a letter to a stranger far away by passing it only to people they knew personally. Letters that arrived took about **six steps**: "six degrees of separation". Yet most of our friends live near us and know each other. How can a network be **locally clustered** and **globally short** at the same time?
 
-## Shortcuts and the small world
+The **Watts–Strogatz** model shows how: start with a ring where each node is linked to its nearest neighbours (high clustering, long paths). Then **rewire** each edge to a random node with a small probability $\beta$.
 
-Let's watch path length collapse on a longer line: a metro line with 10 stations.
+- A few random **shortcuts** are enough to make the average path drop dramatically: one shortcut helps not just its two ends but everyone near them.
+- Clustering barely changes, because only a few local triangles are broken.
 
-| Network | Average path length |
-|---|---|
-| Straight line, S1–S10 | 3.67 |
-| + an express link between S1 and S6 | 2.96 |
-| + a second express link between S6 and S10 | 2.40 |
+<!-- fig:smallworld -->
 
-Two **shortcuts** cut the average trip by a third. That is exactly what Watts and Strogatz noticed in 1998: adding **a few** random long links to a regular, tightly clustered network slashes the path length while hardly changing the clustering. A network with both properties is a **small-world network**:
+> **In real life:** Small worlds explain why diseases jump continents quickly (a few long-distance flights are the shortcuts), why a few cross-team members make a company communicate much faster, and why brain networks combine specialised local regions with a few long-range connections.
 
-- **High** clustering (like a regular network): most of your friends know each other.
-- **Short** paths (like a random network): $\bar\ell$ grows like $\log n$. A few steps, even in a network of 8 billion people.
+## Scale-free networks and hubs
 
-Examples: social networks, the wiring of neurons in the brain, power grids, the network of film actors who appeared together.
+In many real networks the degree distribution isn't bell-shaped. It has a **heavy tail**: most nodes have very few links, and a few **hubs** have enormous numbers. Often it roughly follows a **power law**:
 
-## Degree distribution: is everyone equal?
+$$P(k) \propto k^{-\gamma}, \qquad \text{usually } 2 < \gamma < 3$$
 
-**Intuition:** count each node's degree and draw a histogram. There are two very different shapes:
+On a **log–log plot** a power law is a straight line. It's called **scale-free** because there's no "typical" degree: the average says little when the variance is huge.
 
-| Shape | What it looks like | Example | Meaning |
-|---|---|---|---|
-| **Bunched around the mean** (Poisson-like) | Everyone's degree is near the average; nobody is very popular | Road networks: a junction usually joins 3-5 roads | There is a "typical" node |
-| **Long-tailed** (power law) | Most nodes have 1-2 links, a few have hundreds | Airline networks, web pages, Instagram followers, money transfers | There are hubs; no "typical" node |
+*Examples:* web pages (most have a few incoming links, a few have millions), airports (hubs like Istanbul or Frankfurt vs regional airports), citations (most papers are rarely cited, a few thousands of times), followers on social media.
 
-In our airline network the degrees are: Istanbul 6, the other 6 cities 1. The mean is $12 / 7 = 1.7$, but that mean describes **nobody**. For long-tailed distributions, report the median and the largest values instead of the mean.
+**Where do hubs come from? Preferential attachment** (the **Barabási–Albert** model): the network grows, and each new node links to existing nodes with probability proportional to their degree. "The rich get richer": a popular website gets found more often, so it gets linked more often, so it gets found even more.
 
-**Power law:** $P(k) \propto k^{-\gamma}$, usually with $2 < \gamma < 3$. On a log-log plot it is roughly a straight line. Such networks are called **scale-free**: at whatever scale you look, the pattern "many lightly linked nodes, few heavily linked ones" is the same.
+**Robustness and fragility.** Scale-free networks are:
 
-## Three models
+- **robust to random failures:** a randomly chosen node is almost always a small one, and removing it barely matters;
+- **fragile to targeted attacks:** remove the few biggest hubs and the network falls apart.
 
-To understand real networks, we look at simple rules that generate them.
+*Examples:* the internet keeps working when random routers fail, but attacks on a few major exchange points would be serious. In epidemics, hubs (very active people) drive spread, so targeting them (for vaccination or contact tracing) is far more effective than random vaccination.
 
-**1. Random graph (Erdős-Rényi, $G(n, p)$):** every pair of nodes is linked independently with probability $p$.
-- Example: at a party of 100 people, each pair has a 5% chance of knowing each other. Average degree $99 \times 0.05 \approx 5$.
-- The degree distribution is binomial (Poisson for large $n$): no hubs.
-- Clustering $\approx p$: very low. Nothing like real social networks.
-- Paths are short: $\approx \ln n / \ln \bar k$.
-- **Giant component:** while the average degree is below 1, the graph consists of small pieces; the moment it passes 1, a giant component holding most of the nodes suddenly appears (a **phase transition**). This is the maths behind epidemics exploding past a threshold.
+<!-- sim:netmodels -->
 
-**2. Small world (Watts-Strogatz):** place the nodes on a circle and link each to its $k$ nearest neighbours (high clustering, long paths). Then move each edge to a random node with probability $\beta$. A small $\beta$ (0.01-0.1) is enough to shorten paths while clustering stays high.
+## Cliques, cores and independent sets
 
-**3. Scale-free (Barabási-Albert):** the network forms by **growing**. Each new node arrives with $m$ edges and links to existing nodes with probability **proportional to their degree** (**preferential attachment**: "the rich get richer").
-- Example: a new website links to Wikipedia, which already gets lots of links, not to an obscure blog. A new airline first opens routes to the big hubs.
-- Result: a power law with $\gamma = 3$ and a few giant hubs. The oldest nodes usually become the hubs.
+Each with an example:
 
-| Property | Random (ER) | Small world (WS) | Scale-free (BA) | Real social networks |
-|---|---|---|---|---|
-| Clustering | Low | **High** | Low-medium | High |
-| Path length | Short | **Short** | Very short | Short |
-| Degree distribution | Poisson | Narrow | **Power law** | Long-tailed |
-| Hubs | None | None | **Yes** | Yes |
+| Concept | Definition | Example |
+|---|---|---|
+| **Clique** | A set of nodes where **everyone is linked to everyone** | A project team where everyone has worked with everyone; a fraud ring where every account transacted with every other |
+| **Maximal clique** | A clique you can't extend by adding another node | The five friends have maximal cliques {Ali, Ece, Su}, {Ece, Su, Ada}, {Ece, Can} |
+| **Maximum clique / clique number $\omega$** | The largest clique in the graph | Here $\omega = 3$. Finding it is NP-hard in general |
+| **k-core** | The largest subgraph where every node has degree ≥ k (repeatedly peel off nodes with fewer than k links) | The "core" of a social network: the heavily engaged users who keep the platform alive |
+| **Independent set** | A set of nodes with **no** edges among them | Exams with no common students can be held at the same time; cell towers that don't interfere can share a frequency |
+| **Graph colouring** | Colour nodes so neighbours differ; each colour class is an independent set | Exam timetabling: nodes = exams, edges = shared students, colours = time slots; the minimum number of slots is the **chromatic number** |
 
-No model captures every real network on its own; each exists to **explain** one property.
+## Assortativity: do hubs link to hubs?
 
-<!-- sim -->
+The **degree assortativity** is the correlation between the degrees at the two ends of each edge.
 
-## Hubs and robustness
+- **Positive (assortative):** popular people tend to be friends with popular people. Typical for social networks.
+- **Negative (disassortative):** hubs link mostly to small nodes. Typical for technological and biological networks (a big server with many small clients). *Example:* the five friends have assortativity −0.71: Ece (degree 4) is linked to Can (degree 1), the classic hub-and-spoke pattern.
 
-**Intuition:** if a random city's airport in our airline network closes (say Van), the rest keeps working. But if Istanbul closes, **no city** can reach any other: the network falls into 6 pieces.
-
-Scale-free networks show this split on a large scale:
-- **Robust to random failures:** a randomly chosen node is most likely an ordinary, lightly linked one.
-- **Fragile under targeted attack:** removing the few biggest hubs shatters the network.
-
-Examples: the internet's dependence on a few large data centres, "super-spreaders" in an epidemic, the effect of shutting down a few central accounts in a fraud network. In epidemic models the spreading threshold on scale-free networks is almost zero: hubs carry the disease everywhere. That's why targeting **hubs** in vaccination (or "vaccinating a random person's friend", since your friends are on average more popular than you: the **friendship paradox**) works much better than vaccinating at random.
-
-## Assortativity: do like nodes link to like?
-
-**Intuition:** do highly linked nodes connect to other highly linked nodes, or to lightly linked ones?
-
-**Degree assortativity** is the correlation between the degrees at the two ends of an edge (between −1 and +1).
-
-- **Airline network:** every edge joins Istanbul (degree 6) to a city of degree 1. Big always meets small: assortativity **−1** (fully **disassortative**).
-- **Social networks** are usually positive (**assortative**): popular people befriend popular people. Technological and biological networks are usually negative: hubs serve many small nodes.
-
-The same idea applies to traits other than degree (**homophily**): people of the same age group, in the same city, using the same bank link to each other more. Recommender systems and graph-based fraud models exploit this similarity.
-
-## Cliques, k-cores and independent sets
-
-**Clique:** a group of nodes where everyone is linked to everyone (a complete subgraph).
-- Example: in the group of friends, Ali-Banu-Can is a 3-clique, and so is Deniz-Ece-Fırat.
-- Example: 4 accounts that keep sending money to each other (all $4 \cdot 3 / 2 = 6$ edges exist). Rare among real customers; a typical trace of a **fraud ring**.
-- Finding the largest clique is NP-hard; on large graphs the **k-core** is used instead: the largest subgraph in which every node has at least $k$ neighbours. It's easy to compute: repeatedly delete nodes with degree below $k$. It finds the network's **dense core**.
-
-**Independent set:** a group of nodes with no edges among them.
-- Example: an exam timetable. Each course is a node, with an edge between two courses taken by the same student. Exams that can run at the same time form an independent set. Finding the fewest time slots is the **graph colouring** problem.
-- In the group of friends, {Ali, Deniz} is an independent set: they don't know each other. So are {Ali, Ece} and {Banu, Deniz}.
-
-## In Python
+## Graphs in Python
 
 ```python
 import networkx as nx
-import pandas as pd
 
-friends = nx.Graph([("Ali", "Banu"), ("Ali", "Can"), ("Banu", "Can"), ("Can", "Deniz"),
-                    ("Deniz", "Ece"), ("Deniz", "Fırat"), ("Ece", "Fırat")])
-metro = nx.path_graph(6)
-airline = nx.star_graph(6)                          # node 0 = Istanbul
+G = nx.Graph([('Ali','Ece'), ('Ali','Su'), ('Ece','Can'), ('Ece','Su'), ('Ece','Ada'), ('Su','Ada')])
+print(nx.density(G))                      # 0.6
+print(nx.clustering(G))                   # Ali 1.0, Ece 0.33, Su 0.67, Can 0, Ada 1.0
+print(nx.average_clustering(G))           # 0.6
+print(nx.transitivity(G))                 # 0.545
+print(list(nx.find_cliques(G)))           # maximal cliques
+print(nx.core_number(G))                  # k-core of each node
+print(nx.degree_assortativity_coefficient(G))   # -0.71
 
-def summary(G):
-    return {"nodes": G.number_of_nodes(), "edges": G.number_of_edges(),
-            "density": nx.density(G),
-            "avg clustering": nx.average_clustering(G),
-            "transitivity": nx.transitivity(G),
-            "avg path": nx.average_shortest_path_length(G),
-            "diameter": nx.diameter(G),
-            "assortativity": nx.degree_assortativity_coefficient(G) if G.number_of_edges() > 1 else None}
+# The three models
+n = 1000
+er = nx.gnp_random_graph(n, 10 / (n - 1), seed=0)          # random, average degree 10
+ws = nx.watts_strogatz_graph(n, 10, 0.05, seed=0)          # small world
+ba = nx.barabasi_albert_graph(n, 5, seed=0)                # scale-free
+for name, g in [('ER', er), ('WS', ws), ('BA', ba)]:
+    giant = g.subgraph(max(nx.connected_components(g), key=len))
+    print(name, round(nx.average_clustering(g), 3),
+          round(nx.average_shortest_path_length(giant), 2), max(d for _, d in g.degree()))
 
-pd.DataFrame({"friends": summary(friends), "metro": summary(metro), "airline": summary(airline)}).round(3)
+# Degree distribution on log-log axes
+import numpy as np, matplotlib.pyplot as plt
+deg = np.array([d for _, d in ba.degree()])
+k, cnt = np.unique(deg, return_counts=True)
+plt.loglog(k, cnt / cnt.sum(), 'o'); plt.xlabel('k'); plt.ylabel('P(k)')
 
-# Local clustering, person by person
-pd.Series(nx.clustering(friends)).round(2)
-
-# Three models, 1000 nodes
-models = {"random (ER)": nx.erdos_renyi_graph(1000, 0.006, seed=0),
-          "small world (WS)": nx.watts_strogatz_graph(1000, 6, 0.05, seed=0),
-          "scale-free (BA)": nx.barabasi_albert_graph(1000, 3, seed=0)}
-pd.DataFrame({name: {"avg clustering": nx.average_clustering(G),
-                     "avg path": nx.average_shortest_path_length(G.subgraph(max(nx.connected_components(G), key=len))),
-                     "max degree": max(d for _, d in G.degree())}
-              for name, G in models.items()}).round(3)
-
-# Cliques and k-cores
-list(nx.find_cliques(friends))                       # maximal cliques
-nx.k_core(models["scale-free (BA)"], k=5).number_of_nodes()
+# Exam timetabling = graph colouring
+exams = nx.Graph([('Math','Physics'), ('Math','Stats'), ('Stats','ML'), ('Physics','ML')])
+print(nx.greedy_color(exams))             # exam -> time slot
 ```
 
 ## Where it shows up in ML
 
-- **Graph features:** each customer's local clustering coefficient, k-core number and the average degree of their neighbours are added to fraud and churn models. Low clustering + high degree is an account dealing with many people who don't know each other.
-- **Generating synthetic graphs:** to test a new graph algorithm or GNN, controlled graphs are generated with the ER, WS and BA models.
-- **Anomaly detection:** if the density and clustering of an account's ego network (itself + its neighbours) differ sharply from similar accounts', it's suspicious (for example the OddBall method).
-- **Sampling and scale:** random node sampling on scale-free networks misses the hubs; the sampling method (random walk, snowball) is chosen to suit the network's structure.
-- **Epidemic and diffusion models:** how far a campaign, a piece of news or a failure spreads depends on the degree distribution and the clustering.
+| Place | Structural idea |
+|---|---|
+| **Graph features** | Local clustering, core number, triangle count per node as features for fraud or churn models |
+| **Graph data quality** | Compare density, degree distribution and clustering with what you expect; a sudden change signals a pipeline bug |
+| **GNN behaviour** | Hubs dominate message passing; degree normalisation and neighbour sampling exist because of heavy-tailed degrees |
+| **Synthetic data** | Random graph models generate test networks with realistic structure for benchmarking |
+| **Epidemic and diffusion models** | Hubs and shortcuts determine how fast something spreads |
+| **Recommenders** | Popularity bias is the scale-free tail: a few items get most interactions |
 
-## Problems and fixes
+## Problems and how to fix them
 
-| Problem | How to spot it | Fix |
-|---|---|---|
-| The graph is disconnected | Average path length is infinite or errors | Compute on the largest component; report the number of components separately |
-| The average degree misleads | The histogram has a long right tail | Report the median, percentiles and the log-log degree distribution |
-| Path length is very slow on a big graph | All pairs cost $O(n \cdot m)$ | Estimate by sampling random source nodes |
-| A "power law" claim | A straight-ish line on a log-log plot isn't enough | Fit by maximum likelihood and compare with alternatives such as log-normal (the `powerlaw` package) |
-| Weights and directions are ignored | A transfer network analysed as undirected | Compute directed clustering, weighted clustering and in/out degree distributions separately |
+**1. Calling a network "scale-free" from a few points on a plot.**
+- *Detect:* a log–log histogram looks roughly straight, but the data spans only one or two orders of magnitude.
+- *Fix:* fit properly (maximum likelihood with the `powerlaw` package) and compare with alternatives like log-normal; often "heavy-tailed" is the honest word.
+
+**2. Comparing clustering or path lengths across networks of different size.**
+- *Detect:* a 1,000-node and a 1,000,000-node network compared directly.
+- *Fix:* compare with random graphs of the same $n$ and average degree (or degree-preserving shuffles), and report the ratio.
+
+**3. Average path length on a disconnected graph.**
+- *Detect:* errors or infinite values.
+- *Fix:* compute it on the largest component and report its size.
+
+**4. Hubs distort averages.**
+- *Detect:* the mean degree is far above the median.
+- *Fix:* report the median and percentiles, look at the distribution, consider log-scaling degree features.
+
+**5. Sampling destroys structure.**
+- *Detect:* you analysed a random 1% of nodes and found almost no triangles.
+- *Fix:* sample by snowball or random walk (keep neighbourhoods together), or compute statistics on the full graph with scalable tools.
 
 ## Common mistakes
 
-- Comparing the density of networks of different sizes directly: big networks are naturally sparser. Average degree is more meaningful.
-- Treating average clustering and transitivity as the same thing.
-- Reporting only the mean of a long-tailed distribution.
-- Calling every long-tailed distribution "scale-free".
-- Assuming that taking down a hub has the same effect as taking down a random node.
+- **Reading density as "how connected" a big network is:** it shrinks with size by itself.
+- **Confusing average clustering with transitivity:** they weight nodes differently and can differ a lot.
+- **Thinking short average paths mean a "small world":** random graphs have short paths too; a small world also needs high clustering.
+- **Removing random nodes to test robustness** when the real threat is targeted.
 
 ## Test yourself
 
-<details><summary><b>1. An account has transfers with 40 different accounts and a local clustering coefficient of 0. What does that tell you?</b></summary>
+<details><summary><b>1. A node has 5 friends, and among them there are 4 friendships. What is its local clustering coefficient?</b></summary>
 
-None of the 40 counterparties has sent money to another: the account deals with many people who don't know each other. A legitimate example is a shop or a landlord collecting rent. A suspicious one is a mule account collecting money from many separate sources and passing it on. Look at the counterparties' profiles, the timing of the transfers and the account type (personal / business). For a personal account this pattern is unusual.
+$5 \times 4 / 2 = 10$ possible pairs; 4 exist, so $C = 4/10 = 0.4$.
 </details>
 
-<details><summary><b>2. In the internal messaging network of a 1,000-person company, the average clustering is 0.45 and the average path length 3.1. A random graph with the same numbers of nodes and edges has clustering 0.01 and path length 2.9. What would you say about this network?</b></summary>
+<details><summary><b>2. Your network has short average paths and a clustering coefficient 100 times higher than a random graph of the same size. Which model does it resemble?</b></summary>
 
-The path length is very close to the random graph's (short), while the clustering is 45 times higher: a classic **small-world** network. Teams are tightly knit internally, but there are enough "shortcuts" (people who work with other teams) between them. The people carrying those shortcuts have high betweenness; if they leave, communication slows down.
+A small-world network: short paths (like random graphs) plus much higher clustering (unlike random graphs). It might also have hubs; check the degree distribution to see whether it's scale-free as well.
 </details>
 
-<details><summary><b>3. Removing a network's 10 biggest hubs shrinks the largest component from 95% to 20%; removing 10 random nodes leaves it at 94%. What does that tell you, and how is it used in practice?</b></summary>
+<details><summary><b>3. Why is a scale-free network robust to random failures but fragile to targeted attacks?</b></summary>
 
-The network very likely has a long-tailed (near scale-free) degree distribution: robust to random failures, fragile under attacks on hubs. In practice this is both a risk and an opportunity: in infrastructure, hubs need backups; in a fraud or epidemic network, aiming the intervention (freezing accounts, vaccines) at the hubs is the most effective approach.
+Most nodes have very few links, so a random failure almost always hits an unimportant node. But a few hubs hold the network together; removing them deliberately cuts most of the shortcuts and splits the network into pieces.
 </details>

@@ -1,269 +1,210 @@
 ## Bu konu neden önemli?
 
-Centrality tek tek node'lara bakar: "bu node ne kadar önemli?". Bu konu ise **bütün ağın şekline** bakar:
+Önceki konular tek tek node'lara ve path'lere baktı. Bu konu uzaklaşıp bakıyor: **network'ün tamamı neye benziyor?** Dense mi, sparse mı? Arkadaşların arkadaşları birbirini tanıyor mu? Herkes herkese birkaç adım uzaklıkta mı? Birkaç dev hub var mı?
 
-- Ağ ne kadar **sık örülmüş**? (density)
-- Arkadaşlarının arkadaşları da birbirinin arkadaşı mı? (clustering)
-- Herhangi iki kişi arasında kaç adım var? (path uzunluğu, diameter)
-- Herkesin bağlantı sayısı benzer mi, yoksa birkaç dev **hub** mı var? (degree dağılımı)
+Bu sorular önemli, çünkü cevapları davranışı tahmin eder. Bir dedikodu sıkı kliklerden oluşan bir network'te, birkaç hub'ı olan bir network'tekinden farklı yayılır. Bir elektrik şebekesi internetten farklı çöker. ML için de yapısal istatistikler hem feature'dır, hem graph verisi için sağlamlık kontrolüdür, hem de bazı graph yöntemlerinin neden işe yarayıp bazılarının neden yaramadığının sebebidir.
 
-Bu sorulara verilen cevaplar ağın **nasıl davrandığını** belirler: bir söylenti ne kadar hızlı yayılır, bir havalimanı kapanınca ne olur, dolandırıcılar nasıl kümelenir. Bu sayfada her terimi önce küçük, somut bir graph üzerinde sayılarla göreceğiz, sonra üç ünlü network modeline (random, small world, scale-free) geçeceğiz.
+> **Gerçek hayatta:** Yeni bir işlem network'ünü analiz etmeden önce bir fraud analisti önce birkaç sayıya bakar: kaç hesap ve transfer var, degree distribution, clustering, en büyük component'in boyutu. Hesapların %40'ı clustering coefficient'i alışılmadık derecede yüksek, sıkı örülmüş tek bir component'teyse, herhangi bir model eğitmeden önce buna bakmaya değer.
 
-> **Gerçek hayatta:** "Dünyada herkes herkese en fazla 6 tokalaşma uzaklıkta" fikri (six degrees of separation) bir small-world iddiasıdır. Facebook'un 2016'daki ölçümünde iki kullanıcı arasındaki ortalama mesafe yaklaşık **3,5** çıktı. Üstelik bu ağda arkadaşlarının çoğu da birbirini tanıyor. Kısa yollar ile sıkı kümelerin bir arada olması, bu sayfanın ana konusu.
+## Density
 
-## Üç örnek ağ
+$$\text{density} = \frac{m}{n(n-1)/2} \quad \text{(undirected)}, \qquad \frac{m}{n(n-1)} \quad \text{(directed)}$$
 
-Bu sayfa boyunca üç küçük ağı kullanacağız.
+Olası edge'lerden gerçekten var olanların payı: complete graph için 1, çoğu gerçek network için 0'a yakın.
 
-**1. Arkadaş grubu** (sosyal ağ). Ali, Banu ve Can üniversiteden arkadaş; Deniz, Ece ve Fırat iş yerinden. Can ile Deniz kuzen.
+- *Örnek (küçük):* temel konudaki beş arkadaşın 10 olası arkadaşlıktan 6'sı var: density 0,6.
+- *Örnek (büyük):* 1 milyar kullanıcılı ve ortalama 200 arkadaşlı bir sosyal ağın density'si yaklaşık $200 / 10^9 = 2 \times 10^{-7}$. Gerçek network'ler **sparse**'tır; bu yüzden onları matris olarak değil adjacency list olarak saklarız.
 
-```mermaid
-flowchart LR
-    A((Ali)) --- B((Banu))
-    A --- C((Can))
-    B --- C
-    C --- D((Deniz))
-    D --- E((Ece))
-    D --- F((Fırat))
-    E --- F
-```
-
-**2. Metro hattı** (ulaşım ağı): 6 durak tek bir hat üzerinde, S1–S2–S3–S4–S5–S6.
-
-**3. Havayolu ağı** (hub-and-spoke): İstanbul'dan Ankara, İzmir, Antalya, Trabzon, Van ve Diyarbakır'a uçuşlar var, bu şehirler arasında doğrudan uçuş yok.
-
-## Density: ağ ne kadar dolu?
-
-**Sezgi:** olabilecek bütün bağlantıların ne kadarı gerçekten var? 6 kişilik bir grupta herkes herkesi tanısaydı $6 \cdot 5 / 2 = 15$ arkadaşlık olurdu.
-
-$$\text{density} = \frac{m}{n(n-1)/2}$$
-
-($m$: edge sayısı, $n$: node sayısı. Directed graph'ta payda $n(n-1)$ olur.)
-
-| Ağ | n | m | Olası edge | Density |
-|---|---|---|---|---|
-| Arkadaş grubu | 6 | 7 | 15 | 7/15 = **0,47** |
-| Metro hattı | 6 | 5 | 15 | 5/15 = **0,33** |
-| Havayolu (1 hub + 6 şehir) | 7 | 6 | 21 | 6/21 = **0,29** |
-
-Gerçek büyük ağlar **çok seyrektir** (sparse). Bir bankanın 10 milyon müşterisinin transfer ağında her müşteri ortalama 20 kişiye para gönderse density $20 / 10^7 = 0{,}000002$ olur. Bu yüzden büyük graph'lar matris olarak değil, **adjacency list** ya da sparse matris olarak saklanır.
+Density tek başına yanıltabilir: network büyüdükçe kendiliğinden düşer, çünkü kimsenin bir milyar arkadaşı olamaz. Farklı boyuttaki network'leri karşılaştırmak için **ortalama degree** $2m/n$ genelde daha iyi bir sayıdır.
 
 ## Clustering coefficient: arkadaşlarım birbirini tanıyor mu?
 
-**Sezgi:** bir kişinin arkadaşlarını düşün. Bu arkadaşlar kendi aralarında da arkadaş mı? Hepsi birbirini tanıyorsa sıkı bir **çevre** var demektir; hiçbiri tanımıyorsa o kişi birbirinden kopuk grupları bağlayan biridir.
+$v$ node'unun **local clustering coefficient**'i:
 
-**Local clustering coefficient**, bir node'un komşuları arasında olabilecek edge'lerin ne kadarının gerçekten var olduğudur:
+$$C(v) = \frac{v\text{'nin komşuları arasındaki edge sayısı}}{k(k-1)/2}$$
 
-$$C_v = \frac{\text{komşular arasındaki edge sayısı}}{k_v (k_v - 1) / 2}$$
+Burada $k$, $v$'nin degree'sidir. $v$'nin arkadaş çiftlerinden kaçının birbiriyle de arkadaş olduğunun payıdır: $v$ olmadan $v$'nin ego network'ünün density'si.
 
-($k_v$: v'nin degree'si.) Komşular arasındaki her edge, v ile birlikte bir **üçgen** oluşturur.
+**Çözümlü örnek** (beş arkadaş: Ali–Ece, Ali–Su, Ece–Can, Ece–Su, Ece–Ada, Su–Ada):
 
-**Adım adım, arkadaş grubunda:**
-
-- **Ali:** komşuları Banu ve Can. İkisi arasında en fazla 1 edge olabilir; Banu–Can var. $C = 1/1 =$ **1**.
-- **Can:** komşuları Ali, Banu, Deniz. Aralarında en fazla $3 \cdot 2 / 2 = 3$ edge olabilir: Ali–Banu (var), Ali–Deniz (yok), Banu–Deniz (yok). $C = 1/3 =$ **0,33**.
-- **Deniz:** komşuları Can, Ece, Fırat. Ece–Fırat var, diğer ikisi yok. $C =$ **0,33**.
-- Banu, Ece ve Fırat da Ali gibi: **1**.
-
-| Kişi | Degree | Olası komşu çifti | Var olan | $C_v$ |
+| Node | Komşular | Aralarındaki çiftler | Arkadaş olan çiftler | $C(v)$ |
 |---|---|---|---|---|
-| Ali, Banu, Ece, Fırat | 2 | 1 | 1 | 1 |
-| Can, Deniz | 3 | 3 | 1 | 0,33 |
+| Ali | Ece, Su | 1 | Ece–Su ✓ | 1/1 = 1 |
+| Ece | Ali, Can, Su, Ada | 6 | Ali–Su, Su–Ada | 2/6 = 0,33 |
+| Can | Ece | 0 | (degree 1) | 0 |
+| Su | Ali, Ece, Ada | 3 | Ali–Ece, Ece–Ada | 2/3 = 0,67 |
+| Ada | Ece, Su | 1 | Ece–Su ✓ | 1 |
 
-**Ortalama clustering:** $(4 \times 1 + 2 \times 0{,}33) / 6 =$ **0,78**.
+- **Ortalama clustering** = (1 + 0,33 + 0 + 0,67 + 1) / 5 = **0,60**.
+- **Global clustering (transitivity)** = 3 × (üçgen sayısı) / (bağlı üçlü sayısı) = 3 × 2 / 11 = **0,55**. 2 üçgen var (Ali–Ece–Su ve Ece–Su–Ada); bağlı üçlüler $\sum_v k(k-1)/2 = 1 + 6 + 0 + 3 + 1 = 11$.
 
-Can ile Deniz'in clustering'i düşük, çünkü ikisi de **iki grubu birbirine bağlıyor**. Centrality konusundaki betweenness ile karşılaştır: köprü node'lar genelde düşük clustering ve yüksek betweenness'e sahiptir.
+Ece'nin en çok arkadaşı var ama 2+ arkadaşı olanlar arasında clustering'i en düşük: Ece'nin arkadaşları farklı çevrelerden geliyor. Bu **aracılar** için tipiktir ve düşük clustering'in çoğu zaman yüksek betweenness'la birlikte görülmesinin sebebidir.
 
-**Global clustering (transitivity):** bütün ağ için tek sayı. "Bir node'dan çıkan iki edge'in uçları da bağlı mı?" olasılığı:
+> **Gerçek hayatta:** Sosyal ağların clustering'i **triadic closure** yüzünden yüksektir: iki kişinin ortak bir arkadaşı varsa tanışıp arkadaş olmaları muhtemeldir. "Tanıyor olabileceğin kişiler" bu mantıkla çalışır. Bir işlem network'ünde küçük bir hesap grubunda alışılmadık derecede yüksek clustering, bu hesapların kendi aralarında işlem yapmak için açıldığı anlamına gelebilir.
 
-$$T = \frac{3 \times \text{üçgen sayısı}}{\text{bağlı üçlü sayısı}}$$
+## Arkadaşlık paradoksu (friendship paradox)
 
-Arkadaş grubunda 2 üçgen var (Ali-Banu-Can ve Deniz-Ece-Fırat). Bağlı üçlüler (iki edge ile ortada bir node): her node için $k(k-1)/2$; $1 + 1 + 3 + 3 + 1 + 1 = 10$. $T = 3 \times 2 / 10 =$ **0,6**. Ortalama local clustering (0,78) ile aynı değil: ortalama clustering her node'a eşit ağırlık verir, transitivity yüksek degree'li node'lara daha çok.
+**Ortalamada arkadaşlarının senden daha çok arkadaşı vardır.** Hakaret gibi duruyor ama matematik: popüler kişiler birçok arkadaş listesinde görünür, bu yüzden "insanların arkadaşları" üzerinden ortalama alınca popüler kişiler birçok kez sayılır.
 
-Metro hattında ve havayolu ağında hiç üçgen yok: clustering **0**. Hiçbir durağın iki komşusu birbirine bağlı değil; İstanbul'un bağlı olduğu hiçbir iki şehir arasında doğrudan uçuş yok.
+*Çözümlü örnek:* beş arkadaş graph'ında ortalama degree 12 / 5 = 2,4. Şimdi herkesin her arkadaşını listele ve degree'lerinin ortalamasını al: $\sum k^2 / \sum k = (4 + 16 + 1 + 9 + 4) / 12 = 34 / 12 \approx 2{,}83$. Söylendiği gibi daha yüksek.
 
-## Path uzunluğu ve diameter: herkes ne kadar uzakta?
+*Pratik kullanım:* bir salgını erken yakalamak için rastgele seçilen kişileri değil, **rastgele seçilen kişilerin arkadaşlarını** izle. Arkadaşlar daha merkezidir ve daha erken enfekte olur.
 
-**Sezgi:** rastgele iki kişi seç; aralarında kaç adım var? Bütün çiftlerin ortalaması **average path length**, en uzak çiftin mesafesi **diameter**'dır.
+## Random graph'lar: referans noktası
 
-$$\bar\ell = \frac{1}{\binom{n}{2}} \sum_{u < v} d(u, v), \qquad \text{diameter} = \max_{u, v} d(u, v)$$
+Bir network'ün "alışılmadık" olup olmadığını bilmek için onu aynı boyuttaki bir **random graph** ile karşılaştır. **Erdős–Rényi** modeli $G(n, p)$'de her olası edge bağımsız olarak $p$ olasılıkla vardır.
 
-**Arkadaş grubu:** Ali'den uzaklıklar Banu 1, Can 1, Deniz 2, Ece 3, Fırat 3. Bütün 15 çiftin mesafeleri toplanınca 27 çıkar: $\bar\ell = 27/15 =$ **1,8**. En uzak çiftler Ali–Ece gibi kuzen köprüsünün iki ucundakiler: diameter **3**.
+| Özellik | Random graph | Örnek |
+|---|---|---|
+| Degree distribution | Binomial (≈ Poisson): node'ların çoğu ortalama $\bar k = (n-1)p$'ye yakın, hub yok | $\bar k = 10$ olan bir random graph'ta degree'si 50 olan bir node neredeyse hiç çıkmaz |
+| Clustering | Yaklaşık $p$: büyük sparse graph'larda minicik | $n = 10^6$, $\bar k = 100$: $C \approx 0{,}0001$; gerçek sosyal ağlarda ise $C \approx 0{,}1$–0,5 |
+| Ortalama path uzunluğu | Kısa: yaklaşık $\ln n / \ln \bar k$ | $n = 10^6$, $\bar k = 100$: yaklaşık 3 adım |
+| Giant component | $\bar k > 1$ olunca aniden ortaya çıkar; $\bar k > \ln n$ olunca graph tamamen connected olur | Suyun donması gibi: bir faz geçişi |
 
-**Metro hattı:** S1'den S6'ya 5 durak. 15 çiftin mesafeleri toplamı 35: $\bar\ell =$ **2,33**, diameter **5**.
+Ders: random graph'lar **kısa path'leri** doğru yakalar ama **clustering** ve **hub**'ları yanlış. Gerçek network'ler random olanlardan tam bu iki yönden ayrılır ve sonraki iki model her birini açıklar.
 
-**Metro hattına bir halka hattı eklemek:** S6 ile S1 arasına bir bağlantı eklenirse hat bir çembere dönüşür: $\bar\ell$ **1,8**'e, diameter **3**'e düşer. Tek bir edge, ortalama yolculuğu %23 kısalttı.
+## Small-world network'ler
 
-**Havayolu:** her şehir İstanbul'a 1, birbirine 2 uçuş uzakta. $\bar\ell =$ **1,71**, diameter **2**. Hub-and-spoke ağlar çok kısa yollar sağlar, ama hub'a çok bağımlıdır (aşağıda).
+1960'larda ünlü bir deneyde insanlardan, uzaktaki bir yabancıya bir mektubu sadece şahsen tanıdıkları kişilere vererek ulaştırmaları istendi. Ulaşan mektuplar yaklaşık **altı adım** sürdü: "altı derece ayrılık". Oysa arkadaşlarımızın çoğu yakınımızda yaşar ve birbirini tanır. Bir network nasıl aynı anda **yerel olarak kümelenmiş** ve **global olarak kısa** olabilir?
 
-## Kısa yollar ve small world
+**Watts–Strogatz** modeli nasıl olduğunu gösterir: her node'un en yakın komşularına bağlı olduğu bir halkayla başla (yüksek clustering, uzun path'ler). Sonra her edge'i küçük bir $\beta$ olasılığıyla rastgele bir node'a **yeniden bağla** (rewire).
 
-Path uzunluğunun nasıl çöktüğünü daha uzun bir hatta görelim: 10 duraklı bir metro hattı.
+- Birkaç rastgele **kısayol** ortalama path'i dramatik biçimde düşürmeye yeter: bir kısayol sadece iki ucuna değil, onların yakınındaki herkese yardım eder.
+- Clustering neredeyse değişmez, çünkü sadece birkaç yerel üçgen bozulur.
 
-| Ağ | Ortalama path uzunluğu |
-|---|---|
-| Düz hat, S1–S10 | 3,67 |
-| + S1 ile S6 arasında bir ekspres hat | 2,96 |
-| + S6 ile S10 arasında ikinci bir ekspres hat | 2,40 |
+<!-- fig:smallworld -->
 
-İki **kısayol** (shortcut) ortalama yolculuğu üçte bir kısalttı. Watts ve Strogatz'ın 1998'deki gözlemi tam olarak bu: düzenli, sıkı kümelenmiş bir ağa **birkaç** rastgele uzun bağlantı eklemek, path uzunluğunu dramatik şekilde düşürür ama clustering'i neredeyse hiç değiştirmez. Bu iki özelliğin bir arada olduğu ağa **small-world network** denir:
+> **Gerçek hayatta:** Small world'ler hastalıkların kıtalar arasında neden hızlı sıçradığını (birkaç uzun mesafe uçuşu kısayollardır), birkaç ekipler arası çalışanın bir şirketin iletişimini neden çok hızlandırdığını ve beyin network'lerinin uzmanlaşmış yerel bölgeleri birkaç uzun mesafeli bağlantıyla nasıl birleştirdiğini açıklar.
 
-- Clustering **yüksek** (düzenli bir ağ gibi): arkadaşlarının çoğu birbirini tanır.
-- Path uzunluğu **kısa** (rastgele bir ağ gibi): $\bar\ell \sim \log n$ büyür. 8 milyar kişilik bir ağda bile birkaç adım.
+## Scale-free network'ler ve hub'lar
 
-Örnekler: sosyal ağlar, beyindeki nöron bağlantıları, elektrik şebekeleri, film oyuncularının birlikte oynama ağı.
+Birçok gerçek network'te degree distribution çan şeklinde değildir. **Ağır bir kuyruğu** vardır: node'ların çoğunun çok az linki vardır, birkaç **hub**'ın ise devasa sayıda. Çoğu zaman kabaca bir **power law**'a uyar:
 
-## Degree dağılımı: herkes eşit mi?
+$$P(k) \propto k^{-\gamma}, \qquad \text{genelde } 2 < \gamma < 3$$
 
-**Sezgi:** her node'un degree'sini say ve histogramını çiz. İki çok farklı şekil vardır:
+**Log–log grafikte** power law düz bir çizgidir. **Scale-free** denmesinin sebebi "tipik" bir degree olmamasıdır: varyans devasa olunca ortalama pek bir şey söylemez.
 
-| Şekil | Nasıl görünür | Örnek | Anlamı |
-|---|---|---|---|
-| **Ortalamanın etrafında toplanmış** (Poisson gibi) | Herkesin bağlantısı ortalamaya yakın; çok popüler kimse yok | Karayolu ağı: bir kavşağa genelde 3-5 yol bağlanır | "Tipik" bir node var |
-| **Uzun kuyruklu** (power law) | Çoğu node'un 1-2 bağlantısı, birkaç node'un yüzlerce | Havayolu ağı, web sayfaları, Instagram takipçileri, para transferleri | Hub'lar var, "tipik" node yok |
+*Örnekler:* web sayfaları (çoğunun birkaç gelen linki var, birkaçının milyonlarca), havalimanları (İstanbul veya Frankfurt gibi hub'lara karşı bölgesel havalimanları), atıflar (makalelerin çoğuna nadiren atıf yapılır, birkaçına binlerce kez), sosyal medyada takipçiler.
 
-Havayolu ağımızda degree'ler: İstanbul 6, diğer 6 şehir 1. Ortalama $12 / 7 = 1{,}7$, ama bu ortalama **kimseyi** anlatmıyor. Uzun kuyruklu dağılımlarda ortalama yerine medyan ve en büyük değerler raporlanmalı.
+**Hub'lar nereden gelir? Preferential attachment** (**Barabási–Albert** modeli): network büyür ve her yeni node, var olan node'lara degree'leriyle orantılı olasılıkla bağlanır. "Zengin daha da zenginleşir": popüler bir web sitesi daha sık bulunur, bu yüzden daha sık link alır, bu yüzden daha da sık bulunur.
 
-**Power law:** $P(k) \propto k^{-\gamma}$, genelde $2 < \gamma < 3$. Log-log grafikte yaklaşık düz bir çizgidir. Böyle ağlara **scale-free** denir: hangi ölçekte bakarsan bak, "biraz bağlantılı çok node, çok bağlantılı az node" deseni aynıdır.
+**Dayanıklılık ve kırılganlık.** Scale-free network'ler:
 
-## Üç model
+- **rastgele arızalara dayanıklıdır:** rastgele seçilen bir node neredeyse her zaman küçük bir node'dur ve onu silmek pek fark etmez;
+- **hedefli saldırılara kırılgandır:** en büyük birkaç hub'ı sil, network dağılır.
 
-Gerçek ağları anlamak için onları üreten basit kurallara bakarız.
+*Örnekler:* internet rastgele router'lar bozulduğunda çalışmaya devam eder, ama birkaç büyük değişim noktasına yapılan saldırı ciddi olur. Salgınlarda hub'lar (çok aktif kişiler) yayılmayı sürükler; bu yüzden onları hedeflemek (aşı veya temaslı takibi için) rastgele aşılamadan çok daha etkilidir.
 
-**1. Random graph (Erdős-Rényi, $G(n, p)$):** her node çifti, birbirinden bağımsız olarak $p$ olasılıkla bağlanır.
-- Örnek: 100 kişilik bir partide her çift %5 olasılıkla tanışıyor. Ortalama degree $99 \times 0{,}05 \approx 5$.
-- Degree dağılımı binomial (büyük $n$'de Poisson): hub yok.
-- Clustering $\approx p$: çok düşük. Gerçek sosyal ağlara hiç benzemiyor.
-- Path uzunluğu kısa: $\approx \ln n / \ln \bar k$.
-- **Giant component:** ortalama degree 1'in altındayken graph küçük parçalardan oluşur; 1'i geçtiği anda node'ların büyük kısmını içeren dev bir component aniden ortaya çıkar (bir **faz geçişi**). Salgınların bir eşikten sonra patlamasının arkasındaki matematik bu.
+<!-- sim:netmodels -->
 
-**2. Small world (Watts-Strogatz):** node'ları bir çembere diz, her birini en yakın $k$ komşusuna bağla (yüksek clustering, uzun yollar). Sonra her edge'i $\beta$ olasılıkla rastgele başka bir node'a taşı. Küçük bir $\beta$ (0,01-0,1) yolları kısaltmaya yeter, clustering yüksek kalır.
+## Clique'ler, core'lar ve independent set'ler
 
-**3. Scale-free (Barabási-Albert):** ağ **büyüyerek** oluşur. Her yeni node $m$ edge ile gelir ve mevcut node'lara, onların **degree'siyle orantılı** olasılıkla bağlanır (**preferential attachment**: "zengin daha zengin olur").
-- Örnek: yeni açılan bir web sitesi, zaten çok link alan Wikipedia'ya link verir; az bilinen bir bloga vermez. Yeni bir havayolu, önce büyük hub'lara uçuş açar.
-- Sonuç: $\gamma = 3$ olan bir power law ve birkaç dev hub. Genelde en eski node'lar hub olur.
+Her biri bir örnekle:
 
-| Özellik | Random (ER) | Small world (WS) | Scale-free (BA) | Gerçek sosyal ağlar |
-|---|---|---|---|---|
-| Clustering | Düşük | **Yüksek** | Düşük-orta | Yüksek |
-| Path uzunluğu | Kısa | **Kısa** | Çok kısa | Kısa |
-| Degree dağılımı | Poisson | Dar | **Power law** | Uzun kuyruklu |
-| Hub'lar | Yok | Yok | **Var** | Var |
+| Kavram | Tanım | Örnek |
+|---|---|---|
+| **Clique** | **Herkesin herkesle bağlı** olduğu bir node kümesi | Herkesin herkesle çalıştığı bir proje ekibi; her hesabın diğer her hesapla işlem yaptığı bir fraud ring |
+| **Maximal clique** | Başka bir node ekleyerek büyütülemeyen clique | Beş arkadaşın maximal clique'leri: {Ali, Ece, Su}, {Ece, Su, Ada}, {Ece, Can} |
+| **Maximum clique / clique number $\omega$** | Graph'taki en büyük clique | Burada $\omega = 3$. Genel olarak bulmak NP-hard'dır |
+| **k-core** | Her node'un degree'sinin ≥ k olduğu en büyük subgraph (k'dan az linki olan node'ları tekrar tekrar soy) | Bir sosyal ağın "çekirdeği": platformu ayakta tutan, çok bağlı kullanıcılar |
+| **Independent set** | Aralarında **hiç** edge olmayan node kümesi | Ortak öğrencisi olmayan sınavlar aynı anda yapılabilir; birbirini bozmayan baz istasyonları aynı frekansı paylaşabilir |
+| **Graph coloring** | Komşular farklı renkte olacak şekilde node'ları boya; her renk sınıfı bir independent set'tir | Sınav takvimi: node = sınav, edge = ortak öğrenci, renk = zaman dilimi; gereken en az dilim sayısı **chromatic number**'dır |
 
-Hiçbir model gerçek ağların hepsini tek başına yakalamaz; her biri bir özelliği **açıklamak** için var.
+## Assortativity: hub'lar hub'lara mı bağlanır?
 
-<!-- sim -->
+**Degree assortativity**, her edge'in iki ucundaki degree'ler arasındaki korelasyondur.
 
-## Hub'lar ve dayanıklılık (robustness)
-
-**Sezgi:** havayolu ağımızda rastgele bir şehrin havalimanı kapanırsa (örneğin Van) ağın geri kalanı çalışmaya devam eder. Ama İstanbul kapanırsa **hiçbir şehir** diğerine ulaşamaz: ağ 6 parçaya bölünür.
-
-Scale-free ağlar bu ikiliği büyük ölçekte gösterir:
-- **Rastgele arızalara dayanıklı:** rastgele seçilen node büyük ihtimalle az bağlantılı sıradan bir node'dur.
-- **Hedefli saldırılara kırılgan:** en büyük birkaç hub'ı çıkarmak ağı parçalar.
-
-Örnekler: internetin birkaç büyük veri merkezine bağımlılığı, bir salgında "süper yayıcılar", bir dolandırıcılık ağında birkaç merkezî hesabı kapatmanın etkisi. Salgın modellerinde de scale-free ağlarda yayılma eşiği neredeyse sıfırdır: hub'lar hastalığı her yere taşır. Bu yüzden aşılamada **hub'ları** hedeflemek (ya da "rastgele birinin arkadaşını aşılamak", çünkü arkadaşların ortalamada daha popüler olur: **friendship paradox**) rastgele aşılamadan çok daha etkilidir.
-
-## Assortativity: benzer benzeri mi seçer?
-
-**Sezgi:** çok bağlantılı node'lar yine çok bağlantılı node'larla mı bağlanıyor, yoksa az bağlantılılarla mı?
-
-**Degree assortativity**, bir edge'in iki ucundaki degree'lerin korelasyonudur (−1 ile +1 arası).
-
-- **Havayolu ağı:** her edge İstanbul (degree 6) ile degree'si 1 olan bir şehri bağlıyor. Büyük hep küçüğe bağlı: assortativity **−1** (tamamen **disassortative**).
-- **Sosyal ağlar** genelde pozitiftir (**assortative**): popüler insanlar popüler insanlarla arkadaş. Teknolojik ve biyolojik ağlar genelde negatiftir: hub'lar çok sayıda küçük node'a hizmet eder.
-
-Aynı fikir degree dışındaki özelliklere de uygulanır (**homophily**): aynı yaş grubundaki, aynı şehirdeki, aynı bankayı kullanan kişiler birbirine daha çok bağlanır. Öneri sistemleri ve graph tabanlı fraud modelleri bu benzerlikten yararlanır.
-
-## Clique, k-core ve independent set
-
-**Clique:** herkesin herkese bağlı olduğu bir node grubu (tam bir alt graph).
-- Örnek: arkadaş grubunda Ali-Banu-Can bir 3-clique, Deniz-Ece-Fırat da öyle.
-- Örnek: birbirine sürekli para gönderen 4 hesap ($4 \cdot 3 / 2 = 6$ edge'in hepsi var). Gerçek müşteriler arasında nadir görülür; **fraud ring**'lerin tipik izi.
-- En büyük clique'i bulmak NP-hard'dır; pratikte büyük graph'larda **k-core** kullanılır: her node'unun en az $k$ komşusu olan en büyük alt graph. Hesaplaması kolay: degree'si $k$'dan küçük node'ları tekrar tekrar sil. Ağın **sıkı çekirdeğini** bulur.
-
-**Independent set:** aralarında hiç edge olmayan node grubu.
-- Örnek: sınav programı. Her ders bir node, aynı öğrencinin aldığı iki ders arasında edge var. Aynı saatte yapılabilecek sınavlar bir independent set'tir. En az sayıda saat dilimi bulmak **graph coloring** problemidir.
-- Arkadaş grubunda {Ali, Deniz} bir independent set: tanışmıyorlar. {Ali, Ece} de öyle. {Banu, Deniz} de.
+- **Pozitif (assortative):** popüler kişiler popüler kişilerle arkadaş olma eğilimindedir. Sosyal ağlar için tipik.
+- **Negatif (disassortative):** hub'lar çoğunlukla küçük node'lara bağlanır. Teknolojik ve biyolojik network'ler için tipik (çok sayıda küçük istemcisi olan büyük bir sunucu). *Örnek:* beş arkadaşın assortativity'si −0,71: Ece (degree 4) Can'a (degree 1) bağlı, klasik merkez-uç deseni.
 
 ## Python'da
 
 ```python
 import networkx as nx
-import pandas as pd
 
-arkadas = nx.Graph([("Ali", "Banu"), ("Ali", "Can"), ("Banu", "Can"), ("Can", "Deniz"),
-                    ("Deniz", "Ece"), ("Deniz", "Fırat"), ("Ece", "Fırat")])
-metro = nx.path_graph(6)
-havayolu = nx.star_graph(6)                         # node 0 = İstanbul
+G = nx.Graph([('Ali','Ece'), ('Ali','Su'), ('Ece','Can'), ('Ece','Su'), ('Ece','Ada'), ('Su','Ada')])
+print(nx.density(G))                      # 0.6
+print(nx.clustering(G))                   # Ali 1.0, Ece 0.33, Su 0.67, Can 0, Ada 1.0
+print(nx.average_clustering(G))           # 0.6
+print(nx.transitivity(G))                 # 0.545
+print(list(nx.find_cliques(G)))           # maximal clique'ler
+print(nx.core_number(G))                  # her node'un k-core'u
+print(nx.degree_assortativity_coefficient(G))   # -0.71
 
-def ozet(G):
-    return {"node": G.number_of_nodes(), "edge": G.number_of_edges(),
-            "density": nx.density(G),
-            "ort. clustering": nx.average_clustering(G),
-            "transitivity": nx.transitivity(G),
-            "ort. path": nx.average_shortest_path_length(G),
-            "diameter": nx.diameter(G),
-            "assortativity": nx.degree_assortativity_coefficient(G) if G.number_of_edges() > 1 else None}
+# Üç model
+n = 1000
+er = nx.gnp_random_graph(n, 10 / (n - 1), seed=0)          # random, ortalama degree 10
+ws = nx.watts_strogatz_graph(n, 10, 0.05, seed=0)          # small world
+ba = nx.barabasi_albert_graph(n, 5, seed=0)                # scale-free
+for name, g in [('ER', er), ('WS', ws), ('BA', ba)]:
+    giant = g.subgraph(max(nx.connected_components(g), key=len))
+    print(name, round(nx.average_clustering(g), 3),
+          round(nx.average_shortest_path_length(giant), 2), max(d for _, d in g.degree()))
 
-pd.DataFrame({"arkadaş": ozet(arkadas), "metro": ozet(metro), "havayolu": ozet(havayolu)}).round(3)
+# Log-log eksenlerde degree distribution
+import numpy as np, matplotlib.pyplot as plt
+deg = np.array([d for _, d in ba.degree()])
+k, cnt = np.unique(deg, return_counts=True)
+plt.loglog(k, cnt / cnt.sum(), 'o'); plt.xlabel('k'); plt.ylabel('P(k)')
 
-# Local clustering, kişi kişi
-pd.Series(nx.clustering(arkadas)).round(2)
-
-# Üç model, 1000 node
-modeller = {"random (ER)": nx.erdos_renyi_graph(1000, 0.006, seed=0),
-            "small world (WS)": nx.watts_strogatz_graph(1000, 6, 0.05, seed=0),
-            "scale-free (BA)": nx.barabasi_albert_graph(1000, 3, seed=0)}
-pd.DataFrame({ad: {"ort. clustering": nx.average_clustering(G),
-                   "ort. path": nx.average_shortest_path_length(G.subgraph(max(nx.connected_components(G), key=len))),
-                   "max degree": max(d for _, d in G.degree())}
-              for ad, G in modeller.items()}).round(3)
-
-# Clique'ler ve k-core
-list(nx.find_cliques(arkadas))                       # maksimal clique'ler
-nx.k_core(modeller["scale-free (BA)"], k=5).number_of_nodes()
+# Sınav takvimi = graph coloring
+exams = nx.Graph([('Math','Physics'), ('Math','Stats'), ('Stats','ML'), ('Physics','ML')])
+print(nx.greedy_color(exams))             # sınav -> zaman dilimi
 ```
 
 ## ML'de nerede karşına çıkar
 
-- **Graph feature'ları:** her müşterinin local clustering coefficient'ı, k-core numarası ve komşularının ortalama degree'si fraud ve churn modellerine eklenir. Düşük clustering + yüksek degree, birbirini tanımayan çok sayıda kişiyle işlem yapan bir hesaptır.
-- **Sentetik graph üretmek:** yeni bir graph algoritmasını ya da GNN'i test etmek için ER, WS ve BA modelleriyle kontrollü graph'lar üretilir.
-- **Anomaly detection:** bir hesabın ego network'ünün (kendisi + komşuları) density'si ve clustering'i, benzer hesaplarınkinden çok farklıysa şüphelidir (örneğin OddBall yöntemi).
-- **Örnekleme ve ölçek:** scale-free ağlarda rastgele node örneklemek hub'ları kaçırır; örnekleme yöntemi (random walk, snowball) ağın yapısına göre seçilir.
-- **Salgın ve yayılma modelleri:** bir kampanyanın, bir haberin ya da bir arızanın ağda ne kadar yayılacağı, degree dağılımına ve clustering'e bağlıdır.
+| Yer | Yapısal fikir |
+|---|---|
+| **Graph feature'ları** | Fraud veya churn modelleri için node başına local clustering, core number, üçgen sayısı |
+| **Graph veri kalitesi** | Density, degree distribution ve clustering'i beklentiyle karşılaştır; ani bir değişim pipeline hatasına işaret eder |
+| **GNN davranışı** | Hub'lar message passing'e hâkim olur; degree normalizasyonu ve komşu örnekleme ağır kuyruklu degree'ler yüzünden var |
+| **Sentetik veri** | Random graph modelleri, benchmark için gerçekçi yapıda test network'leri üretir |
+| **Salgın ve yayılım modelleri** | Hub'lar ve kısayollar bir şeyin ne kadar hızlı yayıldığını belirler |
+| **Öneri sistemleri** | Popularity bias, scale-free kuyruktur: birkaç ürün etkileşimlerin çoğunu alır |
 
 ## Problemler ve çözümleri
 
-| Problem | Nasıl fark edilir | Çözüm |
-|---|---|---|
-| Graph bağlantısız | Ortalama path uzunluğu sonsuz ya da hata | En büyük component'ta hesapla; component sayısını ayrıca raporla |
-| Ortalama degree yanıltıcı | Histogramın uzun bir sağ kuyruğu var | Medyan, percentile'lar ve log-log degree dağılımı raporla |
-| Büyük graph'ta path uzunluğu çok yavaş | Bütün çiftler $O(n \cdot m)$ | Rastgele kaynak node'lardan örnekleyerek tahmin et |
-| "Power law" iddiası | Log-log grafikte düz bir çizgi görmek yetmez | Maximum likelihood ile fit et, log-normal gibi alternatiflerle karşılaştır (`powerlaw` paketi) |
-| Ağırlıklar ve yönler yok sayılıyor | Transfer ağı undirected gibi analiz edilmiş | Directed clustering, weighted clustering ve in/out degree dağılımlarını ayrı hesapla |
+**1. Bir grafikteki birkaç noktaya bakıp network'e "scale-free" demek.**
+- *Tespit:* log–log histogram kabaca düz görünüyor, ama veri sadece bir iki büyüklük mertebesine yayılıyor.
+- *Çözüm:* düzgün fit et (`powerlaw` paketiyle maximum likelihood) ve log-normal gibi alternatiflerle karşılaştır; çoğu zaman dürüst kelime "heavy-tailed"dır.
+
+**2. Farklı boyuttaki network'ler arasında clustering veya path uzunluğu karşılaştırmak.**
+- *Tespit:* 1.000 node'luk bir network ile 1.000.000 node'luk bir network doğrudan karşılaştırılmış.
+- *Çözüm:* aynı $n$ ve ortalama degree'li random graph'larla (veya degree'yi koruyan karıştırmalarla) karşılaştır ve oranı raporla.
+
+**3. Disconnected bir graph'ta ortalama path uzunluğu.**
+- *Tespit:* hatalar veya sonsuz değerler.
+- *Çözüm:* en büyük component'te hesapla ve boyutunu raporla.
+
+**4. Hub'lar ortalamaları bozar.**
+- *Tespit:* ortalama degree medyanın çok üstünde.
+- *Çözüm:* medyanı ve yüzdelikleri raporla, dağılıma bak, degree feature'larını log ölçeklemeyi düşün.
+
+**5. Örnekleme yapıyı bozar.**
+- *Tespit:* node'ların rastgele %1'ini analiz ettin ve neredeyse hiç üçgen bulamadın.
+- *Çözüm:* snowball veya random walk ile örnekle (komşulukları bir arada tut) ya da ölçeklenebilir araçlarla istatistikleri tüm graph'ta hesapla.
 
 ## Sık yapılan hatalar
 
-- Farklı büyüklükteki ağların density'sini doğrudan karşılaştırmak: büyük ağlar doğal olarak daha seyrektir. Ortalama degree daha anlamlıdır.
-- Ortalama clustering ile transitivity'yi aynı şey sanmak.
-- Uzun kuyruklu bir dağılım için sadece ortalamayı raporlamak.
-- Her uzun kuyruklu dağılıma "scale-free" demek.
-- Bir hub'ı kapatmanın etkisini rastgele bir node'u kapatmakla aynı sanmak.
+- Büyük bir network'te **density'yi "ne kadar bağlı" diye okumak:** boyutla birlikte kendiliğinden küçülür.
+- **Ortalama clustering ile transitivity'yi karıştırmak:** node'ları farklı ağırlıklandırırlar ve çok farklı çıkabilirler.
+- **Kısa ortalama path'in "small world" demek olduğunu sanmak:** random graph'ların da path'leri kısadır; small world ayrıca yüksek clustering ister.
+- Gerçek tehdit hedefliyken **dayanıklılığı rastgele node silerek test etmek**.
 
 ## Kendini test et
 
-<details><summary><b>1. Bir hesabın 40 farklı hesapla transferi var ve local clustering coefficient'ı 0. Bu ne anlatıyor?</b></summary>
+<details><summary><b>1. Bir node'un 5 arkadaşı var ve aralarında 4 arkadaşlık var. Local clustering coefficient'i nedir?</b></summary>
 
-40 karşı tarafın hiçbiri birbirine para göndermemiş: hesap, birbirini tanımayan çok sayıda kişiyle işlem yapıyor. Meşru bir örnek bir market ya da kira toplayan bir ev sahibi olabilir. Şüpheli bir örnek, çok sayıda farklı kaynaktan para toplayıp dağıtan bir mule hesaptır. Karşı tarafların profiline, transferlerin zamanlamasına ve hesabın türüne (bireysel / ticari) bakmak gerekir. Bireysel bir hesap için bu desen olağandışıdır.
+$5 \times 4 / 2 = 10$ olası çift; 4'ü var, yani $C = 4/10 = 0{,}4$.
 </details>
 
-<details><summary><b>2. 1.000 kişilik bir şirketin iç yazışma ağında ortalama clustering 0,45, ortalama path uzunluğu 3,1. Aynı node ve edge sayısına sahip random bir graph'ta clustering 0,01, path uzunluğu 2,9. Bu ağ hakkında ne söylersin?</b></summary>
+<details><summary><b>2. Network'ünün ortalama path'leri kısa ve clustering coefficient'i aynı boyuttaki bir random graph'ınkinden 100 kat yüksek. Hangi modele benziyor?</b></summary>
 
-Path uzunluğu random graph'a çok yakın (kısa), clustering ise 45 kat daha yüksek: klasik bir **small-world** ağ. Ekipler kendi içinde sıkı bağlı, ama ekipler arasında yeterince "kısayol" (farklı ekiplerle çalışan kişiler) var. Bu kısayolları taşıyan kişiler yüksek betweenness'e sahiptir; ayrılmaları iletişimi yavaşlatır.
+Small-world network'e: kısa path'ler (random graph'lar gibi) artı çok daha yüksek clustering (random graph'ların aksine). Hub'ları da olabilir; scale-free olup olmadığını görmek için degree distribution'a bak.
 </details>
 
-<details><summary><b>3. Bir ağın en büyük 10 hub'ını çıkarınca en büyük component %95'ten %20'ye düşüyor; rastgele 10 node çıkarınca %94'te kalıyor. Bu ne anlatıyor ve pratikte nasıl kullanılır?</b></summary>
+<details><summary><b>3. Scale-free bir network neden rastgele arızalara dayanıklı ama hedefli saldırılara kırılgandır?</b></summary>
 
-Ağ büyük ihtimalle uzun kuyruklu (scale-free'ye yakın) bir degree dağılımına sahip: rastgele arızalara dayanıklı, hub'lara yönelik saldırılara kırılgan. Pratikte bu hem bir risk hem bir fırsattır: bir altyapı ağında hub'lar yedeklenmeli; bir dolandırıcılık ya da salgın ağında ise müdahaleyi (hesap dondurma, aşı) hub'lara yöneltmek en etkili yoldur.
+Node'ların çoğunun çok az linki vardır, bu yüzden rastgele bir arıza neredeyse her zaman önemsiz bir node'a denk gelir. Ama network'ü birkaç hub bir arada tutar; onları bilerek silmek kısayolların çoğunu keser ve network'ü parçalara böler.
 </details>
