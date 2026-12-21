@@ -116,7 +116,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 ### 11. Regression
 
-1. ⏳ [Simple ve multiple linear regression](https://ferhatmetin34.github.io/data-science-notes/#dogrusal-regresyon) / Simple and multiple linear regression
+1. ✅ [Simple ve multiple linear regression](https://ferhatmetin34.github.io/data-science-notes/#dogrusal-regresyon) / Simple and multiple linear regression
 2. ⏳ [Regression assumptions ve OLS output](https://ferhatmetin34.github.io/data-science-notes/#regresyon-varsayimlari) / Regression assumptions and reading OLS output
 3. ⏳ [R², adjusted R², AIC, BIC ve VIF](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC, BIC and VIF
 4. ⏳ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)

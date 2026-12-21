@@ -101,7 +101,7 @@ window.CURRICULUM = [
   { id: 'hata-analizi', t: ['Error analysis ve iterative development', 'Error analysis and iterative development'], n: [], c: true, sim: 'errlab', k: [] },
  ]},
  { p: ['Regression', 'Regression'], d: ['Continuous bir target\'ı tahmin etmek.', 'Predicting a continuous target.'], topics: [
-  { id: 'dogrusal-regresyon', t: ['Simple ve multiple linear regression', 'Simple and multiple linear regression'], n: ['7.1', '7.2'], k: ['Least squares', 'Interpreting coefficients'] },
+  { id: 'dogrusal-regresyon', t: ['Simple ve multiple linear regression', 'Simple and multiple linear regression'], n: ['7.1', '7.2'], c: true, sim: 'olslab', k: [] },
   { id: 'regresyon-varsayimlari', t: ['Regression assumptions ve OLS output', 'Regression assumptions and reading OLS output'], n: ['7.3', '7.5'], k: ['Residual plots', 'Normality and heteroscedasticity tests'] },
   { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], k: ['Multicollinearity: why coefficients jump and flip sign', 'VIF = 1 / (1 − R²_j): worked example, thresholds 5 and 10, and a sim where correlated features make coefficients unstable', 'Fixes: drop, combine, Ridge, PCA'] },
   { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], k: ['Coefficient shrinkage', 'Why L1 gives sparse weights (exact zeros) and L2 does not: the diamond vs circle picture', 'Feature selection with Lasso', 'Sparsity as a goal: simpler, faster, more interpretable models'] },

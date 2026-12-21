@@ -6863,6 +6863,43 @@ SIMS.errlab = {
   }
 };
 
+SIMS.olslab = {
+  get title() { return L('En küçük kareler: hataların karelerini gör', 'Least squares: see the squared errors'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('doğru', 'line'), opts: [['man', L('elle seç', 'pick by hand')], ['ols', L('OLS çözümü', 'OLS solution')]], val: 'man' },
+      { id: 'b1', label: L('eğim b₁', 'slope b₁'), min: 0, max: 9, step: 0.05, val: 3, f: x => fmt(x, 2) },
+      { id: 'b0', label: L('kesişim b₀', 'intercept b₀'), min: 100, max: 260, step: 1, val: 200, f: x => fmt(x, 0) },
+      { id: 'o', label: L('2007 satışı (son nokta)', '2007 sales (last point)'), min: 200, max: 450, step: 5, val: 320, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Reklam gideri (x) ve satış (y), 7 yıl. Her noktanın doğruya dikey uzaklığı bir artık (residual); kırmızı kareler o artığın karesi. OLS bu karelerin toplam alanını (SSE) en küçük yapan doğruyu seçer. Önce elle dene, sonra "OLS çözümü"nü seç. Son noktayı yukarı çekerek tek bir aykırı değerin doğruyu ne kadar oynattığına bak.', 'Advertising spend (x) and sales (y) over 7 years. Each point\'s vertical distance to the line is a residual; the red squares are those residuals squared. OLS picks the line that makes the total area of these squares (SSE) smallest. Try by hand first, then pick "OLS solution". Pull the last point up to see how much a single outlier moves the line.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), X = [7, 11, 15, 22, 26, 28, 31], Y0 = [223, 215, 233, 264, 305, 316, 320];
+    const draw = v => {
+      const Y = Y0.slice(0, 6).concat([v.o]), n = 7, xm = X.reduce((a, b) => a + b) / n, ym = Y.reduce((a, b) => a + b) / n;
+      let sxy = 0, sxx = 0; X.forEach((x, i) => { sxy += (x - xm) * (Y[i] - ym); sxx += (x - xm) ** 2; });
+      const B1 = sxy / sxx, B0 = ym - B1 * xm, b1 = v.m === 'ols' ? B1 : v.b1, b0 = v.m === 'ols' ? B0 : v.b0;
+      const sse = X.reduce((a, x, i) => a + (Y[i] - b0 - b1 * x) ** 2, 0), sseO = X.reduce((a, x, i) => a + (Y[i] - B0 - B1 * x) ** 2, 0), sst = Y.reduce((a, y) => a + (y - ym) ** 2, 0);
+      const fr = frame(q('g'), { x0: 0, x1: 36, y0: 150, y1: 460, h: 340, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: L('reklam gideri', 'ad spend'), yl: L('satış', 'sales') });
+      let s = fr.ax; X.forEach((x, i) => { const yh = b0 + b1 * x, py = fr.Y(Y[i]), ph = fr.Y(Math.max(150, Math.min(460, yh))), side = Math.abs(py - ph);
+        s += `<rect x="${fr.X(x)}" y="${Math.min(py, ph)}" width="${side}" height="${side}" fill="#e0115f" opacity=".18" stroke="#e0115f" stroke-opacity=".6"/><line x1="${fr.X(x)}" x2="${fr.X(x)}" y1="${py}" y2="${ph}" stroke="#e0115f" stroke-width="1.5"/>`; });
+      s += `<path d="${path(curve(x => Math.max(150, Math.min(460, b0 + b1 * x)), 0, 36, 60), fr.X, fr.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.6"/>`;
+      if (v.m === 'man') s += `<path d="${path(curve(x => Math.max(150, Math.min(460, B0 + B1 * x)), 0, 36, 60), fr.X, fr.Y)}" fill="none" stroke="#0a9f6e" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+      s += `<circle cx="${fr.X(xm)}" cy="${fr.Y(ym)}" r="5" fill="none" stroke="#f08c00" stroke-width="2"/><text x="${fr.X(xm) + 8}" y="${fr.Y(ym) + 16}" font-size="11" style="fill:#f08c00">(x̄, ȳ)</text>`;
+      X.forEach((x, i) => s += `<circle cx="${fr.X(x)}" cy="${fr.Y(Y[i])}" r="5" fill="var(--ink)"/>`);
+      q('g').innerHTML = s;
+      const tile = (c, a1, b1t) => `<div class="${c}"><b>${a1}</b><span>${b1t}</span></div>`;
+      q('kp').innerHTML = tile(sse <= sseO * 1.02 ? 'a' : '', fmt(sse, 0), L('senin doğrunun SSE\'si', 'your line\'s SSE')) + tile('a', fmt(sseO, 0), L('OLS SSE (en küçük)', 'OLS SSE (smallest)')) + tile('', `ŷ = ${fmt(B0, 1)} + ${fmt(B1, 2)}x`, L('OLS doğrusu', 'OLS line')) + tile('', fmt(1 - sseO / sst, 3), 'R²');
+      q('t').innerHTML = v.o !== 320 ? L(`2007 satışını ${v.o} yaptın: OLS eğimi ${fmt(B1, 2)} oldu (gerçek veriyle 4,81). Kareleri en aza indirdiği için tek bir uzak nokta büyük bir kare oluşturur ve doğruyu kendine çeker. Aykırı değerlere dayanıklı alternatifler: MAE, Huber, RANSAC (<a href="#aykiri-deger">Aykırı değerler</a>).`, `You set 2007 sales to ${v.o}: the OLS slope became ${fmt(B1, 2)} (4.81 with the real data). Because it minimizes squares, a single far-off point makes a big square and pulls the line toward itself. Outlier-robust alternatives: MAE, Huber, RANSAC (<a href="#aykiri-deger">Outliers</a>).`)
+        : v.m === 'ols' ? L('OLS doğrusu her zaman (x̄, ȳ) noktasından geçer (turuncu daire) ve artıkların toplamı tam 0\'dır: doğrunun üstündeki ve altındaki sapmalar dengelenir. Kalan kırmızı alan, modelin açıklayamadığı kısım; R² bu alanın toplam değişkenliğe oranını 1\'den çıkarır.', 'The OLS line always passes through (x̄, ȳ) (orange circle), and the residuals sum to exactly 0: deviations above and below the line balance out. The remaining red area is what the model can\'t explain; R² is 1 minus this area\'s share of the total variability.')
+        : L('Eğimi ve kesişimi değiştirerek kırmızı karelerin toplamını (SSE) küçültmeye çalış. Yeşil kesikli doğru OLS çözümü. Eğimi değiştirirken doğrunun noktaların ortasından, (x̄, ȳ) civarından geçmesi gerektiğini fark edeceksin.', 'Change the slope and intercept to shrink the total of the red squares (SSE). The dashed green line is the OLS solution. As you change the slope you\'ll notice the line has to pass through the middle of the points, around (x̄, ȳ).');
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
