@@ -251,7 +251,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 ### 24. Privacy ve trustworthy ML / Privacy and trustworthy ML
 
-1. ⏳ [Federated learning](https://ferhatmetin34.github.io/data-science-notes/#federated)
+1. ✅ [Federated learning](https://ferhatmetin34.github.io/data-science-notes/#federated)
 2. ⏳ [Differential privacy](https://ferhatmetin34.github.io/data-science-notes/#differential-privacy)
 3. ⏳ [Confidential computing, homomorphic encryption ve secure multi-party computation](https://ferhatmetin34.github.io/data-science-notes/#confidential) / Confidential computing, homomorphic encryption and secure multi-party computation
 4. ⏳ [Fairness ve bias in ML](https://ferhatmetin34.github.io/data-science-notes/#fairness) / Fairness and bias in ML

@@ -5526,6 +5526,57 @@ SIMS.upliftlab = {
   }
 };
 
+SIMS.fedlab = {
+  get title() { return L('FedAvg: üç banka, tek model', 'FedAvg: three banks, one model'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'h', label: L('non-IID derecesi: bankaların verisi ne kadar farklı', 'non-IID degree: how different the banks\' data is'), min: 0, max: 1, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 'E', label: L('local epoch: her turda bankada kaç gradient adımı', 'local epochs: gradient steps per bank per round'), min: 1, max: 50, step: 1, val: 5, f: x => fmt(x, 0) },
+      { id: 'mu', label: L('FedProx μ: global modelden uzaklaşma cezası', 'FedProx μ: penalty for drifting from the global model'), min: 0, max: 20, step: 0.5, val: 0, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Model iki parametreli (w₁, w₂). Her bankanın kendi verisine göre bir loss\'u var; renkli elipsler bu loss\'un eş-değer eğrileri, renkli nokta bankanın kendi en iyi modeli. Yıldız, bütün veri tek yerde olsaydı bulunacak <b>merkezi en iyi model</b>. Her turda sunucu global modeli bankalara gönderir, her banka kendi verisinde E adım gradient descent yapar (ince renkli yollar), sunucu sonuçların veri büyüklüğüyle ağırlıklı ortalamasını alır (siyah yol). Bankaların payları: %20, %30, %50.', 'The model has two parameters (w₁, w₂). Each bank has its own loss on its own data; the coloured ellipses are its contour lines, the coloured dot is the bank\'s own best model. The star is the <b>centralized best model</b> you would get with all data in one place. Each round the server sends the global model to the banks, each bank runs E gradient-descent steps on its own data (thin coloured paths), and the server takes the data-size-weighted average of the results (black path). Bank shares: 20%, 30%, 50%.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="r1">${L('1 tur', '1 round')}</button><button data-k="r10">${L('10 tur', '10 rounds')}</button><button data-k="rs">${L('Sıfırla', 'Reset')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), n = [0.2, 0.3, 0.5], col = ['#1c7ed6', '#f08c00', '#0a9f6e'], sc = [6, 1, 0.3];
+    const base = [[-3, -2], [3, -1.5], [0.5, 3]], ang = [0.3, 2.2, 1.2];
+    const prob = h => n.map((_, k) => { const c = Math.cos(ang[k]), s = Math.sin(ang[k]), z = sc[k] ** h, l1 = z, l2 = z * (1 + h); // A = R diag(l1,l2) R^T
+      return { c: [base[k][0] * h, base[k][1] * h], A: [[c * c * l1 + s * s * l2, c * s * (l1 - l2)], [c * s * (l1 - l2), s * s * l1 + c * c * l2]], l: [l1, l2], R: [[c, -s], [s, c]] }; });
+    const mv = (A, v) => [A[0][0] * v[0] + A[0][1] * v[1], A[1][0] * v[0] + A[1][1] * v[1]];
+    const opt = P => { let S = [[0, 0], [0, 0]], b = [0, 0]; P.forEach((c, k) => { for (let i = 0; i < 2; i++) { for (let j = 0; j < 2; j++) S[i][j] += n[k] * c.A[i][j]; } const Ac = mv(c.A, c.c); b[0] += n[k] * Ac[0]; b[1] += n[k] * Ac[1]; });
+      const d = S[0][0] * S[1][1] - S[0][1] * S[1][0]; return [(S[1][1] * b[0] - S[0][1] * b[1]) / d, (-S[1][0] * b[0] + S[0][0] * b[1]) / d]; };
+    const round = (w, P, v) => { const eta = 0.9 / (Math.max(...P.map(c => c.l[1])) + v.mu), paths = [], ends = []; P.forEach(c => { let x = w.slice(); const pt = [x.slice()]; for (let e = 0; e < v.E; e++) { const g = mv(c.A, [x[0] - c.c[0], x[1] - c.c[1]]); x = [x[0] - eta * (g[0] + v.mu * (x[0] - w[0])), x[1] - eta * (g[1] + v.mu * (x[1] - w[1]))]; pt.push(x.slice()); } paths.push(pt); ends.push(x); });
+      return { w: [ends.reduce((s, x, k) => s + n[k] * x[0], 0), ends.reduce((s, x, k) => s + n[k] * x[1], 0)], paths }; };
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    let traj = [[-3.5, 3.5]], last = null, key = '';
+    const draw = v => {
+      const k2 = v.h + '_' + v.E + '_' + v.mu; if (k2 !== key) { traj = [[-3.5, 3.5]]; last = null; key = k2; }
+      const P = prob(v.h), ws = opt(P);
+      // fixed point and rounds to converge
+      let w = [-3.5, 3.5]; const W = [w]; for (let r = 1; r <= 400; r++) { w = round(w, P, v).w; W.push(w); } const fp = w, need = W.findIndex(z => dist(z, fp) < 0.1);
+      const g = q('g'), f = frame(g, { x0: -4.5, x1: 4.5, y0: -4.5, y1: 4.5, h: 380, l: 36, tf: x => fmt(x, 0), xl: 'w₁', yl: 'w₂' });
+      let s = f.ax;
+      P.forEach((c, k) => { [0.4, 1.6].forEach(lv => { const pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 * Math.PI, u = [Math.sqrt(2 * lv / c.l[0]) * Math.cos(t), Math.sqrt(2 * lv / c.l[1]) * Math.sin(t)], r = mv(c.R, u); pts.push([c.c[0] + r[0], c.c[1] + r[1]]); } s += `<path d="${path(pts, f.X, f.Y)}Z" fill="${col[k]}" fill-opacity=".06" stroke="${col[k]}" stroke-opacity=".55"/>`; });
+        s += `<circle cx="${f.X(c.c[0])}" cy="${f.Y(c.c[1])}" r="5" fill="${col[k]}"/><text x="${f.X(c.c[0]) + 8}" y="${f.Y(c.c[1]) - 6}" font-size="12" style="fill:${col[k]};font-weight:600">${L('Banka', 'Bank')} ${'ABC'[k]}</text>`; });
+      if (last) last.paths.forEach((pt, k) => { s += `<path d="${path(pt, f.X, f.Y)}" fill="none" stroke="${col[k]}" stroke-width="1.6"/>`; const e = pt.at(-1); s += `<circle cx="${f.X(e[0])}" cy="${f.Y(e[1])}" r="3" fill="none" stroke="${col[k]}" stroke-width="1.5"/>`; });
+      s += `<path d="${path(traj, f.X, f.Y)}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + traj.map(z => `<circle cx="${f.X(z[0])}" cy="${f.Y(z[1])}" r="3" style="fill:var(--ink)"/>`).join('');
+      const st = (x, y, r) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r / 2.4 : r; d += (i ? 'L' : 'M') + (x + rr * Math.cos(a)).toFixed(1) + ',' + (y + rr * Math.sin(a)).toFixed(1); } return d + 'Z'; };
+      s += `<path d="${st(f.X(ws[0]), f.Y(ws[1]), 10)}" fill="#e0115f"/><circle cx="${f.X(fp[0])}" cy="${f.Y(fp[1])}" r="7" fill="none" stroke="#7048e8" stroke-width="2" stroke-dasharray="3 2"/>`;
+      g.innerHTML = s;
+      const cur = traj.at(-1), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, err = dist(fp, ws);
+      q('kp').innerHTML = tile('', fmt(traj.length - 1, 0), L('tur', 'rounds')) + tile('', fmt(dist(cur, ws), 2), L('global model ↔ merkezi en iyi', 'global model ↔ centralized best'))
+        + tile(err > 0.1 ? 'x' : 'a', fmt(err, 2), L('400 tur sonra kalan hata (mor halka)', 'error left after 400 rounds (purple ring)')) + tile('', fmt(need, 0), L('yerine oturması için gereken tur (iletişim)', 'rounds until it settles (communication)'));
+      q('t').innerHTML = v.h === 0 ? L('Bütün bankaların verisi aynı dağılımdan (IID): local adımlar herkesi aynı yere götürüyor, FedAvg merkezi modelle aynı. Non-IID derecesini artır.', 'All banks draw from the same distribution (IID): local steps take everyone to the same place and FedAvg matches the centralized model. Turn up the non-IID degree.')
+        : err > 0.1 ? L(`<b>Client drift:</b> her banka E = ${v.E} adımda kendi en iyi modeline doğru fazla gidiyor. Global model ${need} turda yerine oturuyor ama merkezi en iyi modelden ${fmt(err, 2)} uzakta (mor halka yıldızda değil). A bankasının loss'u en dik olan; merkezi model ona yakın olmalı, ama ortalama alırken A'nın payı sadece %20. E'yi küçült ya da FedProx μ'yü artır: hata azalır, tur sayısı artar.`, `<b>Client drift:</b> with E = ${v.E} steps each bank goes too far toward its own best model. The global model settles in ${need} rounds but ${fmt(err, 2)} away from the centralized best (the purple ring is not on the star). Bank A has the steepest loss, so the centralized model should sit close to it, but in the average A's share is only 20%. Lower E or raise FedProx μ: the error shrinks and the number of rounds grows.`)
+        : L(`FedAvg merkezi en iyi modele ulaşıyor ve ${need} turda yerine oturuyor. E'yi artırırsan tur sayısı (iletişim) azalır, ama non-IID data'da client drift başlar ve global model yıldızdan uzakta takılır.`, `FedAvg reaches the centralized best and settles in ${need} rounds. Raising E cuts the number of rounds (communication), but with non-IID data client drift starts and the global model gets stuck away from the star.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    const step = r => { const v = w.read(), P = prob(v.h); for (let i = 0; i < r; i++) { last = round(traj.at(-1), P, v); traj.push(last.w); } draw(v); };
+    q('r1').addEventListener('click', () => step(1)); q('r10').addEventListener('click', () => step(10)); q('rs').addEventListener('click', () => { traj = [[-3.5, 3.5]]; last = null; draw(w.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
