@@ -2660,6 +2660,44 @@ FIGS.meanzoo = el => {
   });
 };
 
+SIMS.percentile = {
+  get title() { return L('Sınav sonuçları: percentile, z-score ve frequency table', 'Exam results: percentiles, z-scores and frequency tables'); },
+  mount(el) {
+    const p = 'q' + (uid++) + '_';
+    let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const data = Array.from({ length: 60 }, () => { const z = Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()); return Math.max(18, Math.min(100, Math.round(66 + 13 * z))); }).sort((a, b) => a - b);
+    const n = data.length, mean = data.reduce((a, b) => a + b, 0) / n, sdv = Math.sqrt(data.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+    const qt = pp => { const h = (n - 1) * pp, lo = Math.floor(h); return data[lo] + (h - lo) * ((data[lo + 1] ?? data[lo]) - data[lo]); };
+    const C = [{ id: 'x', label: L('senin notun', 'your score'), min: 20, max: 100, step: 1, val: 80 }, { id: 'w', label: L('frequency table bin genişliği', 'frequency table bin width'), opts: [['5', '5'], ['10', '10'], ['20', '20']], val: '10' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir sınıftaki 60 öğrencinin notları. Kendi notunu seç: kaç kişiyi geçtiğini (percentile rank) ve ortalamadan kaç SD uzakta olduğunu (z-score) gör. Altta aynı veri bir frequency table olarak.', 'The scores of 60 students in a class. Pick your own score: see how many people you beat (percentile rank) and how many SDs you are from the mean (z-score). Below, the same data as a frequency table.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp"><div class="x"><b data-k="pr"></b><span>percentile rank</span></div><div class="a"><b data-k="z"></b><span>z-score</span></div><div><b data-k="f5"></b><span>five-number summary</span></div></div>
+<div data-k="tb" style="overflow-x:auto"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    wire(el, C, p, v => {
+      const w = +v.w, x = v.x, below = data.filter(d => d < x).length, eq = data.filter(d => d === x).length, pr = (below + 0.5 * eq) / n, z = (x - mean) / sdv;
+      const q1 = qt(0.25), q2 = qt(0.5), q3 = qt(0.75);
+      const bins = []; for (let a = 0; a < 100; a += w) bins.push([a, a + w, data.filter(d => d >= a && (d < a + w || (a + w === 100 && d === 100))).length]);
+      const used = bins.filter(b => b[1] > data[0]);
+      const ymax = Math.max(...used.map(b => b[2])) * 1.25;
+      const T = frame(q('g'), { x0: used[0][0], x1: 100, y0: 0, y1: ymax, h: 230, l: 40, yf: t => fmt(t, 0), xl: L('not', 'score'), yl: L('öğrenci', 'students') });
+      let s = T.ax;
+      used.forEach(([a, b, c]) => { const inn = b <= x; s += `<rect x="${T.X(a) + 1}" y="${T.Y(c)}" width="${T.X(b) - T.X(a) - 2}" height="${T.Y(0) - T.Y(c)}" fill="${inn ? '#e0115f' : 'var(--h0)'}" fill-opacity="${inn ? .55 : .35}"/>`; });
+      [[q1, 'Q1'], [q2, 'Q2 = median'], [q3, 'Q3']].forEach(([val, nm], i) => s += `<line x1="${T.X(val)}" x2="${T.X(val)}" y1="${T.Y(0)}" y2="${T.Y(ymax * 0.92)}" stroke="var(--ok)" stroke-dasharray="4 3" stroke-width="2"/><text x="${T.X(val)}" y="${T.Y(ymax * 0.94) - (i === 1 ? 12 : 0)}" text-anchor="middle" font-size="11" style="fill:var(--ok)">${nm}</text>`);
+      s += `<line x1="${T.X(x)}" x2="${T.X(x)}" y1="${T.Y(0)}" y2="${T.Y(ymax)}" stroke="#e0115f" stroke-width="3"/><text x="${T.X(x) + 5}" y="${T.Y(ymax) + 14}" font-size="12" font-weight="700" style="fill:#e0115f">${L('sen', 'you')}: ${x}</text>`;
+      q('g').innerHTML = s;
+      q('pr').textContent = fmt(pr * 100, 0) + '.'; q('z').textContent = (z >= 0 ? '+' : '') + fmt(z, 2);
+      q('f5').textContent = [data[0], q1, q2, q3, data[n - 1]].map(t => fmt(t, 1)).join(' · ');
+      let cum = 0;
+      q('tb').innerHTML = `<table style="border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin-top:6px"><tr style="text-align:right">${[L('aralık', 'interval'), 'frequency', 'relative', 'cumulative', 'cumulative %'].map(h => `<th style="padding:4px 8px;border-bottom:2px solid var(--line)">${h}</th>`).join('')}</tr>`
+        + used.map(([a, b, c]) => { cum += c; const inn = x >= a && (x < b || (b === 100 && x === 100)); return `<tr style="text-align:right;${inn ? 'background:rgba(224,17,95,.08);font-weight:700' : ''}"><td style="padding:3px 8px">[${a}, ${b}${b === 100 ? ']' : ')'}</td><td style="padding:3px 8px">${c}</td><td style="padding:3px 8px">${pct(c / n, 1)}</td><td style="padding:3px 8px">${cum}</td><td style="padding:3px 8px">${pct(cum / n, 1)}</td></tr>`; }).join('') + '</table>';
+      q('t').innerHTML = L(`Sınıf ortalaması ${fmt(mean, 1)}, SD ${fmt(sdv, 1)}. Notun ${x}: ${below} öğrenci senden düşük${eq ? `, ${eq} öğrenci seninle aynı` : ''} aldı, yani yaklaşık ${fmt(pr * 100, 0)}. percentile'dasın. z = (${x} − ${fmt(mean, 1)}) / ${fmt(sdv, 1)} = ${fmt(z, 2)}: ${Math.abs(z) < 0.5 ? 'ortalamaya çok yakınsın' : z > 0 ? 'ortalamanın ' + fmt(z, 1) + ' SD üstündesin' : 'ortalamanın ' + fmt(-z, 1) + ' SD altındasın'}. Tablodaki "cumulative %" sütunu, ECDF'in ta kendisi.`, `Class mean ${fmt(mean, 1)}, SD ${fmt(sdv, 1)}. Your score is ${x}: ${below} students scored lower${eq ? `, ${eq} scored the same` : ''}, so you're at about the ${fmt(pr * 100, 0)}th percentile. z = (${x} − ${fmt(mean, 1)}) / ${fmt(sdv, 1)} = ${fmt(z, 2)}: ${Math.abs(z) < 0.5 ? 'you are very close to the mean' : z > 0 ? 'you are ' + fmt(z, 1) + ' SD above the mean' : 'you are ' + fmt(-z, 1) + ' SD below the mean'}. The "cumulative %" column is exactly the ECDF.`);
+    });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
