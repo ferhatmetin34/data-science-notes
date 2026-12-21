@@ -330,7 +330,7 @@ Heuristic ve metaheuristic yöntemler bir sonraki bölümdedir / Heuristic and m
 
 1. ✅ [SQL ve veritabanı araçları](https://ferhatmetin34.github.io/data-science-notes/#sql) / SQL and database tools
 2. ✅ [OLTP vs OLAP, row vs columnar storage](https://ferhatmetin34.github.io/data-science-notes/#oltp-olap)
-3. ⏳ [Relational modeling: ER diagram, normalization, ACID](https://ferhatmetin34.github.io/data-science-notes/#iliskisel-model) / Relational modeling: ER diagrams, normalization, ACID
+3. ✅ [Relational modeling: ER diagram, normalization, ACID](https://ferhatmetin34.github.io/data-science-notes/#iliskisel-model) / Relational modeling: ER diagrams, normalization, ACID
 4. ⏳ [NoSQL databases](https://ferhatmetin34.github.io/data-science-notes/#nosql)
 5. ✅ [Elasticsearch ve arama motorları](https://ferhatmetin34.github.io/data-science-notes/#arama-motorlari) / Elasticsearch and search engines
 6. ⏳ [Dimensional modeling: star schema, snowflake, SCD](https://ferhatmetin34.github.io/data-science-notes/#boyutsal-model) / Dimensional modeling: star schema, snowflake, SCDs

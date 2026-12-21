@@ -15130,6 +15130,104 @@ SIMS.storelab = {
   }
 };
 
+// ---- db:rellab ----
+SIMS.rellab = {
+  get title() { return L('Normalization ve isolation levels: tekrar eden veri ve eşzamanlı transaction\'lar', 'Normalization and isolation levels: repeated data and concurrent transactions'); },
+  mount(el) {
+    const pre = 'rl' + (uid++) + '_';
+    const SC = [['dirty', 'dirty read'], ['nonrep', 'non-repeatable read'], ['lost', 'lost update'], ['skew', 'write skew']];
+    const LV = [['ru', 'read uncommitted'], ['rc', 'read committed'], ['rr', 'repeatable read'], ['ser', 'serializable']];
+    const C = [
+      { id: 'md', label: L('ne incelensin?', 'what to explore?'), opts: [['nf', L('normalization: tekrar ve güncelleme', 'normalization: repetition and updates')], ['iso', L('isolation: iki transaction aynı anda', 'isolation: two transactions at once')]], val: 'nf' },
+      { id: 'o', label: L('sahip sayısı, O', 'number of owners, O'), min: 50, max: 2000, step: 50, val: 200 },
+      { id: 'p', label: L('sahip başına hayvan, p', 'pets per owner, p'), min: 1, max: 4, step: 1, val: 2 },
+      { id: 'v', label: L('hayvan başına muayene, v', 'visits per pet, v'), min: 1, max: 10, step: 1, val: 3 },
+      { id: 'm', label: L('muayene başına ilaç, m', 'medications per visit, m'), min: 1, max: 5, step: 1, val: 2 },
+      { id: 'sc', label: L('senaryo', 'scenario'), opts: SC, val: 'lost' },
+      { id: 'lv', label: 'isolation level', opts: LV, val: 'rc' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İlk modda veteriner kliniğinin muayene kayıtlarını dört biçimde saklıyoruz: tek tablo (flat), 1NF, 2NF ve 3NF. Klinik büyüdükçe kaç hücre saklandığına ve bir sahibin telefonu değişince kaç satırın güncellenmesi gerektiğine bakıyoruz. İkinci modda iki transaction aynı veriye aynı anda dokunuyor; seçtiğin isolation level\'da adım adım ne olduğunu ve sonucun doğru çıkıp çıkmadığını görüyorsun.', 'In the first mode we store a veterinary clinic\'s visit records in four ways: one flat table, 1NF, 2NF and 3NF. As the clinic grows we look at how many cells are stored and how many rows must be updated when an owner changes their phone number. In the second mode two transactions touch the same data at the same time; you see step by step what happens at the isolation level you pick and whether the result comes out right.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="nf"><svg class="ch" data-k="g1" style="max-width:600px;display:block;margin:auto"></svg><svg class="ch" data-k="g2" style="max-width:600px;display:block;margin:auto"></svg></div>
+<div data-k="iso"><div class="tbl"><table><thead><tr><th>#</th><th>T1</th><th>T2</th><th>${L('commit edilmiş değer', 'committed value')}</th></tr></thead><tbody data-k="st"></tbody></table></div>
+<div class="tbl"><table><thead><tr><th></th>${LV.map(l => `<th>${l[1]}</th>`).join('')}</tr></thead><tbody data-k="mx"></tbody></table></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    // ---------- normalization ----------
+    const cells = (O, p, v, m) => { const P = O * p, V = P * v, R = V * m;
+      return [['flat', 10 * V, p * v], ['1NF', 10 * R, p * v * m], ['2NF', 2 * R + 120 + 8 * V, p * v], ['3NF', 2 * R + 120 + 4 * V + 4 * P + 3 * O + 24, 1]]; };
+    const bars = (svg, rows, title, col, fmtv) => {
+      const W = Math.max(300, svg.clientWidth || 560), H = 34 + rows.length * 34, l = 52, r = 70, t = 24;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const mx = Math.max(...rows.map(x => x[1])); let g = `<text x="0" y="14" font-size="12" fill="currentColor">${title}</text>`;
+      rows.forEach((x, i) => { const y = t + i * 34, w = (W - l - r) * x[1] / mx;
+        g += `<text x="${l - 6}" y="${y + 17}" font-size="12" text-anchor="end" fill="currentColor">${x[0]}</text><rect x="${l}" y="${y + 4}" width="${Math.max(w, 1.5)}" height="20" rx="3" fill="${col[i]}"/><text x="${l + w + 6}" y="${y + 18}" font-size="12" fill="currentColor">${fmtv(x[1])}</text>`; });
+      svg.innerHTML = g; };
+    // ---------- isolation: PostgreSQL tarzı basit model (Python kodundakiyle aynı kurallar) ----------
+    const SCN = {
+      dirty: { init: { fiyat: 250 }, steps: [['T1', 'w', 'fiyat', () => 300, L('aşı fiyatını 300 yapar (commit yok)', 'sets the vaccine price to 300 (no commit)')], ['T2', 'r', 'fiyat', 'f', L('fiyatı okur', 'reads the price')], ['T1', 'abort', 0, 0, L('vazgeçer, geri alır (rollback)', 'gives up, rolls back')], ['T2', 'c', 0, 0, 'commit']] },
+      nonrep: { init: { slot: 5 }, steps: [['T1', 'r', 'slot', 'a', L('Dr. Demir\'in boş slotlarını sayar', 'counts Dr. Demir\'s free slots')], ['T2', 'r', 'slot', 'x', L('boş slotları okur', 'reads the free slots')], ['T2', 'w', 'slot', l => l.x - 1, L('bir randevu verir: slot − 1', 'books an appointment: slots − 1')], ['T2', 'c', 0, 0, 'commit'], ['T1', 'r', 'slot', 'b', L('raporu için yeniden sayar', 'counts again for its report')], ['T1', 'c', 0, 0, 'commit']] },
+      lost: { init: { stok: 10 }, steps: [['T1', 'r', 'stok', 's', L('aşı stoğunu okur', 'reads the vaccine stock')], ['T2', 'r', 'stok', 's', L('aşı stoğunu okur', 'reads the vaccine stock')], ['T1', 'w', 'stok', l => l.s - 1, L('bir aşı satar: okuduğu − 1', 'sells one dose: what it read − 1')], ['T1', 'c', 0, 0, 'commit'], ['T2', 'w', 'stok', l => l.s - 1, L('bir aşı satar: okuduğu − 1', 'sells one dose: what it read − 1')], ['T2', 'c', 0, 0, 'commit']] },
+      skew: { init: { demir: 1, arslan: 1 }, steps: [['T1', 'r', 'demir', 'a', L('Demir nöbette mi?', 'is Demir on call?')], ['T1', 'r', 'arslan', 'b', L('Arslan nöbette mi?', 'is Arslan on call?')], ['T2', 'r', 'demir', 'a', L('Demir nöbette mi?', 'is Demir on call?')], ['T2', 'r', 'arslan', 'b', L('Arslan nöbette mi?', 'is Arslan on call?')],
+        ['T1', 'w', 'demir', l => l.a + l.b >= 2 ? 0 : l.a, L('iki kişi nöbette, Demir çıkar', 'two on call, Demir leaves')], ['T1', 'c', 0, 0, 'commit'], ['T2', 'w', 'arslan', l => l.a + l.b >= 2 ? 0 : l.b, L('iki kişi nöbette, Arslan çıkar', 'two on call, Arslan leaves')], ['T2', 'c', 0, 0, 'commit']] } };
+    const run = (sc, lv) => {
+      const db = {}; for (const k in sc.init) db[k] = [[sc.init[k], 0]];
+      const tx = {}; for (const t of ['T1', 'T2']) tx[t] = { snap: 0, w: {}, r: new Set(), loc: {}, st: 'open', seen: [] };
+      const log = []; let clk = 0;
+      for (const [t, op, k, f, txt] of sc.steps) { clk++; const T = tx[t]; let note = txt;
+        if (T.st !== 'open') { log.push([t, '—', '']); continue; }
+        if (!T.snap) T.snap = clk - 0.5;
+        if (op === 'r') { let val;
+          const other = Object.entries(tx).find(([n, o]) => n !== t && o.st === 'open' && k in o.w);
+          if (k in T.w) val = T.w[k];
+          else if (lv === 'ru' && other) val = other[1].w[k];
+          else if (lv === 'ru' || lv === 'rc') val = db[k].at(-1)[0];
+          else val = db[k].filter(x => x[1] < T.snap).at(-1)[0];
+          T.loc[f] = val; T.r.add(k); T.seen.push(val); note += ` → ${val}`; }
+        else if (op === 'w') { T.w[k] = f(T.loc); note += ` (${k} = ${T.w[k]})`; }
+        else if (op === 'abort') T.st = 'abort';
+        else { let bad = (lv === 'rr' || lv === 'ser') && Object.keys(T.w).some(x => db[x].at(-1)[1] > T.snap);
+          if (lv === 'ser' && Object.keys(T.w).length && [...T.r].some(x => db[x].at(-1)[1] > T.snap)) bad = true;
+          if (bad) { T.st = 'fail'; note = L('commit reddedilir: serialization hatası, transaction iptal', 'commit refused: serialization failure, transaction aborted'); }
+          else { for (const x in T.w) db[x].push([T.w[x], clk]); T.st = 'ok'; } }
+        log.push([t, note, Object.keys(db).map(x => `${x} = ${db[x].at(-1)[0]}`).join(', ')]); }
+      return { db, tx, log }; };
+    const verdict = (key, R) => {
+      if (key === 'dirty') return R.tx.T2.seen[0] === 300 ? 'a' : 'ok';
+      if (key === 'nonrep') return R.tx.T1.seen[0] !== R.tx.T1.seen[1] ? 'a' : 'ok';
+      if (key === 'lost') return R.tx.T2.st === 'ok' && R.db.stok.at(-1)[0] === 9 ? 'a' : 'ab';
+      return R.db.demir.at(-1)[0] + R.db.arslan.at(-1)[0] === 0 ? 'a' : 'ab'; };
+    const word = v => v === 'a' ? `<span style="color:#c92a2a;font-weight:700">${L('anomali', 'anomaly')}</span>` : v === 'ok' ? `<span style="color:#2f9e44;font-weight:700">${L('engellendi', 'prevented')}</span>` : `<span style="color:#e67700;font-weight:700">${L('T2 iptal, yeniden denenir', 'T2 aborted, retried')}</span>`;
+    const draw = P => {
+      const iso = P.md === 'iso';
+      for (const c of C) if (c.id !== 'md') el.querySelector(`label[for="${pre + c.id}"]`).style.display = (['sc', 'lv'].includes(c.id) === iso) ? '' : 'none';
+      q('nf').style.display = iso ? 'none' : ''; q('iso').style.display = iso ? '' : 'none';
+      if (!iso) {
+        const rows = cells(P.o, P.p, P.v, P.m), col = ['#adb5bd', '#f08c00', '#4c6ef5', '#2f9e44'];
+        bars(q('g1'), rows.map(x => [x[0], x[1]]), L('saklanan hücre sayısı (satır × sütun, bütün tablolar)', 'cells stored (rows × columns, all tables)'), col, v => fmt(v, 0));
+        bars(q('g2'), rows.map(x => [x[0], x[2]]), L('bir sahibin telefonu değişince güncellenen satır', 'rows updated when one owner\'s phone changes'), col, v => fmt(v, 0));
+        const best = rows.reduce((a, x) => x[1] < a[1] ? x : a);
+        q('kp').innerHTML = tile('', fmt(P.o * P.p * P.v * P.m, 0), L('1NF satır (muayene × ilaç)', '1NF rows (visit × medication)')) + tile('a', fmt(rows[1][1] / rows[3][1], 2) + '×', L('1NF / 3NF hücre oranı', '1NF / 3NF cell ratio')) + tile('', fmt(rows[1][2], 0) + ' → 1', L('telefon güncellemesi: 1NF → 3NF', 'phone update: 1NF → 3NF'));
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L(`Her çubuk bir saklama biçimidir. Üstteki grafik bütün tablolardaki toplam hücre sayısını, alttaki ise bir sahibin telefon numarası değişince dokunulması gereken satır sayısını gösterir. Flat tablo ilaçları tek hücrede liste olarak tuttuğu için az hücre kullanır gibi görünür, ama o hücreler atomik değildir; 1NF listeyi açınca her şey ilaç sayısı kadar tekrar eder. 3NF'te telefon tek bir satırdadır, güncelleme her zaman 1 satırdır. Şu an en az hücreyi ${best[0]} kullanıyor. Muayene başına ilaç sayısını (m) artırınca 1NF'in nasıl şiştiğine, sahip başına hayvanı 1'e indirince 2NF ile 3NF'in nasıl yaklaştığına bak.`, `Each bar is one storage design. The top chart shows the total number of cells across all tables, the bottom one how many rows must be touched when an owner's phone number changes. The flat table seems to use few cells because it keeps the medications as a list in one cell, but those cells are not atomic; once 1NF unpacks the list, everything repeats once per medication. In 3NF the phone sits in a single row, so the update is always 1 row. Right now ${best[0]} uses the fewest cells. Raise medications per visit (m) to see 1NF swell, and set pets per owner to 1 to see 2NF and 3NF come closer.`);
+        return; }
+      const sc = SCN[P.sc], R = run(sc, P.lv);
+      q('st').innerHTML = R.log.map((x, i) => `<tr><td>${i + 1}</td><td>${x[0] === 'T1' ? x[1] : ''}</td><td>${x[0] === 'T2' ? x[1] : ''}</td><td>${x[2]}</td></tr>`).join('');
+      q('mx').innerHTML = SC.map(([k, n]) => `<tr><th>${n}</th>${LV.map(([lk]) => { const v = verdict(k, run(SCN[k], lk)); const on = k === P.sc && lk === P.lv; return `<td style="${on ? 'outline:2px solid var(--acc);' : ''}">${word(v)}</td>`; }).join('')}</tr>`).join('');
+      const v = verdict(P.sc, R);
+      const fin = Object.keys(R.db).map(x => `${x} = ${R.db[x].at(-1)[0]}`).join(', ');
+      q('kp').innerHTML = tile(v === 'a' ? 'a' : '', v === 'a' ? L('anomali', 'anomaly') : v === 'ok' ? L('engellendi', 'prevented') : L('T2 iptal', 'T2 aborted'), L('sonuç', 'outcome')) + tile('', fin, L('son commit edilmiş durum', 'final committed state'));
+      const why = {
+        dirty: L('T2, T1\'in hiç commit edilmemiş 300 değerini görürse, sonra geri alınan bir değere göre karar vermiş olur.', 'If T2 sees T1\'s never-committed value of 300, it has decided on a value that was later rolled back.'),
+        nonrep: L('T1 aynı transaction içinde aynı sayıyı iki kez okuyor; read committed her okumada en son commit edilmiş değeri verdiği için ikinci okuma farklı çıkar. Snapshot kullanan seviyelerde T1 başladığı andaki görüntüyü okumaya devam eder.', 'T1 reads the same number twice inside one transaction; read committed returns the latest committed value at every read, so the second read differs. Levels that use a snapshot keep showing T1 the picture from when it started.'),
+        lost: L('İki satış da stoğu 10 okuyup 9 yazarsa bir satış kaybolur: doğru sonuç 8\'dir. Repeatable read (snapshot) ikinci yazanın, okuduğundan beri değişmiş bir satırı ezmesine izin vermez ve T2\'yi iptal eder; uygulama T2\'yi yeniden çalıştırınca stok 8 olur.', 'If both sales read 10 and write 9, one sale is lost: the right answer is 8. Repeatable read (snapshot) refuses to let the second writer overwrite a row that changed since it read it and aborts T2; when the application retries T2, the stock becomes 8.'),
+        skew: L('Kural "en az bir veteriner nöbette kalsın". İki transaction farklı satırlara yazdığı için satır çakışması yoktur, snapshot bunu yakalayamaz ve nöbetçi sayısı 0 olur. Serializable, T2\'nin okuduğu bir satırın T1 tarafından değiştirildiğini fark edip T2\'yi iptal eder.', 'The rule is "at least one vet stays on call". The two transactions write different rows, so there is no row conflict; a snapshot cannot catch it and the on-call count drops to 0. Serializable notices that a row T2 read was changed by T1 and aborts T2.') }[P.sc];
+      q('t').innerHTML = `<b>${L('Tablo nasıl okunur?', 'How to read the table')}</b> ` + L('Üstteki tabloda satırlar zaman sırasıdır; T1 ve T2 sütunları o adımda hangi transaction\'ın ne yaptığını ve ne okuduğunu, son sütun o anda veritabanında commit edilmiş değeri gösterir. Alttaki tablo dört senaryonun dört seviyedeki sonucudur; çerçeveli hücre şu anki seçimdir. Model PostgreSQL\'in davranışını izler (repeatable read = snapshot isolation). ', 'In the top table rows are time order; the T1 and T2 columns show which transaction did what and read what at that step, and the last column shows the value committed in the database at that moment. The bottom table is the outcome of four scenarios at four levels; the framed cell is the current choice. The model follows PostgreSQL\'s behaviour (repeatable read = snapshot isolation). ') + why;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
