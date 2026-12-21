@@ -173,6 +173,85 @@ SIMS.decomplab = {
     draw();
   }
 };
+// ---- ts:urlab ----
+SIMS.urlab = {
+  get title() { return L('Birim kök testleri: ADF ve KPSS ne zaman doğru karar verir?', 'Unit root tests: when do ADF and KPSS decide correctly?'); },
+  mount(el) {
+    const pre = 'ur' + (uid++) + '_';
+    const C = [
+      { id: 'ph', label: L('φ: geçmişe bağlılık (1 = birim kök)', 'φ: dependence on the past (1 = unit root)'), min: 0.5, max: 1, step: 0.01, val: 0.95, f: x => fmt(x, 2) },
+      { id: 'n', label: L('gözlem sayısı n', 'number of observations n'), min: 50, max: 1000, step: 50, val: 100 },
+      { id: 'tr', label: L('veride doğrusal trend', 'linear trend in the data'), opts: [['0', L('yok', 'none')], ['1', L('var (eğim 0,05)', 'yes (slope 0.05)')]], val: '0' },
+      { id: 'rg', label: L('testlerin regresyon terimleri', 'deterministic terms in the tests'), opts: [['c', L('yalnızca sabit (c)', 'constant only (c)')], ['ct', L('sabit + trend (ct)', 'constant + trend (ct)')]], val: 'c' },
+      { id: 'sd', label: L('yeni örneklem', 'new sample'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Veriyi y<sub>t</sub> = φ·y<sub>t−1</sub> + ε<sub>t</sub> modeliyle üretiyoruz. φ = 1 ise seri bir rastgele yürüyüştür (birim kök), φ < 1 ise durağandır. Aynı ayarla 200 seri üretip her birine ADF ve KPSS testlerini %5 düzeyinde uyguluyoruz ve testlerin ne sıklıkla doğru karar verdiğini sayıyoruz. Alttaki grafik φ = 1 iken ADF istatistiğinin neden normal dağılmadığını gösterir.', 'We generate data with y<sub>t</sub> = φ·y<sub>t−1</sub> + ε<sub>t</sub>. If φ = 1 the series is a random walk (unit root); if φ < 1 it is stationary. With the same settings we generate 200 series, apply the ADF and KPSS tests at the 5% level to each and count how often the tests decide correctly. The bottom chart shows why the ADF statistic is not normally distributed when φ = 1.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="p"></svg><svg class="ch" data-k="h"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const gen = (phi, n, tr, r) => { let y = 0; const o = []; for (let t = -100; t < n; t++) { y = phi * y + nr(r); if (t >= 0) o.push(y + (tr ? 0.05 * t : 0)); } return o; };
+    // küçük OLS: X (satır listesi), y -> {b, se}
+    const ols = (X, y) => { const k = X[0].length, A = Array.from({ length: k }, () => new Array(k).fill(0)), bv = new Array(k).fill(0);
+      X.forEach((x, i) => { for (let a = 0; a < k; a++) { bv[a] += x[a] * y[i]; for (let c = 0; c < k; c++) A[a][c] += x[a] * x[c]; } });
+      const M = A.map((row, i) => [...row, ...Array.from({ length: k }, (_, j) => +(i === j))]);
+      for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]]; const d = M[c][c] || 1e-12;
+        for (let j = 0; j < 2 * k; j++) M[c][j] /= d; for (let r = 0; r < k; r++) if (r !== c) { const f = M[r][c]; for (let j = 0; j < 2 * k; j++) M[r][j] -= f * M[c][j]; } }
+      const inv = M.map(row => row.slice(k)), b = inv.map(row => row.reduce((s, v, j) => s + v * bv[j], 0));
+      let sse = 0; X.forEach((x, i) => { const e = y[i] - x.reduce((s, v, j) => s + v * b[j], 0); sse += e * e; });
+      const s2 = sse / (X.length - k); return { b, se: inv.map((row, i) => Math.sqrt(Math.max(row[i] * s2, 1e-300))) }; };
+    const adf = (y, ct) => { const X = [], Y = []; for (let t = 2; t < y.length; t++) { const row = [1, y[t - 1], y[t - 1] - y[t - 2]]; if (ct) row.push(t); X.push(row); Y.push(y[t] - y[t - 1]); }
+      const r = ols(X, Y); return r.b[1] / r.se[1]; };
+    const kpss = (y, ct) => { const n = y.length; let e;
+      if (ct) { const r = ols(y.map((_, t) => [1, t]), y); e = y.map((v, t) => v - r.b[0] - r.b[1] * t); } else { const m = y.reduce((a, b) => a + b, 0) / n; e = y.map(v => v - m); }
+      let S = 0, num = 0; for (const v of e) { S += v; num += S * S; }
+      const l = Math.floor(4 * (n / 100) ** 0.25); let lr = e.reduce((a, v) => a + v * v, 0) / n;
+      for (let j = 1; j <= l; j++) { let g = 0; for (let t = j; t < n; t++) g += e[t] * e[t - j]; lr += 2 * (1 - j / (l + 1)) * g / n; }
+      return num / (n * n * lr); };
+    const crit = (ct, n) => ct ? -3.4126 - 4.039 / n - 17.83 / (n * n) : -2.8621 - 2.738 / n - 8.36 / (n * n);
+    let key = '', R;
+    const draw = () => { rd();
+      const ct = P.rg === 'ct', tr = P.tr === '1', k2 = [P.ph, P.n, P.tr, P.rg, P.sd].join('|');
+      if (k2 !== key) { key = k2; const r = mulb(P.sd * 1013 + Math.round(P.ph * 1000) * 7 + P.n);
+        const ts = [], kp = []; let ex; for (let i = 0; i < 200; i++) { const y = gen(P.ph, P.n, tr, r); if (!i) ex = y; ts.push(adf(y, ct)); kp.push(kpss(y, ct)); }
+        const tn = []; const r2 = mulb(P.n * 31 + (ct ? 7 : 3) + P.sd); for (let i = 0; i < 300; i++) tn.push(adf(gen(1, P.n, false, r2), ct));
+        R = { ts, kp, ex, tn }; }
+      const cv = crit(ct, P.n), kc = ct ? 0.146 : 0.463, rejA = R.ts.filter(t => t < cv).length / 200, rejK = R.kp.filter(v => v > kc).length / 200;
+      const stat = P.ph < 1;
+      // örnek seri
+      const y = R.ex, lo = Math.min(...y), hi = Math.max(...y), pd = (hi - lo) * 0.08 + 0.5;
+      const F = frame(q('p'), { x0: 0, x1: P.n, y0: lo - pd, y1: hi + pd, h: 200, xl: 't', yl: L('200 seriden biri (kesikli: iki yarının ortalaması)', 'one of the 200 series (dashed: means of the two halves)'), tf: v => fmt(v, 0) });
+      const h2 = Math.floor(P.n / 2), m1 = y.slice(0, h2).reduce((a, b) => a + b, 0) / h2, m2 = y.slice(h2).reduce((a, b) => a + b, 0) / (P.n - h2);
+      q('p').innerHTML = F.ax + `<path d="${path(y.map((v, i) => [i, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.4"/><line x1="${F.X(0)}" x2="${F.X(h2)}" y1="${F.Y(m1)}" y2="${F.Y(m1)}" stroke="#e8590c" stroke-width="2.2" stroke-dasharray="6,4"/><line x1="${F.X(h2)}" x2="${F.X(P.n)}" y1="${F.Y(m2)}" y2="${F.Y(m2)}" stroke="#e8590c" stroke-width="2.2" stroke-dasharray="6,4"/>`;
+      // t istatistiği dağılımı: φ=1 altında (gri) ve seçilen φ (mavi), N(0,1) eğrisi
+      const all = R.tn.concat(R.ts), x0 = Math.max(-9, Math.floor(Math.min(...all))), x1 = Math.min(4, Math.ceil(Math.max(...all, 2.5)));
+      const bins = 32, bw = (x1 - x0) / bins, hist = a => { const c = new Array(bins).fill(0); a.forEach(v => { const b = Math.min(bins - 1, Math.max(0, Math.floor((v - x0) / bw))); c[b]++; }); return c.map(v => v / a.length / bw); };
+      const h1 = hist(R.tn), hs = hist(R.ts), ym = Math.max(0.45, ...h1, ...hs) * 1.08;
+      const G = frame(q('h'), { x0, x1, y0: 0, y1: ym, h: 210, xl: L('ADF t istatistiği', 'ADF t statistic'), yl: L('gri: φ = 1 iken dağılım · mavi: seçtiğin φ · kesikli: standart normal', 'grey: distribution when φ = 1 · blue: your φ · dashed: standard normal'), yf: v => fmt(v, 1), tf: v => fmt(v, 0) });
+      let s = G.ax; const bar = (c, col, op) => c.map((v, i) => `<rect x="${G.X(x0 + i * bw) + 0.5}" y="${G.Y(v)}" width="${Math.max(0.5, G.X(x0 + bw) - G.X(x0) - 1)}" height="${G.Y(0) - G.Y(v)}" fill="${col}" opacity="${op}"/>`).join('');
+      s += bar(h1, '#868e96', 0.45) + bar(hs, '#1c7ed6', 0.55);
+      s += `<path d="${path(curve(x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), x0, x1), G.X, G.Y)}" fill="none" stroke="#212529" stroke-dasharray="4,3" stroke-width="1.5"/>`;
+      s += `<line x1="${G.X(cv)}" x2="${G.X(cv)}" y1="${G.Y(0)}" y2="${G.Y(ym)}" stroke="#e03131" stroke-width="2"/><text x="${G.X(cv) + 4}" y="${G.Y(ym) + 14}" fill="#e03131">${L('DF kritik değeri', 'DF critical value')} ${fmt(cv, 2)}</text>`;
+      s += `<line x1="${G.X(-1.645)}" x2="${G.X(-1.645)}" y1="${G.Y(0)}" y2="${G.Y(ym * 0.7)}" stroke="#212529" stroke-dasharray="2,3"/><text x="${G.X(-1.645) + 4}" y="${G.Y(ym * 0.7) + 12}">−1,645</text>`;
+      q('h').innerHTML = s;
+      const naive = R.tn.filter(t => t < -1.645).length / R.tn.length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(stat ? 'a' : 'x', pct(rejA, 0), L('ADF birim kökü reddetti', 'ADF rejected the unit root')) + tile(stat ? 'x' : 'a', pct(rejK, 0), L('KPSS durağanlığı reddetti', 'KPSS rejected stationarity'))
+        + tile('', pct(stat ? rejA * 1 : 1 - rejA, 0), stat ? L('ADF\'nin doğru karar oranı (güç)', 'ADF correct decisions (power)') : L('ADF\'nin doğru karar oranı', 'ADF correct decisions'))
+        + tile('', pct(naive, 0), L('φ = 1 iken normal tablosuyla (−1,645) yanlış red', 'false rejections when φ = 1 using the normal table (−1.645)'));
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Üstte üretilen serilerden biri ve iki yarısının ortalaması var; birim kökte iki yarının ortalaması çoğu zaman belirgin biçimde farklıdır. Altta ADF istatistiklerinin dağılımı var: gri sütunlar gerçek bir birim kök altında (φ = 1), mavi sütunlar seçtiğin φ ile üretilen serilerde. Kırmızı çizginin solundaki her mavi seri için ADF "durağan" der. Kesikli eğri standart normaldir; gri dağılımın ondan sola kaydığına dikkat et. ', 'At the top is one of the generated series with the means of its two halves; under a unit root the two halves usually have clearly different means. At the bottom is the distribution of ADF statistics: grey bars under a true unit root (φ = 1), blue bars for series generated with your φ. For every blue series left of the red line, ADF says "stationary". The dashed curve is the standard normal; note how the grey distribution is shifted to its left. ');
+      if (P.ph >= 1) msg += L(`Şu an φ = 1: doğru karar birim kökü reddetmemektir. ADF yalnızca %${fmt(100 * rejA, 0)} oranında yanlış red yapıyor; ama normal tablosunun −1,645 değeri kullanılsaydı yanlış red oranı %${fmt(100 * naive, 0)} olurdu. Dickey-Fuller tablosunun gerekliliği buradan gelir.`, `Now φ = 1: the correct decision is not to reject the unit root. ADF rejects wrongly only ${fmt(100 * rejA, 0)}% of the time; with the normal table's −1.645 the false rejection rate would be ${fmt(100 * naive, 0)}%. This is why the Dickey-Fuller table is needed.`);
+      else if (tr && !ct) msg += L('Veride trend var ama testler yalnızca sabitle kuruldu: ADF trendi birim kök sanıp neredeyse hiç reddetmiyor, KPSS ise durağanlığı sürekli reddediyor. Regresyon terimlerini "sabit + trend" yap ve sonucun nasıl değiştiğine bak.', 'The data has a trend but the tests include only a constant: ADF mistakes the trend for a unit root and almost never rejects, while KPSS keeps rejecting stationarity. Switch the deterministic terms to "constant + trend" and see how the result changes.');
+      else if (rejA < 0.5) msg += L(`Seri durağan (φ = ${fmt(P.ph, 2)}) ama ADF bunu 200 serinin yalnızca %${fmt(100 * rejA, 0)}'inde görüyor. φ 1'e yakınken ve n küçükken birim kök ile durağan seri birbirine çok benzer; testin gücü düşüktür. n'yi artır ya da φ'yi düşür.`, `The series is stationary (φ = ${fmt(P.ph, 2)}) but ADF sees this in only ${fmt(100 * rejA, 0)}% of the 200 series. When φ is close to 1 and n is small, a unit root and a stationary series look very alike; the test has low power. Increase n or lower φ.`);
+      else msg += L(`Seri durağan ve ADF bunu %${fmt(100 * rejA, 0)} oranında doğru buluyor. KPSS'nin durağanlığı yanlışlıkla reddetme oranı (%${fmt(100 * rejK, 0)}) %5'ten büyükse, bunun nedeni φ büyükken KPSS'nin de zorlanmasıdır; ikisinin birlikte okunması bu yüzden önerilir.`, `The series is stationary and ADF finds this ${fmt(100 * rejA, 0)}% of the time. If KPSS wrongly rejects stationarity more than 5% of the time (now ${fmt(100 * rejK, 0)}%), it is because KPSS also struggles when φ is large; this is why reading the two together is recommended.`);
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
