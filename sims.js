@@ -7768,6 +7768,47 @@ SIMS.projlab = {
   }
 };
 
+SIMS.joinlab = {
+  get title() { return L('En yakın şube: hangi mesafe?', 'Nearest branch: which distance?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('mesafe ölçüsü', 'distance measure'), opts: [['hav', L('haversine (gerçek, km)', 'haversine (true, km)')], ['deg', L('ham derecelerle Öklid (yanlış)', 'Euclidean on raw degrees (wrong)')], ['man', L('Manhattan (ızgara sokaklar, km)', 'Manhattan (grid streets, km)')]], val: 'deg' },
+      { id: 'r', label: L('hizmet yarıçapı (buffer)', 'service radius (buffer)'), opts: [['1', '1 km'], ['2', '2 km'], ['3', '3 km']], val: '2' },
+      { id: 'k', label: L('şube sayısı', 'number of branches'), opts: [['4', '4'], ['7', '7'], ['12', '12']], val: '7' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İstanbul enleminde (≈ 41°) 25 km × 17 km\'lik bir bölge, 600 müşteri (noktalar) ve şubeler (kareler). Her müşteri, seçilen ölçüye göre en yakın şubenin rengini alıyor. Halkalı müşteriler, haversine\'e göre başka bir şubeye atanması gerekenler. Daireler her şubenin gerçek hizmet yarıçapı.', 'A 25 km × 17 km area at Istanbul\'s latitude (≈ 41°), 600 customers (dots) and branches (squares). Each customer takes the colour of its nearest branch under the chosen measure. Ringed customers are those that should go to a different branch by haversine. Circles are each branch\'s true service radius.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const rd = Math.PI / 180, hav = (a, b) => { const dla = (b[0] - a[0]) * rd, dlo = (b[1] - a[1]) * rd, h = Math.sin(dla / 2) ** 2 + Math.cos(a[0] * rd) * Math.cos(b[0] * rd) * Math.sin(dlo / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)); };
+    const COL = ['#1c7ed6', '#e0115f', '#0a9f6e', '#f08c00', '#7048e8', '#0c8599', '#d6336c', '#5c940d', '#e8590c', '#3b5bdb', '#a61e4d', '#2b8a3e'];
+    const draw = v => {
+      const R = mk(v.seed * 37 + +v.k), lat0 = 40.95, lat1 = 41.10, lon0 = 28.85, lon1 = 29.15, K = +v.k;
+      const S = []; for (let i = 0; i < K; i++) S.push([lat0 + 0.015 + 0.12 * R.u(), lon0 + 0.02 + 0.26 * R.u()]);
+      const P = []; for (let i = 0; i < 600; i++) { const c = S[Math.floor(R.u() * K)]; P.push(R.u() < 0.6 ? [Math.max(lat0, Math.min(lat1, c[0] + 0.012 * R.g())), Math.max(lon0, Math.min(lon1, c[1] + 0.016 * R.g()))] : [lat0 + (lat1 - lat0) * R.u(), lon0 + (lon1 - lon0) * R.u()]); }
+      const kmy = 111.32, kmx = 111.32 * Math.cos(41.025 * rd);
+      const dist = { hav, deg: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) * 111.32, man: (a, b) => Math.abs(a[0] - b[0]) * kmy + Math.abs(a[1] - b[1]) * kmx };
+      const near = (pt, f) => { let bi = 0, bd = Infinity; S.forEach((s, i) => { const d = f(pt, s); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
+      const A = P.map(pt => near(pt, dist[v.m])), T = P.map(pt => near(pt, hav));
+      const fr = frame(q('a'), { x0: 0, x1: (lon1 - lon0) * kmx, y0: 0, y1: (lat1 - lat0) * kmy, h: 360, tf: x => fmt(x, 0) + ' km', yf: y => fmt(y, 0), xl: L('doğu-batı (km)', 'east-west (km)') });
+      const X = lon => fr.X((lon - lon0) * kmx), Y = lat => fr.Y((lat - lat0) * kmy), r = +v.r;
+      q('a').innerHTML = fr.ax + S.map((s, i) => `<circle cx="${X(s[1])}" cy="${Y(s[0])}" r="${fr.X(r) - fr.X(0)}" fill="${COL[i]}" fill-opacity=".07" stroke="${COL[i]}" stroke-dasharray="4 3"/>`).join('') +
+        P.map((pt, i) => `<circle cx="${X(pt[1])}" cy="${Y(pt[0])}" r="2.3" fill="${COL[A[i][0]]}" opacity=".75"/>${A[i][0] !== T[i][0] ? `<circle cx="${X(pt[1])}" cy="${Y(pt[0])}" r="5" fill="none" stroke="var(--ink)" stroke-width="1.2"/>` : ''}`).join('') +
+        S.map((s, i) => `<rect x="${X(s[1]) - 6}" y="${Y(s[0]) - 6}" width="12" height="12" fill="${COL[i]}" stroke="#fff" stroke-width="2"/>`).join('');
+      const wrong = A.filter((a, i) => a[0] !== T[i][0]).length, cov = T.filter(t => t[1] <= r).length / 600, md = T.reduce((s, t) => s + t[1], 0) / 600, extra = A.reduce((s, a, i) => s + hav(P[i], S[a[0]]) - T[i][1], 0) / 600;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(wrong ? 'x' : 'a', `${wrong} (${pct(wrong / 600)})`, L('yanlış şubeye atanan müşteri', 'customers assigned to the wrong branch')) + tile('', fmt(extra * 1000, 0) + ' m', L('müşteri başına ortalama fazladan yol (kuş uçuşu)', 'average extra distance per customer (straight line)')) + tile('', fmt(md, 2) + ' km', L('en yakın şubeye ortalama gerçek mesafe', 'average true distance to nearest branch')) + tile('', pct(cov), L(`şubelerin ${r} km içindeki müşteriler`, `customers within ${r} km of a branch`));
+      q('t').innerHTML = v.m === 'deg' ? L(`Ham derecelerde 1° boylam 1° enlemle aynı sayılıyor, oysa burada 1° boylam ${fmt(kmx, 1)} km, 1° enlem 111,3 km. Doğu-batı mesafeleri ${fmt(111.32 / kmx, 2)} kat abartılıyor; müşteriler kuzey-güney yönündeki şubelere kayıyor. Halkalı ${wrong} müşteri yanlış şubede.`, `On raw degrees, 1° of longitude counts the same as 1° of latitude, but here 1° of longitude is ${fmt(kmx, 1)} km and 1° of latitude 111.3 km. East-west distances are overstated ${fmt(111.32 / kmx, 2)} times; customers drift toward branches to the north or south. The ${wrong} ringed customers are at the wrong branch.`)
+        : v.m === 'man' ? L(`Manhattan mesafesi ızgara sokaklarda (yalnız doğu-batı ve kuzey-güney hareket) gerçeğe daha yakındır. Kuş uçuşu en yakın ile yol üzerinden en yakın ${wrong} müşteride farklı. Gerçek yol ağı için routing gerekir (OSRM, OSMnx).`, `Manhattan distance is closer to reality on grid streets (only east-west and north-south moves). The straight-line nearest and the street-wise nearest differ for ${wrong} customers. A real road network needs routing (OSRM, OSMnx).`)
+          : L('Haversine küre üzerinde kuş uçuşu mesafeyi verir: atamaların referansı bu. Diğer ölçüleri seçip farkı gör.', 'Haversine gives the straight-line distance on the sphere: it\'s the reference for the assignments. Pick the other measures to see the difference.');
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
