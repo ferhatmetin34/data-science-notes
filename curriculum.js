@@ -219,7 +219,7 @@ window.CURRICULUM = [
   { id: 'metin', t: ['Text preprocessing, TF-IDF ve embeddings', 'Text preprocessing, TF-IDF and embeddings'], n: [], k: ['Bag of words and TF-IDF give very sparse vectors; embeddings are dense', 'Tokenization, stop words, stemming and lemmatization'] },
   { id: 'topic-modeling', t: ['Topic modeling: LDA ve embedding tabanlı yöntemler', 'Topic modeling: LDA and embedding-based methods'], n: [], k: [] },
   { id: 'llm', t: ['Bir LLM nasıl çalışır', 'How an LLM works'], n: ['17.1'], c: true, sim: 'samplab', k: [] },
-  { id: 'prompt', t: ['Prompt engineering ve LLM API parametreleri', 'Prompt engineering and LLM API parameters'], n: ['17.3'], k: ['Zero-shot, few-shot, chain-of-thought', 'System messages and role prompting', 'Temperature, top-p, max tokens', 'Structured output (JSON) and multi-turn conversations', 'One API for many providers (LiteLLM)'] },
+  { id: 'prompt', t: ['Prompt engineering ve LLM API parametreleri', 'Prompt engineering and LLM API parameters'], n: ['17.3'], c: true, sim: 'sclab', k: [] },
   { id: 'rag', t: ['RAG: semantic search ile LLM\'e bilgi vermek', 'RAG: giving an LLM knowledge with semantic search'], n: [], c: true, sim: 'annlab', k: [] },
   { id: 'llm-uyarlama', t: ['Fine-tuning: ne zaman, nasıl (LoRA)', 'Fine-tuning: when and how (LoRA)'], n: ['17.2'], k: ['Fine-tuning vs RAG vs prompting', 'LoRA and parameter-efficient fine-tuning', 'Preparing training data'] },
   { id: 'ajanlar', t: ['Function calling, agents, MCP ve security', 'Function calling, agents, MCP and security'], n: ['17.4'], c: true, sim: 'agentlab', k: [] },

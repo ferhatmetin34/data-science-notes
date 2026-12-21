@@ -14375,6 +14375,64 @@ SIMS.mpplab = {
   }
 };
 
+SIMS.sclab = {
+  get title() { return L('Self-consistency: birçok akıl yürütme yolunu oylatmak', 'Self-consistency: letting many reasoning paths vote'); },
+  mount(el) {
+    const pre = 'sc' + (uid++) + '_';
+    const C = [
+      { id: 'p', label: L('tek bir yolun doğruluğu, p', 'accuracy of a single path, p'), min: 0.1, max: 0.9, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 'k', label: L('farklı yanlış cevap sayısı, K', 'number of distinct wrong answers, K'), min: 1, max: 10, step: 1, val: 5 },
+      { id: 'r', label: L('yollar arası benzerlik, ρ', 'similarity between paths, ρ'), min: 0, max: 0.9, step: 0.1, val: 0, f: x => fmt(x, 1) },
+      { id: 'm', label: L('örneklenen yol sayısı, m', 'number of sampled paths, m'), min: 1, max: 41, step: 2, val: 11 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Aynı soruya m akıl yürütme yolu örneklenir ve en sık çıkan son cevap seçilir. Her yol p olasılıkla doğru cevaba, aksi halde K yanlış cevaptan birine eşit olasılıkla ulaşır. ρ olasılıkla bütün yollar aynı cevabı paylaşır; bu, modelin aynı soruda aynı hatayı tekrarlama eğilimini temsil eder. Doğruluklar 3.000 sorunun benzetimiyle hesaplanır.', 'm reasoning paths are sampled for the same question and the most frequent final answer is chosen. Each path reaches the correct answer with probability p, otherwise one of K wrong answers with equal probability. With probability ρ all paths share the same answer; this stands for the model\'s tendency to repeat the same mistake on the same question. Accuracies are computed by simulating 3,000 questions.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const acc = (p, K, rho, m, seed) => {
+      const rnd = mulb(seed), Q = 3000, cnt = new Array(K + 1); let ok = 0;
+      const draw = () => rnd() < p ? 0 : 1 + Math.floor(rnd() * K);
+      for (let i = 0; i < Q; i++) {
+        if (rnd() < rho) { if (draw() === 0) ok++; continue; }
+        cnt.fill(0); for (let j = 0; j < m; j++) cnt[draw()]++;
+        const mx = Math.max(...cnt), top = []; cnt.forEach((c, a) => { if (c === mx) top.push(a); });
+        if (top[Math.floor(rnd() * top.length)] === 0) ok++; }
+      return ok / Q;
+    };
+    const draw = P => {
+      const ms = []; for (let m = 1; m <= 41; m += 2) ms.push(m);
+      const cur = ms.map(m => acc(P.p, P.k, P.r, m, 1000 + m)), ind = ms.map(m => acc(P.p, P.k, 0, m, 1000 + m));
+      const a = cur[ms.indexOf(P.m)], ceil = P.r * P.p + (1 - P.r);
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), H = 230, l = 42, r = 12, t = 22, b = 40;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const X = m => l + (W - l - r) * (m - 1) / 40, Y = v => t + (H - t - b) * (1 - v);
+      let g = `<text x="${l}" y="13" font-size="12" fill="currentColor">${L('oylamanın doğruluğu ve yol sayısı', 'accuracy of the vote and number of paths')}</text>`;
+      for (let i = 0; i <= 4; i++) { const v = i / 4; g += `<line x1="${l}" y1="${Y(v)}" x2="${W - r}" y2="${Y(v)}" stroke="var(--line)" opacity="0.5"/><text x="${l - 4}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v, 2)}</text>`; }
+      [1, 11, 21, 31, 41].forEach(m => g += `<text x="${X(m)}" y="${H - 24}" font-size="10.5" text-anchor="middle" fill="currentColor">${m}</text>`);
+      g += `<line x1="${l}" y1="${Y(P.p)}" x2="${W - r}" y2="${Y(P.p)}" stroke="#868e96" stroke-dasharray="3 3"/>`;
+      if (P.r > 0) g += `<line x1="${l}" y1="${Y(ceil)}" x2="${W - r}" y2="${Y(ceil)}" stroke="#c92a2a" stroke-dasharray="6 4"/>`;
+      if (P.r > 0) g += `<path d="${path(ms.map((m, i) => [m, ind[i]]), X, Y)}" fill="none" stroke="#4c6ef5" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.8"/>`;
+      g += `<path d="${path(ms.map((m, i) => [m, cur[i]]), X, Y)}" fill="none" stroke="#4c6ef5" stroke-width="2.5"/>`;
+      g += `<circle cx="${X(P.m)}" cy="${Y(a)}" r="5" fill="#f08c00" stroke="#fff"/>`;
+      g += `<text x="${l}" y="${H - 4}" font-size="10.5" fill="currentColor"><tspan fill="#4c6ef5">━</tspan> ${L('oylama', 'vote')}${P.r > 0 ? ` <tspan fill="#4c6ef5">┅</tspan> ${L('ρ = 0 olsaydı', 'if ρ = 0')} <tspan fill="#c92a2a">┅</tspan> ${L('üst sınır ρp + (1 − ρ)', 'ceiling ρp + (1 − ρ)')}` : ''} <tspan fill="#868e96">┅</tspan> ${L('tek yol', 'single path')}</text>`;
+      svg.innerHTML = g;
+      const tile = (c, x, s) => `<div class="${c}"><b>${x}</b><span>${s}</span></div>`;
+      const gain = a - P.p;
+      q('kp').innerHTML = tile('', fmt(P.p, 2), L('tek yolun doğruluğu', 'single-path accuracy')) + tile('a', fmt(a, 3), L(`${P.m} yolla oylama`, `vote with ${P.m} paths`))
+        + tile(gain < 0 ? 'x' : '', (gain >= 0 ? '+' : '') + fmt(100 * gain, 1), L('kazanç (puan)', 'gain (points)')) + tile('', fmt(ceil, 3), L('m → ∞ için üst sınır', 'ceiling as m → ∞'))
+        + tile('', P.m + '×', L('maliyet (tek yola göre)', 'cost (vs a single path)'));
+      const wrong1 = (1 - P.p) / P.k;
+      let msg;
+      if (gain < -0.005) msg = L(`Her yanlış cevabın olasılığı ${fmt(wrong1, 3)}, doğru cevabınki ${fmt(P.p, 2)}; en sık yanlış cevap doğru cevaptan daha sık çıktığı için oylama doğruluğu düşürür. Bu, iki cevaplı durumda p < 0,5 olmasına karşılık gelir (Condorcet jüri teoremi).`, `Each wrong answer has probability ${fmt(wrong1, 3)}, the correct one ${fmt(P.p, 2)}; because the most frequent wrong answer comes up more often than the correct one, voting lowers accuracy. This corresponds to p < 0.5 in the two-answer case (Condorcet's jury theorem).`);
+      else if (P.r > 0) msg = L(`Yollar ${pct(P.r, 0)} olasılıkla aynı cevabı paylaştığı için oylama ancak bağımsız kısımda işe yarar; m ne kadar büyürse büyüsün doğruluk ${fmt(ceil, 3)} sınırını aşamaz. Bağımsız yollarla aynı ${P.m} yol ${fmt(ind[ms.indexOf(P.m)], 3)} doğruluk verirdi. Sıcaklığı artırmak, farklı prompt'lar ya da farklı modeller kullanmak yolları çeşitlendirerek ρ'yu düşürür.`, `Because the paths share the same answer with probability ${pct(P.r, 0)}, voting helps only in the independent part; however large m grows, accuracy cannot exceed ${fmt(ceil, 3)}. With independent paths the same ${P.m} paths would give ${fmt(ind[ms.indexOf(P.m)], 3)}. Raising temperature, using different prompts or different models diversifies the paths and lowers ρ.`);
+      else msg = L(`Doğru cevabın olasılığı (${fmt(P.p, 2)}) tek bir yanlış cevabınkinden (${fmt(wrong1, 3)}) büyük olduğu için en sık cevap çoğunlukla doğru cevaptır ve oylama doğruluğu ${fmt(P.p, 2)}'den ${fmt(a, 3)}'e çıkarır. Kazancın büyük kısmı ilk birkaç yolda gelir; maliyet ise yol sayısıyla doğrusal artar.`, `Because the correct answer's probability (${fmt(P.p, 2)}) exceeds that of any single wrong answer (${fmt(wrong1, 3)}), the most frequent answer is usually the correct one, and voting raises accuracy from ${fmt(P.p, 2)} to ${fmt(a, 3)}. Most of the gain comes in the first few paths, while the cost grows linearly with the number of paths.`);
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Yatay eksen örneklenen yol sayısı, dikey eksen oylamanın doğruluğudur. Gri kesikli çizgi tek bir yolun doğruluğudur; mavi çizgi bunun üstündeyse oylama kazandırır. ρ sıfırdan büyükse kırmızı çizgi oylamanın ulaşabileceği en yüksek doğruluğu, mavi kesikli çizgi de yollar bağımsız olsaydı elde edilecek doğruluğu gösterir. Turuncu nokta seçilen yol sayısıdır. ', 'The horizontal axis is the number of sampled paths and the vertical axis the accuracy of the vote. The grey dashed line is the accuracy of a single path; if the blue line is above it, voting pays off. When ρ is above zero, the red line shows the highest accuracy voting can reach and the blue dashed line the accuracy if paths were independent. The orange dot is the chosen number of paths. ') + msg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
