@@ -5692,6 +5692,92 @@ SIMS.outlierlab = {
   }
 };
 
+SIMS.scaleknn = {
+  get title() { return L('Ölçekleme olmadan kNN: gelir her şeyi ezer', 'kNN without scaling: income drowns out everything'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('ölçekleme', 'scaling'), opts: [['none', L('yok (ham değerler)', 'none (raw values)')], ['minmax', 'min-max'], ['std', L('standardization (z-score)', 'standardization (z-score)')], ['robust', L('robust (median, IQR)', 'robust (median, IQR)')]], val: 'none' },
+      { id: 'o', label: L('çok yüksek gelirli birkaç müşteri ekle', 'add a few very high earners'), min: 0, max: 5, step: 1, val: 0, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir ürünü alıp almayacağı esas olarak <b>yaşa</b> bağlı (yeşil: aldı, gri: almadı). Gelir TL cinsinden, yaş yıl cinsinden. Siyah çarpı yeni bir müşteri; halkalar, seçilen ölçeklemeyle ona <b>en yakın 7 müşteri</b>. kNN bu 7 komşunun çoğunluğuna bakarak tahmin yapar. Grafik her zaman ham değerlerle çiziliyor; sadece mesafe hesabı değişiyor.', 'Whether a customer buys a product depends mainly on <b>age</b> (green: bought, grey: did not). Income is in TL, age in years. The black cross is a new customer; the rings are its <b>7 nearest customers</b> under the chosen scaling. kNN predicts from the majority of these 7 neighbours. The chart is always drawn on raw values; only the distance calculation changes.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni müşteri', 'New customer')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = n => { const a = []; for (let i = 0; i < n; i++) { const age = 20 + 50 * Math.random(), inc = Math.max(8000, 30000 + 400 * (age - 45) + 12000 * randn()); a.push({ age, inc, y: age + 6 * randn() > 45 ? 1 : 0 }); } return a; };
+    const tr = mk(300), te = mk(300), rich = [0, 1, 2, 3, 4].map(i => ({ age: 30 + 8 * i, inc: 600000 + 250000 * i, y: i > 1 ? 1 : 0 }));
+    let qp = { age: 50, inc: 24000 };
+    const med = v => { const s = v.slice().sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }, qt = (v, p) => { const s = v.slice().sort((a, b) => a - b), h = (s.length - 1) * p, lo = Math.floor(h); return s[lo] + (h - lo) * (s[Math.min(lo + 1, s.length - 1)] - s[lo]); };
+    const scaler = (D, kind) => { const f = k => { const v = D.map(d => d[k]); if (kind === 'none') return [0, 1]; if (kind === 'minmax') { const lo = Math.min(...v), hi = Math.max(...v); return [lo, hi - lo]; } if (kind === 'std') { const m = v.reduce((a, b) => a + b, 0) / v.length; return [m, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length)]; } return [med(v), qt(v, 0.75) - qt(v, 0.25)]; };
+      const A = f('age'), I = f('inc'); return d => [(d.age - A[0]) / A[1], (d.inc - I[0]) / I[1]]; };
+    const knn = (D, T, kind) => { const s = scaler(D, kind), Z = D.map(s); return d => { const z = s(d), ds = Z.map((w, i) => [(w[0] - z[0]) ** 2 + (w[1] - z[1]) ** 2, i]).sort((a, b) => a[0] - b[0]).slice(0, 7); return { idx: ds.map(x => x[1]), p: ds.reduce((a, x) => a + D[x[1]].y, 0) / 7 }; }; };
+    const draw = v => {
+      const D = tr.concat(rich.slice(0, v.o)), acc = {};
+      ['none', 'minmax', 'std', 'robust'].forEach(k => { const m = knn(D, te, k); acc[k] = te.reduce((a, d) => a + ((m(d).p > 0.5 ? 1 : 0) === d.y ? 1 : 0), 0) / te.length; });
+      const nb = knn(D, te, v.sc)(qp);
+      const g = q('g'), f = frame(g, { x0: 18, x1: 72, y0: 0, y1: 75000, h: 320, l: 56, tf: x => fmt(x, 0), yf: y => fmt(y / 1000, 0) + 'k', xl: L('yaş', 'age'), yl: L('gelir (TL)', 'income (TL)') });
+      let s = f.ax;
+      D.forEach(d => { if (d.inc <= 75000) s += `<circle cx="${f.X(d.age).toFixed(1)}" cy="${f.Y(d.inc).toFixed(1)}" r="3" fill="${d.y ? '#0a9f6e' : '#adb5bd'}" opacity=".75"/>`; });
+      nb.idx.forEach(i => { const d = D[i]; if (d.inc <= 75000) s += `<circle cx="${f.X(d.age)}" cy="${f.Y(d.inc)}" r="7" fill="none" stroke="#e0115f" stroke-width="2"/>`; else s += `<text x="${f.X(d.age)}" y="${f.T + 12}" text-anchor="middle" font-size="11" style="fill:#e0115f">↑ ${fmt(d.inc / 1000, 0)}k</text>`; });
+      const cx = f.X(qp.age), cy = f.Y(qp.inc); s += `<path d="M${cx - 7},${cy - 7}L${cx + 7},${cy + 7}M${cx - 7},${cy + 7}L${cx + 7},${cy - 7}" stroke="var(--ink)" stroke-width="3"/>`;
+      if (v.o) s += `<text x="${f.W - f.R}" y="${f.T + 12}" text-anchor="end" font-size="11" style="fill:var(--mute)">${L(`+${v.o} müşteri 600k TL üstünde (grafik dışında)`, `+${v.o} customers above 600k TL (off the chart)`)}</text>`;
+      g.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = [['none', L('ölçeklemesiz', 'unscaled')], ['minmax', 'min-max'], ['std', 'standard'], ['robust', 'robust']].map(([k, n]) => tile(k === v.sc ? (acc[k] > 0.8 ? 'a' : 'x') : '', pct(acc[k], 0), `${n}: ${L('test doğruluğu', 'test accuracy')}`)).join('');
+      q('t').innerHTML = v.sc === 'none' ? L(`Ham değerlerle 1 yıllık yaş farkı ile 1 TL'lik gelir farkı aynı sayılıyor. Gelir binlerce TL oynadığı için mesafeyi tamamen gelir belirliyor: halkalı komşular yatay bir şerit, yaşları çok farklı. Doğruluk ${pct(acc.none, 0)}.`, `On raw values a 1-year age gap counts the same as a 1 TL income gap. Income varies by thousands of TL, so income alone decides the distance: the ringed neighbours form a horizontal band with very different ages. Accuracy ${pct(acc.none, 0)}.`)
+        : v.sc === 'minmax' && v.o ? L(`Min-max, en büyük gelire göre ölçekliyor: birkaç çok zengin müşteri yüzünden diğer herkesin geliri 0 ile ${fmt(75000 / (600000 + 250000 * (v.o - 1)), 2)} arasına sıkıştı. Gelir neredeyse sıfır etkili hale geldi. Bu örnekte iş görüyor ama bilgi kaybı var; robust scaler aykırı değerlerden etkilenmez.`, `Min-max scales by the largest income: because of a few very rich customers, everyone else's income is squeezed into 0 to ${fmt(75000 / (600000 + 250000 * (v.o - 1)), 2)}. Income has almost no effect any more. It happens to work here, but information is lost; the robust scaler is not affected by outliers.`)
+        : L(`Ölçeklemeden sonra yaş ve gelir benzer ağırlıkta; komşular hem yaşça hem gelirce yakın. Doğruluk ${pct(acc[v.sc], 0)}. Ölçeklemesiz hâli ${pct(acc.none, 0)}.`, `After scaling, age and income carry similar weight; the neighbours are close in both age and income. Accuracy ${pct(acc[v.sc], 0)}, versus ${pct(acc.none, 0)} unscaled.`);
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => { qp = { age: 22 + 46 * Math.random(), inc: 15000 + 35000 * Math.random() }; draw(w.read()); });
+  }
+};
+SIMS.skewlab = {
+  get title() { return L('Çarpık bir değişkeni dönüştürmek', 'Transforming a skewed variable'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'tf', label: L('dönüşüm', 'transformation'), opts: [['none', L('yok', 'none')], ['log', 'log(x)'], ['log1p', 'log(1 + x)'], ['sqrt', '√x'], ['bc', 'Box-Cox'], ['yj', 'Yeo-Johnson'], ['qt', L('quantile → normal', 'quantile → normal')]], val: 'none' },
+      { id: 's', label: L('çarpıklık (lognormal σ)', 'skew (lognormal σ)'), min: 0.2, max: 1.5, step: 0.05, val: 0.9, f: x => fmt(x, 2) },
+      { id: 'z', label: L('sıfır değerlerin oranı', 'share of zeros'), min: 0, max: 0.3, step: 0.05, val: 0, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('2.000 müşterinin aylık harcaması: çoğu düşük, az sayıda çok yüksek (sağa çarpık). Bazı müşterilerin harcaması sıfır olabilir. Dönüşümü değiştir ve histogramın şekline, çarpıklık katsayısına bak. 0 civarı simetrik demek.', 'Monthly spending of 2,000 customers: mostly low, a few very high (right-skewed). Some customers may have zero spending. Change the transformation and watch the shape of the histogram and the skewness coefficient. Around 0 means symmetric.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 2000, E = Array.from({ length: N }, () => randn()), U = Array.from({ length: N }, () => Math.random());
+    const skew = v => { const n = v.length, m = v.reduce((a, b) => a + b, 0) / n, s2 = v.reduce((a, b) => a + (b - m) ** 2, 0) / n, s3 = v.reduce((a, b) => a + (b - m) ** 3, 0) / n; return s3 / Math.pow(s2, 1.5); };
+    const bc = (x, l) => Math.abs(l) < 1e-6 ? Math.log(x) : (Math.pow(x, l) - 1) / l;
+    const bestL = (X, f) => { let best = [-1e18, 1]; for (let l = -2; l <= 2.0001; l += 0.02) { const y = X.map(x => f(x, l)), n = y.length, m = y.reduce((a, b) => a + b, 0) / n, va = y.reduce((a, b) => a + (b - m) ** 2, 0) / n; const ll = -n / 2 * Math.log(va) + (l - 1) * X.reduce((a, x) => a + Math.log(x), 0); if (ll > best[0]) best = [ll, l]; } return best[1]; };
+    const draw = v => {
+      const X = E.map((e, i) => U[i] < v.z ? 0 : Math.round(5000 * Math.exp(v.s * e)) / 1000);
+      let Y = null, lam = null, msg = '';
+      if (v.tf === 'none') Y = X;
+      else if (v.tf === 'log') { if (v.z > 0) msg = L('log(0) tanımsız: sıfır harcamalı müşteriler −∞ olur. log(1 + x) ya da Yeo-Johnson kullan.', 'log(0) is undefined: customers with zero spending become −∞. Use log(1 + x) or Yeo-Johnson.'); else Y = X.map(Math.log); }
+      else if (v.tf === 'log1p') Y = X.map(x => Math.log1p(x));
+      else if (v.tf === 'sqrt') Y = X.map(Math.sqrt);
+      else if (v.tf === 'bc') { if (v.z > 0) msg = L('Box-Cox sadece pozitif değerlerle çalışır; sıfırlar yüzünden uygulanamıyor. Yeo-Johnson sıfır ve negatif değerleri de kabul eder.', 'Box-Cox only works on positive values; it cannot be applied because of the zeros. Yeo-Johnson accepts zeros and negative values too.'); else { lam = bestL(X, bc); Y = X.map(x => bc(x, lam)); } }
+      else if (v.tf === 'yj') { const X1 = X.map(x => x + 1); lam = bestL(X1, bc); Y = X1.map(x => bc(x, lam)); }
+      else { const idx = X.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); Y = new Array(N); idx.forEach(([, i], r) => Y[i] = invPhi((r + 0.5) / N)); }
+      const g = q('g');
+      if (!Y) { g.setAttribute('viewBox', '0 0 600 120'); g.style.height = '120px'; g.innerHTML = `<text x="300" y="64" text-anchor="middle" font-size="14" style="fill:#e0115f">${msg}</text>`; q('kp').innerHTML = ''; q('t').innerHTML = msg; return; }
+      const lo = Math.min(...Y), hi = Math.max(...Y), B = 40, cnt = new Array(B).fill(0); Y.forEach(y => cnt[Math.min(B - 1, Math.floor((y - lo) / (hi - lo + 1e-12) * B))]++);
+      const f = frame(g, { x0: lo, x1: hi, y0: 0, y1: Math.max(...cnt) * 1.1, h: 260, tf: x => fmt(x, Math.abs(hi - lo) < 10 ? 1 : 0), yf: y => fmt(y, 0), xl: v.tf === 'none' ? L('harcama (bin TL)', 'spending (thousand TL)') : L('dönüştürülmüş değer', 'transformed value') });
+      let s = f.ax; cnt.forEach((c, k) => { const x0 = lo + k * (hi - lo) / B; s += `<rect x="${f.X(x0)}" y="${f.Y(c)}" width="${Math.max(1, f.X(x0 + (hi - lo) / B) - f.X(x0) - 1)}" height="${f.Y(0) - f.Y(c)}" fill="#1c7ed6" opacity=".8"/>`; });
+      g.innerHTML = s;
+      const sk = skew(Y), sx = skew(X), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(sx, 2), L('ham verinin çarpıklığı', 'skewness of the raw data')) + tile(Math.abs(sk) < 0.3 ? 'a' : Math.abs(sk) > 1 ? 'x' : '', fmt(sk, 2), L('dönüşümden sonra çarpıklık', 'skewness after the transform')) + (lam !== null ? tile('', fmt(lam, 2), L('bulunan λ (0 = log, 0,5 = √, 1 = dönüşüm yok)', 'λ found (0 = log, 0.5 = √, 1 = no transform)')) : '');
+      q('t').innerHTML = v.tf === 'none' ? L('Uzun sağ kuyruk: ortalama median\'dan büyük, birkaç müşteri ölçeği belirliyor. Lineer modeller ve mesafe tabanlı modeller bu kuyruktan çok etkilenir.', 'A long right tail: the mean is larger than the median and a few customers set the scale. Linear and distance-based models are strongly affected by this tail.')
+        : v.tf === 'qt' ? L('Quantile dönüşümü sadece sıralamayı kullanır: sonuç her zaman tam bir normal dağılım. Aykırı değerler de kuyruğa yerleşir. Ama değerler arasındaki mesafeler kaybolur ve train dışındaki uç değerler sınıra yapışır.', 'The quantile transform uses only the ranks: the result is always an exact normal distribution, and outliers settle into the tail. But the distances between values are lost, and extremes outside the training range stick to the boundary.')
+        : v.z > 0 && (v.tf === 'log1p' || v.tf === 'yj') ? L('Sıfırlar ayrı bir tepe olarak kalıyor: hiçbir dönüşüm bir kütleyi dağıtamaz. Sıfır olup olmamayı ayrı bir 0/1 feature olarak eklemek çoğu zaman daha iyi çalışır.', 'The zeros stay as a separate spike: no transform can spread out a point mass. Adding "is zero" as a separate 0/1 feature often works better.')
+        : lam !== null ? L(`Box-Cox / Yeo-Johnson, veriyi en çok normale benzeten λ'yı maximum likelihood ile seçiyor: λ = ${fmt(lam, 2)}. Lognormal veri için λ ≈ 0, yani log bulunur.`, `Box-Cox / Yeo-Johnson pick the λ that makes the data most normal by maximum likelihood: λ = ${fmt(lam, 2)}. For lognormal data λ ≈ 0, which is the log.`)
+        : v.tf === 'sqrt' ? L('Karekök log\'dan daha yumuşak: çarpıklığı azaltıyor ama tamamen gidermiyor. Sayım verisi (count) için sık kullanılır.', 'The square root is gentler than the log: it reduces the skew but doesn\'t remove it. Common for count data.')
+        : L('Log, çarpımsal farkları toplamsal farka çevirir: 1.000 ile 2.000 arasındaki fark, 10.000 ile 20.000 arasındaki farkla aynı olur. Lognormal veri log ile tam simetrik hale gelir.', 'The log turns multiplicative differences into additive ones: the gap between 1,000 and 2,000 becomes the same as between 10,000 and 20,000. Lognormal data becomes exactly symmetric under the log.');
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
