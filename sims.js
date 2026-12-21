@@ -14752,6 +14752,56 @@ SIMS.genlab = {
   }
 };
 
+SIMS.topiclab = {
+  get title() { return L('LDA ile topic modeling: collapsed Gibbs sampling ve "çubuk" konular', 'Topic modeling with LDA: collapsed Gibbs sampling and "bar" topics'); },
+  mount(el) {
+    const pre = 'tp' + (uid++) + '_';
+    const C = [
+      { id: 'K', label: L('konu sayısı K', 'number of topics K'), min: 2, max: 14, step: 1, val: 10 },
+      { id: 'al', label: L('belge-konu önseli α', 'document-topic prior α'), min: 0.05, max: 2, step: 0.05, val: 0.5 },
+      { id: 'be', label: L('konu-kelime önseli β', 'topic-word prior β'), min: 0.01, max: 1, step: 0.01, val: 0.1 },
+      { id: 'it', label: L('Gibbs iterasyonu', 'Gibbs iterations'), min: 1, max: 300, step: 1, val: 150 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Sözlükte 25 kelime var ve her kelime 5 × 5\'lik bir ızgaranın bir hücresi olarak çiziliyor. Veri 10 gerçek konuyla üretildi: her konu bir yatay ya da bir dikey çubuktaki 5 kelimeyi kullanır. 120 belgenin her biri bu konuların bir karışımıdır. LDA yalnızca hangi kelimelerin aynı belgelerde birlikte geçtiğini görür; konuları bu birlikte geçmelerden geri bulmaya çalışır.', 'The vocabulary has 25 words, each drawn as a cell of a 5 × 5 grid. The data was generated from 10 true topics: each topic uses the 5 words in one horizontal or one vertical bar. Each of the 120 documents is a mixture of these topics. LDA sees only which words occur together in the same documents and tries to recover the topics from these co-occurrences.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="g" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = +e.value; el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'al' ? 2 : c.id === 'be' ? 2 : 0); } };
+    const gam = (r, a) => { if (a < 1) return gam(r, a + 1) * Math.pow(r(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { let u = 0; while (!u) u = r(); x = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = r(); if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } };
+    const pick = (r, p) => { let s = 0; for (const x of p) s += x; let u = r() * s; for (let i = 0; i < p.length; i++) { u -= p[i]; if (u <= 0) return i; } return p.length - 1; };
+    const TRUE = []; for (let i = 0; i < 5; i++) { const a = new Array(25).fill(0), b = new Array(25).fill(0); for (let j = 0; j < 5; j++) { a[i * 5 + j] = 0.2; b[j * 5 + i] = 0.2; } TRUE.push(a, b); }
+    const cell = (vals, mx, lab) => `<div style="text-align:center;font-size:11px"><div style="display:grid;grid-template-columns:repeat(5,12px);gap:1px;border:1px solid #adb5bd;padding:1px">${vals.map(v => `<div style="width:12px;height:12px;background:rgba(28,126,214,${Math.min(1, v / mx).toFixed(2)})"></div>`).join('')}</div>${lab}</div>`;
+    const draw = () => { rd();
+      const r = mulb(P.seed * 6007 + 1), D = 120, Nd = 60, docs = [];
+      for (let d = 0; d < D; d++) { const g = TRUE.map(() => gam(r, 1)), s = g.reduce((a, b) => a + b, 0), th = g.map(x => x / s), w = []; for (let n = 0; n < Nd; n++) { const k = pick(r, th); w.push(pick(r, TRUE[k])); } docs.push(w); }
+      const K = P.K, V = 25, z = docs.map(w => w.map(() => Math.floor(r() * K))), ndk = docs.map(() => new Array(K).fill(0)), nkw = Array.from({ length: K }, () => new Array(V).fill(0)), nk = new Array(K).fill(0);
+      docs.forEach((w, d) => w.forEach((v, n) => { const k = z[d][n]; ndk[d][k]++; nkw[k][v]++; nk[k]++; }));
+      const pr = new Array(K);
+      for (let it = 0; it < P.it; it++) docs.forEach((w, d) => w.forEach((v, n) => { let k = z[d][n]; ndk[d][k]--; nkw[k][v]--; nk[k]--;
+        for (let j = 0; j < K; j++) pr[j] = (ndk[d][j] + P.al) * (nkw[j][v] + P.be) / (nk[j] + V * P.be);
+        k = pick(r, pr); z[d][n] = k; ndk[d][k]++; nkw[k][v]++; nk[k]++; }));
+      const phi = nkw.map((row, k) => row.map(c => (c + P.be) / (nk[k] + V * P.be)));
+      const cos = (a, b) => { let s = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { s += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return s / Math.sqrt(x * y); };
+      const found = TRUE.filter(t => phi.some(p => cos(t, p) > 0.9)).length;
+      const thd = ndk.map(row => row.map(c => (c + P.al) / (Nd + K * P.al))), avgk = thd.reduce((s, row) => s + row.filter(x => x > 0.1).length, 0) / D;
+      q('g').innerHTML = phi.map((p, k) => { const mx = Math.max(...p), best = Math.max(...TRUE.map(t => cos(t, p))); return cell(p, mx, `${L('konu', 'topic')} ${k + 1}<br><span style="color:${best > 0.9 ? '#2b8a3e' : '#868e96'}">${fmt(best, 2)}</span>`); }).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(found >= 9 ? 'a' : '', found + ' / 10', L('geri bulunan gerçek konu (kosinüs > 0,9)', 'true topics recovered (cosine > 0.9)')) + tile('', fmt(avgk, 2), L('belge başına ortalama konu (θ > 0,1)', 'mean topics per document (θ > 0.1)')) + tile('', P.it, L('Gibbs iterasyonu', 'Gibbs iterations'));
+      let msg;
+      if (P.it < 20) msg = L('Az iterasyonda zincir henüz dengeye ulaşmamıştır: kelimelerin konu atamaları hâlâ büyük ölçüde rastgele başlangıçtan gelir ve konular bulanıktır. İterasyonu artırınca çubuklar belirginleşir.', 'With few iterations the chain has not yet reached equilibrium: the words\' topic assignments still come largely from the random start and the topics are blurred. Increase the iterations and the bars become sharp.');
+      else if (P.K < 10) msg = L('Gerçek konu sayısından az konu istenince LDA birden fazla çubuğu tek bir konuda birleştirmek zorunda kalır; bazı konu ızgaralarında iki çubuk birlikte görünür.', 'When fewer topics than the true number are requested, LDA must merge several bars into one topic; some topic grids show two bars together.');
+      else if (P.K > 10) msg = L('Gerçek konu sayısından fazla konu istenince bazı çubuklar iki konuya bölünür ya da bazı konular hemen hiç kullanılmayan, dağınık konulara dönüşür. Gerçek veride K bu yüzden coherence ve yorumlanabilirlikle seçilir.', 'When more topics than the true number are requested, some bars split into two topics or some topics become scattered ones that are barely used. That is why K is chosen by coherence and interpretability on real data.');
+      else if (P.be > 0.5) msg = L('β büyükken her konu bütün kelimelere biraz olasılık vermeye zorlanır; konular düzleşir ve çubuklar silikleşir. Küçük β seyrek, keskin konular üretir.', 'With a large β each topic is pushed to give some probability to every word; topics flatten and the bars fade. A small β produces sparse, sharp topics.');
+      else msg = L('Her kelimenin konusu sırayla yeniden örneklenir: olasılık, belgedeki o konunun payı (n_dk + α) ile konudaki o kelimenin payının ((n_kw + β) / (n_k + Vβ)) çarpımıdır. Birlikte geçen kelimeler zamanla aynı konuda toplanır. α\'yı küçültünce belgeler daha az konuya yoğunlaşır.', 'Each word\'s topic is resampled in turn: the probability is the product of that topic\'s share in the document (n_dk + α) and that word\'s share in the topic ((n_kw + β) / (n_k + Vβ)). Words that occur together gradually gather in the same topic. Lower α and documents concentrate on fewer topics.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her küçük ızgara bir öğrenilmiş konudur ve 25 kelimenin o konudaki olasılığını gösterir; koyu mavi hücreler konunun en olası kelimeleridir. Altındaki sayı, konunun gerçek 10 çubuktan en çok benzediğine kosinüs benzerliğidir; 0,9\'u aşanlar yeşildir. ', 'Each small grid is a learned topic and shows the probability of the 25 words in that topic; dark blue cells are the topic\'s most likely words. The number below is the cosine similarity of the topic to the true bar it most resembles; values above 0.9 are green. ') + msg;
+    };
+    el.addEventListener('change', draw); el.addEventListener('input', e => { if (e.target.type !== 'range') draw(); else { rd(); clearTimeout(this._t); this._t = setTimeout(draw, 120); } });
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

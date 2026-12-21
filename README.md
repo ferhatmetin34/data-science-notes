@@ -249,7 +249,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 ### 22. NLP ve LLM / NLP and LLMs
 
 1. ⏳ [Text preprocessing, TF-IDF ve embeddings](https://ferhatmetin34.github.io/data-science-notes/#metin) / Text preprocessing, TF-IDF and embeddings
-2. ⏳ [Topic modeling: LDA ve embedding tabanlı yöntemler](https://ferhatmetin34.github.io/data-science-notes/#topic-modeling) / Topic modeling: LDA and embedding-based methods
+2. ✅ [Topic modeling: LDA ve embedding tabanlı yöntemler](https://ferhatmetin34.github.io/data-science-notes/#topic-modeling) / Topic modeling: LDA and embedding-based methods
 3. ✅ [Bir LLM nasıl çalışır](https://ferhatmetin34.github.io/data-science-notes/#llm) / How an LLM works
 4. ✅ [Prompt engineering ve LLM API parametreleri](https://ferhatmetin34.github.io/data-science-notes/#prompt) / Prompt engineering and LLM API parameters
 5. ✅ [RAG: semantic search ile LLM'e bilgi vermek](https://ferhatmetin34.github.io/data-science-notes/#rag) / RAG: giving an LLM knowledge with semantic search
