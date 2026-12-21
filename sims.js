@@ -4878,6 +4878,66 @@ SIMS.mstlab = {
   }
 };
 
+// ================= 8.1 Causal inference: confounder, mediator, collider =================
+// İki regresörlü OLS: y ~ t + z, t'nin katsayısı (merkezlenmiş).
+const ols2 = (y, t, z) => {
+  const n = y.length, my = y.reduce((a, b) => a + b, 0) / n, mt = t.reduce((a, b) => a + b, 0) / n, mz = z.reduce((a, b) => a + b, 0) / n;
+  let stt = 0, szz = 0, stz = 0, sty = 0, szy = 0;
+  for (let i = 0; i < n; i++) { const a = t[i] - mt, b = z[i] - mz, c = y[i] - my; stt += a * a; szz += b * b; stz += a * b; sty += a * c; szy += b * c; }
+  return (szz * sty - stz * szy) / (stt * szz - stz * stz);
+};
+SIMS.dagadjust = {
+  get title() { return L('Neyi kontrol etmeli? Confounder, mediator ve collider', 'What should you adjust for? Confounder, mediator and collider'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 's', label: L('yapı', 'structure'), opts: [['f', L('Fork: Z confounder (T ← Z → Y)', 'Fork: Z is a confounder (T ← Z → Y)')], ['m', L('Chain: Z mediator (T → Z → Y)', 'Chain: Z is a mediator (T → Z → Y)')], ['c', L('Collider: Z collider (T → Z ← Y)', 'Collider: Z is a collider (T → Z ← Y)')]], val: 'f' },
+      { id: 'tau', label: L('T\'nin Y\'ye doğrudan etkisi', 'direct effect of T on Y'), min: 0, max: 3, step: 0.5, val: 1, f: x => fmt(x, 1) },
+      { id: 'k', label: L('Z\'li okların gücü', 'strength of the arrows through Z'), min: 0, max: 3, step: 0.25, val: 1.5, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üç değişken var: treatment T (0 / 1), sonuç Y ve üçüncü bir değişken Z. Yapıyı seç, etkileri ayarla. Her seferinde 3.000 birimlik yeni data üretilir ve etki iki şekilde tahmin edilir: <b>naive</b> (Y\'yi sadece T ile açıkla) ve <b>Z\'yi kontrol ederek</b> (Y ~ T + Z). Hangisinin doğru etkiye yakın olduğu yapıya göre değişir.', 'There are three variables: a treatment T (0 / 1), an outcome Y and a third variable Z. Pick the structure and set the effects. Each time 3,000 new units are generated and the effect is estimated two ways: <b>naive</b> (explain Y by T alone) and <b>adjusting for Z</b> (Y ~ T + Z). Which one lands near the true effect depends on the structure.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button class="p" data-k="nw">${L('Yeni data', 'New data')}</button></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:center"><svg class="ch" data-k="d"></svg><svg class="ch" data-k="g"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let last = null;
+    const draw = v => {
+      last = v; const N = 3000, T = [], Y = [], Z = [], tau = v.tau, k = v.k;
+      for (let i = 0; i < N; i++) {
+        let t, z, y;
+        if (v.s === 'f') { z = randn(); t = k * z + randn() > 0 ? 1 : 0; y = tau * t + k * z + randn(); }
+        else if (v.s === 'm') { t = Math.random() < 0.5 ? 1 : 0; z = k * t + randn(); y = tau * t + z + randn(); }
+        else { t = Math.random() < 0.5 ? 1 : 0; y = tau * t + randn(); z = k * t + k * y + randn(); }
+        T.push(t); Y.push(y); Z.push(z);
+      }
+      const m1 = [0, 0], c1 = [0, 0]; T.forEach((t, i) => { m1[t] += Y[i]; c1[t]++; });
+      const naive = m1[1] / c1[1] - m1[0] / c1[0], adj = ols2(Y, T, Z), truth = v.s === 'm' ? tau + k : tau;
+      // DAG
+      const ds = q('d'), W = Math.max(240, ds.clientWidth || 300), H = 170; ds.setAttribute('viewBox', `0 0 ${W} ${H}`); ds.style.height = H + 'px';
+      const nodes = [{ x: .05, y: .85, l: 'T', c: '#2457c5' }, { x: .95, y: .85, l: 'Y', c: '#0a9f6e' }, { x: .5, y: .08, l: 'Z', c: '#e0115f' }];
+      const E = v.s === 'f' ? [{ a: 2, b: 0, d: 1 }, { a: 2, b: 1, d: 1 }] : v.s === 'm' ? [{ a: 0, b: 2, d: 1 }, { a: 2, b: 1, d: 1 }] : [{ a: 0, b: 2, d: 1 }, { a: 1, b: 2, d: 1 }];
+      ds.innerHTML = gsvg(W, H, nodes, [{ a: 0, b: 1, d: 1, w: fmt(tau, 1) }, ...E.map(e => ({ ...e, w: fmt(k, 1) }))], { r: 16, pad: 24 });
+      // bar chart
+      const g = q('g'), hi = Math.max(1, truth, naive, adj) * 1.2, lo = Math.min(0, naive, adj) * 1.2;
+      const F = frame(g, { x0: 0, x1: 3, y0: lo, y1: hi, h: 200, l: 40, t: 18, tf: () => '', yf: y => fmt(y, 1), yl: L('etki tahmini', 'effect estimate') });
+      const bw = (F.X(1) - F.X(0)) * 0.55, bars = [[naive, 'naive', '#2457c5'], [adj, L('Z kontrollü', 'adjust for Z'), '#7048e8']];
+      let s = F.ax + bars.map(([b, lab, c], i) => { const x = F.X(i + 1) - bw / 2, y0 = F.Y(Math.max(0, b)), y1 = F.Y(Math.min(0, b)); return `<rect x="${x}" y="${y0}" width="${bw}" height="${Math.max(1, y1 - y0)}" fill="${c}" opacity=".85" rx="3"/><text x="${F.X(i + 1)}" y="${F.Y(lo) + 18}" text-anchor="middle" font-size="12">${lab}</text><text x="${F.X(i + 1)}" y="${y0 - 5}" text-anchor="middle" font-size="12" font-weight="700">${fmt(b, 2)}</text>`; }).join('');
+      s += `<line x1="${F.X(0.2)}" x2="${F.X(2.8)}" y1="${F.Y(truth)}" y2="${F.Y(truth)}" stroke="#e0115f" stroke-width="2.5" stroke-dasharray="7 4"/><text x="${F.X(2.8)}" y="${F.Y(truth) - 6}" text-anchor="end" font-size="12" style="fill:#e0115f">${L('gerçek etki', 'true effect')} ${fmt(truth, 2)}</text>`;
+      g.innerHTML = s;
+      const tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`, ok = (e) => Math.abs(e - truth) < 0.15 + 0.05 * Math.abs(truth);
+      q('kp').innerHTML = tile('x', fmt(truth, 2), v.s === 'm' ? L('gerçek toplam etki (doğrudan + Z üzerinden)', 'true total effect (direct + through Z)') : L('gerçek etki', 'true effect')) + tile(ok(naive) ? 'a' : '', fmt(naive, 2) + (ok(naive) ? ' ✓' : ' ✗'), L('naive: Y ~ T', 'naive: Y ~ T')) + tile(ok(adj) ? 'a' : '', fmt(adj, 2) + (ok(adj) ? ' ✓' : ' ✗'), L('Z kontrollü: Y ~ T + Z', 'adjusted: Y ~ T + Z'));
+      const zero = k === 0;
+      q('t').innerHTML = zero ? L('Z\'li okların gücü 0: Z, T ile Y\'nin ilişkisine hiç karışmıyor, iki tahmin de doğru. Gücü artır.', 'The arrows through Z have strength 0: Z plays no part in the T–Y relationship, so both estimates are right. Turn the strength up.')
+        : v.s === 'f' ? L('Z hem kimin treatment alacağını hem sonucu etkiliyor. Naive fark, Z\'nin etkisini T\'ye yüklüyor ve etkiyi <b>abartıyor</b>. Z\'yi kontrol etmek backdoor path\'i kapatır ve gerçek etkiye iner. <b>Kural: confounder\'ı kontrol et.</b>', 'Z drives both who gets the treatment and the outcome. The naive difference credits Z\'s effect to T and <b>overstates</b> it. Adjusting for Z closes the backdoor path and recovers the true effect. <b>Rule: adjust for a confounder.</b>')
+        : v.s === 'm' ? L('T, etkisinin bir kısmını Z üzerinden taşıyor. T rastgele atandığı için naive fark <b>toplam etkiyi</b> doğru ölçüyor. Z\'yi kontrol edince Z üzerinden giden kısım siliniyor ve sadece doğrudan etki (' + fmt(tau, 1) + ') kalıyor. <b>Kural: toplam etki istiyorsan mediator\'ı kontrol etme.</b>', 'T carries part of its effect through Z. Because T is randomized, the naive difference measures the <b>total effect</b> correctly. Adjusting for Z removes the part that flows through Z, leaving only the direct effect (' + fmt(tau, 1) + '). <b>Rule: if you want the total effect, don\'t adjust for a mediator.</b>')
+        : L('Z, hem T hem Y tarafından etkileniyor. T rastgele atandığı için naive fark doğru. Z\'yi kontrol etmek, T ile Y arasında <b>olmayan</b> bir ilişki yaratır ve tahmin gerçek etkiden uzaklaşır; doğrudan etki 0 olsa bile tahmin sıfırdan farklı çıkar. <b>Kural: collider\'ı kontrol etme, ona göre filtreleme de.</b>', 'Z is caused by both T and Y. Because T is randomized, the naive difference is right. Adjusting for Z creates a T–Y association that <b>isn\'t there</b>; the estimate moves away from the truth, even when the direct effect is 0. <b>Rule: don\'t adjust for a collider, and don\'t filter on it either.</b>');
+    };
+    const w = wire(el.querySelector('.ctl'), C, p, draw);
+    q('nw').addEventListener('click', () => draw(w.read()));
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
