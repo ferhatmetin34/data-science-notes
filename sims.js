@@ -1732,6 +1732,51 @@ SIMS.backprop1 = {
   }
 };
 
+
+// Roles: skills radar + who-does-what quiz
+SIMS.roles = {
+  get title() { return L('Hangi rol neyi ne kadar yapar?', 'Which role does what, and how much?'); },
+  mount(el) {
+    const ax = [['SQL', 'SQL'], ['Statistics', 'Statistics'], ['ML', 'ML'], ['Software eng.', ''], ['Data pipelines', 'Data pipelines'], ['Cloud / infra', 'Cloud / infra'], ['Visualization', 'Visualization'], [L('İş ve iletişim', 'Business / comm.'), '']];
+    const R = {
+      da: { n: 'Data analyst', c: '#2457c5', v: [5, 3, 1, 1, 2, 1, 5, 5], d: L('Soruları SQL ve dashboard\'larla cevaplar: "geçen ay satışlar neden düştü?" İş ekipleriyle en çok konuşan roldür.', 'Answers questions with SQL and dashboards: "why did sales drop last month?" The role that talks most with business teams.') },
+      ae: { n: 'Analytics engineer', c: '#7b2cbf', v: [5, 2, 1, 3, 4, 2, 3, 3], d: L('Ham tabloları temiz, test edilmiş, dokümante edilmiş modellere dönüştürür (örneğin dbt ile). Analyst ile data engineer arasında köprüdür.', 'Turns raw tables into clean, tested, documented models (for example with dbt). The bridge between analysts and data engineers.') },
+      ds: { n: 'Data scientist', c: '#e0115f', v: [4, 5, 4, 2, 2, 2, 4, 4], d: L('Deney tasarlar, model kurar, sonuçların gerçekten anlamlı olup olmadığını sorgular: "Bu kampanya satışı artırdı mı, yoksa şans mı?"', 'Designs experiments, builds models, asks whether results are real: "did this campaign raise sales, or was it luck?"') },
+      mle: { n: 'ML engineer', c: '#f2a900', v: [3, 3, 5, 5, 3, 4, 1, 2], d: L('Modeli dizüstü bilgisayardan çıkarıp milyonlarca isteğe cevap veren, izlenen, güncellenen bir servise dönüştürür.', 'Takes the model off the laptop and turns it into a service that answers millions of requests, is monitored and gets updated.') },
+      de: { n: 'Data engineer', c: '#2a9d8f', v: [5, 1, 1, 4, 5, 5, 1, 2], d: L('Verinin doğru, zamanında ve güvenilir şekilde akmasını sağlar: pipeline\'lar, data warehouse, streaming. Onun işi yoksa diğerlerinin de işi yoktur.', 'Makes sure data flows correctly, on time and reliably: pipelines, the data warehouse, streaming. Without their work, no one else can work.') },
+      rs: { n: 'Research scientist', c: '#6c757d', v: [1, 5, 5, 3, 1, 2, 2, 2], d: L('Yeni yöntemler geliştirir, makale okur ve yazar. Büyük şirketlerin araştırma laboratuvarlarında ve üniversitelerde.', 'Develops new methods, reads and writes papers. In big companies\' research labs and universities.') }
+    };
+    const T = [[L('Yönetim için haftalık satış dashboard\'u hazırlamak', 'Build a weekly sales dashboard for management'), 'da'], [L('Her gece çalışan ve 40 kaynaktan veri çeken bir pipeline kurmak', 'Build a nightly pipeline that pulls data from 40 sources'), 'de'], [L('Yeni ödeme sayfasının dönüşümü artırıp artırmadığını A/B testi ile ölçmek', 'Measure with an A/B test whether the new checkout page raises conversion'), 'ds'], [L('Öneri modelini saniyede 5.000 isteğe 50 ms\'de cevap verecek şekilde servis etmek', 'Serve the recommendation model at 5,000 requests per second within 50 ms'), 'mle'], [L('"Aktif müşteri" tanımını tek bir test edilmiş tabloda herkes için sabitlemek', 'Pin down the definition of "active customer" in one tested table for everyone'), 'ae'], [L('Uzun metinler için daha az bellek kullanan yeni bir attention mekanizması önermek', 'Propose a new attention mechanism that uses less memory for long texts'), 'rs'], [L('Hangi müşterilerin ayrılacağını tahmin eden bir model geliştirmek', 'Develop a model that predicts which customers will churn'), 'ds'], [L('Production\'daki modelin performansı düşünce otomatik alarm kurmak', 'Set up an automatic alert when the production model\'s performance drops'), 'mle']];
+    let sel = new Set(['da', 'ds', 'mle']), qi = 0, score = 0, answered = false;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Rolleri seçerek karşılaştır. 0 = hiç, 5 = işin merkezinde. Rakamlar tipik bir ilanın ortalaması; şirketten şirkete değişir. Altta: "bu görevi kim yapar?" mini quiz.', 'Pick roles to compare. 0 = not at all, 5 = the heart of the job. The numbers are a typical job ad\'s average; they vary by company. Below: a mini quiz, "who does this task?"')}</p>
+<div class="btns" data-k="rb">${Object.entries(R).map(([k, r]) => `<button data-r="${k}" style="border-color:${r.c}">${r.n}</button>`).join('')}</div>
+<div class="two" style="align-items:center"><svg viewBox="0 0 500 380" style="width:100%;max-width:500px;display:block;margin:auto" role="img" aria-label="skills radar"></svg><div data-k="desc"></div></div>
+<div style="margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px"><b>${L('Bu görevi kim yapar?', 'Who does this task?')}</b> <span data-k="sc" style="float:right;color:var(--mute)"></span><p data-k="q" style="margin:8px 0;font-size:16px"></p><div class="btns" data-k="qb">${Object.entries(R).map(([k, r]) => `<button data-a="${k}">${r.n}</button>`).join('')}</div><p class="note" data-k="fb"></p></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`), cx = 250, cy = 190, rad = 130, n = ax.length;
+    const P = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * rad * v / 5, cy + Math.sin(a) * rad * v / 5]; };
+    const draw = () => {
+      let g = '';
+      for (let r = 1; r <= 5; r++) g += `<polygon points="${ax.map((_, i) => P(i, r).join(',')).join(' ')}" fill="none" stroke="var(--line)"/>`;
+      ax.forEach((a, i) => { const [x, y] = P(i, 5), [tx, ty] = P(i, 6.1); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/><text x="${tx}" y="${ty + 4}" text-anchor="${Math.abs(tx - cx) < 10 ? 'middle' : tx > cx ? 'start' : 'end'}" font-size="12" style="fill:var(--ink)">${a[0]}</text>`; });
+      [...sel].forEach(k => { const r = R[k]; g += `<polygon points="${r.v.map((v, i) => P(i, v).join(',')).join(' ')}" fill="${r.c}" fill-opacity=".14" stroke="${r.c}" stroke-width="2.5"/>`; });
+      svg.innerHTML = g;
+      el.querySelectorAll('[data-r]').forEach(b => { const on = sel.has(b.dataset.r); b.style.background = on ? R[b.dataset.r].c : ''; b.style.color = on ? '#fff' : ''; });
+      q('desc').innerHTML = [...sel].map(k => `<p style="margin:6px 0"><b style="color:${R[k].c}">${R[k].n}:</b> ${R[k].d}</p>`).join('') || `<p class="note">${L('Bir rol seç.', 'Pick a role.')}</p>`;
+    };
+    const quiz = () => { q('q').textContent = `${qi + 1}/${T.length}. ${T[qi][0]}`; q('sc').textContent = `${score}/${T.length}`; q('fb').innerHTML = ''; answered = false; };
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-r]'); if (b) { const k = b.dataset.r; sel.has(k) ? sel.delete(k) : sel.add(k); draw(); return; }
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      if (answered) { qi = (qi + 1) % T.length; if (!qi) score = 0; quiz(); return; }
+      answered = true; const ok = a.dataset.a === T[qi][1]; if (ok) score++;
+      q('sc').textContent = `${score}/${T.length}`;
+      q('fb').innerHTML = (ok ? '✅ ' + L('Doğru.', 'Right.') : '❌ ' + L(`En tipik cevap: <b>${R[T[qi][1]].n}</b>.`, `The most typical answer: <b>${R[T[qi][1]].n}</b>.`)) + ' ' + L('Küçük şirketlerde aynı kişi birkaç rolü birden yapar. Devam etmek için herhangi bir düğmeye bas.', 'In small companies one person covers several roles. Press any button to continue.');
+    });
+    draw(); quiz();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
