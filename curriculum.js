@@ -220,7 +220,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Advanced ML', 'Advanced ML'], d: ['Temel modellerin ötesi: label noise, semi-supervised, RL, recommender systems, generative models.', 'Beyond the core models: label noise, semi-supervised learning, RL, recommender systems, generative models.'], topics: [
   { id: 'confident-learning', t: ['Confident learning ve label noise', 'Confident learning and label noise'], n: [], c: true, sim: 'cllab', k: [] },
-  { id: 'semi-supervised', t: ['Semi-supervised ve active learning', 'Semi-supervised and active learning'], n: [], k: [] },
+  { id: 'semi-supervised', t: ['Semi-supervised ve active learning', 'Semi-supervised and active learning'], n: [], c: true, sim: 'sslab', k: [] },
   { id: 'transfer', t: ['Transfer learning ve self-supervised learning', 'Transfer learning and self-supervised learning'], n: [], k: ['Contrastive learning'] },
   { id: 'recsys', t: ['Recommender systems', 'Recommender systems'], n: [], k: ['Collaborative filtering, matrix factorization', 'Ranking metrics'] },
   { id: 'rl', t: ['Reinforcement learning', 'Reinforcement learning'], n: [], k: ['MDP, Q-learning', 'Multi-armed bandits'] },

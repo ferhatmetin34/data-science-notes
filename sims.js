@@ -10676,6 +10676,104 @@ SIMS.cllab = {
   }
 };
 
+SIMS.sslab = {
+  get title() { return L('Az etiketle öğrenmek: yarı gözetimli öğrenme ve aktif öğrenme', 'Learning with few labels: semi-supervised and active learning'); },
+  mount(el) {
+    const pre = 'ss' + (uid++) + '_', N = 240, COL = ['#7048e8', '#f08c00'];
+    const NM = () => [L('şaraplık', 'wine'), L('sofralık', 'table')];
+    const C = [
+      { id: 'md', label: L('görev', 'task'), opts: [['ssl', L('yarı gözetimli: etiketsiz örnekleri de kullan', 'semi-supervised: also use the unlabelled samples')], ['al', L('aktif öğrenme: hangi örneğin etiketleneceğini seç', 'active learning: choose which sample to label')]], val: 'ssl' },
+      { id: 'me', label: L('yarı gözetimli yöntem', 'semi-supervised method'), opts: [['sup', L('sadece etiketliler (karşılaştırma için)', 'labelled samples only (for comparison)')], ['self', L('self-training (sözde etiket)', 'self-training (pseudo-labels)')], ['lp', L('etiket yayılımı (graf)', 'label propagation (graph)')]], val: 'lp' },
+      { id: 'st', label: L('aktif öğrenme stratejisi', 'active learning strategy'), opts: [['rnd', L('rastgele örnek', 'random sample')], ['unc', L('belirsizlik: modelin en kararsız olduğu', 'uncertainty: where the model is least sure')], ['den', L('belirsizlik × yoğunluk', 'uncertainty × density')]], val: 'unc' },
+      { id: 'nl', label: L('başlangıçta her sınıftan etiketli örnek', 'labelled samples per class at the start'), min: 1, max: 10, step: 1, val: 2 },
+      { id: 'sd', label: L('ölçüm gürültüsü (sınıfların karışması)', 'measurement noise (class overlap)'), min: 0.05, max: 0.35, step: 0.01, val: 0.12, f: x => fmt(x, 2) },
+      { id: 'k', label: L('graftaki komşu sayısı k (etiket yayılımı)', 'neighbours k in the graph (label propagation)'), min: 3, max: 25, step: 1, val: 8 },
+      { id: 'th', label: L('sözde etiket için güven eşiği (self-training)', 'confidence threshold for pseudo-labels (self-training)'), min: 0.55, max: 0.99, step: 0.01, val: 0.9, f: x => fmt(x, 2) },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir bağda 240 üzüm örneğinden iki ölçüm alındı (ölçeklenmiş şeker ve asit değerleri). Bir örneğin şaraplık mı sofralık mı olduğunu söylemek için tadım panelinin onu denemesi gerekiyor ve bu pahalı; bu yüzden sadece birkaç örnek etiketli. Büyük, siyah kenarlı noktalar etiketli örneklerdir. Küçük noktaların rengi modelin o anki tahminidir; renk ne kadar soluksa model o kadar kararsızdır. Arka plandaki renkler modelin haritanın her yerinde ne tahmin ettiğini gösterir. Yarı gözetimli görevde etiketsiz örnekler de öğrenmeye katılır; aktif öğrenme görevinde her "Sor" basışında strateji tadım paneline götürülecek bir örnek seçer.', 'Two measurements were taken from 240 grape samples in a vineyard (scaled sugar and acidity). Saying whether a sample is for wine or for the table requires a tasting panel to try it, which is expensive, so only a few samples are labelled. Large dots with black edges are labelled samples. The colour of a small dot is the model\'s current prediction; the paler the colour, the less sure the model is. The background colours show what the model predicts everywhere on the map. In the semi-supervised task the unlabelled samples also take part in learning; in the active learning task, each press of "Ask" makes the strategy pick one sample to send to the tasting panel.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="b1"></button><button data-k="b2"></button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<svg class="ch" data-k="g" style="max-width:560px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p><svg class="ch" data-k="g2"></svg><p class="note" data-k="t2"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nrm = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const moons = (seed, sd) => { const r = mulb(seed), o = [];
+      for (let i = 0; i < N; i++) { const c = i % 2, a = Math.PI * r(); const x = c ? 1 - Math.cos(a) : Math.cos(a), y = c ? 0.5 - Math.sin(a) : Math.sin(a); o.push({ x: x + nrm(r) * sd, y: y + nrm(r) * sd, t: c }); } return o; };
+    const H = 0.28, kern = (a, b) => Math.exp(-((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / (2 * H * H));
+    const parzen = (pts, ids, lab, p) => { let s = 0, w = 0; ids.forEach((i, j) => { const k = kern(pts[i], p); s += k * lab[j]; w += k; }); return w > 1e-12 ? s / w : 0.5; };
+    let D, S, SL, pseudo, f, iter, done, alDone, curves, cache = '';
+    const startSet = () => { const r = mulb(P.seed * 991 + 7), ids = []; for (const c of [0, 1]) { const pool = D.map((p, i) => i).filter(i => D[i].t === c); for (let j = 0; j < P.nl; j++) ids.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); } return ids; };
+    let G; const graph = () => { G = D.map((p, i) => { const d = D.map((o, j) => [j === i ? 1e9 : (o.x - p.x) ** 2 + (o.y - p.y) ** 2, j]).sort((a, b) => a[0] - b[0]).slice(0, P.k); return d; });
+      const W = D.map(() => new Map()); G.forEach((nb, i) => nb.forEach(([d, j]) => { const w = Math.exp(-d / (2 * 0.15 * 0.15)) + 1e-6; W[i].set(j, w); W[j].set(i, w); })); G = W; };
+    const scores = () => { // her nokta için "sofralık" olasılığı
+      if (P.md === 'ssl' && P.me === 'lp') return f.slice();
+      const ids = S.concat(pseudo.map(z => z[0])), lab = SL.concat(pseudo.map(z => z[1])); return D.map(p => parzen(D, ids, lab, p)); };
+    const reset = () => { rd(); D = moons(P.seed * 7177 + 1, P.sd); S = startSet(); SL = S.map(i => D[i].t); pseudo = []; iter = 0; done = false; alDone = false; graph();
+      f = D.map(() => 0.5); S.forEach(i => f[i] = D[i].t); draw(); };
+    const lpStep = n => { const isL = new Set(S); for (let r = 0; r < n; r++) { let ch = 0; const g = f.slice();
+        D.forEach((_, i) => { if (isL.has(i)) return; let s = 0, w = 0; G[i].forEach((wt, j) => { s += wt * f[j]; w += wt; }); g[i] = w ? s / w : 0.5; ch = Math.max(ch, Math.abs(g[i] - f[i])); }); f = g; iter++; if (ch < 1e-4) { done = true; break; } } };
+    const selfStep = () => { const sc = scores(), used = new Set(S.concat(pseudo.map(z => z[0]))); let add = 0;
+      D.forEach((_, i) => { if (used.has(i)) return; const c = Math.max(sc[i], 1 - sc[i]); if (c >= P.th) { pseudo.push([i, sc[i] >= 0.5 ? 1 : 0]); add++; } }); iter++; if (!add) done = true; return add; };
+    const pick = (sc, strat, r, Sset) => { const pool = D.map((_, i) => i).filter(i => !Sset.has(i)); if (!pool.length) return -1; if (strat === 'rnd') return pool[Math.floor(r() * pool.length)];
+      let best = -1, bv = -1; for (const i of pool) { let v = 1 - 2 * Math.abs(sc[i] - 0.5); if (strat === 'den') v *= dens[i]; if (v > bv) { bv = v; best = i; } } return best; };
+    let dens; const calcDens = () => { dens = D.map(p => D.reduce((a, o) => a + kern(p, o), 0)); const m = Math.max(...dens); dens = dens.map(v => v / m); };
+    const accOf = sc => { const Ls = new Set(S); let ok = 0, n = 0; D.forEach((p, i) => { if (Ls.has(i)) return; n++; if ((sc[i] >= 0.5 ? 1 : 0) === p.t) ok++; }); return n ? ok / n : 1; };
+    const curveFor = (strat, seeds, steps) => { const out = new Array(steps + 1).fill(0); for (let s = 1; s <= seeds; s++) { const Dd = moons(s * 7177 + 1, P.sd), r = mulb(s * 991 + 7), ids = [];
+        for (const c of [0, 1]) { const pool = Dd.map((p, i) => i).filter(i => Dd[i].t === c); for (let j = 0; j < P.nl; j++) ids.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); }
+        const sv = D; D = Dd; if (strat === 'den') calcDens(); const set = new Set(ids), lab = ids.map(i => Dd[i].t), rr = mulb(s * 37 + 11);
+        for (let t = 0; t <= steps; t++) { const sc = Dd.map(p => parzen(Dd, ids, lab, p)); let ok = 0, n = 0; Dd.forEach((p, i) => { if (set.has(i)) return; n++; if ((sc[i] >= 0.5 ? 1 : 0) === p.t) ok++; }); out[t] += ok / n / seeds;
+          if (t < steps) { const j = pick(sc, strat, rr, set); set.add(j); ids.push(j); lab.push(Dd[j].t); } }
+        D = sv; } if (P.st === 'den') calcDens(); return out; };
+    const ensureCurves = () => { const key = [P.sd, P.nl, P.st].join(); if (curves && cache === key) return; cache = key; const sv = D; calcDens();
+      curves = { rnd: curveFor('rnd', 12, 30), cur: P.st === 'rnd' ? null : curveFor(P.st, 12, 30) }; D = sv; calcDens(); };
+    const ask = n => { const r = mulb(P.seed * 53 + S.length * 17); calcDens(); for (let t = 0; t < n; t++) { const sc = scores(), j = pick(sc, P.st, r, new Set(S)); if (j < 0) break; S.push(j); SL.push(D[j].t); } };
+    const b1 = () => { if (P.md === 'al') ask(1); else if (P.me === 'lp') lpStep(1); else if (P.me === 'self') selfStep(); draw(); };
+    const b2 = () => { if (P.md === 'al') ask(10); else if (P.me === 'lp') lpStep(5000); else if (P.me === 'self') { let g = 0; while (!done && g++ < 50) selfStep(); } draw(); };
+    const draw = () => {
+      const isA = P.md === 'al'; q('b1').textContent = isA ? L('Sor (1 etiket)', 'Ask (1 label)') : L('1 adım', '1 step'); q('b2').textContent = isA ? L('10 etiket sor', 'Ask 10 labels') : L('Sonuna kadar', 'Run to the end');
+      if (isA || P.me !== 'lp') { f = scores(); }
+      const sc = f, svg = q('g'), F = frame(svg, { x0: -1.6, x1: 2.6, y0: -1.1, y1: 1.6, h: Math.max(280, Math.min(400, (svg.clientWidth || 520) * 0.66)), xl: L('şeker (ölçekli)', 'sugar (scaled)'), yl: L('asit (ölçekli)', 'acidity (scaled)'), tf: v => fmt(v, 1) });
+      let s = F.ax; const gx = 34, gy = 22, ids = S.concat(isA ? [] : pseudo.map(z => z[0])), lab = SL.concat(isA ? [] : pseudo.map(z => z[1]));
+      const cw = (F.X(2.6) - F.X(-1.6)) / gx, ch = (F.Y(-1.1) - F.Y(1.6)) / gy;
+      for (let a = 0; a < gx; a++) for (let b = 0; b < gy; b++) { const p = { x: -1.6 + (a + 0.5) * 4.2 / gx, y: -1.1 + (b + 0.5) * 2.7 / gy };
+        let v; if (!isA && P.me === 'lp') { let w = 0, t = 0; D.forEach((o, i) => { const k = kern(o, p); w += k; t += k * f[i]; }); v = w > 1e-9 ? t / w : 0.5; } else v = parzen(D, ids, lab, p);
+        s += `<rect x="${F.X(p.x) - cw / 2}" y="${F.Y(p.y) - ch / 2}" width="${cw + 0.5}" height="${ch + 0.5}" fill="${v >= 0.5 ? COL[1] : COL[0]}" opacity="${(0.04 + 0.16 * Math.abs(v - 0.5) * 2).toFixed(3)}"/>`; }
+      const Ls = new Set(S), Ps = new Set(isA ? [] : pseudo.map(z => z[0]));
+      D.forEach((p, i) => { if (Ls.has(i)) return; const c = sc[i] >= 0.5 ? 1 : 0, op = 0.15 + 0.85 * Math.abs(sc[i] - 0.5) * 2, wr = c !== p.t && Math.abs(sc[i] - 0.5) > 0.02;
+        s += `<circle cx="${F.X(p.x)}" cy="${F.Y(p.y)}" r="${Ps.has(i) ? 4.2 : 3.2}" fill="${COL[c]}" fill-opacity="${op.toFixed(2)}" stroke="${Ps.has(i) ? '#495057' : 'none'}" stroke-width="1" ${Ps.has(i) ? 'stroke-dasharray="2,1.5"' : ''}/>`;
+        if (wr) s += `<path d="M${F.X(p.x) - 3},${F.Y(p.y) - 3}L${F.X(p.x) + 3},${F.Y(p.y) + 3}M${F.X(p.x) - 3},${F.Y(p.y) + 3}L${F.X(p.x) + 3},${F.Y(p.y) - 3}" stroke="#c92a2a" stroke-width="1.2" opacity=".75"/>`; });
+      S.forEach((i, j) => { const p = D[i]; s += `<circle cx="${F.X(p.x)}" cy="${F.Y(p.y)}" r="7" fill="${COL[SL[j]]}" stroke="#212529" stroke-width="2"/>`; });
+      let lx = F.L + 6; NM().forEach((t, c) => { s += `<circle cx="${lx + 5}" cy="${F.T + 10}" r="5" fill="${COL[c]}"/><text x="${lx + 14}" y="${F.T + 14}">${t}</text>`; lx += 24 + t.length * 7.2; });
+      svg.innerHTML = s;
+      const acc = accOf(sc), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, wrongPseudo = pseudo.filter(z => D[z[0]].t !== z[1]).length;
+      if (isA) { ensureCurves(); const n = S.length - 2 * P.nl, rv = curves.rnd[Math.min(n, 30)];
+        q('kp').innerHTML = tile('', S.length, L('etiketli örnek (tadım sayısı)', 'labelled samples (tastings)')) + tile('a', pct(acc, 0), L('etiketsiz örneklerde doğruluk', 'accuracy on unlabelled samples')) + tile('', n <= 30 ? pct(rv, 0) : '–', L('rastgele seçimin aynı etiket sayısındaki ortalaması', 'average of random picks with the same number of labels'));
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Siyah kenarlı büyük noktalar tadım panelinin etiketlediği örneklerdir. Model sadece bu örneklerden öğrenir (her noktaya yakındaki etiketli örneklerin ağırlıklı oyu). Küçük noktaların rengi tahmindir, soluk renk kararsızlık demektir, kırmızı çarpı yanlış tahmindir. ', 'Large dots with black edges are the samples labelled by the tasting panel. The model learns only from them (a weighted vote of the labelled samples near each point). The colour of a small dot is the prediction, a pale colour means uncertainty, and a red cross is a wrong prediction. ') + ({ rnd: L('Rastgele strateji her seferinde etiketsiz örneklerden birini rastgele seçer.', 'The random strategy picks one of the unlabelled samples at random each time.'), unc: L('Belirsizlik stratejisi modelin en kararsız olduğu, yani tahmini 0,5\'e en yakın örneği seçer; bu örnekler genellikle iki sınıfın sınırındadır.', 'The uncertainty strategy picks the sample the model is least sure about, the one whose prediction is closest to 0.5; such samples usually sit on the border between the two classes.'), den: L('Belirsizlik × yoğunluk stratejisi kararsızlığı, örneğin bulunduğu bölgenin kalabalıklığıyla çarpar; böylece tek başına duran tuhaf örnekler yerine kalabalık bölgelerdeki kararsız örnekleri seçer.', 'The uncertainty × density strategy multiplies uncertainty by how crowded the sample\'s region is, so it picks uncertain samples in crowded regions rather than odd samples standing alone.') })[P.st];
+        const g2 = q('g2'), F2 = frame(g2, { x0: 2 * P.nl, x1: 2 * P.nl + 30, y0: 0.4, y1: 1, h: 220, xl: L('etiketli örnek sayısı', 'number of labelled samples'), yl: L('doğruluk', 'accuracy'), yf: v => pct(v, 0) });
+        const pr = a => a.map((v, i) => [2 * P.nl + i, v]); let s2 = F2.ax + `<path d="${path(pr(curves.rnd), F2.X, F2.Y)}" fill="none" stroke="#868e96" stroke-width="2.5" stroke-dasharray="6,4"/>`;
+        if (curves.cur) s2 += `<path d="${path(pr(curves.cur), F2.X, F2.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.5"/>`;
+        if (n <= 30) s2 += `<circle cx="${F2.X(S.length)}" cy="${F2.Y(acc)}" r="5" fill="#e03131"/>`; g2.innerHTML = s2;
+        const at = (a, m) => a ? a[Math.min(m, 30)] : null, c10 = at(curves.cur, 10), r10 = at(curves.rnd, 10);
+        q('t2').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L(`Gri kesikli çizgi rastgele seçimin, mavi çizgi seçili stratejinin öğrenme eğrisidir (12 farklı veri kümesinin ortalaması). Kırmızı nokta bu çalıştırmanın şu anki durumudur. ${c10 != null ? `10 soru sonra strateji ortalama ${pct(c10, 0)}, rastgele seçim ${pct(r10, 0)} doğruluğa ulaşıyor.` : ''} Eğri rastgele seçimin üstündeyse strateji aynı doğruluğa daha az tadımla ulaşıyor demektir.`, `The grey dashed line is the learning curve of random picks, the blue line that of the chosen strategy (averaged over 12 different datasets). The red dot is where this run is now. ${c10 != null ? `After 10 questions the strategy reaches ${pct(c10, 0)} accuracy on average, random picks ${pct(r10, 0)}.` : ''} If the curve lies above the random one, the strategy reaches the same accuracy with fewer tastings.`);
+      } else {
+        q('kp').innerHTML = tile('', S.length, L('etiketli örnek', 'labelled samples')) + tile('a', pct(acc, 0), L('etiketsiz örneklerde doğruluk', 'accuracy on unlabelled samples'))
+          + (P.me === 'self' ? tile(wrongPseudo ? 'x' : '', pseudo.length + ' / ' + wrongPseudo, L('sözde etiket / bunların yanlış olanı', 'pseudo-labels / of which wrong')) : '') + tile('', iter + (done ? ' ✓' : ''), L(P.me === 'lp' ? 'yayılım turu' : P.me === 'self' ? 'self-training turu' : 'tur', P.me === 'lp' ? 'propagation rounds' : P.me === 'self' ? 'self-training rounds' : 'rounds'));
+        const mt = { sup: L('Model sadece etiketli örneklerden öğrenir: her noktanın tahmini, yakınındaki etiketli örneklerin uzaklıkla ağırlıklandırılmış oyudur. Etiketsiz örnekler hiç kullanılmaz. Diğer yöntemlerle karşılaştırmak için başlangıç noktasıdır.', 'The model learns only from the labelled samples: each point\'s prediction is a distance-weighted vote of the labelled samples near it. Unlabelled samples are not used at all. It is the baseline for comparing the other methods.'),
+          self: L(`Self-training her turda modelin ${fmt(P.th, 2)} ve üzerinde emin olduğu etiketsiz örneklere tahminini sözde etiket olarak yapıştırır (kesikli kenarlı noktalar) ve modeli bu örneklerle birlikte yeniden kurar. Yeni sözde etiket eklenemeyince durur. Yanlış sözde etiketler sonraki turlarda gerçek etiket gibi kullanıldığı için hata kendini büyütebilir.`, `Self-training attaches the model's prediction as a pseudo-label to every unlabelled sample it is at least ${fmt(P.th, 2)} sure about (dots with dashed edges) and rebuilds the model with them. It stops when no new pseudo-label can be added. Because wrong pseudo-labels are used like real labels in later rounds, an error can feed on itself.`),
+          lp: L(`Etiket yayılımı her örneği en yakın ${P.k} komşusuna bağlayan bir graf kurar. Her turda etiketsiz bir örneğin değeri komşularının değerlerinin ağırlıklı ortalaması olur; etiketli örnekler sabit kalır. Etiketler, ısının bir metal çubukta yayılması gibi, sık bağlantılı bölgeler boyunca akar ve seyrek boşluklarda durur. "1 adım" bir tur ilerletir.`, `Label propagation builds a graph linking every sample to its ${P.k} nearest neighbours. In each round an unlabelled sample's value becomes the weighted average of its neighbours' values; labelled samples stay fixed. Like heat spreading along a metal bar, labels flow along densely connected regions and stop at sparse gaps. "1 step" advances one round.`) };
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Siyah kenarlı büyük noktalar etiketli örneklerdir. Küçük noktaların rengi modelin tahminidir; soluk renk kararsızlık, kırmızı çarpı yanlış tahmin demektir. ', 'Large dots with black edges are labelled samples. The colour of a small dot is the model\'s prediction; a pale colour means uncertainty, and a red cross a wrong prediction. ') + mt[P.me];
+        q('g2').innerHTML = ''; q('g2').style.height = '0px'; q('t2').innerHTML = '';
+      }
+      if (isA) q('g2').style.height = '220px';
+    };
+    q('b1').onclick = b1; q('b2').onclick = b2; q('rs').onclick = reset;
+    el.addEventListener('input', e => { if (e.target.tagName !== 'BUTTON') reset(); });
+    el.addEventListener('change', e => { if (e.target.tagName !== 'BUTTON') reset(); });
+    reset();
+  }
+};
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
