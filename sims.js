@@ -4558,6 +4558,82 @@ FIGS.peeking = el => {
   q('b').addEventListener('click', run); q('s').addEventListener('change', run); run();
 };
 
+// ---------- graph helpers (graph theory part) ----------
+// nodes: [{x,y,l,c}] in 0..1 coords; edges: [{a,b,w,d (directed),k (curve offset),c (color),sw}]
+let gmk = 0;
+const gsvg = (W, H, nodes, edges, o = {}) => {
+  const id = 'gm' + (gmk++), R = o.r || 15, pad = o.pad ?? 24, P = n => [pad + n.x * (W - 2 * pad), pad + n.y * (H - 2 * pad)];
+  let s = `<defs><marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker></defs>`;
+  edges.forEach(e => {
+    const [x1, y1] = P(nodes[e.a]), [x2, y2] = P(nodes[e.b]), c = e.c || 'var(--mute)', sw = e.sw || 2;
+    if (e.a === e.b) { s += `<path d="M${x1 - 6},${y1 - R + 2} C${x1 - 28},${y1 - 48} ${x1 + 28},${y1 - 48} ${x1 + 6},${y1 - R + 2}" fill="none" stroke="${c}" stroke-width="${sw}"/>`; return; }
+    const dx = x2 - x1, dy = y2 - y1, L0 = Math.hypot(dx, dy) || 1, ux = dx / L0, uy = dy / L0, k = e.k || 0;
+    const sx = x1 + ux * R, sy = y1 + uy * R, ex = x2 - ux * (R + (e.d ? 2 : 0)), ey = y2 - uy * (R + (e.d ? 2 : 0)), mx = (sx + ex) / 2 - uy * k, my = (sy + ey) / 2 + ux * k;
+    s += `<path d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="${c}" stroke-width="${sw}"${e.d ? ` marker-end="url(#${id})"` : ''}${e.dash ? ' stroke-dasharray="5 4"' : ''}/>`;
+    if (e.w !== undefined) { const lx = (sx + 2 * mx + ex) / 4, ly = (sy + 2 * my + ey) / 4; s += `<rect x="${lx - 11}" y="${ly - 9}" width="22" height="17" rx="4" fill="var(--bg,#fff)" stroke="var(--line)"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${e.w}</text>`; }
+  });
+  nodes.forEach((n, i) => { const [x, y] = P(n); s += `<circle cx="${x}" cy="${y}" r="${R}" fill="${n.c || 'var(--h0)'}" fill-opacity="${n.o ?? 0.9}" stroke="${n.sc || 'none'}" stroke-width="3"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="${R > 12 ? 12 : 10}" font-weight="700" style="fill:#fff">${n.l ?? i + 1}</text>`; });
+  return s;
+};
+
+FIGS.graphtypes = el => {
+  const C = '#e0115f', G = '#0a9f6e';
+  const P = [
+    [L('Undirected: arkadaşlık', 'Undirected: friendship'), L('Ali–Ece arkadaşsa Ece–Ali de arkadaştır.', 'If Ali–Ece are friends, Ece–Ali are too.'), [{ x: .1, y: .2, l: 'A' }, { x: .9, y: .15, l: 'E' }, { x: .5, y: .9, l: 'M' }, { x: .55, y: .45, l: 'S' }], [[0, 1], [0, 3], [1, 3], [3, 2]].map(([a, b]) => ({ a, b }))],
+    [L('Directed: takip etme', 'Directed: following'), L('Sen bir ünlüyü takip edersin, o seni etmez.', 'You follow a celebrity; they don\'t follow you.'), [{ x: .1, y: .2, l: 'A' }, { x: .9, y: .15, l: 'B' }, { x: .5, y: .9, l: 'C' }, { x: .55, y: .45, l: 'D' }], [{ a: 0, b: 1, d: 1 }, { a: 2, b: 3, d: 1 }, { a: 3, b: 1, d: 1 }, { a: 1, b: 3, d: 1, k: 18 }]],
+    [L('Weighted: yol mesafesi (km)', 'Weighted: road distance (km)'), L('Edge\'in bir değeri var: km, TL, süre, benzerlik.', 'Each edge carries a value: km, money, time, similarity.'), [{ x: .1, y: .2, l: 'İst' }, { x: .9, y: .2, l: 'Ank' }, { x: .5, y: .9, l: 'İzm' }], [{ a: 0, b: 1, w: 450 }, { a: 0, b: 2, w: 480 }, { a: 1, b: 2, w: 590 }]],
+    [L('Bipartite: kullanıcı–ürün', 'Bipartite: user–product'), L('Edge\'ler sadece iki grup arasında: kullanıcı ürünle bağlı, kullanıcı kullanıcıyla değil.', 'Edges only go between the two groups: users link to products, never to users.'), [{ x: .1, y: .1, l: 'u1' }, { x: .1, y: .5, l: 'u2' }, { x: .1, y: .9, l: 'u3' }, { x: .9, y: .25, l: 'p1', c: C }, { x: .9, y: .75, l: 'p2', c: C }], [[0, 3], [1, 3], [1, 4], [2, 4]].map(([a, b]) => ({ a, b }))],
+    [L('Multigraph: aynı çift arasında birden çok edge', 'Multigraph: several edges between the same pair'), L('İki hesap arasında 3 ayrı para transferi.', 'Three separate money transfers between two accounts.'), [{ x: .1, y: .5, l: 'X' }, { x: .9, y: .5, l: 'Y', c: G }], [{ a: 0, b: 1, k: -26 }, { a: 0, b: 1 }, { a: 0, b: 1, k: 26 }, { a: 1, b: 1 }]],
+    ['Complete K₅', L('Herkes herkesle bağlı: 5 kişilik bir lig, 5·4/2 = 10 maç.', 'Everyone is linked to everyone: a 5-team league, 5·4/2 = 10 matches.'), Array.from({ length: 5 }, (_, i) => ({ x: .5 + .45 * Math.sin(2 * Math.PI * i / 5), y: .5 - .45 * Math.cos(2 * Math.PI * i / 5) })), (() => { const e = []; for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) e.push({ a: i, b: j }); return e; })()]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Graph türleri, her biri gerçek bir örnekle', 'Kinds of graphs, each with a real example')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${P.map((_, i) => `<div><svg class="ch" data-i="${i}"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div></div>`;
+  P.forEach(([t, c, n, e], i) => { const s = el.querySelector(`[data-i="${i}"]`), W = Math.max(220, s.clientWidth || 260), H = 150; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px'; s.innerHTML = gsvg(W, H, n, e, { r: 14, pad: 26 }); el.querySelector(`[data-c="${i}"]`).innerHTML = `<b style="color:var(--ink)">${t}</b><br>${c}`; });
+};
+
+SIMS.graphbuild = {
+  get title() { return L('Graph kurucu: tıkla, bağla, adjacency matrix\'i izle', 'Graph builder: click, connect, watch the adjacency matrix'); },
+  mount(el) {
+    const PR = {
+      friends: { d: false, n: [[.15, .25], [.5, .1], [.85, .3], [.3, .75], [.7, .8]], e: [[0, 1], [0, 3], [1, 2], [1, 3], [1, 4], [3, 4]], lab: ['Ali', 'Ece', 'Can', 'Su', 'Ada'] },
+      follow: { d: true, n: [[.15, .25], [.5, .1], [.85, .3], [.3, .75], [.7, .8]], e: [[0, 1], [2, 1], [3, 1], [4, 1], [1, 4], [3, 0]], lab: ['A', 'B', 'C', 'D', 'E'] },
+      bip: { d: false, n: [[.12, .15], [.12, .5], [.12, .85], [.88, .3], [.88, .7]], e: [[0, 3], [1, 3], [1, 4], [2, 4]], lab: ['u1', 'u2', 'u3', 'p1', 'p2'] },
+      empty: { d: false, n: [], e: [], lab: [] } };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Boş bir yere tıkla: yeni node. Bir node\'a, sonra başka bir node\'a tıkla: edge ekle (zaten varsa siler). Sağda adjacency matrix ve degree\'ler anında güncellenir. "A²" seçince matrix iki adımlık yolları sayar: arkadaşlık graph\'ında bu, ortak arkadaş sayısıdır.', 'Click an empty spot: a new node. Click a node, then another node: add an edge (removes it if it already exists). On the right, the adjacency matrix and the degrees update instantly. Choose "A²" and the matrix counts 2-step walks: in a friendship graph, that\'s the number of mutual friends.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('başlangıç', 'start from')}</span><select data-k="pr"><option value="friends">${L('Arkadaşlık (undirected)', 'Friendship (undirected)')}</option><option value="follow">${L('Takip etme (directed)', 'Following (directed)')}</option><option value="bip">${L('Kullanıcı–ürün (bipartite)', 'User–product (bipartite)')}</option><option value="empty">${L('Boş', 'Empty')}</option></select></label><label><span>${L('gösterilen matrix', 'matrix shown')}</span><select data-k="mx"><option value="A">A (adjacency)</option><option value="A2">${L('A² (iki adımlık yollar)', 'A² (2-step walks)')}</option></select></label></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start"><svg class="ch" data-k="g" style="cursor:crosshair;touch-action:manipulation"></svg><div><div class="tbl" data-k="m"></div><svg class="ch" data-k="h"></svg></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let N = [], E = [], D = false, sel = -1, lab = [];
+    const load = () => { const p = PR[q('pr').value]; D = p.d; N = p.n.map(([x, y]) => ({ x, y })); E = p.e.map(e => e.slice()); lab = p.lab.slice(); sel = -1; draw(); };
+    const svg = q('g'), dims = () => { const W = Math.max(280, svg.clientWidth || 400), H = 300; return [W, H]; }, pad = 26;
+    svg.addEventListener('click', ev => {
+      const [W, H] = dims(), r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height;
+      const hit = N.findIndex(n => Math.hypot(pad + n.x * (W - 2 * pad) - sx, pad + n.y * (H - 2 * pad) - sy) < 20);
+      if (hit < 0) { if (N.length >= 10) return; N.push({ x: Math.min(1, Math.max(0, (sx - pad) / (W - 2 * pad))), y: Math.min(1, Math.max(0, (sy - pad) / (H - 2 * pad))) }); lab.push(String(N.length)); sel = -1; }
+      else if (sel < 0) sel = hit;
+      else { if (sel !== hit) { const i = E.findIndex(([a, b]) => (a === sel && b === hit) || (!D && a === hit && b === sel)); if (i >= 0) E.splice(i, 1); else E.push([sel, hit]); } sel = -1; }
+      draw();
+    });
+    const draw = () => {
+      const [W, H] = dims(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const n = N.length, A = Array.from({ length: n }, () => new Array(n).fill(0)); E.forEach(([a, b]) => { A[a][b] = 1; if (!D) A[b][a] = 1; });
+      const deg = A.map(r => r.reduce((s, v) => s + v, 0)), indeg = A[0] ? A[0].map((_, j) => A.reduce((s, r) => s + r[j], 0)) : [];
+      const pair = {}; E.forEach(([a, b]) => { pair[a + '-' + b] = 1; });
+      svg.innerHTML = gsvg(W, H, N.map((p, i) => ({ ...p, l: lab[i], sc: i === sel ? '#f08c00' : 'none' })), E.map(([a, b]) => ({ a, b, d: D, k: D && pair[b + '-' + a] ? 14 : 0 })), { r: 17, pad }) + (n ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${L('Node eklemek için tıkla', 'Click to add a node')}</text>`);
+      const M = q('mx').value === 'A2' ? A.map((r, i) => r.map((_, j) => r.reduce((s, v, k) => s + v * A[k][j], 0))) : A;
+      q('m').innerHTML = n ? `<table style="min-width:0;font-size:.85em"><thead><tr><th></th>${lab.map(l => `<th style="padding:2px 5px">${l}</th>`).join('')}${D ? '<th>out</th>' : '<th>deg</th>'}</tr></thead><tbody>${M.map((r, i) => `<tr><th style="padding:2px 5px">${lab[i]}</th>${r.map(v => `<td style="text-align:center;padding:2px 5px;background:${v ? `rgba(42,111,219,${Math.min(0.6, 0.18 * v + 0.12)})` : 'transparent'}">${v}</td>`).join('')}<td style="text-align:center;font-weight:700">${deg[i]}</td></tr>`).join('')}${D ? `<tr><th>in</th>${indeg.map(v => `<td style="text-align:center;font-weight:700">${v}</td>`).join('')}<td></td></tr>` : ''}</tbody></table>` : '';
+      const hs = q('h'), Wh = Math.max(260, hs.clientWidth || 300), mxd = Math.max(1, ...deg), cnt = new Array(mxd + 1).fill(0); deg.forEach(d => cnt[d]++);
+      const F = frame(hs, { x0: -0.5, x1: mxd + 0.5, y0: 0, y1: Math.max(1, ...cnt) + 0.5, h: 130, l: 30, tf: v => Number.isInteger(v) && v >= 0 ? v : '', yf: v => Number.isInteger(v) ? v : '', xl: D ? 'out-degree' : 'degree', yl: L('node sayısı', 'nodes') });
+      hs.innerHTML = F.ax + cnt.map((c, d) => `<rect x="${F.X(d - 0.35)}" y="${F.Y(c)}" width="${F.X(0.35) - F.X(-0.35)}" height="${F.Y(0) - F.Y(c)}" fill="var(--h0)" fill-opacity=".6"/>`).join('');
+      const m = E.length, sd = deg.reduce((a, b) => a + b, 0), odd = deg.filter(d => d % 2).length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', n, L('node (order)', 'nodes (order)')) + tile('', m, L('edge (size)', 'edges (size)')) + tile('a', D ? `${sd} = ${m}` : `${sd} = 2 × ${m}`, D ? L('Σ out-degree = edge sayısı', 'Σ out-degree = number of edges') : L('Σ degree = 2 × edge (handshake)', 'Σ degree = 2 × edges (handshake)')) + tile('', n ? fmt(sd / n, 2) : '–', L('ortalama degree', 'average degree')) + (D ? '' : tile('x', odd, L('tek degree\'li node (hep çift sayı)', 'odd-degree nodes (always even)')));
+      q('t').innerHTML = D ? L('Directed graph\'ta matrix simetrik değildir: satır i, sütun j = "i, j\'yi takip ediyor". Satır toplamı out-degree (kaç kişiyi takip ediyor), sütun toplamı in-degree (kaç takipçisi var). Her edge bir out- ve bir in-degree ekler, bu yüzden ikisinin toplamı da edge sayısına eşittir.', 'In a directed graph the matrix isn\'t symmetric: row i, column j = "i follows j". The row sum is the out-degree (how many they follow), the column sum is the in-degree (how many followers). Each edge adds one out- and one in-degree, so both sums equal the number of edges.') : L('Undirected graph\'ta matrix simetriktir ve satır toplamı degree\'dir. Her edge iki node\'un degree\'sine 1\'er ekler; bu yüzden degree\'lerin toplamı her zaman edge sayısının 2 katıdır ve tek degree\'li node sayısı her zaman çifttir. A²\'de köşegen degree\'yi, köşegen dışı i,j hücresi ise i ile j\'nin ortak komşu sayısını verir.', 'In an undirected graph the matrix is symmetric and the row sum is the degree. Each edge adds 1 to the degree of two nodes, so the degrees always add up to twice the number of edges, and the number of odd-degree nodes is always even. In A², the diagonal gives the degree, and the off-diagonal cell i,j gives the number of common neighbours of i and j.');
+    };
+    q('pr').addEventListener('change', load); q('mx').addEventListener('change', draw); load();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
