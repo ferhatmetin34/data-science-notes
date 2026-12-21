@@ -13988,6 +13988,51 @@ SIMS.optintro = {
   }
 };
 
+SIMS.evallab = {
+  get title() { return L('Anomali oranı değişince ROC ve PR eğrileri', 'ROC and PR curves as the anomaly rate changes'); },
+  mount(el) {
+    const pre = 'ev' + (uid++) + '_';
+    const C = [
+      { id: 'pi', label: L('anomali oranı (%)', 'anomaly rate (%)'), min: 0.2, max: 20, step: 0.2, val: 5 },
+      { id: 'mu', label: L('skor ayrımı: anomali ortalaması − normal ortalaması (σ)', 'score separation: anomaly mean − normal mean (σ)'), min: 0, max: 4, step: 0.25, val: 2 },
+      { id: 'kk', label: L('incelenecek en yüksek skorlu gözlem sayısı k', 'number k of top-scoring observations to review'), min: 5, max: 400, step: 5, val: 100 },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('2000 gözlemden oluşan bir veride normal gözlemlerin skorları N(0, 1), anomalilerin skorları N(μ, 1) dağılımından geliyor. Dedektörün kalitesi (μ) sabit tutulup yalnızca anomali oranı değiştirildiğinde ROC eğrisi neredeyse aynı kalır, PR eğrisi ise belirgin biçimde aşağı iner. Sağdaki k, bir analistin bir günde inceleyebileceği alarm sayısıdır.', 'In data of 2000 observations, normal scores come from N(0, 1) and anomaly scores from N(μ, 1). When the detector quality (μ) is held fixed and only the anomaly rate changes, the ROC curve stays almost the same while the PR curve drops clearly. k is the number of alarms an analyst can review in a day.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px"><svg class="ch" data-k="g1"></svg><svg class="ch" data-k="g2"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = +e.value; el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], c.id === 'pi' ? 1 : c.id === 'mu' ? 2 : 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const draw = () => { rd();
+      const r = mulb(P.seed * 4099 + 3), N = 2000, m = Math.max(1, Math.round(N * P.pi / 100)), D = [];
+      for (let i = 0; i < N - m; i++) D.push([nr(r), 0]);
+      for (let i = 0; i < m; i++) D.push([P.mu + nr(r), 1]);
+      D.sort((a, b) => b[0] - a[0]);
+      let tp = 0, fp = 0, ap = 0, auc = 0; const roc = [[0, 0]], pr = [];
+      D.forEach(([, y]) => { if (y) { tp++; ap += tp / (tp + fp); pr.push([tp / m, tp / (tp + fp)]); } else { fp++; auc += tp; } roc.push([fp / (N - m), tp / m]); });
+      ap /= m; auc /= m * (N - m);
+      const k = Math.min(P.kk, N), tpk = D.slice(0, k).filter(d => d[1]).length;
+      const w = (q('g1').clientWidth || 260), h = Math.max(220, Math.min(300, w * 0.9));
+      const F1 = frame(q('g1'), { x0: 0, x1: 1, y0: 0, y1: 1, h, xl: L('false positive rate', 'false positive rate'), yl: L('recall (TPR)', 'recall (TPR)'), tf: v2 => fmt(v2, 1) });
+      q('g1').innerHTML = F1.ax + `<line x1="${F1.X(0)}" y1="${F1.Y(0)}" x2="${F1.X(1)}" y2="${F1.Y(1)}" stroke="#adb5bd" stroke-dasharray="4 3"/><path d="${roc.filter((_, i) => i % 4 === 0 || i === roc.length - 1).map((p, i) => (i ? 'L' : 'M') + F1.X(p[0]) + ' ' + F1.Y(p[1])).join('')}" fill="none" stroke="#1c7ed6" stroke-width="2"/><text x="${F1.X(0.55)}" y="${F1.Y(0.12)}" font-size="12" fill="#1c7ed6">ROC AUC ${fmt(auc, 3)}</text>`;
+      const F2 = frame(q('g2'), { x0: 0, x1: 1, y0: 0, y1: 1, h, xl: 'recall', yl: 'precision', tf: v2 => fmt(v2, 1) });
+      q('g2').innerHTML = F2.ax + `<line x1="${F2.X(0)}" y1="${F2.Y(m / N)}" x2="${F2.X(1)}" y2="${F2.Y(m / N)}" stroke="#adb5bd" stroke-dasharray="4 3"/><path d="${pr.map((p, i) => (i ? 'L' : 'M') + F2.X(p[0]) + ' ' + F2.Y(p[1])).join('')}" fill="none" stroke="#e8590c" stroke-width="2"/><text x="${F2.X(0.45)}" y="${F2.Y(0.92)}" font-size="12" fill="#e8590c">AP ${fmt(ap, 3)}</text>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(auc, 3), 'ROC AUC') + tile('a', fmt(ap, 3), L('AP (PR AUC); rastgele dedektör = ', 'AP (PR AUC); random detector = ') + fmt(m / N, 3)) + tile('', fmt(tpk / k, 2), 'precision@k') + tile('', fmt(tpk / m, 2), 'recall@k');
+      let msg;
+      if (P.pi <= 1) msg = L('Anomali oranı %1\'in altındayken ROC AUC hâlâ yüksek görünür, çünkü false positive rate çok büyük bir normal kitleye bölünür: binlerce normalden yüzde biri bile, birkaç düzine anomaliden fazladır. PR eğrisi bunu gösterir: alarmların çoğu yanlıştır.', 'With an anomaly rate below 1%, ROC AUC still looks high, because the false positive rate is divided by a very large normal population: even one percent of thousands of normals outnumbers a few dozen anomalies. The PR curve shows this: most alarms are false.');
+      else if (P.mu < 0.5) msg = L('Skor ayrımı sıfıra yaklaşınca dedektör rastgeleleşir: ROC eğrisi köşegene, PR eğrisi anomali oranı çizgisine iner. AP\'nin rastgele değeri 0,5 değil, anomali oranıdır.', 'As the score separation approaches zero the detector becomes random: the ROC curve falls to the diagonal and the PR curve to the anomaly-rate line. The random value of AP is not 0.5 but the anomaly rate.');
+      else if (k > m * 2) msg = L('k anomali sayısından çok büyükse recall@k yüksek olur ama precision@k sınırlanır: k gözlemin en fazla anomali sayısı kadarı gerçek olabilir. İnceleme bütçesi ile anomali oranı birlikte düşünülmelidir.', 'If k is much larger than the number of anomalies, recall@k is high but precision@k is capped: at most as many of the k observations as there are anomalies can be real. The review budget and the anomaly rate must be considered together.');
+      else msg = L('Anomali oranını %20\'den %1\'e indir ve iki eğriyi karşılaştır: ROC AUC yaklaşık aynı kalır, AP ise belirgin biçimde düşer. Bir dedektörün uygulamadaki işe yararlığını alarmların ne kadarının gerçek olduğu belirler ve bunu PR eğrisi ile precision@k gösterir.', 'Lower the anomaly rate from 20% to 1% and compare the two curves: ROC AUC stays about the same while AP falls clearly. A detector\'s practical usefulness depends on how many of its alarms are real, and the PR curve and precision@k show this.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Soldaki mavi eğri ROC eğrisidir; kesikli köşegen rastgele bir dedektördür. Sağdaki turuncu eğri PR eğrisidir; kesikli yatay çizgi anomali oranıdır ve rastgele bir dedektörün precision değerine eşittir. Eğrinin altındaki alan ne kadar büyükse sıralama o kadar iyidir. ', 'The blue curve on the left is the ROC curve; the dashed diagonal is a random detector. The orange curve on the right is the PR curve; the dashed horizontal line is the anomaly rate, equal to the precision of a random detector. The larger the area under the curve, the better the ranking. ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
