@@ -8008,6 +8008,78 @@ SIMS.kriglab = {
   }
 };
 
+SIMS.spcvlab = {
+  get title() { return L('Rastgele CV mi, spatial CV mi? Konumu ezberleyen bir model', 'Random CV or spatial CV? A model that memorises location'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'cv', label: L('haritada gösterilen CV', 'CV shown on the map'), opts: [['rnd', L('rastgele 5-fold', 'random 5-fold')], ['blk', L('mekânsal bloklar, 5-fold', 'spatial blocks, 5-fold')], ['buf', L('tamponlu leave-one-out', 'buffered leave-one-out')]], val: 'rnd' },
+      { id: 'bs', label: L('blok kenarı / tampon yarıçapı', 'block side / buffer radius'), opts: [['0.5', '0,5 km'], ['1.5', '1,5 km'], ['2.5', '2,5 km']], val: '2.5' },
+      { id: 'rg', label: L('fiyatın mekânsal yapısı', 'spatial structure of price'), opts: [['0.7', L('kısa menzilli (mahalle mahalle değişiyor)', 'short range (changes block by block)')], ['2', L('uzun menzilli (geniş bölgeler)', 'long range (wide areas)')]], val: '0.7' },
+      { id: 'smp', label: L('örneklerin dağılımı', 'where the samples are'), opts: [['c', L('kümelenmiş (ilanlar belli semtlerde)', 'clustered (listings in certain districts)')], ['u', L('haritaya eşit yayılmış', 'spread evenly over the map')]], val: 'c' },
+      { id: 'k', label: L('model: kNN, komşu sayısı k', 'model: kNN, number of neighbours k'), opts: [['1', '1'], ['5', '5'], ['15', '15']], val: '5' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('10 km × 10 km\'lik bir şehirde 300 satılık daire. Fiyat konuma bağlı pürüzsüz bir yüzey artı gürültü. Model yalnızca koordinatları kullanan bir kNN: bir dairenin fiyatını en yakın k dairenin ortalaması olarak tahmin ediyor. Soru: bu model şehrin <b>her yerinde</b> ne kadar yanılır? Sol: arka planda gerçek fiyat yüzeyi, noktalar daireler (renk: hangi fold\'da test ediliyor). Sağ: üç CV tahmini ve modelin haritanın her yerindeki gerçek hatası.', 'A city of 10 km × 10 km with 300 flats for sale. Price is a smooth surface that depends on location, plus noise. The model is a kNN that uses only the coordinates: it predicts a flat\'s price as the mean of the k nearest flats. The question: how wrong is this model <b>everywhere</b> in the city? Left: the true price surface in the background, dots are flats (colour: the fold in which each one is tested). Right: three CV estimates and the model\'s true error over the whole map.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const FC = ['#e0115f', '#1c7ed6', '#0a9f6e', '#f08c00', '#7048e8'];
+    const draw = v => {
+      const R = mk(v.seed * 53 + 11), Lr = +v.rg, M = 60, Wf = [], Bf = [];
+      for (let i = 0; i < M; i++) { Wf.push([R.g() / Lr, R.g() / Lr]); Bf.push(R.u() * 2 * Math.PI); }
+      const fld = (x, y) => { let s = 0; for (let i = 0; i < M; i++) s += Math.cos(Wf[i][0] * x + Wf[i][1] * y + Bf[i]); return 3 * Math.sqrt(2 / M) * s; };
+      const N = 300, P = [], cen = []; for (let i = 0; i < 12; i++) cen.push([1 + 8 * R.u(), 1 + 8 * R.u()]);
+      for (let i = 0; i < N; i++) { let x, y; if (v.smp === 'c') { const c = cen[Math.floor(R.u() * 12)]; x = c[0] + 0.45 * R.g(); y = c[1] + 0.45 * R.g(); } else { x = 10 * R.u(); y = 10 * R.u(); } x = Math.max(0.05, Math.min(9.95, x)); y = Math.max(0.05, Math.min(9.95, y)); P.push({ x, y, z: fld(x, y) + R.g() }); }
+      const k = +v.k, bs = +v.bs;
+      const knn = (idx, x, y) => { const best = []; for (const j of idx) { const d = (P[j].x - x) ** 2 + (P[j].y - y) ** 2; if (best.length < k) { best.push([d, j]); best.sort((a, b) => a[0] - b[0]); } else if (d < best[k - 1][0]) { best[k - 1] = [d, j]; best.sort((a, b) => a[0] - b[0]); } } return best.reduce((s, b) => s + P[b[1]].z, 0) / best.length; };
+      const all = P.map((_, i) => i);
+      const cvFold = fold => { let se = 0; for (let f = 0; f < 5; f++) { const tr = all.filter(i => fold[i] !== f); if (!tr.length) continue; all.filter(i => fold[i] === f).forEach(i => { se += (knn(tr, P[i].x, P[i].y) - P[i].z) ** 2; }); } return Math.sqrt(se / N); };
+      const fR = P.map(() => Math.floor(R.u() * 5));
+      const nbx = Math.ceil(10 / bs), bperm = []; for (let i = 0; i < nbx * nbx; i++) bperm.push(i); for (let i = bperm.length - 1; i > 0; i--) { const j = Math.floor(R.u() * (i + 1)); [bperm[i], bperm[j]] = [bperm[j], bperm[i]]; }
+      const bid = pt => Math.min(nbx - 1, Math.floor(pt.x / bs)) * nbx + Math.min(nbx - 1, Math.floor(pt.y / bs));
+      const fB = P.map(pt => bperm[bid(pt)] % 5);
+      const eR = cvFold(fR), eB = cvFold(fB);
+      let seb = 0, used = 0; for (let i = 0; i < N; i++) { const tr = all.filter(j => Math.hypot(P[j].x - P[i].x, P[j].y - P[i].y) > bs); if (tr.length < k) continue; seb += (knn(tr, P[i].x, P[i].y) - P[i].z) ** 2; used++; }
+      const eBuf = Math.sqrt(seb / Math.max(1, used));
+      const TG = R; let set = 0; const NT = 900; for (let i = 0; i < NT; i++) { const x = 10 * TG.u(), y = 10 * TG.u(); set += (knn(all, x, y) - (fld(x, y) + TG.g())) ** 2; }
+      const eT = Math.sqrt(set / NT);
+      // harita / map
+      const S = 300, G = 30, cs = S / G, svg = q('a'); svg.setAttribute('viewBox', `0 0 ${S} ${S}`); svg.style.height = S + 'px';
+      let bg = ''; for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) { const val = fld((c + 0.5) * 10 / G, 10 - (r + 0.5) * 10 / G), a = Math.max(-1, Math.min(1, val / 5)); bg += `<rect x="${(c * cs).toFixed(1)}" y="${(r * cs).toFixed(1)}" width="${(cs + 0.4).toFixed(1)}" height="${(cs + 0.4).toFixed(1)}" fill="${a >= 0 ? `rgba(240,140,0,${(0.08 + 0.42 * a).toFixed(2)})` : `rgba(12,133,153,${(0.08 + 0.42 * -a).toFixed(2)})`}"/>`; }
+      const X = x => x / 10 * S, Y = y => S - y / 10 * S;
+      let ov = '';
+      if (v.cv === 'blk') { for (let i = 1; i < nbx; i++) ov += `<line x1="${X(i * bs)}" x2="${X(i * bs)}" y1="0" y2="${S}" stroke="var(--ink)" opacity=".35"/><line y1="${Y(i * bs)}" y2="${Y(i * bs)}" x1="0" x2="${S}" stroke="var(--ink)" opacity=".35"/>`; }
+      const fold = v.cv === 'rnd' ? fR : v.cv === 'blk' ? fB : null;
+      let pts;
+      if (v.cv === 'buf') { const ex = [0, 60, 150].map(i => P[i]); pts = P.map(pt => `<circle cx="${X(pt.x).toFixed(1)}" cy="${Y(pt.y).toFixed(1)}" r="2.6" fill="#495057" opacity="${ex.some(e => Math.hypot(e.x - pt.x, e.y - pt.y) <= bs) ? 0.18 : 0.75}"/>`).join('') + ex.map(e => `<circle cx="${X(e.x)}" cy="${Y(e.y)}" r="${bs / 10 * S}" fill="none" stroke="#e0115f" stroke-width="1.8" stroke-dasharray="4 3"/><circle cx="${X(e.x)}" cy="${Y(e.y)}" r="4.5" fill="#e0115f" stroke="#fff"/>`).join(''); }
+      else pts = P.map((pt, i) => `<circle cx="${X(pt.x).toFixed(1)}" cy="${Y(pt.y).toFixed(1)}" r="3" fill="${FC[fold[i]]}" stroke="#fff" stroke-width=".6"/>`).join('');
+      svg.innerHTML = bg + ov + pts;
+      // çubuklar / bars
+      const bars = [[L('rastgele CV', 'random CV'), eR, '#868e96'], [L('blok CV', 'block CV'), eB, '#1c7ed6'], [L('tamponlu LOO', 'buffered LOO'), eBuf, '#7048e8'], [L('gerçek hata', 'true error'), eT, '#e0115f']];
+      const ymax = Math.max(...bars.map(b => b[1])) * 1.2;
+      const fb = frame(q('b'), { x0: 0, x1: 4, y0: 0, y1: ymax, h: 300, yf: t => fmt(t, 1), tf: () => '', xl: '', yl: 'RMSE' });
+      const bw = (fb.X(1) - fb.X(0)) * 0.62;
+      q('b').innerHTML = fb.ax + bars.map((b, i) => `<rect x="${fb.X(i + 0.5) - bw / 2}" y="${fb.Y(b[1])}" width="${bw}" height="${fb.Y(0) - fb.Y(b[1])}" fill="${b[2]}" opacity="${b[0] === bars[3][0] ? 0.9 : 0.75}"/><text x="${fb.X(i + 0.5)}" y="${fb.Y(b[1]) - 5}" text-anchor="middle" font-size="12.5" font-weight="700">${fmt(b[1], 2)}</text><text x="${fb.X(i + 0.5)}" y="${fb.Y(0) + 16}" text-anchor="middle" font-size="11.5">${b[0]}</text>`).join('') +
+        `<line x1="${fb.X(0)}" x2="${fb.X(4)}" y1="${fb.Y(eT)}" y2="${fb.Y(eT)}" stroke="#e0115f" stroke-dasharray="4 3" opacity=".7"/>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const sd = Math.sqrt(P.reduce((s, a) => s + a.z * a.z, 0) / N - (P.reduce((s, a) => s + a.z, 0) / N) ** 2);
+      q('kp').innerHTML = tile(eR < 0.75 * eT ? 'x' : 'a', fmt(eR / eT, 2) + '×', L('rastgele CV ÷ gerçek hata (1 olsa tam isabet)', 'random CV ÷ true error (1 would be spot on)')) + tile('a', fmt(eB / eT, 2) + '×', L('blok CV ÷ gerçek hata', 'block CV ÷ true error')) + tile('', fmt(sd, 2), L('fiyatın standart sapması (hiç model kurmasan beklenen RMSE)', 'standard deviation of price (expected RMSE with no model at all)'));
+      const T = [];
+      T.push(L(`Rastgele CV hatayı ${fmt(eR, 2)} gösteriyor, ama model haritanın her yerinde ortalama ${fmt(eT, 2)} yanılıyor.`, `Random CV puts the error at ${fmt(eR, 2)}, but over the whole map the model is wrong by ${fmt(eT, 2)} on average.`));
+      if (v.smp === 'c') T.push(L('Sebep: ilanlar belli semtlerde toplanmış. Rastgele bölmede her test dairesinin birkaç yüz metre yanında eğitim setinden bir komşusu var; model sadece o komşuyu kopyalıyor. Oysa şehrin ilan olmayan yerlerinde en yakın komşu kilometrelerce uzakta.', 'The reason: the listings are gathered in certain districts. With a random split, every test flat has a neighbour from the training set a few hundred metres away, and the model just copies that neighbour. But in the parts of the city without listings, the nearest neighbour is kilometres away.'));
+      else T.push(L(`Daireler haritaya eşit yayıldığında şehrin her yeri birkaç yüz metre ötede bir ilanın yanında olur; bu durum rastgele bölmedeki test dairelerinin durumuna benzer. Bu yüzden rastgele CV gerçek hataya yakın (${fmt(eR / eT, 2)}×). Blok CV ise bu kez kötümser (${fmt(eB / eT, 2)}×): test bloklarını eğitimden kilometrelerce uzaklaştırıyor, ama gerçekte hiçbir yer ilanlardan o kadar uzak değil. Doğru CV, modeli kullanacağın durumu taklit eden CV'dir.`, `When the flats are spread evenly over the map, every place in the city is a few hundred metres from a listing, which is similar to the situation of the test flats in a random split. So random CV is close to the true error (${fmt(eR / eT, 2)}×). Block CV, this time, is pessimistic (${fmt(eB / eT, 2)}×): it moves the test blocks kilometres away from the training data, but in reality no place is that far from the listings. The right CV is the one that imitates how you will use the model.`));
+      if (v.smp === 'c') T.push(bs < 1 ? L('Blok 0,5 km gibi küçük kalınca kümenin içinden geçiyor: test dairesinin hemen yanındaki komşular başka bir blokta, yani eğitimde kalıyor ve blok CV de iyimser oluyor. Blok kenarını fiyat yüzeyinin menzili ve kümelerin boyu kadar ya da daha büyük seç.', 'With a block as small as 0.5 km, the blocks cut through the clusters: the neighbours right next to a test flat sit in another block, that is, in training, so block CV is optimistic too. Choose a block side at least as large as the range of the price surface and the size of the clusters.') : L('Blok CV ve tamponlu leave-one-out test dairelerini eğitim setindeki komşularından uzak tutuyor; bu yüzden gerçek hataya çok daha yakın bir tahmin veriyorlar.', 'Block CV and buffered leave-one-out keep the test flats away from their neighbours in the training set, so they give an estimate much closer to the true error.'));
+      if (v.cv === 'buf') T.push(L('Haritadaki kırmızı halkalar: o daire test edilirken, halkanın içindeki daireler eğitimden çıkarılıyor (soluk görünenler).', 'The red rings on the map: while that flat is being tested, the flats inside its ring are removed from training (the faded ones).'));
+      q('t').innerHTML = T.join(' ');
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 90); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

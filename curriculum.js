@@ -166,7 +166,7 @@ window.CURRICULUM = [
   { id: 'geo-otokorelasyon', t: ['Spatial autocorrelation: Moran\'s I ve LISA', 'Spatial autocorrelation: Moran\'s I and LISA'], n: [], c: true, sim: 'moranlab', k: [] },
   { id: 'geo-kume', t: ['Mekânsal kümeleme ve hotspot analizi: DBSCAN, Getis-Ord Gi*', 'Spatial clustering and hotspot analysis: DBSCAN, Getis-Ord Gi*'], n: [], c: true, sim: 'hotlab', k: [] },
   { id: 'geo-interpolasyon', t: ['Spatial interpolation: IDW ve kriging', 'Spatial interpolation: IDW and kriging'], n: [], c: true, sim: 'kriglab', k: [] },
-  { id: 'geo-ml', t: ['ML için mekânsal feature\'lar ve spatial cross-validation', 'Spatial features for ML and spatial cross-validation'], n: [], k: [] },
+  { id: 'geo-ml', t: ['ML için mekânsal feature\'lar ve spatial cross-validation', 'Spatial features for ML and spatial cross-validation'], n: [], c: true, sim: 'spcvlab', k: [] },
  ]},
  { p: ['Anomaly detection', 'Anomaly detection'], d: ['Olağandışı gözlemleri bulmak: statistics\'ten high-dimensional data\'ya.', 'Finding unusual observations, from statistics to high-dimensional data.'], topics: [
   { id: 'anomali-istatistik', t: ['Statistical methods ve extreme value analysis', 'Statistical methods and extreme value analysis'], n: [], k: ['Z-score, IQR, Grubbs test', 'Extreme value theory', 'Angle-based and depth-based methods'] },
