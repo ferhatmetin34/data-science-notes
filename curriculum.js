@@ -140,7 +140,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Graph theory ve network analysis', 'Graph theory and network analysis'], d: ['İlişkileri modellemek: sosyal ağlar, yollar, ödeme ağları ve graph üzerinde ML.', 'Modelling relationships: social networks, roads, payment networks and ML on graphs.'], topics: [
   { id: 'graph-temel', t: ['Graph temelleri: node, edge, degree', 'Graph basics: nodes, edges, degree'], n: [], c: true, sim: 'graphbuild', k: [] },
-  { id: 'graph-gezinme', t: ['Walk, path, connectivity: BFS ve DFS', 'Walks, paths, connectivity: BFS and DFS'], n: [], k: ['Walks, trails, paths and cycles', 'Connected components', 'Eulerian and Hamiltonian paths (the bridges puzzle)', 'BFS and DFS traversal'] },
+  { id: 'graph-gezinme', t: ['Walk, path, connectivity: BFS ve DFS', 'Walks, paths, connectivity: BFS and DFS'], n: [], c: true, sim: 'bfsdfs', k: [] },
   { id: 'shortest-path', t: ['Shortest path: Dijkstra, Bellman-Ford, Floyd-Warshall', 'Shortest paths: Dijkstra, Bellman-Ford, Floyd-Warshall'], n: [], k: ['Weighted distance', 'Dijkstra step by step', 'Negative weights and arbitrage cycles', 'All-pairs shortest paths'] },
   { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], k: ['Properties of trees (|E| = |V| − 1)', 'Kruskal and Prim step by step', 'MST for clustering'] },
   { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], k: ['Which centrality answers which question', 'PageRank as an eigenvector'] },

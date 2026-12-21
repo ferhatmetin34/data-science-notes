@@ -4634,6 +4634,106 @@ SIMS.graphbuild = {
   }
 };
 
+FIGS.walktypes = el => {
+  const N = [{ x: .02, y: .55, l: '1' }, { x: .3, y: .15, l: '2' }, { x: .65, y: .05, l: '3' }, { x: .7, y: .5, l: '4' }, { x: .3, y: .9, l: '5' }, { x: .98, y: .9, l: '6' }];
+  const E = [[0, 1], [1, 2], [2, 3], [3, 1], [1, 4], [3, 5], [4, 5], [0, 4]];
+  const C = '#e0115f';
+  const P = [
+    ['Walk', L('1 → 2 → 3 → 2 → 5. Edge 2–3 iki kez kullanıldı: walk\'ta her şey tekrar edebilir.', '1 → 2 → 3 → 2 → 5. Edge 2–3 is used twice: in a walk anything may repeat.'), [[0, 1, '1'], [1, 2, '2,3'], [1, 4, '4']]],
+    ['Trail', L('1 → 2 → 3 → 4 → 2 → 5. Hiçbir edge tekrar etmiyor, ama node 2 iki kez ziyaret edildi.', '1 → 2 → 3 → 4 → 2 → 5. No edge repeats, but node 2 is visited twice.'), [[0, 1, '1'], [1, 2, '2'], [2, 3, '3'], [3, 1, '4'], [1, 4, '5']]],
+    ['Path', L('1 → 2 → 4 → 6. Ne edge ne node tekrar ediyor. Length = 3 edge.', '1 → 2 → 4 → 6. Neither edges nor nodes repeat. Length = 3 edges.'), [[0, 1, '1'], [3, 1, '2'], [3, 5, '3']]],
+    ['Cycle', L('2 → 4 → 6 → 5 → 2. Başladığı yerde biter, arada node tekrarı yok. 4 edge: bir 4-cycle.', '2 → 4 → 6 → 5 → 2. It ends where it starts, with no repeated node in between. 4 edges: a 4-cycle.'), [[3, 1, '1'], [3, 5, '2'], [4, 5, '3'], [1, 4, '4']]]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Aynı graph üzerinde walk, trail, path ve cycle', 'Walk, trail, path and cycle on the same graph')}</h3>
+<p class="lead">${L('Kırmızı edge\'ler gezinmeyi, üstlerindeki sayılar adım sırasını gösterir.', 'Red edges show the route; the numbers on them give the step order.')}</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${P.map((_, i) => `<div><svg class="ch" data-i="${i}"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div></div>`;
+  P.forEach(([t, c, hl], i) => {
+    const s = el.querySelector(`[data-i="${i}"]`), W = Math.max(220, s.clientWidth || 260), H = 150, key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b), m = {};
+    hl.forEach(([a, b, w]) => { m[key(a, b)] = w; });
+    const vis = new Set(hl.flatMap(([a, b]) => [a, b]));
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    s.innerHTML = gsvg(W, H, N.map((n, j) => ({ ...n, c: vis.has(j) ? C : 'var(--h0)', o: vis.has(j) ? 0.9 : 0.45 })), E.map(([a, b]) => { const w = m[key(a, b)]; return w ? { a, b, c: C, sw: 3.5, w } : { a, b, dash: 1 }; }), { r: 13, pad: 22 });
+    el.querySelector(`[data-c="${i}"]`).innerHTML = `<b style="color:var(--ink)">${t}</b><br>${c}`;
+  });
+};
+
+FIGS.konigsberg = el => {
+  const lbl = (n, d) => n.map((p, i) => ({ ...p, l: d[i], c: d[i] % 2 ? '#e0115f' : '#0a9f6e' }));
+  const KN = [{ x: .5, y: .02 }, { x: .5, y: .98 }, { x: .08, y: .5 }, { x: .95, y: .5 }];
+  const KE = [{ a: 0, b: 2, k: -22 }, { a: 0, b: 2, k: 22 }, { a: 1, b: 2, k: -22 }, { a: 1, b: 2, k: 22 }, { a: 0, b: 3 }, { a: 1, b: 3 }, { a: 2, b: 3 }];
+  const HN = [{ x: .1, y: .98 }, { x: .9, y: .98 }, { x: .9, y: .42 }, { x: .1, y: .42 }, { x: .5, y: .02 }];
+  const HE = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3], [3, 4], [2, 4]].map(([a, b]) => ({ a, b }));
+  const P = [
+    [L('Königsberg: 4 kara parçası, 7 köprü', 'Königsberg: 4 land areas, 7 bridges'), L('Degree\'ler 3, 3, 5, 3: dört node\'un degree\'si tek. Her köprüden tam bir kez geçen bir yürüyüş yok.', 'Degrees 3, 3, 5, 3: four nodes have odd degree. No walk crosses every bridge exactly once.'), lbl(KN, [3, 3, 5, 3]), KE],
+    [L('Bir köprü kalkarsa', 'Remove one bridge'), L('Degree\'ler 2, 3, 4, 3: tam iki tek degree\'li node. Euler path var: birinden başla, diğerinde bit.', 'Degrees 2, 3, 4, 3: exactly two odd-degree nodes. An Euler path exists: start at one, finish at the other.'), lbl(KN, [2, 3, 4, 3]), KE.slice(1)],
+    [L('Tek çizgide ev çizmek', 'Drawing the house in one stroke'), L('Degree\'ler 3, 3, 4, 4, 2. Sadece alttaki iki köşe tek: kalemi birinden başlatırsan evi kalemi kaldırmadan çizebilirsin.', 'Degrees 3, 3, 4, 4, 2. Only the two bottom corners are odd: start the pen at one of them and you can draw the house without lifting it.'), lbl(HN, [3, 3, 4, 4, 2]), HE]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Euler kuralı: tek degree\'li node\'ları say', 'Euler\'s rule: count the odd-degree nodes')}</h3>
+<p class="lead">${L('Node içindeki sayı degree\'dir. Kırmızı = tek degree, yeşil = çift. 0 tek node → Euler circuit; 2 tek node → Euler path; daha fazlası → imkânsız.', 'The number inside a node is its degree. Red = odd degree, green = even. 0 odd nodes → Euler circuit; 2 odd nodes → Euler path; more → impossible.')}</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${P.map((_, i) => `<div><svg class="ch" data-i="${i}"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div></div>`;
+  P.forEach(([t, c, n, e], i) => { const s = el.querySelector(`[data-i="${i}"]`), W = Math.max(220, s.clientWidth || 260), H = 170; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px'; s.innerHTML = gsvg(W, H, n, e, { r: 14, pad: 24 }); el.querySelector(`[data-c="${i}"]`).innerHTML = `<b style="color:var(--ink)">${t}</b><br>${c}`; });
+};
+
+SIMS.bfsdfs = {
+  get title() { return L('BFS ve DFS adım adım', 'BFS and DFS step by step'); },
+  mount(el) {
+    const lab = 'ABCDEFGHIJ'.split('');
+    const PR = {
+      one: { n: [[.05, .5], [.27, .2], [.27, .8], [.5, .05], [.5, .42], [.5, .78], [.5, 1], [.75, .22], [.75, .8], [.97, .5]], e: [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [3, 7], [4, 7], [5, 8], [6, 8], [7, 9], [8, 9], [4, 5]] },
+      three: { n: [[.05, .2], [.3, .05], [.25, .45], [.05, .7], [.55, .25], [.8, .1], [.95, .45], [.7, .55], [.45, .95], [.85, .95]], e: [[0, 1], [0, 2], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7], [4, 7], [8, 9]] } };
+    const CC = ['#2a6fdb', '#0a9f6e', '#7048e8', '#f08c00', '#e0115f'];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir node\'a tıklayarak başlangıcı seç, sonra "Adım" ile ilerle. BFS bir queue kullanır (ilk giren ilk çıkar) ve katman katman yayılır: node\'un altındaki sayı başlangıca olan mesafedir. DFS bir stack kullanır (son giren ilk çıkar) ve bir yolda gidebildiği kadar derine iner. Kalın yeşil edge\'ler arama ağacıdır. Arama bitince ulaşılamayan node kalırsa yeni bir connected component başlar (yeni renk).', 'Click a node to choose the start, then press "Step". BFS uses a queue (first in, first out) and spreads layer by layer: the number under a node is its distance from the start. DFS uses a stack (last in, first out) and goes as deep as it can along one path. Thick green edges form the search tree. If nodes are left unreached when a search ends, a new connected component starts (new colour).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('algoritma', 'algorithm')}</span><select data-k="al"><option value="bfs">BFS (queue)</option><option value="dfs">DFS (stack)</option></select></label><label><span>graph</span><select data-k="pr"><option value="one">${L('Tek parça network (10 kişi)', 'One connected network (10 people)')}</option><option value="three">${L('Üç ayrı grup (3 component)', 'Three separate groups (3 components)')}</option></select></label></div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="pl">${L('Oynat', 'Play')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<svg class="ch" data-k="g" style="cursor:pointer"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    let G, adj, start = 0, vis, disc, par, dist, comp, front, order, nc, timer = null;
+    const reset = () => {
+      G = PR[q('pr').value]; const n = G.n.length; adj = Array.from({ length: n }, () => []); G.e.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); }); adj.forEach(r => r.sort((a, b) => a - b));
+      vis = new Array(n).fill(false); disc = new Array(n).fill(false); par = new Array(n).fill(-1); dist = new Array(n).fill(-1); comp = new Array(n).fill(-1); order = []; nc = 0;
+      front = [[start, -1]]; disc[start] = true; dist[start] = 0; nc = 1; stop(); draw();
+    };
+    const bfs = () => q('al').value === 'bfs';
+    const step = () => {
+      const n = G.n.length;
+      while (true) {
+        if (!front.length) { const u = vis.findIndex(v => !v); if (u < 0) return false; nc++; front = [[u, -1]]; disc[u] = true; dist[u] = 0; }
+        const [u, p] = bfs() ? front.shift() : front.pop();
+        if (vis[u]) continue;
+        vis[u] = true; par[u] = p; comp[u] = nc - 1; order.push(u); if (p >= 0 && !bfs()) dist[u] = dist[p] + 1;
+        const nb = bfs() ? adj[u] : adj[u].slice().reverse();
+        nb.forEach(v => { if (bfs()) { if (!disc[v]) { disc[v] = true; dist[v] = dist[u] + 1; front.push([v, u]); } } else if (!vis[v]) front.push([v, u]); });
+        return order.length <= n;
+      }
+    };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; q('pl').textContent = L('Oynat', 'Play'); } };
+    const draw = () => {
+      const W = Math.max(300, svg.clientWidth || 600), H = 300, n = G.n.length; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const inF = new Set(front.map(f => f[0]).filter(v => !vis[v])), last = order[order.length - 1];
+      const nodes = G.n.map(([x, y], i) => ({ x, y, l: lab[i], c: vis[i] ? CC[comp[i] % CC.length] : inF.has(i) ? '#f08c00' : '#adb5bd', o: vis[i] || inF.has(i) ? 0.95 : 0.7, sc: i === last ? 'var(--ink)' : i === start && !order.length ? '#e0115f' : 'none' }));
+      const edges = G.e.map(([a, b]) => { const t = (par[b] === a && vis[b]) || (par[a] === b && vis[a]); return t ? { a, b, c: '#0a9f6e', sw: 4.5 } : { a, b }; });
+      const pad = 28, P = p => [pad + p[0] * (W - 2 * pad), pad + p[1] * (H - 2 * pad)];
+      let s = gsvg(W, H, nodes, edges, { r: 16, pad });
+      if (bfs()) G.n.forEach((p, i) => { if (vis[i]) { const [x, y] = P(p); s += `<text x="${x + 17}" y="${y + 22}" font-size="11" font-weight="700" style="fill:var(--ink)">d=${dist[i]}</text>`; } });
+      svg.innerHTML = s;
+      const fl = front.map(f => f[0]).filter(v => !vis[v]), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', order.map(i => lab[i]).join(' ') || '–', L('ziyaret sırası', 'visit order')) + tile('', (bfs() ? '⟨ ' : '[ ') + (bfs() ? fl : fl.slice().reverse()).map(i => lab[i]).join(' ') + (bfs() ? ' ⟩' : ' ]'), bfs() ? L('queue (soldaki ilk çıkar)', 'queue (leftmost leaves first)') : L('stack (soldaki ilk çıkar, en üst)', 'stack (leftmost = top, leaves first)')) + tile('x', nc, 'connected components') + tile('', `${order.length} / ${n}`, L('ziyaret edilen', 'visited'));
+      const done = order.length === n;
+      q('t').innerHTML = done ? (bfs() ? L(`Bitti. BFS'te her node'un d değeri başlangıçtan en az kaç edge uzakta olduğunu gösterir: unweighted bir graph'ta shortest path'i BFS bulur. Yeşil ağaçta bir node'dan geriye, köke doğru gitmek o en kısa yolu verir. ${nc > 1 ? `Graph ${nc} parçadan oluşuyor: bir component'ten diğerine hiçbir yol yok.` : ''}`, `Done. In BFS each node's d is the fewest edges from the start: in an unweighted graph, BFS finds the shortest path. Following the green tree from a node back to the root gives that shortest path. ${nc > 1 ? `The graph has ${nc} pieces: there is no path from one component to another.` : ''}`) : L(`Bitti. DFS her dalı sonuna kadar takip etti, sonra geri döndü (backtracking). DFS'in ağacı uzun ve ince, BFS'inki kısa ve geniştir. DFS cycle bulmak, labirent çözmek ve topological sort için idealdir; shortest path vermez. ${nc > 1 ? `Graph ${nc} parçadan oluşuyor.` : ''}`, `Done. DFS followed each branch to its end, then backed up (backtracking). A DFS tree is long and thin; a BFS tree is short and wide. DFS is ideal for finding cycles, solving mazes and topological sorting; it does not give shortest paths. ${nc > 1 ? `The graph has ${nc} pieces.` : ''}`)) : order.length ? (bfs() ? L('Turuncu node\'lar queue\'da bekliyor: keşfedildi ama henüz işlenmedi. BFS önce mesafesi 1 olanları, sonra 2 olanları... bitirir.', 'Orange nodes wait in the queue: discovered but not processed yet. BFS finishes everything at distance 1, then distance 2, and so on.') : L('Turuncu node\'lar stack\'te bekliyor. DFS her seferinde en son eklenen node\'a gider; bu yüzden bir yolda derine dalar.', 'Orange nodes wait on the stack. DFS always goes to the most recently added node, so it dives deep along one path.')) : L('Başlangıç kırmızı halkalı. İstersen başka bir node\'a tıkla, sonra "Adım"a bas.', 'The start has a red ring. Click another node if you like, then press "Step".');
+    };
+    svg.addEventListener('click', ev => {
+      const W = Math.max(300, svg.clientWidth || 600), H = 300, pad = 28, r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height;
+      const hit = G.n.findIndex(([x, y]) => Math.hypot(pad + x * (W - 2 * pad) - sx, pad + y * (H - 2 * pad) - sy) < 22);
+      if (hit >= 0) { start = hit; reset(); }
+    });
+    q('st').addEventListener('click', () => { step(); draw(); });
+    q('pl').addEventListener('click', () => { if (timer) return stop(); if (order.length === G.n.length) reset(); q('pl').textContent = L('Durdur', 'Pause'); timer = setInterval(() => { if (!step() || order.length === G.n.length) { draw(); stop(); } else draw(); }, 700); });
+    q('rs').addEventListener('click', reset);
+    q('al').addEventListener('change', reset); q('pr').addEventListener('change', () => { start = 0; reset(); });
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
