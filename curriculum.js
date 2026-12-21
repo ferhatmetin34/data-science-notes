@@ -236,7 +236,7 @@ window.CURRICULUM = [
   { id: 'semi-supervised', t: ['Semi-supervised ve active learning', 'Semi-supervised and active learning'], n: [], c: true, sim: 'sslab', k: [] },
   { id: 'transfer', t: ['Transfer learning ve self-supervised learning', 'Transfer learning and self-supervised learning'], n: [], c: true, sim: 'tflab', k: [] },
   { id: 'recsys', t: ['Recommender systems', 'Recommender systems'], n: [], k: ['Collaborative filtering, matrix factorization', 'Ranking metrics', 'The sparse user-item matrix and cold start'] },
-  { id: 'learning-to-rank', t: ['Learning to rank: pointwise, pairwise, listwise, LambdaMART', 'Learning to rank: pointwise, pairwise, listwise, LambdaMART'], n: [], k: ['Pointwise vs pairwise vs listwise', 'RankNet, LambdaRank, LambdaMART', 'Link to NDCG and ranking metrics', 'LightGBM/XGBoost ranking objectives'] },
+  { id: 'learning-to-rank', t: ['Learning to rank: pointwise, pairwise, listwise, LambdaMART', 'Learning to rank: pointwise, pairwise, listwise, LambdaMART'], n: [], c: true, sim: 'ltrlab', k: [] },
   { id: 'rl', t: ['Reinforcement learning', 'Reinforcement learning'], n: [], k: ['MDP, Q-learning', 'Multi-armed bandits'] },
   { id: 'bayesian-ml', t: ['Bayesian ML: MCMC, variational inference, Gaussian processes', 'Bayesian ML: MCMC, variational inference, Gaussian processes'], n: [], k: [] },
   { id: 'generative', t: ['Generative models: VAE, GAN, diffusion', 'Generative models: VAE, GAN, diffusion'], n: [], k: [] },

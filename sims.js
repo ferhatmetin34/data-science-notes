@@ -14433,6 +14433,55 @@ SIMS.sclab = {
   }
 };
 
+SIMS.ltrlab = {
+  get title() { return L('Learning to rank: skor yönü, sıralama ve NDCG', 'Learning to rank: score direction, ranking and NDCG'); },
+  mount(el) {
+    const pre = 'lr' + (uid++) + '_';
+    const C = [
+      { id: 'th', label: L('skor yönü θ (derece): skor = cos θ · fiyat avantajı + sin θ · puan', 'score direction θ (degrees): score = cos θ · price advantage + sin θ · rating'), min: 0, max: 180, step: 5, val: 20 },
+      { id: 'k', label: 'k (NDCG@k)', min: 1, max: 10, step: 1, val: 5 },
+      { id: 'ga', label: L('kazanç fonksiyonu', 'gain function'), opts: [['exp', '2^alaka − 1'], ['lin', L('alaka (doğrusal)', 'relevance (linear)')]], val: 'exp' },
+      { id: 'seed', label: L('yeni sorgu', 'new query'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir arama sorgusu için 10 ürün var. Her ürünün iki özelliği (fiyat avantajı ve kullanıcı puanı) ve 0–3 arasında gerçek bir alaka derecesi var. Doğrusal bir skor, ürünleri ok yönündeki izdüşümlerine göre sıralar. Oku döndürerek sıralamayı ve NDCG@k\'yi değiştir; en iyi yönde ilk sıralar en alakalı ürünlerle dolar.', 'There are 10 products for a search query. Each has two features (price advantage and user rating) and a true relevance grade from 0 to 3. A linear score ranks products by their projection on the arrow. Rotate the arrow to change the ranking and NDCG@k; in the best direction the top ranks fill with the most relevant products.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;align-items:start"><svg class="ch" data-k="g"></svg><div data-k="ls" style="font-size:13px"></div></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const COL = ['#ced4da', '#a5d8ff', '#4dabf7', '#1864ab'];
+    const draw = () => { rd();
+      const r = mulb(P.seed * 2207 + 9), D = [];
+      for (let i = 0; i < 10; i++) { const a = nr(r), b = nr(r), lat = 0.45 * a + 0.9 * b + 0.35 * nr(r); D.push({ a, b, lat, id: String.fromCharCode(65 + i) }); }
+      const srt = D.map(d => d.lat).sort((x, y) => x - y); D.forEach(d => { const rk = srt.indexOf(d.lat); d.rel = rk >= 9 ? 3 : rk >= 7 ? 2 : rk >= 4 ? 1 : 0; });
+      const gain = g => P.ga === 'exp' ? 2 ** g - 1 : g, dcg = (arr, k) => arr.slice(0, k).reduce((s, g, i) => s + gain(g) / Math.log2(i + 2), 0);
+      const t = P.th * Math.PI / 180, u = [Math.cos(t), Math.sin(t)];
+      D.forEach(d => d.s = d.a * u[0] + d.b * u[1]);
+      const ord = D.slice().sort((x, y) => y.s - x.s), rels = ord.map(d => d.rel), ideal = rels.slice().sort((x, y) => y - x);
+      const nd = dcg(ideal, P.k) > 0 ? dcg(rels, P.k) / dcg(ideal, P.k) : 0;
+      let bad = 0, pairs = 0; for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) if (ord[i].rel !== ord[j].rel) { pairs++; if (ord[i].rel < ord[j].rel) bad++; }
+      const mrr = 1 / (rels.indexOf(3) + 1);
+      let best = 0, bth = 0; for (let a = 0; a <= 180; a += 5) { const tt = a * Math.PI / 180, o = D.slice().sort((x, y) => (y.a * Math.cos(tt) + y.b * Math.sin(tt)) - (x.a * Math.cos(tt) + x.b * Math.sin(tt))).map(d => d.rel), v = dcg(ideal, P.k) > 0 ? dcg(o, P.k) / dcg(ideal, P.k) : 0; if (v > best + 1e-9) { best = v; bth = a; } }
+      const svg = q('g'), lm = 3, F = frame(svg, { x0: -lm, x1: lm, y0: -lm, y1: lm, h: Math.max(240, Math.min(320, (svg.clientWidth || 280) * 0.95)), xl: L('fiyat avantajı', 'price advantage'), yl: L('puan', 'rating'), tf: v2 => fmt(v2, 0) });
+      let s = F.ax + `<line x1="${F.X(-2.6 * u[0])}" y1="${F.Y(-2.6 * u[1])}" x2="${F.X(2.6 * u[0])}" y2="${F.Y(2.6 * u[1])}" stroke="#e8590c" stroke-width="2"/><circle cx="${F.X(2.6 * u[0])}" cy="${F.Y(2.6 * u[1])}" r="4" fill="#e8590c"/>`;
+      D.forEach(d => { s += `<circle cx="${F.X(d.a)}" cy="${F.Y(d.b)}" r="8" fill="${COL[d.rel]}" stroke="#495057" stroke-width="0.8"/><text x="${F.X(d.a)}" y="${F.Y(d.b) + 4}" text-anchor="middle" font-size="10" fill="${d.rel >= 2 ? '#fff' : '#212529'}">${d.id}</text>`; });
+      svg.innerHTML = s;
+      q('ls').innerHTML = `<b>${L('Modelin sıralaması', 'Model ranking')}</b><table style="border-collapse:collapse;margin-top:4px;width:100%">` + `<tr><th style="text-align:left">${L('sıra', 'rank')}</th><th>${L('ürün', 'item')}</th><th>${L('alaka', 'rel.')}</th><th>${L('katkı', 'contrib.')}</th></tr>` + ord.map((d, i) => `<tr style="${i < P.k ? '' : 'opacity:.45'}"><td>${i + 1}</td><td style="text-align:center">${d.id}</td><td style="text-align:center"><span style="display:inline-block;width:${8 + 14 * d.rel}px;height:10px;background:${COL[d.rel]};border:1px solid #868e96"></span> ${d.rel}</td><td style="text-align:center">${i < P.k ? fmt(gain(d.rel) / Math.log2(i + 2), 2) : '–'}</td></tr>`).join('') + '</table>';
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(nd, 3), 'NDCG@' + P.k) + tile('', fmt(best, 3) + ' (θ = ' + bth + '°)', L('bu sorguda en iyi doğrusal yön', 'best linear direction for this query')) + tile(bad ? 'x' : '', bad + ' / ' + pairs, L('ters sıralanmış çift (pairwise kayıp)', 'misordered pairs (pairwise loss)')) + tile('', fmt(mrr, 2), L('MRR (3. dereceden ilk ürüne göre)', 'MRR (first grade-3 item)'));
+      let msg;
+      if (P.k <= 2) msg = L('k küçükken NDCG yalnızca ilk birkaç sıraya bakar: alt sıralardaki hatalar hiç cezalandırılmaz. Ters sıralanmış çift sayısı ise bütün listeyi eşit önemde sayar; pairwise kayıp ile NDCG arasındaki bu fark, LambdaRank\'in çıkış noktasıdır.', 'With a small k, NDCG looks only at the first few ranks: errors further down are not penalised at all. The count of misordered pairs, however, weighs the whole list equally; this gap between pairwise loss and NDCG is the starting point of LambdaRank.');
+      else if (P.ga === 'lin') msg = L('Doğrusal kazançta 3. dereceden bir ürün 1. dereceden bir ürünün yalnızca 3 katı değerlidir; üstel kazançta (2^alaka − 1) 7 katı değerlidir. Üstel kazanç en alakalı ürünü en üste koymayı çok daha fazla ödüllendirir.', 'With linear gain, a grade-3 item is worth only 3 times a grade-1 item; with exponential gain (2^rel − 1) it is worth 7 times as much. Exponential gain rewards putting the most relevant item at the top much more.');
+      else if (nd < best - 0.05) msg = L('Oku bu sorgu için en iyi yöne (yukarıdaki θ) çevir ve NDCG\'nin nasıl arttığına bak. Learning to rank, bütün eğitim sorgularında ortalama NDCG\'yi en büyük yapan skor fonksiyonunu arar; NDCG sıralamaya bağlı olduğu için skor değiştikçe parça parça sabit kalır ve doğrudan türev alınamaz.', 'Turn the arrow to the best direction for this query (θ above) and watch NDCG rise. Learning to rank searches for the score function that maximises average NDCG over all training queries; because NDCG depends on the ordering, it stays piecewise constant as the score changes and cannot be differentiated directly.');
+      else msg = L('Oku biraz döndürünce NDCG çoğu zaman hiç değişmez, sonra aniden sıçrar: sıralama yalnızca iki ürünün izdüşümleri yer değiştirdiğinde değişir. Bu, NDCG\'nin gradyan tabanlı yöntemlerle doğrudan optimize edilememesinin nedenidir.', 'Rotating the arrow a little often leaves NDCG unchanged, then it jumps suddenly: the ranking changes only when two items\' projections swap places. This is why NDCG cannot be optimised directly with gradient-based methods.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Soldaki grafikte her daire bir üründür; renk koyulaştıkça alaka derecesi artar (açık gri 0, koyu mavi 3). Turuncu ok skor yönüdür: bir ürünün skoru, okun üzerine dik izdüşümünün uzunluğudur. Sağdaki tablo bu skora göre sıralamayı ve ilk k sıradaki her ürünün DCG\'ye katkısını (kazanç / log2(sıra + 1)) gösterir. ', 'In the left chart each circle is a product; the darker the colour, the higher the relevance grade (light grey 0, dark blue 3). The orange arrow is the score direction: a product\'s score is the length of its perpendicular projection onto the arrow. The table on the right shows the ranking by this score and each product\'s contribution to DCG in the first k ranks (gain / log2(rank + 1)). ') + msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw);
+    draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
