@@ -6769,6 +6769,59 @@ SIMS.vclab = {
   }
 };
 
+SIMS.cvlab = {
+  get title() { return L('Cross-validation stratejileri ve tahminin güvenilirliği', 'Cross-validation strategies and how reliable the estimate is'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'st', label: L('strateji', 'strategy'), opts: [['kf', 'K-Fold'], ['strat', 'Stratified K-Fold'], ['grp', 'Group K-Fold'], ['ts', 'TimeSeriesSplit']], val: 'kf' },
+      { id: 'k', label: 'k', min: 3, max: 6, step: 1, val: 5, f: x => fmt(x, 0) },
+      { id: 'n', label: L('alttaki grafik: veri büyüklüğü n', 'lower chart: data size n'), opts: [['50', '50'], ['200', '200'], ['1000', '1.000']], val: '200' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üst: 24 satırlık bir veri seti (sütunlar), her satır bir fold (bölme). Renkli kare o bölmede validation, gri eğitim, boş kullanılmıyor. Kenardaki işaret satırın sınıfı (● pozitif, ○ negatif), altındaki harf hangi müşteriye ait olduğu; zaman soldan sağa akıyor. Alt: aynı model için "tek bir %80/%20 bölme" ile "5-fold ortalaması" tahminlerinin 2.000 tekrarda dağılımı (modelin gerçek doğruluğu %80).', 'Top: a 24-row dataset (columns), one fold per row. A colored square is validation in that fold, grey is training, empty is unused. The mark is the row\'s class (● positive, ○ negative) and the letter below says which customer it belongs to; time flows left to right. Bottom: across 2,000 repeats, the spread of the estimates from "a single 80%/20% split" versus "the average of 5 folds" for the same model (its true accuracy is 80%).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg data-k="g" style="width:100%"></svg><svg class="ch" data-k="h"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 24;
+    const CLS = [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0], GRP = 'AABBBCCDDDDEEFFFGGHHHIIJ'.split('');
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const shuffle = (a, u) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(u() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const folds = (st, k) => { const u = mk(5), idx = [...Array(N).keys()], F = Array.from({ length: k }, () => new Array(N).fill('train'));
+      if (st === 'kf') shuffle(idx, u).forEach((i, j) => F[j % k][i] = 'val');
+      else if (st === 'strat') { let c = 0; [1, 0].forEach(cl => shuffle(idx.filter(i => CLS[i] === cl), u).forEach(i => { F[c % k][i] = 'val'; c++; })); }
+      else if (st === 'grp') { const gs = shuffle([...new Set(GRP)], u); gs.forEach((g, j) => idx.filter(i => GRP[i] === g).forEach(i => F[j % k][i] = 'val')); }
+      else { const sz = Math.floor(N / (k + 1)); for (let f = 0; f < k; f++) { const end = sz * (f + 1); for (let i = 0; i < N; i++) F[f][i] = i < end ? 'train' : i < end + sz ? 'val' : 'none'; } }
+      return F; };
+    const draw = v => {
+      const F = folds(v.st, v.k), cs = 26, W = N * cs + 70, H = v.k * (cs + 6) + 60, svg = q('g'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      let s = ''; F.forEach((row, f) => { const y = 10 + f * (cs + 6); s += `<text x="4" y="${y + cs / 2 + 4}" font-size="11" style="fill:var(--ink)">fold ${f + 1}</text>`;
+        row.forEach((t, i) => { const x = 60 + i * cs; s += `<rect x="${x}" y="${y}" width="${cs - 3}" height="${cs - 3}" rx="3" fill="${t === 'val' ? (CLS[i] ? '#e0115f' : '#1c7ed6') : t === 'train' ? '#868e96' : 'none'}" opacity="${t === 'train' ? 0.3 : 0.85}" stroke="${t === 'none' ? 'var(--ink)' : 'none'}" stroke-opacity=".2"/>`; }); });
+      const yb = 10 + v.k * (cs + 6); CLS.forEach((c, i) => { const x = 60 + i * cs + cs / 2 - 1.5; s += `<text x="${x}" y="${yb + 14}" text-anchor="middle" font-size="12" style="fill:${c ? '#e0115f' : '#1c7ed6'}">${c ? '●' : '○'}</text><text x="${x}" y="${yb + 30}" text-anchor="middle" font-size="10" style="fill:var(--ink)" opacity=".7">${GRP[i]}</text>`; });
+      svg.innerHTML = s;
+      const posPer = F.map(r => r.reduce((a, t, i) => a + (t === 'val' && CLS[i] ? 1 : 0), 0)), leak = v.st === 'grp' ? 0 : F.reduce((a, r) => a + [...new Set(GRP)].filter(g => r.some((t, i) => GRP[i] === g && t === 'val') && r.some((t, i) => GRP[i] === g && t === 'train')).length, 0);
+      const n = +v.n, u = mk(99), R = 2000, bin = (m, pr) => { let c = 0; for (let i = 0; i < m; i++) if (u() < pr) c++; return c / m; }, H1 = [], H5 = [];
+      for (let r = 0; r < R; r++) { H1.push(bin(Math.round(n / 5), 0.8)); H5.push(bin(n, 0.8)); }
+      const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
+      const lo = 0.5, hi = 1, NB = 40, c1 = new Array(NB).fill(0), c5 = new Array(NB).fill(0), bi = x => Math.min(NB - 1, Math.max(0, Math.floor((x - lo) / (hi - lo) * NB)));
+      H1.forEach(x => c1[bi(x)]++); H5.forEach(x => c5[bi(x)]++);
+      const fh = frame(q('h'), { x0: lo, x1: hi, y0: 0, y1: Math.max(...c1, ...c5) * 1.1, h: 240, tf: x => pct(x, 0), yt: false, xl: L('tahmin edilen doğruluk', 'estimated accuracy') });
+      let b = fh.ax; for (let k = 0; k < NB; k++) { const x0 = lo + k * (hi - lo) / NB, w = fh.X(x0 + (hi - lo) / NB) - fh.X(x0) - 1;
+        if (c1[k]) b += `<rect x="${fh.X(x0)}" y="${fh.Y(c1[k])}" width="${Math.max(1, w)}" height="${fh.Y(0) - fh.Y(c1[k])}" fill="#f08c00" opacity=".55"/>`;
+        if (c5[k]) b += `<rect x="${fh.X(x0)}" y="${fh.Y(c5[k])}" width="${Math.max(1, w)}" height="${fh.Y(0) - fh.Y(c5[k])}" fill="#0a9f6e" opacity=".6"/>`; }
+      b += `<line x1="${fh.X(0.8)}" x2="${fh.X(0.8)}" y1="${fh.Y(0)}" y2="${fh.T}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${fh.W - fh.R}" y="${fh.T + 12}" text-anchor="end" font-size="12" style="fill:#f08c00">${L('tek %80/%20 bölme', 'single 80/20 split')}</text><text x="${fh.W - fh.R}" y="${fh.T + 28}" text-anchor="end" font-size="12" style="fill:#0a9f6e">${L('5-fold ortalaması', '5-fold average')}</text>`;
+      q('h').innerHTML = b;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile(posPer.some(x => x === 0) ? 'x' : 'a', posPer.join(' · '), L('her fold\'un validation\'ındaki pozitif sayısı', 'positives in each fold\'s validation')) + (v.st === 'ts' ? '' : tile(leak ? 'x' : 'a', String(leak), L('aynı müşterinin hem train hem validation\'da olduğu durum', 'cases where one customer is in both train and validation'))) + tile('', '±' + fmt(100 * 1.96 * sd(H1), 1), L('tek bölme: %95 aralık (puan)', 'single split: 95% range (points)')) + tile('a', '±' + fmt(100 * 1.96 * sd(H5), 1), L('5-fold ortalaması: %95 aralık (puan)', '5-fold average: 95% range (points)'));
+      const T = { kf: L('Düz K-Fold satırları rastgele karıştırıp k parçaya bölüyor. Veride sadece 6 pozitif var: bazı fold\'ların validation\'ında hiç pozitif kalmayabilir (o fold\'da recall ya da AUC hesaplanamaz). Ayrıca aynı müşterinin satırları farklı fold\'lara dağılıyor: sızıntı.', 'Plain K-Fold shuffles the rows and splits them into k parts. The data have only 6 positives: some folds may get no positive in validation (recall or AUC can\'t be computed there). Rows of the same customer also spread across folds: leakage.'),
+        strat: L('Stratified K-Fold her fold\'da sınıf oranlarını korur: pozitifler fold\'lara eşit dağıtılıyor. Dengesiz sınıflı her sınıflandırma probleminde varsayılan bu olmalı. Ama müşteri sızıntısı hâlâ var.', 'Stratified K-Fold keeps the class proportions in each fold: positives are spread evenly over folds. It should be the default for any classification problem with imbalanced classes. But the customer leakage is still there.'),
+        grp: L('Group K-Fold bir müşterinin bütün satırlarını aynı fold\'a koyar: model validation\'da gerçekten "yeni müşteri" görür. Aynı kişinin, hastanın, cihazın birden çok satırı varsa zorunludur (<a href="#leakage">Leakage</a> sayfasında random CV %83, group CV %55 çıkmıştı). Bedeli: sınıf oranları fold\'lar arasında bozulabiliyor; ikisini birden isteyen için StratifiedGroupKFold var.', 'Group K-Fold puts all rows of a customer in the same fold: in validation the model really sees "new customers". It is mandatory when the same person, patient or device has several rows (on the <a href="#leakage">Leakage</a> page, random CV gave 83% and group CV 55%). The price: class proportions may get uneven across folds; StratifiedGroupKFold does both.'),
+        ts: L('TimeSeriesSplit her zaman geçmişle eğitir, hemen sonrasını tahmin eder; eğitim penceresi her fold\'da büyür. Gelecekteki veri asla eğitime girmez. Satırlar karıştırılmaz. Ayrıntı: <a href="#ts-backtest">Zaman serisi backtest</a>.', 'TimeSeriesSplit always trains on the past and predicts what comes right after; the training window grows with each fold. Future data never enter training. Rows are not shuffled. Details: <a href="#ts-backtest">Time series backtesting</a>.') };
+      q('t').innerHTML = T[v.st] + ' ' + L(`Alt grafik: tek bir bölmede doğruluk sadece ${Math.round(n / 5)} örnekle ölçülüyor ve şansa göre ±${fmt(100 * 1.96 * sd(H1), 1)} puan oynuyor; 5-fold her örneği bir kez validation'da kullandığı için ${n} örneğin hepsini kullanıyor ve aralık yaklaşık √5 ≈ 2,2 kat daralıyor.`, `Lower chart: in a single split, accuracy is measured on only ${Math.round(n / 5)} examples and swings by ±${fmt(100 * 1.96 * sd(H1), 1)} points by chance; 5-fold uses each example once in validation, so it uses all ${n}, and the range narrows by about √5 ≈ 2.2 times.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -111,7 +111,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 1. ✅ [Learning paradigms ve loss functions](https://ferhatmetin34.github.io/data-science-notes/#ogrenme-turleri) / Learning paradigms and loss functions
 2. ✅ [Bias-variance tradeoff ve overfitting](https://ferhatmetin34.github.io/data-science-notes/#bias-varyans) / Bias-variance tradeoff and overfitting
 3. ✅ [Statistical learning theory: PAC, VC boyutu ve genelleme sınırları](https://ferhatmetin34.github.io/data-science-notes/#ogrenme-teorisi) / Statistical learning theory: PAC, VC dimension and generalization bounds
-4. ⏳ [Train/dev/test split ve cross-validation](https://ferhatmetin34.github.io/data-science-notes/#capraz-dogrulama) / Train/dev/test split and cross-validation
+4. ✅ [Train/dev/test split ve cross-validation](https://ferhatmetin34.github.io/data-science-notes/#capraz-dogrulama) / Train/dev/test split and cross-validation
 5. ⏳ [Error analysis ve iterative development](https://ferhatmetin34.github.io/data-science-notes/#hata-analizi) / Error analysis and iterative development
 
 ### 11. Regression
