@@ -2266,6 +2266,65 @@ FIGS.corrzoo = el => {
 <p class="note">${L('Correlation (r) sadece <b>doğrusal</b> ilişkiyi ölçer. Sağdaki U şeklinde Y, X tarafından neredeyse tamamen belirleniyor, ama r ≈ 0. "Correlation 0" bağımsızlık demek değildir; bağımsızlık ise her zaman correlation 0 demektir.', 'Correlation (r) measures only <b>linear</b> association. In the U shape on the right, Y is almost fully determined by X, yet r ≈ 0. "Correlation 0" does not mean independence; independence always means correlation 0.')}</p></div>`;
 };
 
+SIMS.discdist = {
+  get title() { return L('Discrete dağılımlar galerisi: hangi hikâye, hangi şekil?', 'Gallery of discrete distributions: which story, which shape?'); },
+  mount(el) {
+    const p = 'k' + (uid++) + '_';
+    const lf = n => lgamma(n + 1), lc = (n, k) => k < 0 || k > n ? -Infinity : lf(n) - lf(k) - lf(n - k);
+    const D = {
+      bern: { n: 'Bernoulli(p)', s: L('Tek bir müşteri reklama tıklar mı? (1 = evet, 0 = hayır)', 'Does one customer click the ad? (1 = yes, 0 = no)'), u: ['p'], pm: (k, v) => k === 0 ? 1 - v.p : k === 1 ? v.p : 0, r: v => [0, 1], m: v => v.p, va: v => v.p * (1 - v.p) },
+      bin: { n: 'Binomial(n, p)', s: L('n müşteriden kaçı tıklar? (her biri p olasılıkla, bağımsız)', 'How many of n customers click? (each with probability p, independently)'), u: ['n', 'p'], pm: (k, v) => Math.exp(lc(v.n, k) + k * Math.log(v.p) + (v.n - k) * Math.log(1 - v.p)), r: v => [0, v.n], m: v => v.n * v.p, va: v => v.n * v.p * (1 - v.p), po: true },
+      poi: { n: 'Poisson(λ)', s: L('Bir çağrı merkezine bir saatte kaç çağrı gelir? (ortalama λ)', 'How many calls reach a call centre in one hour? (mean λ)'), u: ['l'], pm: (k, v) => Math.exp(-v.l + k * Math.log(v.l) - lf(k)), r: v => [0, Math.ceil(v.l + 4.5 * Math.sqrt(v.l) + 3)], m: v => v.l, va: v => v.l },
+      geo: { n: 'Geometric(p)', s: L('İlk satışa kadar kaç arama yapılır? (satış dahil)', 'How many calls until the first sale? (including the sale)'), u: ['p'], pm: (k, v) => k < 1 ? 0 : Math.pow(1 - v.p, k - 1) * v.p, r: v => [1, Math.max(6, Math.ceil(Math.log(0.004) / Math.log(1 - v.p)))], m: v => 1 / v.p, va: v => (1 - v.p) / v.p ** 2 },
+      nb: { n: 'Negative binomial(r, p)', s: L('r satış yapana kadar kaç arama gerekir?', 'How many calls are needed to make r sales?'), u: ['r', 'p'], pm: (k, v) => k < v.r ? 0 : Math.exp(lc(k - 1, v.r - 1) + v.r * Math.log(v.p) + (k - v.r) * Math.log(1 - v.p)), r: v => [v.r, Math.ceil(v.r / v.p + 4.5 * Math.sqrt(v.r * (1 - v.p)) / v.p + 3)], m: v => v.r / v.p, va: v => v.r * (1 - v.p) / v.p ** 2 },
+      hyp: { n: 'Hypergeometric(N = 50, K, n)', s: L('50 ürünlük bir partide K tanesi hatalı. Geri koymadan n ürün çekince kaç hatalı çıkar?', 'A batch of 50 items has K defective ones. Drawing n without replacement, how many defective?'), u: ['n', 'p'], pm: (k, v) => { const K = Math.round(v.p * 50), n = Math.min(v.n, 50); return Math.exp(lc(K, k) + lc(50 - K, n - k) - lc(50, n)); }, r: v => [0, Math.min(v.n, 50)], m: v => Math.min(v.n, 50) * Math.round(v.p * 50) / 50, va: v => { const n = Math.min(v.n, 50), K = Math.round(v.p * 50); return n * K / 50 * (1 - K / 50) * (50 - n) / 49; } }
+    };
+    const C = [{ id: 'd', label: L('dağılım', 'distribution'), opts: Object.entries(D).map(([k, v]) => [k, v.n]), val: 'bin' },
+      { id: 'n', label: 'n', min: 1, max: 60, step: 1, val: 20 },
+      { id: 'p', label: L('p (hypergeometric: K/N oranı)', 'p (hypergeometric: share K/N)'), min: 0.02, max: 0.98, step: 0.01, val: 0.3, f: x => fmt(x, 2) },
+      { id: 'l', label: 'λ', min: 0.5, max: 25, step: 0.5, val: 4, f: x => fmt(x, 1) },
+      { id: 'r', label: 'r', min: 1, max: 10, step: 1, val: 3 },
+      { id: 'po', label: L('Poisson yaklaşımını göster (λ = np)', 'Show the Poisson approximation (λ = np)'), opts: [['0', L('hayır', 'no')], ['1', L('evet', 'yes')]], val: '0' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her discrete dağılım bir <b>hikâyedir</b>. Bir dağılım seç, hikâyesini oku ve parametreleri değiştir. Pembe çizgiler ortalamayı (μ) ve ±1 SD aralığını gösterir.', 'Every discrete distribution is a <b>story</b>. Pick one, read its story and change the parameters. The pink lines show the mean (μ) and the ±1 SD range.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<p class="note" data-k="s" style="font-weight:600"></p><svg class="ch" data-k="g"></svg>
+<div class="kp"><div><b data-k="m"></b><span>E[X] = μ</span></div><div><b data-k="v"></b><span>Var(X)</span></div><div><b data-k="mo"></b><span>mode</span></div><div><b data-k="pk"></b><span data-k="pkl"></span></div></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const show = (id, on) => { el.querySelector('#' + p + id).closest('label').style.display = on ? '' : 'none'; };
+    const draw = v => {
+      const d = D[v.d];
+      ['n', 'p', 'l', 'r'].forEach(id => show(id, d.u.includes(id))); show('po', !!d.po);
+      const [a, b] = d.r(v), ks = []; for (let k = a; k <= b; k++) ks.push(k);
+      const pm = ks.map(k => d.pm(k, v)), mu = d.m(v), sd = Math.sqrt(d.va(v));
+      const ov = d.po && v.po === '1' ? ks.map(k => Math.exp(-v.n * v.p + k * Math.log(v.n * v.p) - lf(k))) : null;
+      const ymax = Math.max(...pm, ...(ov || [0])) * 1.18;
+      const T = frame(q('g'), { x0: a - 0.7, x1: b + 0.7, y0: 0, y1: ymax, h: 260, l: 50, yf: x => fmt(x, 2), tf: x => Math.abs(x - Math.round(x)) < 1e-9 ? fmt(x, 0) : '', xl: 'k' });
+      const bw = Math.max(2, Math.min(30, (T.X(1) - T.X(0)) * 0.72));
+      let s = T.ax;
+      s += `<rect x="${T.X(mu - sd)}" y="${T.Y(ymax)}" width="${T.X(mu + sd) - T.X(mu - sd)}" height="${T.Y(0) - T.Y(ymax)}" fill="#e0115f" fill-opacity=".07"/>`;
+      ks.forEach((k, i) => { s += `<rect x="${T.X(k) - bw / 2}" y="${T.Y(pm[i])}" width="${bw}" height="${T.Y(0) - T.Y(pm[i])}" rx="2" fill="var(--h0)" fill-opacity=".75"/>`; });
+      if (ov) s += ks.map((k, i) => `<circle cx="${T.X(k)}" cy="${T.Y(ov[i])}" r="4" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>`).join('');
+      s += `<line x1="${T.X(mu)}" x2="${T.X(mu)}" y1="${T.Y(0)}" y2="${T.Y(ymax)}" stroke="#e0115f" stroke-width="2"/><text x="${T.X(mu) + 5}" y="${T.Y(ymax) + 14}" font-size="13" style="fill:#e0115f">μ = ${fmt(mu, 2)}</text>`;
+      q('g').innerHTML = s;
+      const im = pm.indexOf(Math.max(...pm));
+      q('s').innerHTML = d.s; q('m').textContent = fmt(mu, 2); q('v').textContent = fmt(d.va(v), 2); q('mo').textContent = fmt(ks[im], 0);
+      const k0 = Math.round(mu), cdf = ks.reduce((t, k, i) => t + (k <= k0 ? pm[i] : 0), 0);
+      q('pk').textContent = fmt(cdf, 3); q('pkl').textContent = `P(X ≤ ${k0})`;
+      let t = '';
+      if (v.d === 'bern') t = L('En basit dağılım: tek deneme, iki sonuç. Diğer bütün dağılımlar Bernoulli denemelerinden kurulur.', 'The simplest distribution: one trial, two outcomes. All the others are built from Bernoulli trials.');
+      if (v.d === 'bin') { t = L(`n bağımsız Bernoulli'nin toplamı. μ = np = ${fmt(mu, 2)}, Var = np(1−p) = ${fmt(d.va(v), 2)}. p küçük ve n büyükken Poisson'a çok benzer.`, `The sum of n independent Bernoullis. μ = np = ${fmt(mu, 2)}, Var = np(1−p) = ${fmt(d.va(v), 2)}. With small p and large n it looks very much like a Poisson.`);
+        if (ov) { const mx = Math.max(...ks.map((k, i) => Math.abs(pm[i] - ov[i]))); t += ' ' + L(`Turuncu noktalar Poisson(λ = ${fmt(v.n * v.p, 1)}). En büyük fark: ${fmt(mx, 3)}. p'yi küçültüp n'i büyütünce fark kapanır.`, `Orange dots: Poisson(λ = ${fmt(v.n * v.p, 1)}). Largest gap: ${fmt(mx, 3)}. Make p smaller and n larger and the gap closes.`); } }
+      if (v.d === 'poi') t = L(`Belli bir zaman/alan içinde rastgele, bağımsız ve sabit hızla olan olayların sayısı. Ortalaması ve variance'ı aynı: λ = ${fmt(v.l, 1)}. λ büyüdükçe çan eğrisine benzer.`, `The number of events happening randomly, independently and at a constant rate in a fixed time or area. Mean and variance are equal: λ = ${fmt(v.l, 1)}. As λ grows it looks like a bell curve.`);
+      if (v.d === 'geo') t = L(`Her zaman en olası değer 1'dir ve kuyruk uzundur. Memoryless: 10 arama başarısız geçtiyse, kalan arama sayısının dağılımı yine aynı Geometric(p).`, `The most likely value is always 1, and the tail is long. Memoryless: if 10 calls have failed, the number of remaining calls still has the same Geometric(p) distribution.`);
+      if (v.d === 'nb') t = L(`r tane Geometric bekleyişin toplamı. Sayım verisinde variance ortalamadan büyükse (overdispersion), Poisson yerine kullanılır.`, `The sum of r Geometric waits. Used instead of Poisson for count data whose variance is larger than its mean (overdispersion).`);
+      if (v.d === 'hyp') t = L(`Binomial'ın geri koymadan versiyonu. K = ${Math.round(v.p * 50)}. Variance, binomial'dan (N−n)/(N−1) çarpanı kadar küçük: her çekiliş geri kalan havuz hakkında bilgi verir. n = 50 olunca variance 0 olur.`, `The without-replacement version of the binomial. K = ${Math.round(v.p * 50)}. The variance is smaller than the binomial's by the factor (N−n)/(N−1): each draw tells you about the remaining pool. At n = 50 the variance is 0.`);
+      q('t').innerHTML = t;
+    };
+    wire(el, C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
