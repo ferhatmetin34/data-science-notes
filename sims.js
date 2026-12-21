@@ -4992,6 +4992,57 @@ SIMS.pslab = {
   }
 };
 
+// ================= 16.5 Centrality =================
+SIMS.centlab = {
+  get title() { return L('Centrality: aynı graph, beş farklı "en önemli node"', 'Centrality: one graph, five different "most important nodes"'); },
+  mount(el) {
+    const N = [[.05, .2], [.2, .05], [.25, .38], [.05, .62], [.18, .88], [.36, .7], [.5, .5], [.64, .3], [.8, .08], [.95, .3], [.9, .62], [.72, .72], [.82, .95], [.6, .95]];
+    const E = [[0, 1], [0, 2], [1, 2], [0, 3], [2, 3], [3, 4], [2, 5], [4, 5], [3, 5], [5, 6], [6, 7], [6, 11], [7, 8], [7, 9], [8, 9], [9, 10], [7, 10], [8, 10], [10, 11], [11, 12], [12, 13], [10, 12], [11, 13]];
+    const lab = 'ABCDEFGHIJKLMN'.split(''), n = N.length;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Node\'un büyüklüğü ve rengi seçilen centrality\'yi gösteriyor. Ölçüyü değiştir ve "en önemli" node\'un nasıl değiştiğini gör: degree en çok bağlantıyı, closeness herkese en yakın olanı, betweenness köprüleri, eigenvector ve PageRank önemli komşuları olanları ödüllendirir. Bir node\'a tıklayınca graph\'tan çıkar (tekrar tıkla, geri gelir): G\'yi çıkarınca graph ikiye bölünür.', 'Node size and colour show the chosen centrality. Switch the measure and watch the "most important" node change: degree rewards the most links, closeness the node nearest to everyone, betweenness the bridges, eigenvector and PageRank those with important neighbours. Click a node to remove it from the graph (click again to bring it back): removing G splits the graph in two.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px"><label><span>${L('ölçü', 'measure')}</span><select data-k="m"><option value="deg">Degree</option><option value="clo">Closeness</option><option value="bet" selected>Betweenness</option><option value="eig">Eigenvector</option><option value="pr">PageRank</option></select></label><label><span>${L('PageRank damping (d)', 'PageRank damping (d)')}: <b data-k="dv"></b></span><input type="range" min="0.05" max="0.99" step="0.01" value="0.85" data-k="d"></label></div>
+<svg class="ch" data-k="g" style="cursor:pointer"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), off = new Array(n).fill(false);
+    const scores = (m, d) => {
+      const on = [...Array(n).keys()].filter(i => !off[i]), adj = Array.from({ length: n }, () => []);
+      E.forEach(([a, b]) => { if (!off[a] && !off[b]) { adj[a].push(b); adj[b].push(a); } });
+      const k = on.length, s = new Array(n).fill(0);
+      const bfs = src => { const dist = new Array(n).fill(-1), sig = new Array(n).fill(0), P = Array.from({ length: n }, () => []), S = []; dist[src] = 0; sig[src] = 1; const Q = [src];
+        while (Q.length) { const v = Q.shift(); S.push(v); for (const w of adj[v]) { if (dist[w] < 0) { dist[w] = dist[v] + 1; Q.push(w); } if (dist[w] === dist[v] + 1) { sig[w] += sig[v]; P[w].push(v); } } } return { dist, sig, P, S }; };
+      if (m === 'deg') on.forEach(i => s[i] = adj[i].length / (k - 1));
+      else if (m === 'clo') on.forEach(i => { const { dist } = bfs(i); let r = 0, t = 0; dist.forEach((x, j) => { if (x > 0) { r++; t += x; } }); s[i] = t ? (r / (k - 1)) * (r / t) : 0; });
+      else if (m === 'bet') { on.forEach(src => { const { sig, P, S } = bfs(src), dl = new Array(n).fill(0); while (S.length) { const w = S.pop(); for (const v of P[w]) dl[v] += sig[v] / sig[w] * (1 + dl[w]); if (w !== src) s[w] += dl[w]; } }); const z = (k - 1) * (k - 2); on.forEach(i => s[i] = z ? s[i] / z : 0); }
+      else if (m === 'eig') { let x = new Array(n).fill(0); on.forEach(i => x[i] = 1); for (let it = 0; it < 200; it++) { const y = x.map((xi, i) => off[i] ? 0 : xi + adj[i].reduce((a, j) => a + x[j], 0)); const nm = Math.hypot(...y) || 1; x = y.map(v => v / nm); } on.forEach(i => s[i] = x[i]); }
+      else { let x = new Array(n).fill(0); on.forEach(i => x[i] = 1 / k); for (let it = 0; it < 200; it++) { const y = new Array(n).fill(0); let dang = 0; on.forEach(i => { if (!adj[i].length) dang += x[i]; else adj[i].forEach(j => y[j] += x[i] / adj[i].length); }); on.forEach(i => y[i] = (1 - d) / k + d * (y[i] + dang / k)); x = y; } on.forEach(i => s[i] = x[i]); }
+      return { s, adj, on };
+    };
+    const draw = () => {
+      const m = q('m').value, d = +q('d').value; q('dv').textContent = fmt(d, 2); q('d').disabled = m !== 'pr';
+      const { s, adj, on } = scores(m, d), mx = Math.max(...on.map(i => s[i])) || 1;
+      const W = Math.max(300, svg.clientWidth || 600), H = 330, pad = 28, X = x => pad + x * (W - 2 * pad), Y = y => pad + y * (H - 2 * pad);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let g = E.map(([a, b]) => `<line x1="${X(N[a][0])}" y1="${Y(N[a][1])}" x2="${X(N[b][0])}" y2="${Y(N[b][1])}" stroke="${off[a] || off[b] ? '#dee2e6' : 'var(--mute)'}" stroke-width="2"${off[a] || off[b] ? ' stroke-dasharray="4 4"' : ''}/>`).join('');
+      const top = on.slice().sort((a, b) => s[b] - s[a]);
+      N.forEach(([x, y], i) => { const r = off[i] ? 9 : 9 + 15 * s[i] / mx, c = off[i] ? '#ced4da' : i === top[0] ? '#e0115f' : '#2457c5'; g += `<g data-i="${i}"><circle cx="${X(x)}" cy="${Y(y)}" r="${r}" fill="${c}" fill-opacity="${off[i] ? 1 : 0.35 + 0.65 * s[i] / mx}" stroke="#fff" stroke-width="1.5"/><text x="${X(x)}" y="${Y(y) + 4}" text-anchor="middle" font-size="12" font-weight="700" style="fill:${off[i] ? '#868e96' : '#fff'}">${lab[i]}</text></g>`; });
+      svg.innerHTML = g;
+      const comps = (() => { const seen = new Array(n).fill(false); let c = 0; on.forEach(i => { if (seen[i]) return; c++; const st = [i]; seen[i] = true; while (st.length) { const v = st.pop(); adj[v].forEach(w => { if (!seen[w]) { seen[w] = true; st.push(w); } }); } }); return c; })();
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = top.slice(0, 3).map((i, r) => tile(r ? '' : 'x', `${lab[i]} · ${fmt(s[i], 3)}`, L(`${r + 1}. sırada`, `rank ${r + 1}`))).join('') + tile('a', comps, L('connected component', 'connected components'));
+      const msg = {
+        deg: L('Degree sadece doğrudan bağlantıları sayar. K\'nin 5 komşusu var; G\'nin sadece 3. Degree, G\'nin iki grubu bağlayan tek node olduğunu görmez.', 'Degree only counts direct links. K has 5 neighbours; G has just 3. Degree can\'t see that G is the only node joining the two groups.'),
+        clo: L('Closeness, bir node\'un herkese ortalama ne kadar uzak olduğuna bakar. G\'nin az bağlantısı var ama graph\'ın tam ortasında: her yere birkaç adımda ulaşıyor. Bilgi ya da bir salgın en hızlı oradan yayılır.', 'Closeness looks at how far a node is from everyone on average. G has few links but sits in the middle of the graph and reaches everywhere in a few steps. Information or an outbreak would spread fastest from there.'),
+        bet: L('Betweenness, node\'un başka çiftler arasındaki shortest path\'lerin ne kadarının üzerinde olduğunu ölçer. Soldaki grubu sağdakine bağlayan her yol G\'den geçiyor, bu yüzden G açık ara birinci. G\'ye tıkla ve graph\'ın ikiye bölündüğünü gör: köprüler kırılgan noktalardır.', 'Betweenness measures how many shortest paths between other pairs run through the node. Every path from the left group to the right one passes G, so G wins by a mile. Click G and watch the graph split in two: bridges are fragile points.'),
+        eig: L('Eigenvector centrality, önemli komşuları olan node\'ları ödüllendirir. Sağdaki grup daha sıkı bağlı, bu yüzden oradaki node\'lar birbirinin puanını yükseltiyor. G köprü olsa da komşuları sıradan: puanı düşük.', 'Eigenvector centrality rewards nodes with important neighbours. The right-hand group is more tightly linked, so its nodes push each other\'s scores up. G may be a bridge, but its neighbours are ordinary: its score is low.'),
+        pr: L(`PageRank, rastgele gezen birinin zamanının ne kadarını o node\'da geçirdiğidir. d = ${fmt(d, 2)}: her adımda ${pct(d, 0)} ihtimalle bir komşuya gider, kalan ihtimalle rastgele bir node\'a ışınlanır. d\'yi 0\'a yaklaştır: herkes eşitlenir. 1\'e yaklaştır: sıralama eigenvector\'e benzer.`, `PageRank is the share of time a random walker spends at a node. d = ${fmt(d, 2)}: at each step it follows a link with probability ${pct(d, 0)}, otherwise it teleports to a random node. Push d towards 0 and everyone becomes equal; towards 1 and the ranking looks like eigenvector centrality.`) };
+      q('t').innerHTML = msg[m] + (off.some(Boolean) ? ' ' + L('(Çıkardığın node\'lar gri; skorlar kalan graph üzerinden hesaplandı.)', '(The nodes you removed are grey; scores are computed on what is left.)') : '');
+    };
+    svg.addEventListener('click', e => { const gi = e.target.closest('[data-i]'); if (!gi) return; const i = +gi.dataset.i; off[i] = !off[i]; if (off.filter(x => !x).length < 3) off[i] = false; draw(); });
+    q('m').addEventListener('change', draw); q('d').addEventListener('input', draw);
+    new ResizeObserver(draw).observe(el); draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

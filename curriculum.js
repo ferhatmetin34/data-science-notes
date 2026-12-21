@@ -143,7 +143,7 @@ window.CURRICULUM = [
   { id: 'graph-gezinme', t: ['Walk, path, connectivity: BFS ve DFS', 'Walks, paths, connectivity: BFS and DFS'], n: [], c: true, sim: 'bfsdfs', k: [] },
   { id: 'shortest-path', t: ['Shortest path: Dijkstra, Bellman-Ford, Floyd-Warshall', 'Shortest paths: Dijkstra, Bellman-Ford, Floyd-Warshall'], n: [], c: true, sim: 'dijkstra', k: [] },
   { id: 'agac-mst', t: ['Trees ve minimum spanning tree: Kruskal, Prim', 'Trees and minimum spanning trees: Kruskal, Prim'], n: [], c: true, sim: 'mstlab', k: [] },
-  { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], k: ['Which centrality answers which question', 'PageRank as an eigenvector'] },
+  { id: 'centrality', t: ['Centrality: degree, closeness, betweenness, eigenvector, PageRank', 'Centrality: degree, closeness, betweenness, eigenvector, PageRank'], n: [], c: true, sim: 'centlab', k: [] },
   { id: 'network-yapi', t: ['Network yapısı: clustering, density, small world, scale-free', 'Network structure: clustering, density, small world, scale-free'], n: [], k: ['Density and clustering coefficient', 'Random graphs', 'Small-world networks', 'Scale-free networks and hubs', 'Cliques and independent sets'] },
   { id: 'community', t: ['Community detection', 'Community detection'], n: [], k: ['Modularity', 'Louvain and label propagation', 'Spectral clustering'] },
   { id: 'graph-fraud', t: ['Network analysis uygulamaları: fraud, öneri, sosyal ağ', 'Network analysis in practice: fraud, recommendations, social networks'], n: [], k: ['Fraud rings in payment networks', 'Link prediction', 'Graph features for tabular models'] },

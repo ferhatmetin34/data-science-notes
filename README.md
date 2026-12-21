@@ -163,7 +163,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 2. ✅ [Walk, path, connectivity: BFS ve DFS](https://ferhatmetin34.github.io/data-science-notes/#graph-gezinme) / Walks, paths, connectivity: BFS and DFS
 3. ✅ [Shortest path: Dijkstra, Bellman-Ford, Floyd-Warshall](https://ferhatmetin34.github.io/data-science-notes/#shortest-path) / Shortest paths: Dijkstra, Bellman-Ford, Floyd-Warshall
 4. ✅ [Trees ve minimum spanning tree: Kruskal, Prim](https://ferhatmetin34.github.io/data-science-notes/#agac-mst) / Trees and minimum spanning trees: Kruskal, Prim
-5. ⏳ [Centrality: degree, closeness, betweenness, eigenvector, PageRank](https://ferhatmetin34.github.io/data-science-notes/#centrality)
+5. ✅ [Centrality: degree, closeness, betweenness, eigenvector, PageRank](https://ferhatmetin34.github.io/data-science-notes/#centrality)
 6. ⏳ [Network yapısı: clustering, density, small world, scale-free](https://ferhatmetin34.github.io/data-science-notes/#network-yapi) / Network structure: clustering, density, small world, scale-free
 7. ⏳ [Community detection](https://ferhatmetin34.github.io/data-science-notes/#community)
 8. ⏳ [Network analysis uygulamaları: fraud, öneri, sosyal ağ](https://ferhatmetin34.github.io/data-science-notes/#graph-fraud) / Network analysis in practice: fraud, recommendations, social networks
