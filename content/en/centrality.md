@@ -123,6 +123,90 @@ On the example graph ($d = 0.85$): A and B 0.192, **C 0.283**, D 0.213, E 0.120.
 
 <!-- sim -->
 
+## The same measures on three different networks
+
+The 5-node example showed **how** each measure is computed. Now let's see **what they tell us** on three realistic networks. A different node comes first in each one, and that's no accident.
+
+### 1. A social network: friendships in an office (the Krackhardt kite)
+
+The network scientist David Krackhardt's famous example: 10 employees and who is friends with whom. Defne is the most sociable person in the office; Hakan is the only person linking the main group to the small team of İpek and Jale.
+
+```mermaid
+flowchart LR
+    Ayla((Ayla)) --- Berk((Berk))
+    Ayla --- Ceren((Ceren))
+    Ayla --- Defne((Defne))
+    Ayla --- Ferit((Ferit))
+    Berk --- Defne
+    Berk --- Emir((Emir))
+    Berk --- Gul((Gül))
+    Ceren --- Defne
+    Ceren --- Ferit
+    Defne --- Emir
+    Defne --- Ferit
+    Defne --- Gul
+    Emir --- Gul
+    Ferit --- Gul
+    Ferit --- Hakan((Hakan))
+    Gul --- Hakan
+    Hakan --- Ipek((İpek))
+    Ipek --- Jale((Jale))
+```
+
+| Person | Degree | Closeness | Betweenness | Eigenvector |
+|---|---|---|---|---|
+| **Defne** | **6** | 0.600 | 0.102 | **0.481** |
+| **Ferit**, **Gül** | 5 | **0.643** | 0.231 | 0.398 |
+| **Hakan** | 3 | 0.600 | **0.389** | 0.196 |
+| Ayla, Berk | 4 | 0.529 | 0.023 | 0.352 |
+| İpek | 2 | 0.429 | 0.222 | 0.048 |
+| Jale | 1 | 0.310 | 0 | 0.011 |
+
+Four measures, three different "most important people":
+
+- **Defne (top on degree and eigenvector):** the person with the most friends, whose friends are sociable too. The first person to talk to when spreading an announcement **through the main group**.
+- **Ferit and Gül (top on closeness):** fewer friends than Defne, but close to both the main group and Hakan; they reach **everyone** in the office in the fewest steps on average. A rumour spreads fastest from them.
+- **Hakan (top on betweenness):** only 3 friends, but every link between İpek and Jale and the rest of the office runs through Hakan. If Hakan leaves, the small team is cut off. A manager looking at degree would never notice Hakan.
+- **Jale:** last on every measure. At the very edge of the network, hanging on a single friend.
+
+### 2. A transfer network: where does the money flow? (directed)
+
+6 accounts, arrows show the direction of each money transfer: A → C, B → C, D → C, C → E, C → F, E → F, F → A.
+
+| Account | In-degree (how many accounts sent money) | Out-degree (how many it sent to) | PageRank |
+|---|---|---|---|
+| **C** | **3** | 2 | **0.283** |
+| F | 2 | 1 | 0.269 |
+| **A** | 1 | 1 | **0.253** |
+| E | 1 | 1 | 0.145 |
+| B, D | 0 | 1 | 0.025 |
+
+- **C** is a **collector**: it receives money from 3 different accounts and passes it on. First on both in-degree and PageRank.
+- **A** has just 1 incoming transfer, yet ranks third on PageRank (0.253), almost twice E's. That's because F, which sends money to A, is an **important** account (it receives from C and E), and all of F's "vote" goes to A. PageRank looks at the **quality** of incoming links, not their **count**.
+- Nobody sends money to **B and D**; their PageRank is just the floor from teleporting ($0.15 / 6 = 0.025$).
+- Note: A → C → F → A is a **cycle**. The money goes round and comes back to where it started; the smallest example of round-tripping from the fraud patterns page.
+
+### 3. A transport network: a city's metro map
+
+Three lines, 10 stations:
+- **Red line:** Port – Bazaar – Centre – Park – Stadium
+- **Blue line:** University – Hospital – Centre – Museum
+- **Green line:** Stadium – Fair – Airport
+
+Centre (red + blue) and Stadium (red + green) are **interchange** stations.
+
+| Station | Degree | Closeness | Betweenness |
+|---|---|---|---|
+| **Centre** | **4** | **0.529** | **0.778** |
+| **Park** | 2 | 0.474 | 0.500 |
+| Stadium | 2 | 0.391 | 0.389 |
+| Bazaar, Hospital, Fair | 2 | 0.31-0.39 | 0.222 |
+| Port, University, Museum, Airport | 1 | 0.24-0.36 | 0 |
+
+- **Centre** is first on every measure: of the 36 pairs of other stations ($9 \cdot 8 / 2 = 36$), the shortest route of 28 runs through Centre. A breakdown there stops most of the system. Closeness: the distances to the other 9 stations add up to 17, so $9 / 17 = 0.529$.
+- **Park** is **not** an interchange, yet its betweenness beats the interchange at Stadium (0.50 vs 0.39). Everyone travelling from the airport and the fair into the city has to pass Park to reach Centre. Betweenness answers "how many journeys pass through here", not "how many lines cross here". That's the right measure for predicting passenger load.
+- **Airport** is last on closeness (0.243): at the end of the green line, 4 stops from Centre. In city-planning terms, a direct express link between Airport and Centre would be the investment that shortens the average trip most (the "shortcut" idea from the network structure page).
+
 ## Which question, which centrality?
 
 | Question | Measure | Example |

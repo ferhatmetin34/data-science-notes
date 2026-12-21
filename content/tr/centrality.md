@@ -123,6 +123,90 @@ $$PR(v) = \frac{1 - d}{n} + d \sum_{u \to v} \frac{PR(u)}{\deg^{\text{out}}(u)}$
 
 <!-- sim -->
 
+## Aynı ölçüler, üç farklı ağda
+
+5 node'luk örnek her ölçünün **nasıl hesaplandığını** gösterdi. Şimdi üç gerçekçi ağda **ne anlattıklarına** bakalım. Her ağda farklı bir node birinci oluyor ve bu tesadüf değil.
+
+### 1. Sosyal ağ: bir ofisteki arkadaşlıklar (Krackhardt kite)
+
+Ağ bilimcisi David Krackhardt'ın ünlü örneği: 10 çalışan, kimin kiminle arkadaş olduğu. Defne ofisin en sosyal kişisi; Hakan ise ofisteki ana grup ile İpek ve Jale'nin olduğu küçük ekibi bağlayan tek kişi.
+
+```mermaid
+flowchart LR
+    Ayla((Ayla)) --- Berk((Berk))
+    Ayla --- Ceren((Ceren))
+    Ayla --- Defne((Defne))
+    Ayla --- Ferit((Ferit))
+    Berk --- Defne
+    Berk --- Emir((Emir))
+    Berk --- Gul((Gül))
+    Ceren --- Defne
+    Ceren --- Ferit
+    Defne --- Emir
+    Defne --- Ferit
+    Defne --- Gul
+    Emir --- Gul
+    Ferit --- Gul
+    Ferit --- Hakan((Hakan))
+    Gul --- Hakan
+    Hakan --- Ipek((İpek))
+    Ipek --- Jale((Jale))
+```
+
+| Kişi | Degree | Closeness | Betweenness | Eigenvector |
+|---|---|---|---|---|
+| **Defne** | **6** | 0,600 | 0,102 | **0,481** |
+| **Ferit**, **Gül** | 5 | **0,643** | 0,231 | 0,398 |
+| **Hakan** | 3 | 0,600 | **0,389** | 0,196 |
+| Ayla, Berk | 4 | 0,529 | 0,023 | 0,352 |
+| İpek | 2 | 0,429 | 0,222 | 0,048 |
+| Jale | 1 | 0,310 | 0 | 0,011 |
+
+Dört ölçü, üç farklı "en önemli kişi":
+
+- **Defne (degree ve eigenvector birincisi):** en çok arkadaşı olan ve arkadaşları da sosyal olan kişi. Bir duyuruyu **ana gruba** yaymak için ilk konuşulacak kişi.
+- **Ferit ve Gül (closeness birincisi):** Defne kadar arkadaşları yok ama hem ana gruba hem Hakan'a yakınlar; ofisteki **herkese** ortalama en az adımda ulaşıyorlar. Bir söylenti en hızlı onlardan yayılır.
+- **Hakan (betweenness birincisi):** sadece 3 arkadaşı var, ama İpek ve Jale'nin ofisin geri kalanıyla bütün bağlantısı Hakan'dan geçiyor. Hakan işten ayrılırsa küçük ekip kopar. Degree'ye bakan bir yönetici Hakan'ı hiç fark etmez.
+- **Jale:** her ölçüde son. Ağın en ucunda, tek bir arkadaşla bağlı.
+
+### 2. Transfer ağı: para nereye akıyor? (directed)
+
+6 hesap, oklar para transferinin yönü: A → C, B → C, D → C, C → E, C → F, E → F, F → A.
+
+| Hesap | In-degree (kaç hesaptan para geldi) | Out-degree (kaç hesaba gitti) | PageRank |
+|---|---|---|---|
+| **C** | **3** | 2 | **0,283** |
+| F | 2 | 1 | 0,269 |
+| **A** | 1 | 1 | **0,253** |
+| E | 1 | 1 | 0,145 |
+| B, D | 0 | 1 | 0,025 |
+
+- **C** bir **toplayıcı**: 3 farklı hesaptan para alıp dağıtıyor. Hem in-degree'de hem PageRank'te birinci.
+- **A'nın** sadece 1 gelen transferi var, ama PageRank'i üçüncü (0,253) ve E'nin neredeyse iki katı. Çünkü A'ya para gönderen F, **önemli** bir hesap (C ve E'den para alıyor) ve F'nin bütün "oyu" A'ya gidiyor. PageRank, gelen bağlantıların **sayısına** değil **kalitesine** bakar.
+- **B ve D'ye** hiçbir hesap para göndermiyor; PageRank'leri sadece teleport'tan gelen taban değer ($0{,}15 / 6 = 0{,}025$).
+- Dikkat: A → C → F → A bir **döngü**. Para tur atıp başladığı yere dönüyor; fraud desenleri konusundaki round-tripping'in en küçük örneği.
+
+### 3. Ulaşım ağı: bir şehrin metro haritası
+
+Üç hat, 10 istasyon:
+- **Kırmızı hat:** Liman – Çarşı – Merkez – Park – Stadyum
+- **Mavi hat:** Üniversite – Hastane – Merkez – Müze
+- **Yeşil hat:** Stadyum – Fuar – Havalimanı
+
+Merkez (kırmızı + mavi) ve Stadyum (kırmızı + yeşil) **aktarma** istasyonları.
+
+| İstasyon | Degree | Closeness | Betweenness |
+|---|---|---|---|
+| **Merkez** | **4** | **0,529** | **0,778** |
+| **Park** | 2 | 0,474 | 0,500 |
+| Stadyum | 2 | 0,391 | 0,389 |
+| Çarşı, Hastane, Fuar | 2 | 0,31-0,39 | 0,222 |
+| Liman, Üniversite, Müze, Havalimanı | 1 | 0,24-0,36 | 0 |
+
+- **Merkez** her ölçüde birinci: Merkez dışındaki 9 istasyonun oluşturduğu $9 \cdot 8 / 2 = 36$ çiftin 28'inin en kısa yolu Merkez'den geçiyor. Burada bir arıza, sistemin büyük kısmını durdurur. Closeness: diğer 9 istasyona mesafeler toplamı 17, yani $9 / 17 = 0{,}529$.
+- **Park** aktarma istasyonu **değil**, ama betweenness'i aktarma istasyonu Stadyum'dan yüksek (0,50'ye karşı 0,39). Çünkü havalimanı ve fuardan şehre giden herkes Merkez'e ulaşmak için Park'tan geçmek zorunda. Betweenness "kaç hat kesişiyor" değil, "kaç yolculuk buradan geçiyor" sorusunu cevaplar. Yolcu yoğunluğu tahmininde doğru ölçü budur.
+- **Havalimanı** closeness'ta son (0,243): yeşil hattın ucunda, Merkez'e 4 durak. Şehir planlaması açısından: Havalimanı ile Merkez arasında doğrudan bir ekspres hat, ağın ortalama yolculuk süresini en çok kısaltacak yatırım olur (network yapısı konusundaki "kısayol" fikri).
+
 ## Hangi soru, hangi centrality?
 
 | Soru | Ölçü | Örnek |
