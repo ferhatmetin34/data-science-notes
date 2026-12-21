@@ -1,13 +1,13 @@
 ## Why does this topic exist?
 
-A vineyard wants to decide whether each harvested batch of grapes should be sold for wine or for the table. Measuring the sugar and acidity of every batch is cheap and fast; a machine does it in seconds. But saying which class a batch really belongs to requires an expert tasting panel to try it, and the panel can only taste a few batches a day. In the end we have thousands of measurements but only a handful of labels.
+Supervised learning needs the right answer, the label, for every example. In practice labels are often expensive: labelling an X-ray takes a radiologist, labelling a contract takes a lawyer, and transcribing a recorded conversation takes hours. Unlabelled data, on the other hand, is usually plentiful and cheap. This topic covers two approaches used when there are few labels and lots of unlabelled data:
 
-This situation is very common. Labelling an X-ray takes a radiologist, labelling a contract takes a lawyer, and transcribing a recorded conversation takes hours. Unlabelled data is plentiful and cheap; labels are scarce and expensive. This topic has two answers:
+- **Semi-supervised learning** is the approach of training a model on a small number of labelled examples together with a large number of unlabelled ones. The classes of the unlabelled examples are unknown, but where the examples cluster and how close they are to each other is known. This information gives hints about where the border between classes should run.
+- **Active learning** is the approach of choosing, when the labelling budget is limited, the examples the model would benefit from most and having only those labelled. The examples to label are chosen not at random but according to what the model currently knows.
 
-- **Semi-supervised learning:** bring the unlabelled examples into learning too. We don't know their classes, but we do know where they cluster and how they connect to each other, and that gives hints about where the border between classes should run.
-- **Active learning:** choose which examples to label wisely rather than at random. The panel first tastes the batch whose label the model would learn the most from.
+The example on this page comes from a vineyard. The vineyard wants to decide whether each batch of grapes should be sold for wine or for the table. Measuring the sugar and acidity of each batch is cheap and fast. But saying for certain which class a batch belongs to requires experts to taste it, and the experts can taste only a few batches a day. In the end there are thousands of measurements but only a few labels. Semi-supervised learning also uses the thousands of unlabelled measurements; active learning chooses which batches the experts should taste.
 
-An analogy: you have a map of a new city, but only two neighbourhood names are written on it. You can see the roads and the clusters of buildings. Thinking "the densely built areas around each of these two names probably belong to that neighbourhood, and the empty land between them is the border" is semi-supervised learning. If you may ask a local only three questions, asking not about a street whose name you already know but about the area between the two neighbourhoods that you have no idea about is active learning.
+An analogy: the map of a new city shows the names of only two neighbourhoods, but you can see the roads and the clusters of buildings. Thinking that the densely built areas around these two names belong to those neighbourhoods, and that the empty land between them is the border, resembles semi-supervised learning. If you may ask a local only three questions, asking not about a street whose name you already know but about the area you can't place at all resembles active learning.
 
 **In short:** when labels are expensive and unlabelled data is cheap, semi-supervised learning uses the structure of the unlabelled examples, and active learning spends the labelling budget on the most informative examples.
 
@@ -25,7 +25,7 @@ If these assumptions don't hold, unlabelled data gains nothing and can even hurt
 
 ## Label propagation: labels flow along a graph
 
-**Label propagation** uses the cluster assumption directly. Each example is a node, and examples close to each other are linked by edges as strong as their closeness. The values of labelled nodes are fixed; the value of an unlabelled node is set so that it equals the weighted average of its neighbours' values:
+**Label propagation** is a semi-supervised method that links the examples into a graph by their similarity and spreads the known labels over this graph to neighbouring examples. Each node in the graph is an example; examples close to each other are linked by edges as strong as their closeness. The values of labelled nodes stay fixed. The value of an unlabelled node is computed so that it equals the weighted average of its neighbours' values:
 
 $$f(u) = \frac{\sum_{v} w_{uv}\, f(v)}{\sum_{v} w_{uv}}$$
 
@@ -36,7 +36,7 @@ $$f(u) = \frac{\sum_{v} w_{uv}\, f(v)}{\sum_{v} w_{uv}}$$
 
 The solution that satisfies this condition is called the **harmonic function** (Zhu, Ghahramani and Lafferty, 2003). A heat analogy gives the best intuition: if you keep one end of a metal bar hot (1) and the other cold (0), after a while every point reaches the average temperature of its neighbours. Heat passes easily through thick, well-conducting sections and gets stuck at a thin neck.
 
-**Hand example.** Six batches of grapes are lined up in a chain: A–B–C–D–E–F. The panel tasted A and called it wine ($f = 1$), tasted F and called it table ($f = 0$). B, C, D and E are unlabelled. Neighbouring batches resemble each other (edge weight 1), but between C and D there is a clear gap in the measurements (edge weight 0.2). If we start the unlabelled nodes at 0.5 and take the neighbour average in each round:
+**Hand example.** Six batches of grapes are lined up in a chain: A–B–C–D–E–F. The experts determined that A is for wine ($f = 1$) and F is for the table ($f = 0$). B, C, D and E are unlabelled. Neighbouring batches resemble each other (edge weight 1), but between C and D there is a clear gap in the measurements (edge weight 0.2). If we start the unlabelled nodes at 0.5 and take the neighbour average in each round:
 
 | Round | B | C | D | E |
 |---|---|---|---|---|
@@ -54,9 +54,9 @@ In practice the graph is built by linking each example to its $k$ nearest neighb
 
 ## Self-training: a model learning from its own predictions
 
-**Self-training** is the oldest and simplest method. First the model is trained on the labelled examples only. Then it predicts on the unlabelled examples and accepts the predictions it is sure about (probability above a threshold) as **pseudo-labels**. The model is retrained with these new examples, and the loop continues until there are no new pseudo-labels to add.
+**Self-training** is a method in which the model repeatedly retrains itself, using as labels the confident predictions it makes for unlabelled examples. It is the oldest and simplest semi-supervised method. Predictions accepted as labels in this way are called **pseudo-labels**. The steps are: the model is first trained on the labelled examples only; then it predicts on the unlabelled examples and adds the predictions whose probability clears a threshold as pseudo-labels; then it is retrained together with these examples. The loop continues until there are no new pseudo-labels to add.
 
-The idea is appealing but has a trap: **confirmation bias.** If the model is wrong about an example and adds it as a pseudo-label, it uses that mistake like a real label in later rounds and makes the same error on similar examples with more confidence. The error feeds on itself.
+The method has a well-known trap: **confirmation bias**, the model accepting and reinforcing its own wrong predictions. If the model is wrong about an example and adds it as a pseudo-label, it uses that mistake like a real label in later rounds and makes the same error on similar examples with more confidence. The error feeds on itself.
 
 The experiment in the Python section shows a striking example. On handwritten digits, starting with 50 labelled examples and a confidence threshold of 0.9, self-training added 102 pseudo-labels and **all of them were the digit 7**. The model trained on 50 examples could only become sure enough to clear 0.9 in the class with the most labels (7, with eight labels). Only 4 of the pseudo-labels were wrong, but the model was now skewed towards 7. Its average test accuracy fell below that of the model using only the labelled examples (72.5% versus 79.1%). With the threshold lowered to 0.5, the pseudo-labels were spread evenly across the classes, and although about 11% of them were wrong, accuracy rose slightly.
 
@@ -73,7 +73,7 @@ How can it be prevented?
 
 <!-- sim -->
 
-**How to read the chart:** large dots with black edges are batches labelled by the tasting panel. The colour of a small dot is the model's prediction; the paler the colour, the less sure the model is. A red cross is a wrong prediction, and dots with dashed edges are pseudo-labels added by self-training. The background shows the model's prediction everywhere on the map. In the active learning task a learning curve appears below: the grey dashed line is the average accuracy of random picks, the blue line that of the chosen strategy, over 12 different datasets.
+**How to read the chart:** large dots with black edges are batches labelled by the experts. The colour of a small dot is the model's prediction; the paler the colour, the less sure the model is. A red cross is a wrong prediction, and dots with dashed edges are pseudo-labels added by self-training. The background shows the model's prediction everywhere on the map. In the active learning task a learning curve appears below: the grey dashed line is the average accuracy of random picks, the blue line that of the chosen strategy, over 12 different datasets.
 
 With the default settings (2 labelled batches per class, noise 0.12) we ran each method to the end with 30 different seeds and looked at the accuracy on the unlabelled batches:
 
@@ -89,9 +89,9 @@ In the active learning task, starting with 2 labels per class and asking 10 ques
 
 ## Active learning: which example should be labelled?
 
-The most common form of active learning is **pool-based** learning. We have a large pool of unlabelled examples, and this loop repeats: the model is trained on the current labels, an "information value" is computed for every example in the pool, the most valuable example (or examples) goes to the expert, the returned label is added and the model is retrained. Settles's (2009) survey systematically summarises the methods in this field.
+The most common form of active learning is **pool-based active learning**: a loop in which the examples to label are chosen in each round from a large pool of unlabelled examples. The loop works like this: the model is trained on the current labels, an "information value" is computed for every example in the pool, the most valuable example (or examples) goes to the expert, the returned label is added and the model is retrained. Settles's (2009) survey systematically summarises the methods in this field.
 
-The most common information value is **uncertainty (uncertainty sampling)**: the less sure the model is about an example, the more its label teaches. There are three common ways to measure uncertainty:
+The most common selection criterion is **uncertainty sampling**: having the example labelled that the model is least sure about. The reasoning is this: if the model is already sure about an example, its label teaches the model nothing new; if the model is unsure, it does. There are three common ways to measure uncertainty:
 
 **Least confidence:**
 

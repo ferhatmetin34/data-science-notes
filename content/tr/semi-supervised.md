@@ -1,15 +1,15 @@
 ## Bu konu neden var?
 
-Bir bağ, hasat edilen her üzüm partisinin şaraplık mı yoksa sofralık mı satılacağına karar vermek istiyor. Her partiden şeker ve asit ölçmek ucuz ve hızlı; makine saniyeler içinde ölçüyor. Ama bir partinin gerçekten hangi sınıfa ait olduğunu söylemek için uzman bir tadım panelinin onu denemesi gerekiyor ve panel günde ancak birkaç parti tadabiliyor. Sonuçta elimizde binlerce ölçüm ama sadece bir avuç etiket var.
+Gözetimli öğrenme her örnek için doğru cevabın, yani etiketin bilinmesini ister. Pratikte etiket çoğu zaman pahalıdır: bir röntgeni etiketlemek için radyolog, bir sözleşmeyi etiketlemek için avukat, bir konuşma kaydını yazıya dökmek için saatler gerekir. Etiketsiz veri ise genellikle bol ve ucuzdur. Bu konu, az etiket ve çok etiketsiz veri olduğunda kullanılan iki yaklaşımı anlatır:
 
-Bu durum çok yaygındır. Bir röntgeni etiketlemek için radyolog, bir sözleşmeyi etiketlemek için avukat, bir konuşma kaydını yazıya dökmek için saatler gerekir. Etiketsiz veri bol ve ucuz, etiket ise kıt ve pahalıdır. Bu konunun iki cevabı vardır:
+- **Yarı gözetimli öğrenme (semi-supervised learning)**, modeli az sayıdaki etiketli örnekle birlikte çok sayıdaki etiketsiz örnekle de eğitme yaklaşımıdır. Etiketsiz örneklerin sınıfı bilinmez, ama örneklerin nerede yoğunlaştığı ve birbirine ne kadar yakın olduğu bilinir. Bu bilgi, sınıflar arasındaki sınırın nereden geçmesi gerektiği konusunda ipucu verir.
+- **Aktif öğrenme (active learning)**, etiketleme bütçesi kısıtlıyken modelin en çok fayda göreceği örnekleri seçip yalnızca onları etiketletme yaklaşımıdır. Etiketlenecek örnekler rastgele değil, modelin o anki bilgisine göre seçilir.
 
-- **Yarı gözetimli öğrenme (semi-supervised learning):** etiketsiz örnekleri de öğrenmeye katmak. Etiketsiz örneklerin sınıfı bilinmez ama nerede yoğunlaştıkları, birbirlerine nasıl bağlandıkları bilinir; bu da sınıflar arasındaki sınırın nereden geçmesi gerektiği hakkında ipucu verir.
-- **Aktif öğrenme (active learning):** hangi örneklerin etiketleneceğini rastgele değil, akıllıca seçmek. Model en çok hangi örneğin etiketinden öğrenecekse panel önce onu tadar.
+Bu sayfadaki örnek bir bağdan geliyor. Bağ, her üzüm partisinin şaraplık mı sofralık mı satılacağına karar vermek istiyor. Her partinin şeker ve asit değerini ölçmek ucuz ve hızlı. Ama bir partinin hangi sınıfa ait olduğunu kesin olarak söylemek için uzmanların onu tatması gerekiyor ve uzmanlar günde ancak birkaç parti tadabiliyor. Sonuçta binlerce ölçüm var ama sadece birkaç etiket var. Yarı gözetimli öğrenme etiketsiz binlerce ölçümü de kullanır; aktif öğrenme ise uzmanların hangi partileri tatması gerektiğini seçer.
 
-Bir benzetme: yeni bir şehirde bir haritan var ama üzerinde sadece iki mahallenin adı yazıyor. Yolları ve bina kümelerini görebiliyorsun. "Bu iki mahalle adının etrafındaki sık sokaklı bölgeler muhtemelen o mahalleye aittir, mahalleler arasındaki boş arazi de sınırdır" diye düşünmek yarı gözetimli öğrenmedir. Bir yerliye sadece üç soru sorma hakkın varsa, adı zaten belli olan bir sokağı değil, iki mahallenin arasında kalan ve hangisine ait olduğundan hiç emin olmadığın bölgeyi sormak aktif öğrenmedir.
+Bir benzetme: yeni bir şehrin haritasında sadece iki mahallenin adı yazıyor, ama yolları ve bina kümelerini görebiliyorsun. Bu iki adın çevresindeki yoğun yapılaşmış bölgelerin o mahallelere ait olduğunu, aradaki boş arazinin de sınır olduğunu düşünmek yarı gözetimli öğrenmeye benzer. Bir yerliye sadece üç soru sorabiliyorsan, adı zaten belli olan bir sokağı değil, hangi mahalleye ait olduğunu hiç kestiremediğin bölgeyi sormak aktif öğrenmeye benzer.
 
-**Kısaca:** etiket pahalı, etiketsiz veri ucuz olduğunda yarı gözetimli öğrenme etiketsiz örneklerin yapısından yararlanır, aktif öğrenme ise etiket bütçesini en bilgilendirici örneklere harcar.
+**Kısaca:** etiket pahalı, etiketsiz veri ucuz olduğunda yarı gözetimli öğrenme etiketsiz örneklerin yapısından yararlanır, aktif öğrenme ise etiketleme bütçesini en bilgilendirici örneklere harcar.
 
 ## Yarı gözetimli öğrenmenin varsayımları
 
@@ -25,7 +25,7 @@ Bu varsayımlar sağlanmazsa etiketsiz veri hiçbir şey kazandırmaz, hatta zar
 
 ## Etiket yayılımı: etiketler graf boyunca akar
 
-**Etiket yayılımı (label propagation)** küme varsayımını doğrudan kullanır. Her örnek bir düğümdür ve birbirine yakın örnekler, yakınlıkları ölçüsünde güçlü kenarlarla bağlanır. Etiketli düğümlerin değeri sabittir; etiketsiz bir düğümün değeri, komşularının değerlerinin ağırlıklı ortalamasına eşit olacak şekilde ayarlanır:
+**Etiket yayılımı (label propagation)**, örnekleri benzerliklerine göre bir grafla birbirine bağlayıp bilinen etiketleri bu graf üzerinden komşu örneklere yayan bir yarı gözetimli öğrenme yöntemidir. Graftaki her düğüm bir örnektir; birbirine yakın örnekler, yakınlıkları ölçüsünde güçlü kenarlarla bağlanır. Etiketli düğümlerin değeri sabit kalır. Etiketsiz bir düğümün değeri ise komşularının değerlerinin ağırlıklı ortalamasına eşit olacak şekilde hesaplanır:
 
 $$f(u) = \frac{\sum_{v} w_{uv}\, f(v)}{\sum_{v} w_{uv}}$$
 
@@ -36,7 +36,7 @@ $$f(u) = \frac{\sum_{v} w_{uv}\, f(v)}{\sum_{v} w_{uv}}$$
 
 Bu koşulu sağlayan çözüme **harmonik fonksiyon** denir (Zhu, Ghahramani ve Lafferty, 2003). Isı benzetmesi en iyi sezgiyi verir: bir metal çubuğun bir ucunu sıcak (1), diğer ucunu soğuk (0) tutarsan, bir süre sonra her nokta komşularının ortalaması sıcaklığa ulaşır. Isı, kalın ve iyi ileten bölümlerden kolayca geçer, ince bir boğazda ise takılır.
 
-**El örneği.** Altı üzüm partisi bir zincir gibi sıralanmış: A–B–C–D–E–F. A'yı panel tattı ve şaraplık dedi ($f = 1$), F'yi tattı ve sofralık dedi ($f = 0$). B, C, D ve E etiketsiz. Komşu partiler birbirine benziyor (kenar ağırlığı 1), ama C ile D arasında ölçümlerde belirgin bir boşluk var (kenar ağırlığı 0,2). Başlangıçta etiketsiz düğümlere 0,5 verip her turda komşu ortalamasını alırsak:
+**El örneği.** Altı üzüm partisi bir zincir gibi sıralanmış: A–B–C–D–E–F. Uzmanlar A'nın şaraplık ($f = 1$), F'nin sofralık ($f = 0$) olduğunu belirledi. B, C, D ve E etiketsiz. Komşu partiler birbirine benziyor (kenar ağırlığı 1), ama C ile D arasında ölçümlerde belirgin bir boşluk var (kenar ağırlığı 0,2). Başlangıçta etiketsiz düğümlere 0,5 verip her turda komşu ortalamasını alırsak:
 
 | Tur | B | C | D | E |
 |---|---|---|---|---|
@@ -54,9 +54,9 @@ Pratikte graf her örneği en yakın $k$ komşusuna bağlayarak kurulur. scikit-
 
 ## Self-training: modelin kendi tahminleriyle öğrenmesi
 
-**Self-training (kendi kendine eğitim)** en eski ve en basit yöntemdir. Önce model sadece etiketli örneklerle eğitilir. Sonra etiketsiz örneklerde tahmin yapar ve emin olduğu (olasılığı bir eşiği geçen) tahminleri **sözde etiket (pseudo-label)** olarak kabul eder. Model bu yeni örneklerle birlikte yeniden eğitilir ve döngü, eklenecek yeni sözde etiket kalmayana kadar sürer.
+**Self-training (kendi kendine eğitim)**, modelin etiketsiz örnekler için yaptığı ve emin olduğu tahminleri etiket gibi kullanarak kendini tekrar tekrar eğitmesine dayanan yöntemdir. Yarı gözetimli öğrenmenin en eski ve en basit yöntemidir. Bu şekilde etiket olarak kabul edilen tahminlere **sözde etiket (pseudo-label)** denir. Adımlar şöyledir: model önce sadece etiketli örneklerle eğitilir; sonra etiketsiz örneklerde tahmin yapar ve olasılığı bir eşiği geçen tahminleri sözde etiket olarak ekler; ardından bu örneklerle birlikte yeniden eğitilir. Döngü, eklenecek yeni sözde etiket kalmayana kadar sürer.
 
-Fikir çekicidir ama bir tuzağı vardır: **doğrulama yanlılığı (confirmation bias).** Model bir örnekte yanılır ve bunu sözde etiket olarak eklerse, sonraki turlarda o yanlışı gerçek bir etiket gibi kullanır ve benzer örneklerde de aynı hatayı daha emin bir şekilde yapar. Hata kendini büyütür.
+Yöntemin bilinen bir tuzağı vardır: **doğrulama yanlılığı (confirmation bias)**, yani modelin kendi hatalı tahminlerini doğru kabul edip pekiştirmesi. Model bir örnekte yanılır ve bunu sözde etiket olarak eklerse, sonraki turlarda o yanlışı gerçek bir etiket gibi kullanır ve benzer örneklerde de aynı hatayı daha emin bir şekilde yapar. Hata kendini büyütür.
 
 Python bölümündeki deney bunun çarpıcı bir örneğini gösteriyor. El yazısı rakamlarda 50 etiketli örnekle başlayıp güven eşiğini 0,9 yaptığımızda self-training 102 sözde etiket ekledi ve **hepsi 7 rakamıydı**. Çünkü 50 örnekle eğitilen model sadece en çok etiketi olan sınıfta (7, sekiz etiket) 0,9'u geçecek kadar emin olabiliyordu. Sözde etiketlerin sadece 4'ü yanlıştı, ama model artık 7'ye doğru çarpılmıştı. Ortalama test doğruluğu, sadece etiketlileri kullanan modelin altına düştü (%72,5'e karşı %79,1). Eşik 0,5'e indirilince sözde etiketler sınıflara dengeli dağıldı ve %11 kadarı yanlış olmasına rağmen doğruluk biraz arttı.
 
@@ -73,7 +73,7 @@ Nasıl önlenir?
 
 <!-- sim -->
 
-**Grafik nasıl okunur?** Siyah kenarlı büyük noktalar tadım panelinin etiketlediği partilerdir. Küçük noktaların rengi modelin tahminidir; renk ne kadar soluksa model o kadar kararsızdır. Kırmızı çarpı yanlış tahmin, kesikli kenarlı noktalar self-training'in eklediği sözde etiketlerdir. Arka plan modelin haritanın her yerindeki tahminini gösterir. Aktif öğrenme görevinde altta bir öğrenme eğrisi çıkar: gri kesikli çizgi rastgele seçimin, mavi çizgi seçilen stratejinin 12 farklı veri kümesindeki ortalama doğruluğudur.
+**Grafik nasıl okunur?** Siyah kenarlı büyük noktalar uzmanların etiketlediği partilerdir. Küçük noktaların rengi modelin tahminidir; renk ne kadar soluksa model o kadar kararsızdır. Kırmızı çarpı yanlış tahmin, kesikli kenarlı noktalar self-training'in eklediği sözde etiketlerdir. Arka plan modelin haritanın her yerindeki tahminini gösterir. Aktif öğrenme görevinde altta bir öğrenme eğrisi çıkar: gri kesikli çizgi rastgele seçimin, mavi çizgi seçilen stratejinin 12 farklı veri kümesindeki ortalama doğruluğudur.
 
 Varsayılan ayarlarla (her sınıftan 2 etiketli parti, gürültü 0,12) 30 farklı tohumda yöntemleri sonuna kadar çalıştırdık ve etiketsiz partilerdeki doğruluğa baktık:
 
@@ -89,9 +89,9 @@ Aktif öğrenme görevinde, her sınıftan 2 etiketle başlayıp 10 soru sorduğ
 
 ## Aktif öğrenme: hangi örneği etiketletmeli?
 
-Aktif öğrenmenin en yaygın biçimi **havuz tabanlı (pool-based)** öğrenmedir. Elimizde büyük bir etiketsiz örnek havuzu vardır ve şu döngü tekrarlanır: model mevcut etiketlerle eğitilir, havuzdaki her örnek için bir "bilgi değeri" hesaplanır, en değerli örnek (ya da örnekler) uzmana gönderilir, gelen etiket eklenir ve model yeniden eğitilir. Settles'ın (2009) derlemesi bu alandaki yöntemleri sistemli olarak özetler.
+Aktif öğrenmenin en yaygın biçimi **havuz tabanlı (pool-based) aktif öğrenmedir**: büyük bir etiketsiz örnek havuzundan, her turda etiketlenecek örneklerin seçildiği bir döngü. Döngü şöyle işler: model mevcut etiketlerle eğitilir, havuzdaki her örnek için bir "bilgi değeri" hesaplanır, en değerli örnek (ya da örnekler) uzmana gönderilir, gelen etiket eklenir ve model yeniden eğitilir. Settles'ın (2009) derlemesi bu alandaki yöntemleri sistemli olarak özetler.
 
-En yaygın bilgi değeri **belirsizliktir (uncertainty sampling)**: model bir örnekte ne kadar kararsızsa, o örneğin etiketi o kadar çok şey öğretir. Belirsizliği ölçmenin üç yaygın yolu vardır:
+En yaygın seçim ölçütü **belirsizlik örneklemesidir (uncertainty sampling)**: modelin tahmininde en kararsız olduğu örneği etiketletmek. Arkasındaki düşünce şudur: model bir örnek hakkında zaten eminse o örneğin etiketi ona yeni bir şey öğretmez, kararsızsa öğretir. Belirsizliği ölçmenin üç yaygın yolu vardır:
 
 **En düşük güven:**
 
