@@ -4563,7 +4563,7 @@ FIGS.peeking = el => {
 let gmk = 0;
 const gsvg = (W, H, nodes, edges, o = {}) => {
   const id = 'gm' + (gmk++), R = o.r || 15, pad = o.pad ?? 24, P = n => [pad + n.x * (W - 2 * pad), pad + n.y * (H - 2 * pad)];
-  let s = `<defs><marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker></defs>`;
+  let s = `<defs><marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker></defs>`;
   edges.forEach(e => {
     const [x1, y1] = P(nodes[e.a]), [x2, y2] = P(nodes[e.b]), c = e.c || 'var(--mute)', sw = e.sw || 2;
     if (e.a === e.b) { s += `<path d="M${x1 - 6},${y1 - R + 2} C${x1 - 28},${y1 - 48} ${x1 + 28},${y1 - 48} ${x1 + 6},${y1 - R + 2}" fill="none" stroke="${c}" stroke-width="${sw}"/>`; return; }
@@ -4732,6 +4732,83 @@ SIMS.bfsdfs = {
     q('al').addEventListener('change', reset); q('pr').addEventListener('change', () => { start = 0; reset(); });
     reset();
   }
+};
+
+SIMS.dijkstra = {
+  get title() { return L('Dijkstra ve Bellman-Ford adım adım', 'Dijkstra and Bellman-Ford step by step'); },
+  mount(el) {
+    const lab = 'ABCDEFG'.split(''), NP = [[.02, .5], [.3, .08], [.3, .92], [.55, .5], [.78, .08], [.78, .92], [.98, .5]];
+    const base = [[0, 1, 4], [0, 2, 2], [2, 1, 1], [1, 3, 5], [2, 3, 8], [2, 5, 10], [3, 4, 2], [3, 5, 6], [4, 6, 3], [5, 6, 2]];
+    const PR = { pos: base, neg: base.concat([[5, 4, -5]]), cyc: base.concat([[5, 4, -5], [4, 3, -3]]) };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('A\'dan çıkan teslimat rotaları; edge\'ler tek yönlü, sayılar dakika. Node\'un yanındaki kutu, o ana kadar bulunan en iyi mesafe l(v). Dijkstra her adımda l\'si en küçük, henüz kesinleşmemiş node\'u kesinleştirir (mavi) ve komşularını günceller. Bellman-Ford her adımda bütün edge\'leri bir tur gezer. Negatif bir edge (ör. bir indirim) eklenince Dijkstra\'nın nasıl yanıldığını izle.', 'Delivery routes leaving A; edges are one-way, numbers are minutes. The box next to a node is the best distance found so far, l(v). At each step Dijkstra finalizes the unfinalized node with the smallest l (blue) and updates its neighbours. Bellman-Ford sweeps over all edges once per step. Add a negative edge (e.g. a discount) and watch Dijkstra go wrong.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('algoritma', 'algorithm')}</span><select data-k="al"><option value="dij">Dijkstra</option><option value="bf">Bellman-Ford</option></select></label><label><span>${L('ağırlıklar', 'weights')}</span><select data-k="pr"><option value="pos">${L('Hepsi pozitif (süreler)', 'All positive (travel times)')}</option><option value="neg">${L('Bir negatif edge: F→E = −5', 'One negative edge: F→E = −5')}</option><option value="cyc">${L('Negatif cycle: D→E→D = 2 − 3 < 0', 'Negative cycle: D→E→D = 2 − 3 < 0')}</option></select></label><label><span>${L('hedef', 'target')}</span><select data-k="tg">${lab.slice(1).map((l, i) => `<option value="${i + 1}"${l === 'G' ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="all">${L('Sona kadar', 'Run to end')}</button><button data-k="rs">${L('Baştan', 'Reset')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), n = 7, INF = Infinity;
+    let E, dist, pred, done, fin, steps, msg, hot, negc, round;
+    const truth = () => { const d = new Array(n).fill(INF); d[0] = 0; for (let r = 0; r < n - 1; r++) E.forEach(([u, v, w]) => { if (d[u] + w < d[v]) d[v] = d[u] + w; }); return d; };
+    const reset = () => { E = PR[q('pr').value]; dist = new Array(n).fill(INF); dist[0] = 0; pred = new Array(n).fill(-1); fin = new Array(n).fill(false); done = false; steps = 0; round = 0; negc = false; hot = []; msg = ''; draw(); };
+    const f = v => v === INF ? '∞' : String(v);
+    const step = () => {
+      if (done) return; hot = [];
+      if (q('al').value === 'dij') {
+        let u = -1; for (let i = 0; i < n; i++) if (!fin[i] && dist[i] < INF && (u < 0 || dist[i] < dist[u])) u = i;
+        if (u < 0) { done = true; return; }
+        fin[u] = true; steps++; const ch = [], miss = [];
+        E.forEach(([a, b, w], k) => { if (a !== u) return; hot.push(k); if (fin[b]) { if (dist[u] + w < dist[b]) miss.push(L(`${lab[b]} ${f(dist[b])} yerine ${dist[u] + w} olabilirdi ama zaten kesinleşmişti: Dijkstra geri dönüp düzeltmez!`, `${lab[b]} could have been ${dist[u] + w} instead of ${f(dist[b])}, but it was already finalized: Dijkstra never goes back to fix it!`)); return; } if (dist[u] + w < dist[b]) { ch.push(`${lab[b]}: ${f(dist[b])} → ${dist[u] + w}`); dist[b] = dist[u] + w; pred[b] = u; } });
+        msg = L(`Adım ${steps}: ${lab[u]} kesinleşti (l = ${dist[u]}). `, `Step ${steps}: ${lab[u]} is finalized (l = ${dist[u]}). `) + (ch.length ? L('Güncellenen: ', 'Updated: ') + ch.join(', ') + '. ' : L('Hiçbir komşu iyileşmedi. ', 'No neighbour improved. ')) + miss.map(m => `<b style="color:#e0115f">${m}</b>`).join(' ');
+        if (fin.every((x, i) => x || dist[i] === INF)) done = true;
+      } else {
+        round++; steps++; const ch = [];
+        E.forEach(([a, b, w], k) => { if (dist[a] + w < dist[b]) { ch.push(`${lab[b]}: ${f(dist[b])} → ${dist[a] + w}`); dist[b] = dist[a] + w; pred[b] = a; hot.push(k); } });
+        if (!ch.length) { done = true; msg = L(`Tur ${round}: hiçbir şey değişmedi, mesafeler kesin. (En fazla n − 1 = 6 tur gerekir.)`, `Round ${round}: nothing changed, so the distances are final. (At most n − 1 = 6 rounds are ever needed.)`); }
+        else if (round >= n) { done = true; negc = true; msg = `<b style="color:#e0115f">${L(`Tur ${round}: n − 1 = 6 turdan sonra bile mesafeler hâlâ düşüyor (${ch.join(', ')}). Bu bir negatif cycle demek: etrafında döndükçe maliyet sonsuza kadar azalır, "en kısa yol" tanımsız.`, `Round ${round}: even after n − 1 = 6 rounds the distances are still dropping (${ch.join(', ')}). That means a negative cycle: going round it lowers the cost forever, so "shortest path" is undefined.`)}</b>`; }
+        else msg = L(`Tur ${round}: bütün edge'ler sırayla gevşetildi (relaxation). Değişen: ${ch.join(', ')}.`, `Round ${round}: every edge was relaxed in order. Changed: ${ch.join(', ')}.`);
+      }
+    };
+    const draw = () => {
+      const W = Math.max(300, svg.clientWidth || 600), H = 300, pad = 30, P = ([x, y]) => [pad + x * (W - 2 * pad), pad + y * (H - 2 * pad)], tg = +q('tg').value, dij = q('al').value === 'dij';
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const onPath = new Set(); if (done && !negc && dist[tg] < INF) { let v = tg, g = 0; while (pred[v] >= 0 && g++ < n) { onPath.add(pred[v] + '-' + v); v = pred[v]; } }
+      const pair = {}; E.forEach(([a, b]) => { pair[a + '-' + b] = 1; });
+      const nodes = NP.map(([x, y], i) => ({ x, y, l: lab[i], c: (dij ? fin[i] : done && dist[i] < INF) ? '#2a6fdb' : dist[i] < INF ? '#f08c00' : '#adb5bd', sc: i === tg ? '#e0115f' : 'none' }));
+      const edges = E.map(([a, b, w], k) => ({ a, b, w, d: 1, k: pair[b + '-' + a] ? 24 : 0, c: onPath.has(a + '-' + b) ? '#e0115f' : hot.includes(k) ? '#f08c00' : w < 0 ? '#7048e8' : pred[b] === a && dist[b] < INF ? '#0a9f6e' : undefined, sw: onPath.has(a + '-' + b) ? 4.5 : hot.includes(k) || (pred[b] === a) ? 3 : 2 }));
+      let s = gsvg(W, H, nodes, edges, { r: 16, pad });
+      NP.forEach((p, i) => { const [x, y] = P(p), yy = y < H / 2 ? y - 24 : y + 36; s += `<rect x="${x - 17}" y="${yy - 13}" width="34" height="19" rx="5" fill="#fff" stroke="var(--ink)" stroke-width="1.2"/><text x="${x}" y="${yy + 1}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${f(dist[i])}</text>`; });
+      svg.innerHTML = s;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, T = truth(), pathStr = (() => { if (!onPath.size) return '–'; const r = [tg]; let v = tg; while (pred[v] >= 0) { v = pred[v]; r.unshift(v); } return r.map(i => lab[i]).join('→'); })();
+      q('kp').innerHTML = tile('', steps, dij ? L('adım (kesinleşen node)', 'steps (finalized nodes)') : L('tur', 'rounds')) + tile('a', `${lab[tg]}: ${negc ? '−∞' : f(dist[tg])}`, L('bulunan mesafe', 'distance found')) + tile('', `<span style="font-size:.72em">${pathStr}</span>`, L('bulunan yol', 'path found')) + (q('pr').value === 'cyc' ? tile('x', L('yok', 'none'), L('gerçek en kısa yol (negatif cycle)', 'true shortest path (negative cycle)')) : tile(done && dist[tg] !== T[tg] ? 'x' : '', f(T[tg]), L('gerçek en kısa mesafe', 'true shortest distance')));
+      let t = msg || L('"Adım"a bas. Başta sadece A\'nın mesafesi biliniyor: 0. Diğerleri ∞.', 'Press "Step". At the start only A\'s distance is known: 0. Everything else is ∞.');
+      if (done && !negc) t += ' ' + (dist[tg] === T[tg] ? L(`<b>Bitti:</b> ${lab[tg]} için en kısa yol ${pathStr}, toplam ${dist[tg]} dakika.`, `<b>Done:</b> the shortest route to ${lab[tg]} is ${pathStr}, ${dist[tg]} minutes in total.`) : `<b style="color:#e0115f">${L(`Bitti ama yanlış: Dijkstra ${lab[tg]} için ${f(dist[tg])} dedi, gerçek en kısa mesafe ${f(T[tg])}. Negatif edge varken Dijkstra güvenilmez; Bellman-Ford\'u seç.`, `Done, but wrong: Dijkstra says ${f(dist[tg])} for ${lab[tg]}, the true shortest distance is ${f(T[tg])}. With a negative edge Dijkstra can't be trusted; choose Bellman-Ford.`)}</b>`);
+      q('t').innerHTML = t;
+    };
+    q('st').addEventListener('click', () => { step(); draw(); });
+    q('all').addEventListener('click', () => { let g = 0; while (!done && g++ < 20) step(); draw(); });
+    q('rs').addEventListener('click', reset); q('al').addEventListener('change', reset); q('pr').addEventListener('change', reset); q('tg').addEventListener('change', draw);
+    reset();
+  }
+};
+
+FIGS.floyd = el => {
+  const W0 = [[0, 3, Infinity, 7], [8, 0, 2, Infinity], [5, Infinity, 0, 1], [2, Infinity, Infinity, 0]];
+  const Ds = [W0.map(r => r.slice())]; for (let k = 0; k < 4; k++) { const d = Ds[k].map(r => r.slice()); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (Ds[k][i][k] + Ds[k][k][j] < d[i][j]) d[i][j] = Ds[k][i][k] + Ds[k][k][j]; Ds.push(d); }
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Floyd-Warshall: her adımda bir "aktarma noktası" daha izin ver', 'Floyd-Warshall: allow one more "stopover" at each step')}</h3>
+<p class="lead">${L('4 şehir arası tek yönlü uçuş fiyatları. k adımında soru: "i\'den j\'ye, k üzerinden aktarma yapmak daha ucuz mu?" yani d(i,k) + d(k,j) < d(i,j) mi? Pembe hücreler o adımda iyileşenler.', 'One-way flight prices between 4 cities. At step k the question is: "is it cheaper to go from i to j with a stopover in k?", i.e. is d(i,k) + d(k,j) < d(i,j)? Pink cells improved at that step.')}</p>
+<div class="ctl"><label><span>${L('izin verilen aktarma', 'stopovers allowed')}: <b data-k="kv"></b></span><input type="range" min="0" max="4" step="1" value="0" data-k="k"></label></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:center"><svg class="ch" data-k="g"></svg><div class="tbl" data-k="m"></div></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), f = v => v === Infinity ? '∞' : v;
+  const E = [[0, 1, 3], [0, 3, 7], [1, 0, 8], [1, 2, 2], [2, 0, 5], [2, 3, 1], [3, 0, 2]], N = [[.08, .1], [.92, .1], [.92, .9], [.08, .9]];
+  const draw = () => {
+    const k = +q('k').value, D = Ds[k], Pv = k ? Ds[k - 1] : null, s = q('g'), W = Math.max(240, s.clientWidth || 300), H = 230; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const pair = {}; E.forEach(([a, b]) => { pair[a + '-' + b] = 1; });
+    s.innerHTML = gsvg(W, H, N.map(([x, y], i) => ({ x, y, l: i + 1, c: i === k - 1 ? '#e0115f' : 'var(--h0)' })), E.map(([a, b, w]) => ({ a, b, w, d: 1, k: pair[b + '-' + a] ? 16 : 0 })), { r: 16, pad: 26 });
+    q('kv').textContent = k ? L(`1–${k} arası şehirler`, `cities 1–${k}`) : L('yok (sadece direkt uçuş)', 'none (direct flights only)');
+    q('m').innerHTML = `<table style="min-width:0"><thead><tr><th>${L('nereden \\ nereye', 'from \\ to')}</th>${[1, 2, 3, 4].map(j => `<th style="text-align:center">${j}</th>`).join('')}</tr></thead><tbody>${D.map((r, i) => `<tr><th>${i + 1}</th>${r.map((v, j) => { const ch = Pv && v !== Pv[i][j]; return `<td style="text-align:center;${ch ? 'background:rgba(224,17,95,.18);font-weight:700' : ''}">${ch ? `<s style="opacity:.5">${f(Pv[i][j])}</s> ${f(v)}` : f(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    const ch = []; if (Pv) D.forEach((r, i) => r.forEach((v, j) => { if (v !== Pv[i][j]) ch.push(`d(${i + 1},${j + 1}) = d(${i + 1},${k}) + d(${k},${j + 1}) = ${f(Pv[i][k - 1])} + ${f(Pv[k - 1][j])} = ${v}`); }));
+    q('t').innerHTML = !k ? L('Başlangıç: matris sadece direkt uçuşları içerir. Direkt uçuş yoksa ∞.', 'Start: the matrix holds only direct flights. No direct flight means ∞.') : (ch.length ? L(`${k} numaralı şehir üzerinden aktarma: `, `Stopover in city ${k}: `) + ch.join('; ') + '.' : L(`${k} üzerinden aktarma hiçbir rotayı ucuzlatmadı.`, `A stopover in ${k} made no route cheaper.`)) + (k === 4 ? L(' <b>Bitti:</b> artık her hücre gerçek en ucuz fiyat. 4 şehir için 4 × 4 × 4 = 64 karşılaştırma yaptık: genel olarak n³.', ' <b>Done:</b> every cell is now the true cheapest price. For 4 cities we made 4 × 4 × 4 = 64 comparisons: n³ in general.') : '');
+  };
+  q('k').addEventListener('input', draw); draw();
 };
 
 window.SIMS = SIMS;
