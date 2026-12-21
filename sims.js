@@ -6582,6 +6582,53 @@ SIMS.multitest = {
   }
 };
 
+SIMS.banditlab = {
+  get title() { return L('Multi-armed bandit: A/B testi, epsilon-greedy, UCB ve Thompson sampling yarışı', 'Multi-armed bandits: A/B test, epsilon-greedy, UCB and Thompson sampling race'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('senaryo (gerçek tıklama oranları)', 'scenario (true click rates)'), opts: [['clear', '%2 · %5 · %10'], ['close', '%4 · %5 · %6'], ['many', L('10 seçenek, en iyisi %8', '10 options, best 8%')]], val: 'clear' },
+      { id: 'T', label: L('toplam gösterim', 'total impressions'), opts: [['1000', '1.000'], ['3000', '3.000'], ['10000', '10.000']], val: '3000' },
+      { id: 'eps', label: 'epsilon-greedy ε', min: 0.01, max: 0.5, step: 0.01, val: 0.1, f: x => fmt(x, 2) },
+      { id: 'sh', label: L('çubuklarda gösterilen algoritma', 'algorithm shown in the bars'), opts: [['ab', 'A/B'], ['eg', 'ε-greedy'], ['ucb', 'UCB1'], ['ts', 'Thompson']], val: 'ts' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Birkaç reklam afişinden birini her ziyaretçiye gösteriyoruz; gerçek tıklama oranlarını bilmiyoruz. Sol: kümülatif regret, yani "baştan en iyi afişi gösterseydik" alacağımız tıklamalara göre kaybedilen tıklama (20-50 tekrarın ortalaması). A/B testi gösterimlerin ilk yarısını eşit böler, sonra kazananı gösterir. Sağ: seçilen algoritmanın her afişi kaç kez gösterdiği.', 'We show one of several ad banners to each visitor; we don\'t know their true click rates. Left: cumulative regret, the clicks lost compared with "showing the best banner from the start" (average of 20-50 runs). The A/B test splits the first half of impressions evenly, then shows the winner. Right: how many times the selected algorithm showed each banner.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const SC = { clear: [0.02, 0.05, 0.10], close: [0.04, 0.05, 0.06], many: [0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.08] };
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const gam = (a, u) => { if (a < 1) return gam(a + 1, u) * Math.pow(u(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { let r = 0; while (!r) r = u(); x = Math.sqrt(-2 * Math.log(r)) * Math.cos(2 * Math.PI * u()); v = 1 + c * x; } while (v <= 0); v = v * v * v; const w = u(); if (w < 1 - 0.0331 * x ** 4 || Math.log(w) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } };
+    const ALG = ['ab', 'eg', 'ucb', 'ts'], COL = { ab: '#868e96', eg: '#f08c00', ucb: '#1c7ed6', ts: '#e0115f' }, NM = { ab: 'A/B', eg: 'ε-greedy', ucb: 'UCB1', ts: 'Thompson' };
+    const play = (alg, mu, T, eps, u) => { const K = mu.length, n = new Array(K).fill(0), s = new Array(K).fill(0), best = Math.max(...mu), reg = new Float64Array(T); let R = 0, win = -1;
+      for (let t = 0; t < T; t++) { let a;
+        if (alg === 'ab') { if (t < T / 2) a = t % K; else { if (win < 0) { let bi = 0; for (let k = 1; k < K; k++) if (s[k] / n[k] > s[bi] / n[bi]) bi = k; win = bi; } a = win; } }
+        else if (alg === 'eg') { if (t < K) a = t; else if (u() < eps) a = Math.floor(u() * K); else { a = 0; for (let k = 1; k < K; k++) if (s[k] / n[k] > s[a] / n[a]) a = k; } }
+        else if (alg === 'ucb') { if (t < K) a = t; else { let bv = -1; for (let k = 0; k < K; k++) { const v = s[k] / n[k] + Math.sqrt(2 * Math.log(t) / n[k]); if (v > bv) { bv = v; a = k; } } } }
+        else { let bv = -1; for (let k = 0; k < K; k++) { const x = gam(1 + s[k], u), y = gam(1 + n[k] - s[k], u), v = x / (x + y); if (v > bv) { bv = v; a = k; } } }
+        const r = u() < mu[a] ? 1 : 0; n[a]++; s[a] += r; R += best - mu[a]; reg[t] = R; }
+      return { reg, n }; };
+    const draw = v => {
+      const mu = SC[v.sc], T = +v.T, RUNS = T >= 10000 ? 20 : 50, avg = {}, pulls = {};
+      for (const alg of ALG) { const acc = new Float64Array(T), pn = new Array(mu.length).fill(0), u = mk(alg.charCodeAt(0) * 1000 + 7);
+        for (let r = 0; r < RUNS; r++) { const o = play(alg, mu, T, v.eps, u); for (let t = 0; t < T; t++) acc[t] += o.reg[t] / RUNS; o.n.forEach((c, k) => pn[k] += c / RUNS); }
+        avg[alg] = acc; pulls[alg] = pn; }
+      const ymax = Math.max(...ALG.map(a => avg[a][T - 1])) * 1.1 || 1, fr = frame(q('g'), { x0: 0, x1: T, y0: 0, y1: ymax, h: 300, tf: x => fmt(x, 0), xl: L('gösterim', 'impressions'), yl: L('kaybedilen tıklama (regret)', 'clicks lost (regret)') });
+      let s = fr.ax; ALG.forEach((a, i) => { const st = Math.max(1, Math.floor(T / 200)), pts = []; for (let t = 0; t < T; t += st) pts.push([t + 1, avg[a][t]]); pts.push([T, avg[a][T - 1]]);
+        s += `<path d="${path(pts, fr.X, fr.Y)}" fill="none" stroke="${COL[a]}" stroke-width="${a === v.sh ? 3.2 : 2}"/><text x="${fr.L + 8}" y="${fr.T + 12 + 15 * i}" font-size="12" style="fill:${COL[a]}">${NM[a]}${a === 'eg' ? ' (ε = ' + fmt(v.eps, 2) + ')' : ''}</text>`; });
+      q('g').innerHTML = s;
+      const pn = pulls[v.sh], K = mu.length, fh = frame(q('h'), { x0: 0, x1: K, y0: 0, y1: T, h: 300, l: 44, tf: x => '', xl: L('afiş (gerçek oran)', 'banner (true rate)') });
+      let b = fh.ax; const bi = mu.indexOf(Math.max(...mu)); pn.forEach((c, k) => { const x0 = fh.X(k + 0.12), w = fh.X(k + 0.88) - x0; b += `<rect x="${x0}" y="${fh.Y(c)}" width="${w}" height="${fh.Y(0) - fh.Y(c)}" fill="${k === bi ? '#0a9f6e' : COL[v.sh]}" opacity=".8"/>` + (K <= 5 ? `<text x="${x0 + w / 2}" y="${fh.Y(0) + 14}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${pct(mu[k], 0)}</text><text x="${x0 + w / 2}" y="${fh.Y(c) - 4}" text-anchor="middle" font-size="10" style="fill:var(--ink)">${fmt(c, 0)}</text>` : ''); });
+      q('h').innerHTML = b;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`, mn = Math.min(...ALG.map(a => avg[a][T - 1]));
+      q('kp').innerHTML = ALG.map(a => tile(avg[a][T - 1] === mn ? 'a' : '', fmt(avg[a][T - 1], 1), `${NM[a]}: ${L('toplam regret', 'total regret')}`)).join('') + tile('', fmt(T * Math.max(...mu), 0), L('en iyi afişle beklenen tıklama', 'expected clicks with the best banner'));
+      q('t').innerHTML = L(`A/B testi ilk yarıda kötü afişleri de eşit sıklıkta gösterdiği için regret'i doğrusal büyüyor, sonra düzleşiyor (kazananı doğru seçtiyse). ε-greedy sonsuza kadar gösterimlerin ε kadarını rastgele harcıyor: eğri hiç düzleşmiyor. UCB az denenmiş afişlere "iyimserlik bonusu" verip onları sistematik olarak tekrar deniyor. Thompson sampling her afiş için "şu an en iyi olma olasılığı" kadar gösterim veriyor: kanıt biriktikçe kötü afişler kendiliğinden kayboluyor. Oranlar birbirine yakınsa ("%4 · %5 · %6") hepsi zorlanır; bu durumda yanlış afişi seçmenin bedeli de küçüktür. UCB1'in bonusu 0-1 arasındaki her tür ödül için tasarlandığından, oranlar %10'un altındayken fazla iyimser kalıyor ve burada yavaş öğreniyor; pratikte oranlara uyarlanmış UCB türevleri ya da Thompson tercih edilir.`, `The A/B test shows the bad banners as often as the good ones in the first half, so its regret grows linearly and then flattens (if it picked the right winner). ε-greedy wastes a share ε of impressions on random choices forever: its curve never flattens. UCB gives under-tried banners an "optimism bonus" and systematically retries them. Thompson sampling gives each banner as many impressions as its "probability of being the best right now": as evidence piles up, bad banners fade out on their own. When the rates are close ("4% · 5% · 6%") all of them struggle; then again, picking the wrong banner costs little. UCB1's bonus is built for any reward between 0 and 1, so with rates under 10% it stays too optimistic and learns slowly here; in practice, UCB variants tuned to the rates or Thompson sampling are preferred.`);
+    };
+    let tm, first = true; wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 120); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
