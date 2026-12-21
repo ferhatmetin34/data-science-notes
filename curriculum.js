@@ -35,7 +35,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Probability', 'Probability'], d: ['Belirsizliği sayılarla ifade etmek: distributions, Bayes ve information theory.', 'Putting numbers on uncertainty: distributions, Bayes and information theory.'], topics: [
   { id: 'olasilik-temel', t: ['Olasılığın temelleri: sample space, events, axioms', 'Probability basics: sample space, events, axioms'], n: [], c: true, sim: 'dicegrid', k: [] },
-  { id: 'olasilik-bayes', t: ['Conditional probability ve Bayes theorem', 'Conditional probability and Bayes theorem'], n: ['3.1'], k: ['Law of total probability', 'Bayes with natural frequencies', 'Base rate fallacy'] },
+  { id: 'olasilik-bayes', t: ['Conditional probability ve Bayes theorem', 'Conditional probability and Bayes theorem'], n: ['3.1'], c: true, sim: 'bayesgrid', k: [] },
   { id: 'rastgele-degisken', t: ['Random variables: PMF, PDF, CDF', 'Random variables: PMF, PDF, CDF'], n: ['3.2'], k: ['Random variable as a mapping from outcomes to numbers', 'Rules for expectation and variance', 'Expected cost examples', 'Median and mixed distributions'] },
   { id: 'cok-degiskenli', t: ['Multiple random variables: joint, marginal, conditional', 'Multiple random variables: joint, marginal, conditional'], n: [], k: ['Joint tables and joint densities', 'Marginal and conditional distributions', 'Independence', 'Covariance and correlation', 'Sum of random variables'] },
   { id: 'kesikli-dagilim', t: ['Discrete distributions: Bernoulli, binomial, Poisson', 'Discrete distributions: Bernoulli, binomial, Poisson'], n: ['3.3'], k: ['Binomial as a sum of Bernoullis', 'Binomial to Poisson', 'Geometric and negative binomial: waiting for success', 'Memorylessness'] },

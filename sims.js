@@ -2106,6 +2106,41 @@ FIGS.birthday = el => {
     q('t').innerHTML = L(`${v.n} kişide ${fmt(v.n * (v.n - 1) / 2, 0)} çift var. En az iki kişinin aynı gün doğmuş olma olasılığı: <b>${pct(P(v.n), 1)}</b>. Hesap tersinden yapılır: P(herkes farklı gün) = 365/365 · 364/365 · … ve 1'den çıkarılır.`, `${v.n} people make ${fmt(v.n * (v.n - 1) / 2, 0)} pairs. Probability at least two share a birthday: <b>${pct(P(v.n), 1)}</b>. It is computed through the complement: P(all different) = 365/365 · 364/365 · … subtracted from 1.`); });
 };
 
+
+// Bayes with natural frequencies: 1000 people icon array
+SIMS.bayesgrid = {
+  get title() { return L('Bayes theorem\'i saymak: 1.000 kişilik bir kasaba', 'Counting Bayes\' theorem: a town of 1,000 people'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const C = [{ id: 'pr', label: L('hastalığın yaygınlığı (prior)', 'how common the disease is (prior)'), min: 0.001, max: 0.5, step: 0.001, val: 0.01, f: x => pct(x, 1) },
+      { id: 'se', label: L('sensitivity: hastalarda pozitif çıkma', 'sensitivity: positive among the sick'), min: 0.5, max: 1, step: 0.01, val: 0.9, f: x => pct(x, 0) },
+      { id: 'sp', label: L('specificity: sağlıklılarda negatif çıkma', 'specificity: negative among the healthy'), min: 0.5, max: 0.999, step: 0.001, val: 0.95, f: x => pct(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her kare bir kişi. Formül yerine say: pozitif çıkanların (pembe ve sarı kareler) kaçı gerçekten hasta? Hafıza hilesi: ikinci kelime testin söylediği (Positive/Negative), birinci kelime testin haklı olup olmadığı (True/False).', 'Each square is one person. Count instead of using the formula: of those who tested positive (pink and yellow squares), how many are really sick? Memory trick: the second word is what the test said (Positive/Negative), the first word is whether the test was right (True/False).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="btns"><button data-s="1">${L('Pozitif çıkana ikinci bir test yap', 'Give positives a second test')}</button><button data-s="0">${L('Sıfırla', 'Reset')}</button></div>
+<div class="two" style="align-items:center"><svg viewBox="0 0 400 400" style="width:100%;max-width:400px;display:block;margin:auto" role="img" aria-label="icon array"></svg><div><div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="tp" style="color:#e0115f"></b><span>TP: ${L('hasta, pozitif', 'sick, positive')}</span></div><div><b data-k="fp" style="color:#f2a900"></b><span>FP: ${L('sağlıklı, pozitif', 'healthy, positive')}</span></div><div><b data-k="fn" style="color:#7b2cbf"></b><span>FN: ${L('hasta, negatif', 'sick, negative')}</span></div><div><b data-k="tn" style="color:var(--mute)"></b><span>TN: ${L('sağlıklı, negatif', 'healthy, negative')}</span></div></div>
+<div class="kp" style="grid-template-columns:1fr;margin-top:8px"><div><b data-k="post" style="font-size:28px"></b><span>P(${L('hasta', 'sick')} | +) = TP / (TP + FP)</span></div></div><p class="note" data-k="t"></p></div></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    let round = 0, V;
+    const draw = v => { V = v;
+      const prior = round ? v.pr * v.se / (v.pr * v.se + (1 - v.pr) * (1 - v.sp)) : v.pr;
+      const N = 1000, sick = Math.round(N * prior), tp = Math.round(sick * v.se), fn = sick - tp, healthy = N - sick, fp = Math.round(healthy * (1 - v.sp)), tn = healthy - fp;
+      const cells = [...Array(tp).fill('tp'), ...Array(fn).fill('fn'), ...Array(fp).fill('fp'), ...Array(tn).fill('tn')];
+      const col = { tp: '#e0115f', fn: '#7b2cbf', fp: '#f2a900', tn: '#dfe3ea' };
+      let g = ''; cells.forEach((c, i) => { const x = (i % 40) * 10, y = Math.floor(i / 40) * 16; g += `<rect x="${x + 1}" y="${y + 1}" width="8" height="14" rx="2" fill="${col[c]}"/>`; });
+      svg.innerHTML = g;
+      q('tp').textContent = tp; q('fp').textContent = fp; q('fn').textContent = fn; q('tn').textContent = tn;
+      const post = tp + fp ? tp / (tp + fp) : 0; q('post').textContent = pct(post, 1);
+      q('t').innerHTML = (round ? L(`<b>İkinci test:</b> artık sadece ilk testte pozitif çıkanlara bakıyoruz, yani yeni prior ${pct(prior, 1)}. `, `<b>Second test:</b> we now only look at people who were positive the first time, so the new prior is ${pct(prior, 1)}. `) : '') +
+        L(`Pozitif çıkan ${tp + fp} kişiden sadece ${tp}'i gerçekten hasta. ${fp > tp ? 'Yanlış alarmlar (FP) gerçek vakalardan fazla, çünkü sağlıklı insan çok daha fazla: küçük bir hata oranı büyük bir kalabalıkta çok sayıda yanlış alarm üretir.' : 'Gerçek vakalar artık yanlış alarmlardan fazla.'}`,
+          `Of the ${tp + fp} people who tested positive, only ${tp} are really sick. ${fp > tp ? 'False alarms (FP) outnumber real cases because there are far more healthy people: a small error rate on a big crowd produces many false alarms.' : 'Real cases now outnumber false alarms.'}`);
+    };
+    const W = wire(el, C, p, draw);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; round = +b.dataset.s; draw(W.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
