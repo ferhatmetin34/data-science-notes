@@ -8223,6 +8223,89 @@ SIMS.nbgauss = {
   }
 };
 
+SIMS.knnlab = {
+  get title() { return L('k-NN: komşu sayısı k sınırı nasıl şekillendiriyor?', 'k-NN: how does the number of neighbours k shape the boundary?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const KS = [1, 3, 5, 9, 15, 31, 61];
+    const C = [
+      { id: 'k', label: L('komşu sayısı k', 'number of neighbours k'), opts: KS.map(k => [String(k), String(k)]), val: '1' },
+      { id: 'w', label: L('oylama', 'voting'), opts: [['u', L('her komşu eşit oy', 'every neighbour votes equally')], ['d', L('yakın komşu daha çok oy (1/mesafe)', 'nearer neighbours vote more (1/distance)')]], val: 'u' },
+      { id: 'm', label: L('mesafe', 'distance'), opts: [['e', L('Öklid', 'Euclidean')], ['m', 'Manhattan']], val: 'e' },
+      { id: 'nz', label: L('veride gürültü', 'noise in the data'), opts: [['0.15', L('az', 'low')], ['0.3', L('çok', 'high')]], val: '0.3' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İç içe geçmiş iki hilal biçiminde iki sınıf (kırmızı ve mavi), 150 eğitim noktası. Arka plandaki renk, o noktaya yeni bir gözlem gelse k-NN\'nin ne diyeceği: koyu renk emin, açık renk kararsız. Sağdaki grafik her k için eğitim doğruluğunu ve modelin hiç görmediği 1.000 noktadaki test doğruluğunu gösteriyor.', 'Two classes (red and blue) shaped like two interlocking crescents, 150 training points. The background colour is what k-NN would say if a new observation landed there: dark means sure, light means undecided. The chart on the right shows, for each k, the training accuracy and the test accuracy on 1,000 points the model has never seen.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const moons = (R, n, nz) => { const o = []; for (let i = 0; i < n; i++) { const c = i % 2, t = Math.PI * R.u(); const x = c ? 1 - Math.cos(t) : Math.cos(t), y = c ? 0.5 - Math.sin(t) : Math.sin(t); o.push([x + nz * R.g(), y + nz * R.g(), c]); } return o; };
+    const draw = v => {
+      const R = mk(v.seed * 29 + 1), nz = +v.nz, tr = moons(R, 150, nz), te = moons(R, 1000, nz);
+      const dist = v.m === 'e' ? (a, b, x, y) => Math.hypot(a - x, b - y) : (a, b, x, y) => Math.abs(a - x) + Math.abs(b - y);
+      const prob = (x, y, k, skipSelf) => { const ds = []; for (let i = 0; i < tr.length; i++) { const d = dist(tr[i][0], tr[i][1], x, y); if (skipSelf && d < 1e-12) continue; ds.push([d, tr[i][2]]); } ds.sort((a, b) => a[0] - b[0]); let s1 = 0, s = 0; for (let j = 0; j < k && j < ds.length; j++) { const w = v.w === 'd' ? 1 / (ds[j][0] + 1e-6) : 1; s += w; s1 += w * ds[j][1]; } return s1 / s; };
+      const acc = (pts, k) => pts.reduce((s, t) => s + ((prob(t[0], t[1], k) > 0.5 ? 1 : 0) === t[2] ? 1 : 0), 0) / pts.length;
+      const curve = KS.map(k => [k, acc(tr, k), acc(te, k)]);
+      const k = +v.k, cur = curve.find(c => c[0] === k);
+      const fa = frame(q('a'), { x0: -1.6, x1: 2.6, y0: -1.2, y1: 1.7, h: 300, tf: t => fmt(t, 0), yf: t => fmt(t, 0) });
+      const G = 46; let bg = '';
+      const gw = (fa.X(2.6) - fa.X(-1.6)) / G, gh = (fa.Y(-1.2) - fa.Y(1.7)) / G;
+      for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const x = -1.6 + 4.2 * (i + 0.5) / G, y = 1.7 - 2.9 * (j + 0.5) / G, pr = prob(x, y, k), a = Math.abs(pr - 0.5) * 2; bg += `<rect x="${(fa.X(-1.6) + i * gw).toFixed(1)}" y="${(fa.Y(1.7) + j * gh).toFixed(1)}" width="${(gw + 0.5).toFixed(1)}" height="${(gh + 0.5).toFixed(1)}" fill="${pr > 0.5 ? '#e0115f' : '#1c7ed6'}" opacity="${(0.06 + 0.32 * a).toFixed(2)}"/>`; }
+      q('a').innerHTML = bg + fa.ax + tr.map(t => `<circle cx="${fa.X(t[0]).toFixed(1)}" cy="${fa.Y(t[1]).toFixed(1)}" r="3.2" fill="${t[2] ? '#e0115f' : '#1c7ed6'}" stroke="#fff" stroke-width=".8"/>`).join('');
+      const fb = frame(q('b'), { x0: 0, x1: KS.length - 1, y0: 0.6, y1: 1.01, h: 300, tf: i => KS[Math.round(i)] !== undefined && Math.abs(i - Math.round(i)) < 1e-9 ? String(KS[Math.round(i)]) : '', yf: t => pct(t, 0), xl: 'k', yl: L('doğruluk', 'accuracy') });
+      const P1 = curve.map((c, i) => [i, c[1]]), P2 = curve.map((c, i) => [i, c[2]]), ki = KS.indexOf(k);
+      q('b').innerHTML = fb.ax + `<line x1="${fb.X(ki)}" x2="${fb.X(ki)}" y1="${fb.T}" y2="${fb.Y(0.6)}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".5"/>` +
+        `<path d="${path(P1, fb.X, fb.Y)}" fill="none" stroke="#f08c00" stroke-width="2.4"/><path d="${path(P2, fb.X, fb.Y)}" fill="none" stroke="#0a9f6e" stroke-width="2.6"/>` +
+        P1.map(pt => `<circle cx="${fb.X(pt[0])}" cy="${fb.Y(pt[1])}" r="3" fill="#f08c00"/>`).join('') + P2.map(pt => `<circle cx="${fb.X(pt[0])}" cy="${fb.Y(pt[1])}" r="3" fill="#0a9f6e"/>`).join('') +
+        `<text x="${fb.X(KS.length - 1) - 4}" y="${fb.T + 14}" text-anchor="end" font-size="11.5" fill="#f08c00">${L('eğitim', 'training')}</text><text x="${fb.X(KS.length - 1) - 4}" y="${fb.T + 29}" text-anchor="end" font-size="11.5" fill="#0a9f6e">${L('test (yeni veri)', 'test (new data)')}</text>`;
+      const best = curve.reduce((a, b) => b[2] > a[2] ? b : a);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', pct(cur[1], 1), L('eğitim doğruluğu', 'training accuracy')) + tile('a', pct(cur[2], 1), L('test doğruluğu', 'test accuracy')) + tile('', String(best[0]), L('testte en iyi k', 'best k on test'));
+      let T = k === 1 ? L(`k = 1: her nokta yalnızca en yakın tek komşusuna bakıyor. Eğitim doğruluğu ${pct(cur[1], 0)}${v.w === 'd' || cur[1] > 0.999 ? ' (her eğitim noktası kendisinin en yakın komşusu olduğu için)' : ''}, ama arka plandaki sınır gürültülü noktaların etrafında küçük adacıklar oluşturuyor; bu ezberdir (overfit). Test doğruluğu ${pct(cur[2], 1)}.`, `k = 1: each point looks only at its single nearest neighbour. Training accuracy is ${pct(cur[1], 0)}${v.w === 'd' || cur[1] > 0.999 ? ' (because every training point is its own nearest neighbour)' : ''}, but the background boundary forms little islands around the noisy points; this is memorisation (overfitting). Test accuracy is ${pct(cur[2], 1)}.`)
+        : k >= 31 ? L(`k = ${k}: her karar çok sayıda komşunun ortalaması. Sınır o kadar düzleşiyor ki hilallerin kıvrımlarını takip edemiyor ve test doğruluğu düşmeye başlıyor (underfit). k büyüdükçe model, en sonunda her yere çoğunluk sınıfını söyleyen bir modele dönüşür.`, `k = ${k}: each decision is the average of many neighbours. The boundary gets so smooth that it can't follow the curves of the crescents, and test accuracy starts to fall (underfitting). As k grows, the model eventually turns into one that predicts the majority class everywhere.`)
+        : L(`k = ${k}: birkaç komşunun oyu gürültüyü bastırıyor ama hilallerin şeklini kaybetmiyor. Sağdaki grafikte eğitim doğruluğu k büyüdükçe düşüyor, test doğruluğu ise önce artıp sonra azalıyor: en iyi k bu ikisi arasındaki dengededir. Pratikte k, test verisine bakarak değil cross-validation ile seçilir.`, `k = ${k}: the votes of several neighbours suppress the noise without losing the crescents' shape. On the right, training accuracy falls as k grows, while test accuracy first rises and then falls: the best k lies in the balance between the two. In practice k is chosen with cross-validation, not by looking at the test data.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 90); });
+  }
+};
+
+SIMS.cursedim = {
+  get title() { return L('Boyutun laneti: çok boyutta herkes herkese uzak', 'The curse of dimensionality: in many dimensions everyone is far from everyone'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const DS = [1, 2, 3, 5, 10, 20, 50, 100, 500];
+    const C = [{ id: 'd', label: L('boyut sayısı d (özellik sayısı)', 'number of dimensions d (features)'), opts: DS.map(d => [String(d), String(d)]), val: '2' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her kenarı 1 olan bir küpün (d boyutta) içine rastgele 1.000 nokta serpiştirip rastgele seçilen bir noktadan hepsine olan mesafeleri ölçüyoruz. Sol: bu mesafelerin dağılımı, en uzak mesafeye bölünmüş halde. Sağ: boyut arttıkça "en uzak / en yakın" mesafe oranı.', 'We scatter 1,000 random points inside a cube with side 1 (in d dimensions) and measure the distances from a randomly chosen point to all of them. Left: the distribution of these distances, divided by the largest distance. Right: the "farthest / nearest" distance ratio as the dimension grows.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const sample = d => { const u = mk(17 + d), qv = Array.from({ length: d }, u), ds = []; for (let i = 0; i < 1000; i++) { let s = 0; for (let j = 0; j < d; j++) { const t = u() - qv[j]; s += t * t; } ds.push(Math.sqrt(s)); } return ds; };
+    const ratios = DS.map(d => { const ds = sample(d); return [d, Math.max(...ds) / Math.min(...ds)]; });
+    const draw = v => {
+      const d = +v.d, ds = sample(d), mx = Math.max(...ds), mn = Math.min(...ds);
+      const NB = 30, cnt = new Array(NB).fill(0); ds.forEach(x => cnt[Math.min(NB - 1, Math.floor(x / mx * NB))]++);
+      const fa = frame(q('a'), { x0: 0, x1: 1, y0: 0, y1: Math.max(...cnt) * 1.12, h: 280, tf: t => fmt(t, 1), yf: t => fmt(t, 0), xl: L('mesafe / en uzak mesafe', 'distance / largest distance'), yl: L('nokta sayısı', 'number of points') });
+      q('a').innerHTML = fa.ax + cnt.map((c, i) => c ? `<rect x="${fa.X(i / NB) + 0.5}" y="${fa.Y(c)}" width="${fa.X(1 / NB) - fa.X(0) - 1}" height="${fa.Y(0) - fa.Y(c)}" fill="#7048e8" opacity=".75"/>` : '').join('') + `<line x1="${fa.X(mn / mx)}" x2="${fa.X(mn / mx)}" y1="${fa.T}" y2="${fa.Y(0)}" stroke="#e0115f" stroke-width="2"/><text x="${fa.X(mn / mx) + 4}" y="${fa.T + 12}" font-size="11.5" fill="#e0115f">${L('en yakın komşu', 'nearest neighbour')}</text>`;
+      const lg = x => Math.log10(x);
+      const fb = frame(q('b'), { x0: 0, x1: lg(500), y0: 0, y1: 3.6, h: 280, tf: t => { const v2 = Math.pow(10, t); return Math.abs(t - Math.round(t)) < 1e-9 ? fmt(v2, 0) : ''; }, yf: t => Math.abs(t - Math.round(t)) < 1e-9 ? fmt(Math.pow(10, t), 0) : '', xl: L('boyut d (log ölçek)', 'dimension d (log scale)'), yl: L('en uzak / en yakın (log ölçek)', 'farthest / nearest (log scale)') });
+      const P = ratios.map(r => [lg(r[0]), lg(r[1])]);
+      q('b').innerHTML = fb.ax + `<path d="${path(P, fb.X, fb.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.4"/>` + P.map((pt, i) => `<circle cx="${fb.X(pt[0])}" cy="${fb.Y(pt[1])}" r="${ratios[i][0] === d ? 6 : 3.5}" fill="${ratios[i][0] === d ? '#e0115f' : '#1c7ed6'}"/>`).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(mx / mn < 2 ? 'x' : 'a', fmt(mx / mn, 2) + '×', L('en uzak / en yakın mesafe', 'farthest / nearest distance')) + tile('', pct(1 - Math.pow(0.9, d), 1), L('küpün kenarlara 0,05\'ten yakın kısmı', 'share of the cube within 0.05 of an edge')) + tile('', fmt(Math.pow(0.01, 1 / d), 2), L('verinin %1\'ini içine alan küçük küpün kenarı', 'side of a small cube holding 1% of the data'));
+      q('t').innerHTML = d <= 3 ? L(`d = ${d}: en yakın komşu gerçekten yakın, en uzak nokta ise ${fmt(mx / mn, 0)} kat daha uzakta. "Yakın" ve "uzak" arasındaki fark çok net; k-NN'nin komşuluk fikri burada iyi çalışır.`, `d = ${d}: the nearest neighbour really is close, and the farthest point is ${fmt(mx / mn, 0)} times further away. The difference between "near" and "far" is very clear; k-NN's idea of neighbourhood works well here.`)
+        : L(`d = ${d}: bütün mesafeler sağ uçta, dar bir aralığa yığılıyor; en uzak nokta en yakından yalnızca ${fmt(mx / mn, 2)} kat uzakta. Yani "en yakın komşu" aslında diğerlerinden pek de yakın değil. Ayrıca verinin yalnızca %1'ini içine alan bir komşuluk küpünün kenarı ${fmt(Math.pow(0.01, 1 / d), 2)}: neredeyse bütün aralığı kaplıyor, yani komşuluk artık "yerel" değil. Bu yüzden çok özellikli verilerde k-NN, önce özellik seçimi ya da PCA ile boyut azaltmaya ihtiyaç duyar.`, `d = ${d}: all the distances pile up in a narrow band at the right; the farthest point is only ${fmt(mx / mn, 2)} times further than the nearest. So the "nearest neighbour" isn't really much nearer than the others. Moreover, the side of a neighbourhood cube holding just 1% of the data is ${fmt(Math.pow(0.01, 1 / d), 2)}: it covers almost the whole range, so the neighbourhood is no longer "local". That's why, with many features, k-NN first needs dimensionality reduction through feature selection or PCA.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

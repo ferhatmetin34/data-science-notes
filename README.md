@@ -133,7 +133,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 1. ✅ [Logistic regression](https://ferhatmetin34.github.io/data-science-notes/#lojistik)
 2. ✅ [Multiclass classification: softmax, one-vs-rest](https://ferhatmetin34.github.io/data-science-notes/#multiclass)
 3. ✅ [Naive Bayes](https://ferhatmetin34.github.io/data-science-notes/#naive-bayes)
-4. ⏳ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
+4. ✅ [k-NN ve distance metrics](https://ferhatmetin34.github.io/data-science-notes/#knn) / k-NN and distance metrics
 5. ⏳ [Support Vector Machines ve kernels](https://ferhatmetin34.github.io/data-science-notes/#svm) / Support Vector Machines and kernels
 6. ⏳ [Decision trees](https://ferhatmetin34.github.io/data-science-notes/#karar-agaci)
 7. ⏳ [Lift ve cumulative gain charts](https://ferhatmetin34.github.io/data-science-notes/#lift) / Lift and cumulative gain charts
