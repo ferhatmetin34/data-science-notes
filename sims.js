@@ -6379,6 +6379,54 @@ SIMS.convlab = {
   }
 };
 
+SIMS.rnnlab = {
+  get title() { return L('RNN ve LSTM: bir sinyali kaç adım hatırlayabilir?', 'RNN and LSTM: how many steps can a signal be remembered?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('model', 'model'), opts: [['rnn', 'RNN: h = tanh(x + w·h)'], ['lstm', L('LSTM (tek hücre)', 'LSTM (single cell)')]], val: 'rnn' },
+      { id: 'w', label: L('RNN: tekrarlayan ağırlık w', 'RNN: recurrent weight w'), min: 0.2, max: 1.6, step: 0.05, val: 0.8, f: x => fmt(x, 2) },
+      { id: 'f', label: L('LSTM: forget gate f', 'LSTM: forget gate f'), min: 0.5, max: 1, step: 0.01, val: 0.97, f: x => fmt(x, 2) },
+      { id: 'ig', label: L('LSTM: input gate', 'LSTM: input gate'), opts: [['c', L('sabit 0,5', 'constant 0.5')], ['s', L('öğrenilmiş: sinyalde 1, diğer adımlarda 0,05', 'learned: 1 at the signal, 0.05 elsewhere')]], val: 'c' },
+      { id: 'sg', label: L('gürültü σ', 'noise σ'), min: 0, max: 0.5, step: 0.05, val: 0.2, f: x => fmt(x, 2) },
+      { id: 'T', label: L('dizi uzunluğu T', 'sequence length T'), min: 10, max: 100, step: 5, val: 40, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Dizinin 3. adımında bir sinyal geliyor: +1 (kırmızı) ya da −1 (mavi); diğer adımlarda girdi sadece gürültü. Görev: son adımda sinyalin işaretini hatırlamak. Sol: iki senaryoda gizli durum h<sub>t</sub>. Son adımda iki eğri ayrı duruyorsa model hatırlıyor. Sağ: geri geçişte son adımdan t. adıma ulaşan gradient çarpanı |∂h<sub>T</sub>/∂h<sub>t</sub>| (log ölçek). 10⁻⁵\'in altı, o adımdan öğrenme sinyali gelmediği anlamına gelir.', 'A signal arrives at step 3 of the sequence: +1 (red) or −1 (blue); at the other steps the input is only noise. The task: remember the sign of the signal at the last step. Left: the hidden state h<sub>t</sub> in both scenarios. If the two curves are still apart at the last step, the model remembers. Right: the gradient factor reaching step t from the last step in the backward pass, |∂h<sub>T</sub>/∂h<sub>t</sub>| (log scale). Below 10⁻⁵ means no learning signal arrives from that step.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), Z = (() => { let s = 3; const r = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return Array.from({ length: 100 * 121 }, () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }); })();
+    const S0 = 3;
+    const sim = (v, sign, run) => { const hs = [], grads = [], T = v.T; let h = 0, c = 0; const loc = [];
+      for (let t = 1; t <= T; t++) { const x = (t === S0 ? sign : 0) + v.sg * Z[run * 100 + t - 1];
+        if (v.m === 'rnn') { h = Math.tanh(x + v.w * h); loc.push(v.w * (1 - h * h)); }
+        else { const i = v.ig === 's' ? (t === S0 ? 1 : 0.05) : 0.5, g = Math.tanh(x); c = v.f * c + i * g; h = Math.tanh(c); loc.push(v.f); }
+        hs.push(h); }
+      // gradient from T back to t: product of local factors from t+1..T (cell path for LSTM)
+      let pr = 1; for (let t = T; t >= 1; t--) { grads[t - 1] = pr; pr *= loc[t - 1]; }
+      return { hs, grads }; };
+    const draw = v => {
+      const a = sim(v, 1, 0), b = sim(v, -1, 1), T = v.T; let ok = 0; for (let r = 2; r < 121; r++) { const sg = r % 2 ? 1 : -1, hT = sim(v, sg, r).hs[T - 1]; if (Math.sign(hT) === sg) ok++; } const acc = ok / 119;
+      const fr = frame(q('g'), { x0: 1, x1: T, y0: -1.1, y1: 1.1, h: 290, tf: x => fmt(x, 0), xl: 't', yl: 'h' });
+      const P = (arr, c) => `<path d="${path(arr.map((y, k) => [k + 1, y]), fr.X, fr.Y)}" fill="none" stroke="${c}" stroke-width="2.3"/>`;
+      q('g').innerHTML = fr.ax + `<line x1="${fr.X(S0)}" x2="${fr.X(S0)}" y1="${fr.Y(-1.1)}" y2="${fr.Y(1.1)}" stroke="#f5b700" stroke-width="2" stroke-dasharray="4 3"/><text x="${fr.X(S0) + 4}" y="${fr.T + 12}" font-size="11" style="fill:#c79400">${L('sinyal', 'signal')}</text>` + P(a.hs, '#e0115f') + P(b.hs, '#1c7ed6');
+      const lg = t => Math.max(-20, Math.min(4, Math.log10(Math.max(t, 1e-300))));
+      const fh = frame(q('h'), { x0: 1, x1: T, y0: -20, y1: 4, h: 290, tf: x => fmt(x, 0), yf: y => '10^' + fmt(y, 0), xl: L('adım t', 'step t') });
+      q('h').innerHTML = `<rect x="${fh.L}" y="${fh.Y(4)}" width="${fh.W - fh.L - fh.R}" height="${fh.Y(-5) - fh.Y(4)}" fill="#0a9f6e" opacity=".1"/>` + fh.ax + `<path d="${path(a.grads.map((g, k) => [k + 1, lg(g)]), fh.X, fh.Y)}" fill="none" stroke="#7048e8" stroke-width="2.5"/><line x1="${fh.X(S0)}" x2="${fh.X(S0)}" y1="${fh.Y(-20)}" y2="${fh.Y(4)}" stroke="#f5b700" stroke-width="2" stroke-dasharray="4 3"/>`;
+      const gS = a.grads[S0 - 1], tile = (c, x, y) => `<div class="${c}"><b>${x}</b><span>${y}</span></div>`;
+      const ge = t => t > 1e-3 && t < 1e4 ? fmt(t, t < 1 ? 3 : 1) : '10^' + fmt(Math.log10(t), 1);
+      q('kp').innerHTML = tile(acc > 0.8 ? 'a' : acc < 0.65 ? 'x' : '', pct(acc, 0), L('119 farklı gürültülü dizide son adımda h\'nin işaretinden sinyali doğru bilme oranı (%50 = yazı tura)', 'share of 119 noisy sequences where the sign of h at the last step recovers the signal (50% = coin flip)')) + tile(gS < 1e-5 || gS > 1e4 ? 'x' : 'a', ge(gS), L('sinyal adımına ulaşan gradient çarpanı', 'gradient factor reaching the signal step'));
+      let t;
+      if (v.m === 'rnn') t = v.w < 0.95 ? L(`w = ${fmt(v.w, 2)} < 1: her adımda gizli durum w·tanh′ ile çarpılıyor ve sinyalin izi katlanarak siliniyor. Gradient de aynı hızla sönüyor (vanishing): ${T - S0} adım geriye ${ge(gS)}. Model 3. adımdaki sinyalden öğrenemez. w'yi 1'in üstüne çıkar.`, `w = ${fmt(v.w, 2)} < 1: at each step the hidden state is multiplied by w·tanh′ and the trace of the signal fades exponentially. The gradient vanishes just as fast: ${ge(gS)} after ${T - S0} steps back. The model can't learn from the signal at step 3. Raise w above 1.`)
+        : L(`w = ${fmt(v.w, 2)} ≥ 1: gizli durum +1 ya da −1 civarındaki iki duruma yapışabiliyor; sinyal hangisine düşeceğini belirliyor ve gürültü azsa bu hafıza korunuyor. Ama gürültü durumu öbür tarafa atlatabiliyor ve doymuş tanh'ın türevi ≈ 0 olduğu için gradient yine sönüyor: model bu davranışı öğrenemez. Basit RNN için "hem hatırla hem öğren" dengesi çok dar. LSTM'e geç.`, `w = ${fmt(v.w, 2)} ≥ 1: the hidden state can stick to one of two states near +1 or −1; the signal decides which one, and with little noise this memory survives. But noise can kick the state to the other side, and since a saturated tanh has derivative ≈ 0 the gradient still vanishes: the model can't learn this behaviour. For a plain RNN the balance between remembering and learning is very narrow. Switch to LSTM.`);
+      else t = v.ig === 'c' ? L(`LSTM'in hücre durumu c<sub>t</sub> = f·c<sub>t−1</sub> + i·g<sub>t</sub> toplamayla güncelleniyor; gradient bu yoldan f<sup>${T - S0}</sup> = ${ge(gS)} ile geri gidiyor. f'yi 1'e yaklaştır: gradient korunuyor. Ama input gate sabit 0,5 olunca her adımın gürültüsü de hücreye giriyor ve sinyali boğuyor. "Öğrenilmiş" input gate'i seç.`, `The LSTM's cell state is updated by addition, c<sub>t</sub> = f·c<sub>t−1</sub> + i·g<sub>t</sub>; along this path the gradient travels back multiplied by f<sup>${T - S0}</sup> = ${ge(gS)}. Move f towards 1: the gradient survives. But with a constant input gate of 0.5, every step's noise also enters the cell and drowns the signal. Choose the "learned" input gate.`)
+        : L(`Kapılar işini yapınca: input gate sinyal geldiğinde açılıyor, gürültüye kapanıyor; forget gate f ≈ 1 ile hücre sinyali ${T - S0} adım taşıyor. Gerçek bir LSTM'de bu kapı değerleri girdiye bakılarak her adımda hesaplanır ve backpropagation ile öğrenilir. f'yi 0,8'e düşür: hafıza kısalıyor.`, `When the gates do their job: the input gate opens when the signal arrives and closes to noise; with forget gate f ≈ 1 the cell carries the signal for ${T - S0} steps. In a real LSTM these gate values are computed from the input at every step and learned with backpropagation. Lower f to 0.8: the memory shortens.`);
+      q('t').innerHTML = t;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
