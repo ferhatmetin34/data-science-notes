@@ -201,7 +201,7 @@ window.CURRICULUM = [
   { id: 'cnn', t: ['Convolutional Neural Networks (CNN)', 'Convolutional Neural Networks (CNN)'], n: ['14.3'], c: true, sim: 'convlab', k: [] },
   { id: 'rnn', t: ['RNN ve LSTM', 'RNN and LSTM'], n: [], c: true, sim: 'rnnlab', k: [] },
   { id: 'transformer', t: ['Attention ve Transformer: encoder, decoder, BERT, GPT, T5', 'Attention and the Transformer: encoder, decoder, BERT, GPT, T5'], n: [], c: true, sim: 'attnlab', k: [] },
-  { id: 'autoencoder', t: ['Autoencoder ve embedding\'ler', 'Autoencoders and embeddings'], n: [], k: ['Vanilla, denoising and sparse autoencoders', 'Embeddings and the latent space', 'Anomaly detection with reconstruction error', 'Link to VAEs'] },
+  { id: 'autoencoder', t: ['Autoencoder ve embedding\'ler', 'Autoencoders and embeddings'], n: [], c: true, sim: 'aelab', k: [] },
  ]},
  { p: ['NLP ve LLM', 'NLP and LLMs'], d: ['Text ile çalışmak ve large language models.', 'Working with text, and large language models.'], topics: [
   { id: 'metin', t: ['Text preprocessing, TF-IDF ve embeddings', 'Text preprocessing, TF-IDF and embeddings'], n: [], k: ['Bag of words and TF-IDF give very sparse vectors; embeddings are dense', 'Tokenization, stop words, stemming and lemmatization'] },

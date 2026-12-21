@@ -6474,6 +6474,66 @@ SIMS.attnlab = {
   }
 };
 
+SIMS.aelab = {
+  get title() { return L('Autoencoder: 2 boyutlu veriyi 1 sayıya sıkıştırıp geri açmak', 'Autoencoder: squeezing 2-D data into 1 number and back'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('veri', 'data'), opts: [['line', L('doğru', 'line')], ['arc', L('yay', 'arc')], ['sine', L('dalga', 'wave')]], val: 'arc' },
+      { id: 'm', label: L('model', 'model'), opts: [['lin', L('doğrusal 2 → 1 → 2 (= PCA)', 'linear 2 → 1 → 2 (= PCA)')], ['nl', L('doğrusal olmayan 2 → 16 → 1 → 16 → 2 (tanh)', 'nonlinear 2 → 16 → 1 → 16 → 2 (tanh)')]], val: 'nl' },
+      { id: 'dn', label: L('denoising: eğitimde girdiye gürültü σ', 'denoising: input noise σ during training'), min: 0, max: 0.3, step: 0.05, val: 0, f: x => fmt(x, 2) },
+      { id: 'an', label: L('test edilen anomali sayısı', 'number of anomalies tested'), min: 0, max: 12, step: 1, val: 8, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Mavi noktalar normal veri: 2 boyutlu ama aslında tek bir eğri üzerinde. Autoencoder her noktayı tek bir sayıya (z, darboğaz) sıkıştırıp tekrar 2 boyuta açmayı öğreniyor; gri çizgiler noktadan yeniden kurulmuş hâline gidiyor, mor eğri decoder\'ın z\'nin bütün değerleri için ürettiği "öğrenilmiş manifold". Kırmızı noktalar eğitimde hiç görülmemiş anomaliler. Sağda yeniden kurma hatalarının histogramı ve normal verinin %99\'unu kapsayan eşik.', 'Blue points are normal data: 2-D, but really lying on a single curve. The autoencoder learns to squeeze each point into one number (z, the bottleneck) and expand it back to 2-D; grey lines join each point to its reconstruction, and the purple curve is the "learned manifold" the decoder produces for every value of z. Red points are anomalies never seen in training. Right: a histogram of reconstruction errors and the threshold covering 99% of the normal data.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px"><svg class="ch" data-k="g"></svg><svg class="ch" data-k="h"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), H = 16, EP = 700, lr = 0.02;
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const gen = d => { const R = mk(21), P = []; for (let i = 0; i < 140; i++) { const t = R.u(); let x, y;
+      if (d === 'line') { x = -1 + 2 * t; y = 0.5 * x; } else if (d === 'arc') { const a = Math.PI * t; x = Math.cos(a); y = Math.sin(a) - 0.3; } else { x = -1 + 2 * t; y = 0.6 * Math.sin(3.2 * x); }
+      P.push([x + 0.04 * R.g(), y + 0.04 * R.g()]); } return P; };
+    const ANOM = [[0, -0.35], [0.1, 0.1], [-0.6, -1], [0.8, 0.95], [-0.9, 0.9], [0.5, -0.8], [0, 1.15], [-0.2, -0.05], [1.1, -0.6], [-1.1, -0.5], [0.4, 0.3], [-0.45, 0.25]];
+    const train = (X, v) => { const R = mk(9), nl = v.m === 'nl', sh = nl ? { A: [H, 2], a: [H], B: [1, H], b: [1], Cw: [H, 1], c: [H], D: [2, H], dd: [2] } : { B: [1, 2], b: [1], D: [2, 1], dd: [2] };
+      const P = {}, M = {}, V = {}; for (const k in sh) { const n = sh[k].reduce((x, y) => x * y, 1), fan = sh[k].length > 1 ? sh[k][1] : 1; P[k] = Float64Array.from({ length: n }, () => sh[k].length > 1 ? R.g() / Math.sqrt(fan) : 0); M[k] = new Float64Array(n); V[k] = new Float64Array(n); }
+      const enc = x => { if (!nl) { const z = P.B[0] * x[0] + P.B[1] * x[1] + P.b[0]; return { z }; } const h = new Float64Array(H); for (let j = 0; j < H; j++) h[j] = Math.tanh(P.A[j * 2] * x[0] + P.A[j * 2 + 1] * x[1] + P.a[j]); let z = P.b[0]; for (let j = 0; j < H; j++) z += P.B[j] * h[j]; return { h, z }; };
+      const dec = z => { if (!nl) return { o: [P.D[0] * z + P.dd[0], P.D[1] * z + P.dd[1]] }; const g = new Float64Array(H); for (let j = 0; j < H; j++) g[j] = Math.tanh(P.Cw[j] * z + P.c[j]); const o = [P.dd[0], P.dd[1]]; for (let j = 0; j < H; j++) { o[0] += P.D[j] * g[j]; o[1] += P.D[H + j] * g[j]; } return { g, o }; };
+      const n = X.length;
+      for (let e = 1; e <= EP; e++) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length);
+        for (const xc of X) { const xi = v.dn ? [xc[0] + v.dn * R.g(), xc[1] + v.dn * R.g()] : xc, E = enc(xi), Dd = dec(E.z), r = [2 * (Dd.o[0] - xc[0]) / n, 2 * (Dd.o[1] - xc[1]) / n];
+          let gz = 0;
+          if (!nl) { G.D[0] += r[0] * E.z; G.D[1] += r[1] * E.z; G.dd[0] += r[0]; G.dd[1] += r[1]; gz = r[0] * P.D[0] + r[1] * P.D[1]; G.B[0] += gz * xi[0]; G.B[1] += gz * xi[1]; G.b[0] += gz; }
+          else { G.dd[0] += r[0]; G.dd[1] += r[1]; for (let j = 0; j < H; j++) { G.D[j] += r[0] * Dd.g[j]; G.D[H + j] += r[1] * Dd.g[j]; const gg = (r[0] * P.D[j] + r[1] * P.D[H + j]) * (1 - Dd.g[j] ** 2); G.Cw[j] += gg * E.z; G.c[j] += gg; gz += gg * P.Cw[j]; }
+            G.b[0] += gz; for (let j = 0; j < H; j++) { G.B[j] += gz * E.h[j]; const gh = gz * P.B[j] * (1 - E.h[j] ** 2); G.A[j * 2] += gh * xi[0]; G.A[j * 2 + 1] += gh * xi[1]; G.a[j] += gh; } } }
+        const b1 = 1 - 0.9 ** e, b2 = 1 - 0.999 ** e; for (const k in P) { const w = P[k], g = G[k], m = M[k], s = V[k]; for (let t = 0; t < w.length; t++) { m[t] = 0.9 * m[t] + 0.1 * g[t]; s[t] = 0.999 * s[t] + 0.001 * g[t] * g[t]; w[t] -= lr * m[t] / b1 / (Math.sqrt(s[t] / b2) + 1e-8); } } }
+      return { rec: x => dec(enc(x).z).o, code: x => enc(x).z, dec: z => dec(z).o }; };
+    const draw = v => {
+      const X = gen(v.d), A = ANOM.slice(0, v.an), net = train(X, v), err = x => { const o = net.rec(x); return (o[0] - x[0]) ** 2 + (o[1] - x[1]) ** 2; };
+      const eN = X.map(err), eA = A.map(err), srt = eN.slice().sort((a, b) => a - b), thr = srt[Math.floor(0.99 * (srt.length - 1))], caught = eA.filter(e => e > thr).length, mse = eN.reduce((a, b) => a + b, 0) / eN.length;
+      const fr = frame(q('g'), { x0: -1.4, x1: 1.4, y0: -1.3, y1: 1.3, h: 320, tf: x => fmt(x, 1) });
+      let s = fr.ax; const pl = (pts, c, r, op) => pts.map(pt => `<circle cx="${fr.X(pt[0])}" cy="${fr.Y(pt[1])}" r="${r}" fill="${c}" opacity="${op}"/>`).join('');
+      X.concat(A).forEach(pt => { const o = net.rec(pt); s += `<line x1="${fr.X(pt[0])}" y1="${fr.Y(pt[1])}" x2="${fr.X(Math.max(-1.4, Math.min(1.4, o[0])))}" y2="${fr.Y(Math.max(-1.3, Math.min(1.3, o[1])))}" stroke="#868e96" opacity=".6"/>`; });
+      const zs = X.map(net.code), z0 = Math.min(...zs), z1 = Math.max(...zs), zr = z1 - z0 || 1, man = [];
+      for (let i = 0; i <= 120; i++) { const o = net.dec(z0 - 0.1 * zr + 1.2 * zr * i / 120); man.push([Math.max(-1.4, Math.min(1.4, o[0])), Math.max(-1.3, Math.min(1.3, o[1]))]); }
+      s += `<path d="${path(man, fr.X, fr.Y)}" fill="none" stroke="#7048e8" stroke-width="3" opacity=".85"/>` + pl(X, '#1c7ed6', 3.2, 0.8) + A.map((pt, i) => `<circle cx="${fr.X(pt[0])}" cy="${fr.Y(pt[1])}" r="5.5" fill="${eA[i] > thr ? '#e0115f' : 'none'}" stroke="#e0115f" stroke-width="2"/>`).join('');
+      q('g').innerHTML = s;
+      const lg = e => Math.log10(Math.max(1e-5, e)), all = eN.concat(eA).map(lg), lo = Math.floor(Math.min(...all)), hi = Math.max(lo + 1, Math.ceil(Math.max(...all))), NB = 30, cn = new Array(NB).fill(0), ca = new Array(NB).fill(0);
+      const bin = e => Math.min(NB - 1, Math.max(0, Math.floor((lg(e) - lo) / (hi - lo) * NB))); eN.forEach(e => cn[bin(e)]++); eA.forEach(e => ca[bin(e)]++);
+      const fh = frame(q('h'), { x0: lo, x1: hi, y0: 0, y1: Math.max(...cn, ...ca, 1) * 1.15, h: 320, tf: x => '10^' + fmt(x, 0), yt: false, xl: L('yeniden kurma hatası (log)', 'reconstruction error (log)') });
+      let b = fh.ax; for (let k = 0; k < NB; k++) { const x0 = lo + k * (hi - lo) / NB, w = fh.X(x0 + (hi - lo) / NB) - fh.X(x0) - 1;
+        if (cn[k]) b += `<rect x="${fh.X(x0)}" y="${fh.Y(cn[k])}" width="${Math.max(1, w)}" height="${fh.Y(0) - fh.Y(cn[k])}" fill="#1c7ed6" opacity=".7"/>`;
+        if (ca[k]) b += `<rect x="${fh.X(x0)}" y="${fh.Y(ca[k])}" width="${Math.max(1, w)}" height="${fh.Y(0) - fh.Y(ca[k])}" fill="#e0115f" opacity=".8"/>`; }
+      b += `<line x1="${fh.X(lg(thr))}" x2="${fh.X(lg(thr))}" y1="${fh.Y(0)}" y2="${fh.T}" stroke="#f08c00" stroke-width="2.5" stroke-dasharray="5 3"/><text x="${fh.X(lg(thr)) + 4}" y="${fh.T + 12}" font-size="11" style="fill:#f08c00">${L('eşik (normalin %99\'u)', 'threshold (99% of normal)')}</text>`;
+      q('h').innerHTML = b;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile(mse < 0.01 ? 'a' : mse > 0.03 ? 'x' : '', fmt(mse, 4), L('normal verinin ortalama yeniden kurma hatası', 'mean reconstruction error of normal data')) + tile('', fmt(thr, 4), L('anomali eşiği', 'anomaly threshold')) + (v.an ? tile(caught / v.an > 0.7 ? 'a' : 'x', `${caught} / ${v.an}`, L('yakalanan anomali', 'anomalies caught')) : '');
+      q('t').innerHTML = v.m === 'lin' ? (v.d === 'line' ? L('Veri bir doğru üzerinde ve doğrusal autoencoder tam olarak PCA\'nın birinci bileşenini buluyor: hata gürültü seviyesinde. Doğrudan uzak anomaliler büyük hata veriyor.', 'The data lie on a line and the linear autoencoder finds exactly PCA\'s first component: the error is at the noise level. Anomalies far from the line give large errors.') : L('Doğrusal autoencoder sadece bir doğruya izdüşüm yapabiliyor (PCA). Veri eğri olduğu için normal noktaların hatası da büyük; eşik yükseliyor ve anomaliler normalden ayırt edilemiyor. Modeli doğrusal olmayana çevir.', 'A linear autoencoder can only project onto a line (PCA). Because the data are curved, normal points also have large errors; the threshold rises and anomalies can\'t be told apart from normal data. Switch to the nonlinear model.'))
+        : L(`Doğrusal olmayan autoencoder eğriyi takip eden bir 1 boyutlu manifold öğreniyor (mor): normal noktalar ona yakın, hata küçük. Manifolddan uzak anomaliler büyük hatayla eşiği aşıyor. Manifoldun yakınına düşen bir anomali (ör. eğrinin hemen yanında) yakalanamaz: autoencoder "bu nokta tipik bir yerde mi?" sorusunu değil, "bu nokta öğrendiğim yapıya uyuyor mu?" sorusunu cevaplar. ${v.dn ? 'Denoising açık: model gürültülü girdiyi temiz hâline götürmeyi öğreniyor; manifold daha pürüzsüz.' : 'Denoising\'i aç: manifold pürüzsüzleşir.'}`, `The nonlinear autoencoder learns a 1-D manifold that follows the curve (purple): normal points lie close to it with small errors. Anomalies far from the manifold exceed the threshold with large errors. An anomaly that falls near the manifold (right next to the curve, say) can't be caught: an autoencoder answers "does this point fit the structure I learned?", not "is this point in a typical place?". ${v.dn ? 'Denoising is on: the model learns to map noisy inputs back to clean ones; the manifold is smoother.' : 'Turn on denoising: the manifold gets smoother.'}`);
+    };
+    let tm, first = true; wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 120); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
