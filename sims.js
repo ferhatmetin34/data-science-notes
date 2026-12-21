@@ -252,6 +252,98 @@ SIMS.urlab = {
     draw();
   }
 };
+// ---- ts:acflab ----
+SIMS.acflab = {
+  get title() { return L('ACF ve PACF: modelin parmak izini oku', 'ACF and PACF: read the model\'s fingerprint'); },
+  mount(el) {
+    const pre = 'af' + (uid++) + '_';
+    const MODELS = [['wn', L('beyaz gürültü', 'white noise')], ['ar1', 'AR(1)'], ['ar2', 'AR(2)'], ['ma1', 'MA(1)'], ['ma2', 'MA(2)'], ['arma', 'ARMA(1,1)'], ['sar', L('mevsimsel AR (m = 12)', 'seasonal AR (m = 12)')], ['rw', L('rastgele yürüyüş', 'random walk')]];
+    const C = [
+      { id: 'md', label: L('mod', 'mode'), opts: [['ex', L('keşif: modeli ben seçerim', 'explore: I choose the model')], ['qz', L('tahmin oyunu: modeli sen bul', 'guessing game: you find the model')]], val: 'ex' },
+      { id: 'mo', label: L('süreç', 'process'), opts: MODELS, val: 'ar1' },
+      { id: 'p1', label: L('φ₁ (AR katsayısı)', 'φ₁ (AR coefficient)'), min: -0.9, max: 0.95, step: 0.05, val: 0.7, f: x => fmt(x, 2) },
+      { id: 'p2', label: L('φ₂ (yalnızca AR(2))', 'φ₂ (AR(2) only)'), min: -0.6, max: 0.6, step: 0.05, val: 0.2, f: x => fmt(x, 2) },
+      { id: 't1', label: L('θ₁ (MA katsayısı)', 'θ₁ (MA coefficient)'), min: -0.9, max: 0.9, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 't2', label: L('θ₂ (yalnızca MA(2))', 'θ₂ (MA(2) only)'), min: -0.6, max: 0.6, step: 0.05, val: 0.3, f: x => fmt(x, 2) },
+      { id: 'n', label: L('gözlem sayısı n', 'number of observations n'), min: 50, max: 1000, step: 50, val: 200 },
+      { id: 'sd', label: L('yeni örneklem', 'new sample'), min: 1, max: 40, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Seçtiğin süreçten bir seri üretiyoruz ve örneklem ACF ile PACF\'ini çiziyoruz. Çubuklar veriden hesaplanan değerler, siyah noktalar sürecin teorik değerleridir; mavi bant ±1,96/√n sınırıdır. Tahmin oyununda süreç gizlenir: yalnızca grafiklere bakarak hangi model olduğunu bul.', 'We generate a series from the process you choose and draw its sample ACF and PACF. The bars are values computed from the data, the black dots are the theoretical values of the process; the blue band is the ±1.96/√n limit. In the guessing game the process is hidden: find which model it is by looking only at the charts.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="qz" style="margin:8px 0"></div>
+<svg class="ch" data-k="y"></svg><svg class="ch" data-k="a"></svg><svg class="ch" data-k="p"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const K = 24;
+    // model -> AR ve MA katsayı listeleri
+    const spec = (mo, s) => { const ar = [], ma = [];
+      if (mo === 'ar1') ar.push(s.p1); if (mo === 'ar2') { ar.push(s.p1, s.p2); } if (mo === 'ma1') ma.push(s.t1); if (mo === 'ma2') ma.push(s.t1, s.t2);
+      if (mo === 'arma') { ar.push(s.p1); ma.push(s.t1); } if (mo === 'sar') { for (let i = 1; i < 12; i++) ar.push(0); ar.push(0.7); }
+      return { ar, ma }; };
+    const stable = ar => { if (ar.length === 2) { const [a, b] = ar; return b < 1 - Math.abs(a) && b > -1 && Math.abs(b) < 1 && a + b < 1 && b - a < 1; } return ar.every(v => Math.abs(v) < 1); };
+    const theo = ({ ar, ma }) => { const N = 400, psi = [1]; for (let j = 1; j < N; j++) { let v = j <= ma.length ? ma[j - 1] : 0; for (let i = 1; i <= ar.length && i <= j; i++) v += ar[i - 1] * psi[j - i]; psi.push(v); }
+      const g = k => { let s = 0; for (let j = 0; j + k < N; j++) s += psi[j] * psi[j + k]; return s; }, g0 = g(0); return Array.from({ length: K + 1 }, (_, k) => g(k) / g0); };
+    const pacfOf = r => { const out = [1], phi = []; for (let k = 1; k <= K; k++) { let num = r[k], den = 1; for (let j = 1; j < k; j++) { num -= phi[j - 1] * r[k - j]; den -= phi[j - 1] * r[j]; } const pkk = num / den;
+        const nphi = phi.map((v, j) => v - pkk * phi[k - 2 - j]); nphi.push(pkk); phi.length = 0; phi.push(...nphi); out.push(pkk); } return out; };
+    const sacf = y => { const n = y.length, m = y.reduce((a, b) => a + b, 0) / n, d = y.map(v => v - m), c0 = d.reduce((a, v) => a + v * v, 0) / n;
+      return Array.from({ length: K + 1 }, (_, k) => { let s = 0; for (let t = k; t < n; t++) s += d[t] * d[t - k]; return s / n / c0; }); };
+    const gen = (mo, s, n, r) => { if (mo === 'rw') { let y = 0; return Array.from({ length: n }, () => (y += nr(r))); }
+      const { ar, ma } = spec(mo, s), e = [], y = []; for (let t = 0; t < n + 200; t++) { const et = nr(r); e.push(et); let v = et; ar.forEach((a, i) => { if (t - i - 1 >= 0) v += a * y[t - i - 1]; }); ma.forEach((b, i) => { if (t - i - 1 >= 0) v += b * e[t - i - 1]; }); y.push(v); } return y.slice(200); };
+    // Ljung-Box Q(10) ve ki-kare p-değeri
+    const gammaP = (a, x) => { if (x <= 0) return 0; if (x < a + 1) { let s = 1 / a, t = s; for (let n = 1; n < 200; n++) { t *= x / (a + n); s += t; } return s * Math.exp(-x + a * Math.log(x) - lgam(a)); }
+      let b = x + 1 - a, c = 1e300, d = 1 / b, h = d; for (let i = 1; i < 200; i++) { const an = -i * (i - a); b += 2; d = an * d + b; d = 1 / d; c = b + an / c; h *= d * c; } return 1 - Math.exp(-x + a * Math.log(x) - lgam(a)) * h; };
+    const lgam = z => { const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let x = z, y = z, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const c of g) s += c / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+    let quiz = { mo: 'ar1', s: { p1: 0.7, p2: 0, t1: 0, t2: 0 }, shown: false, tries: 0, right: 0 };
+    const newQuiz = () => { const r = mulb(Date.now() % 100000 + quiz.tries * 97), pick = ['wn', 'ar1', 'ar2', 'ma1', 'ma2', 'arma', 'sar', 'rw'][Math.floor(r() * 8)];
+      const sg = () => (r() < 0.5 ? -1 : 1), s = { p1: sg() * (0.5 + 0.4 * r()), p2: 0, t1: sg() * (0.5 + 0.4 * r()), t2: 0 };
+      if (pick === 'ar2') { s.p1 = 0.5 + 0.3 * r(); s.p2 = -0.2 - 0.3 * r() * (r() < 0.5 ? -1.2 : 1); if (!stable([s.p1, s.p2])) s.p2 = -0.4; }
+      if (pick === 'ma2') s.t2 = sg() * (0.4 + 0.2 * r()); quiz = { ...quiz, mo: pick, s, shown: false, seed: Math.floor(r() * 1e6) }; };
+    const draw = () => { rd();
+      const qz = P.md === 'qz';
+      let mo = P.mo, s = { p1: P.p1, p2: P.p2, t1: P.t1, t2: P.t2 }, seed = P.sd * 7907 + 11;
+      if (qz) { mo = quiz.mo; s = quiz.s; seed = quiz.seed; }
+      const sp = spec(mo, s); let warn = '';
+      if (mo === 'ar2' && !stable(sp.ar)) { warn = L('Bu φ₁, φ₂ çifti durağanlık bölgesinin dışında; φ₂ sınıra çekildi. ', 'This φ₁, φ₂ pair lies outside the stationarity region; φ₂ was pulled back to the boundary. '); s = { ...s, p2: Math.min(0.95 - Math.abs(s.p1), s.p2) }; sp.ar[1] = s.p2; }
+      const y = gen(mo, s, P.n, mulb(seed)), r = sacf(y), pr = pacfOf(r), th = mo === 'rw' ? null : theo(sp), tp = th ? pacfOf(th) : null, band = 1.96 / Math.sqrt(P.n);
+      // seri
+      const lo = Math.min(...y), hi = Math.max(...y), F = frame(q('y'), { x0: 0, x1: P.n, y0: lo, y1: hi, h: 150, xl: 't', yl: L('üretilen seri', 'generated series'), tf: v => fmt(v, 0) });
+      q('y').innerHTML = F.ax + `<path d="${path(y.map((v, i) => [i, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.3"/>`;
+      const bars = (svg, vals, tv, lab) => { const G = frame(svg, { x0: 0, x1: K + 0.8, y0: -1, y1: 1, h: 190, xl: 'lag k', yl: lab, tf: v => Number.isInteger(v) ? fmt(v, 0) : '', yf: v => fmt(v, 1) });
+        let s2 = G.ax + `<rect x="${G.X(0.5)}" y="${G.Y(band)}" width="${G.X(K + 0.5) - G.X(0.5)}" height="${G.Y(-band) - G.Y(band)}" fill="#1c7ed6" opacity=".13"/><line x1="${G.X(0)}" x2="${G.X(K + 0.8)}" y1="${G.Y(0)}" y2="${G.Y(0)}" stroke="#495057"/>`;
+        const w = Math.max(3, (G.X(1) - G.X(0)) * 0.55);
+        for (let k = 1; k <= K; k++) { const v = vals[k], out = Math.abs(v) > band; s2 += `<rect x="${G.X(k) - w / 2}" y="${Math.min(G.Y(0), G.Y(v))}" width="${w}" height="${Math.abs(G.Y(v) - G.Y(0))}" fill="${out ? '#e8590c' : '#adb5bd'}"/>`;
+          if (tv && !qz) s2 += `<circle cx="${G.X(k)}" cy="${G.Y(tv[k])}" r="3.2" fill="#212529"/>`; }
+        if (qz && quiz.shown && tv) for (let k = 1; k <= K; k++) s2 += `<circle cx="${G.X(k)}" cy="${G.Y(tv[k])}" r="3.2" fill="#212529"/>`;
+        svg.innerHTML = s2; };
+      bars(q('a'), r, th, 'ACF'); bars(q('p'), pr, tp, 'PACF');
+      let Q = 0; for (let k = 1; k <= 10; k++) Q += r[k] * r[k] / (P.n - k); Q *= P.n * (P.n + 2); const pQ = 1 - gammaP(5, Q / 2);
+      const outA = r.slice(1).filter(v => Math.abs(v) > band).length, outP = pr.slice(1).filter(v => Math.abs(v) > band).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(band, 3), L('bant: ±1,96/√n', 'band: ±1.96/√n')) + tile('', `${outA} / ${outP}`, L('bandı aşan lag sayısı: ACF / PACF (24 lag)', 'lags outside the band: ACF / PACF (24 lags)')) + tile(pQ < 0.05 ? 'x' : 'a', fmt(Q, 1), `Ljung-Box Q(10), p = ${fmt(pQ, 3)}`);
+      const nm = m => MODELS.find(x => x[0] === m)[1];
+      if (qz) { const guess = quiz.g || 'wn';
+        q('qz').innerHTML = `<label style="display:inline-flex;gap:8px;align-items:center">${L('Tahminin', 'Your guess')}: <select data-k="gs">${MODELS.map(([v, t]) => `<option value="${v}"${v === guess ? ' selected' : ''}>${t}</option>`).join('')}</select></label> <button type="button" data-k="bs">${L('Cevabı göster', 'Show the answer')}</button> <button type="button" data-k="bn">${L('Yeni seri', 'New series')}</button> <span style="margin-left:8px">${L('Doğru', 'Correct')}: ${quiz.right} / ${quiz.tries}</span>`;
+        q('gs').onchange = e => { quiz.g = e.target.value; };
+        q('bs').onclick = () => { if (!quiz.shown) { quiz.tries++; if ((quiz.g || 'wn') === quiz.mo) quiz.right++; } quiz.shown = true; draw(); };
+        q('bn').onclick = () => { newQuiz(); draw(); };
+      } else q('qz').innerHTML = '';
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + warn + L('Her çubuk bir gecikmedeki (lag) örneklem korelasyonudur; turuncu çubuklar mavi bandın dışına taşanlardır, yani %5 düzeyinde sıfırdan farklı sayılırlar. Siyah noktalar sürecin gerçek değerleridir; örneklem küçükken çubuklar noktaların çevresinde epey oynar. ', 'Each bar is the sample correlation at one lag; orange bars are those that leave the blue band, so they count as different from zero at the 5% level. The black dots are the true values of the process; with a small sample the bars scatter quite a bit around the dots. ');
+      if (qz) msg += quiz.shown ? L(`Cevap: ${nm(quiz.mo)}. `, `Answer: ${nm(quiz.mo)}. `) + ((quiz.g || 'wn') === quiz.mo ? L('Doğru bildin.', 'You got it right.') : L('Bu sefer olmadı; ACF\'de keskin bir kesilme MA\'yı, PACF\'de keskin bir kesilme AR\'yi işaret eder. İkisi de yavaş sönüyorsa ARMA, ACF hiç sönmüyorsa rastgele yürüyüştür.', 'Not this time; a sharp cut-off in the ACF points to MA and a sharp cut-off in the PACF points to AR. If both decay slowly it is ARMA, and if the ACF does not decay at all it is a random walk.')) : L('Grafiklere bak, tahminini seç ve "Cevabı göster"e bas.', 'Look at the charts, pick your guess and press "Show the answer".');
+      else if (mo === 'ar1' || mo === 'ar2') msg += L(`AR(${mo === 'ar1' ? 1 : 2}) sürecinde ACF yavaşça (geometrik ya da sönümlü dalga biçiminde) söner, PACF ise ${mo === 'ar1' ? 1 : 2}. gecikmeden sonra kesilir. φ₁'i negatif yaparsan ACF işaret değiştirerek söner.`, `In an AR(${mo === 'ar1' ? 1 : 2}) process the ACF decays slowly (geometrically or as a damped wave), while the PACF cuts off after lag ${mo === 'ar1' ? 1 : 2}. Make φ₁ negative and the ACF decays with alternating signs.`);
+      else if (mo === 'ma1' || mo === 'ma2') msg += L(`MA(${mo === 'ma1' ? 1 : 2}) sürecinde tablo tersine döner: ACF ${mo === 'ma1' ? 1 : 2}. gecikmeden sonra kesilir, PACF yavaşça söner. MA(1)'de θ ne olursa olsun teorik ρ₁ hiçbir zaman 0,5'i geçmez.`, `In an MA(${mo === 'ma1' ? 1 : 2}) process the picture is reversed: the ACF cuts off after lag ${mo === 'ma1' ? 1 : 2} and the PACF decays slowly. In MA(1), whatever θ is, the theoretical ρ₁ never exceeds 0.5.`);
+      else if (mo === 'arma') msg += L('ARMA(1,1)\'de ne ACF ne PACF keskin biçimde kesilir; ikisi de birinci gecikmeden sonra sönmeye başlar. Karışık modellerde ACF ve PACF tek başına mertebeyi belirlemez; bilgi kriterlerine ihtiyaç vardır.', 'In ARMA(1,1) neither the ACF nor the PACF cuts off sharply; both start to decay after lag one. For mixed models the ACF and PACF alone do not settle the orders; information criteria are needed.');
+      else if (mo === 'sar') msg += L('Mevsimsel AR\'de ACF 12, 24 gibi mevsim katlarında tepe yapar ve aradaki gecikmeler sıfıra yakındır; PACF ise yalnızca 12. gecikmede büyük bir değer gösterir.', 'In a seasonal AR the ACF peaks at seasonal multiples such as 12 and 24 and the lags in between are near zero; the PACF shows a large value only at lag 12.');
+      else if (mo === 'rw') msg += L('Rastgele yürüyüşün ACF\'si birden başlar ve neredeyse doğrusal, çok yavaş azalır; durağan olmayan serinin tipik işaretidir. PACF\'de yalnızca birinci gecikme 1\'e yakındır. Böyle bir tablo gördüğünde önce fark al.', 'A random walk\'s ACF starts near one and decreases almost linearly, very slowly; this is the typical sign of a non-stationary series. In the PACF only lag one is near 1. When you see such a picture, difference first.');
+      else msg += L(`Beyaz gürültüde bütün gerçek korelasyonlar sıfırdır, ama 24 gecikmenin yaklaşık %5'i (bir ya da iki tanesi) yine de bandın dışına taşar. Tek bir taşan çubuğa bakıp model kurma; Ljung-Box testi birçok gecikmeyi birlikte değerlendirir.`, `In white noise all true correlations are zero, yet about 5% of the 24 lags (one or two) still leave the band. Do not build a model on a single bar outside the band; the Ljung-Box test assesses many lags together.`);
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', e => { if (e.target.closest('[data-k=qz]')) return; if (e.target.id === pre + 'md' && P.md !== 'qz') newQuiz(); draw(); });
+    el.addEventListener('change', e => { if (e.target.closest('[data-k=qz]')) return; draw(); });
+    newQuiz(); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
