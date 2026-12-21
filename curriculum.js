@@ -34,7 +34,7 @@ window.CURRICULUM = [
   { id: 'kisitli-opt', t: ['Constrained optimization: Lagrange multipliers', 'Constrained optimization: Lagrange multipliers'], n: [], c: true, sim: 'lagrange', k: [] },
  ]},
  { p: ['Probability', 'Probability'], d: ['Belirsizliği sayılarla ifade etmek: distributions, Bayes ve information theory.', 'Putting numbers on uncertainty: distributions, Bayes and information theory.'], topics: [
-  { id: 'olasilik-temel', t: ['Olasılığın temelleri: sample space, events, axioms', 'Probability basics: sample space, events, axioms'], n: [], k: ['Set operations as events', 'Three axioms and what follows (union bound)', 'Counting outcomes', 'Independence'] },
+  { id: 'olasilik-temel', t: ['Olasılığın temelleri: sample space, events, axioms', 'Probability basics: sample space, events, axioms'], n: [], c: true, sim: 'dicegrid', k: [] },
   { id: 'olasilik-bayes', t: ['Conditional probability ve Bayes theorem', 'Conditional probability and Bayes theorem'], n: ['3.1'], k: ['Law of total probability', 'Bayes with natural frequencies', 'Base rate fallacy'] },
   { id: 'rastgele-degisken', t: ['Random variables: PMF, PDF, CDF', 'Random variables: PMF, PDF, CDF'], n: ['3.2'], k: ['Random variable as a mapping from outcomes to numbers', 'Rules for expectation and variance', 'Expected cost examples', 'Median and mixed distributions'] },
   { id: 'cok-degiskenli', t: ['Multiple random variables: joint, marginal, conditional', 'Multiple random variables: joint, marginal, conditional'], n: [], k: ['Joint tables and joint densities', 'Marginal and conditional distributions', 'Independence', 'Covariance and correlation', 'Sum of random variables'] },

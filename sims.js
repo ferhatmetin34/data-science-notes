@@ -2060,6 +2060,52 @@ SIMS.fairness0 = {
   }
 };
 
+
+// Two dice: events as sets on a 6x6 sample space
+SIMS.dicegrid = {
+  get title() { return L('İki zar: event\'ler bir kümedir', 'Two dice: events are sets'); },
+  mount(el) {
+    const p = 'r' + (uid++) + '_';
+    const EV = { s7: [L('toplam = 7', 'sum = 7'), (a, b) => a + b === 7], s8p: [L('toplam ≥ 8', 'sum ≥ 8'), (a, b) => a + b >= 8], fe: [L('ilk zar çift', 'first die even'), a => a % 2 === 0], s6: [L('ikinci zar 6', 'second die is 6'), (a, b) => b === 6], dbl: [L('çift (aynı sayı)', 'doubles'), (a, b) => a === b], f1: [L('ilk zar 1', 'first die is 1'), a => a === 1], any6: [L('en az bir 6', 'at least one 6'), (a, b) => a === 6 || b === 6] };
+    const opts = Object.entries(EV).map(([k, v]) => [k, v[0]]);
+    const C = [{ id: 'a', label: 'Event A', opts, val: 's7' }, { id: 'b', label: 'Event B', opts, val: 'fe' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki zar atıldığında 36 eşit olasılıklı sonuç var: bu sample space. Her event, bu 36 kareden bazılarının kümesi. İki event seç; kesişimi, birleşimi ve bağımsız olup olmadıklarını gör.', 'Rolling two dice has 36 equally likely outcomes: the sample space. Every event is a set of some of these 36 squares. Pick two events; see their intersection, union and whether they are independent.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div class="two" style="align-items:center"><svg viewBox="0 0 330 330" style="width:100%;max-width:330px;display:block;margin:auto" role="img" aria-label="dice grid"></svg><div><div class="kp" style="grid-template-columns:1fr 1fr"><div><b data-k="pa"></b><span>P(A)</span></div><div><b data-k="pb"></b><span>P(B)</span></div><div><b data-k="pi"></b><span>P(A ∩ B)</span></div><div><b data-k="pu"></b><span>P(A ∪ B)</span></div><div><b data-k="pab"></b><span>P(A) · P(B)</span></div><div><b data-k="pc"></b><span>P(A | B)</span></div></div><p class="note" data-k="t"></p></div></div>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const fr = (n, d = 36) => { const g = (x, y) => y ? g(y, x % y) : x, c = g(n, d) || 1; return n ? `${n / c}/${d / c}` : '0'; };
+    const draw = v => {
+      const A = EV[v.a][1], B = EV[v.b][1]; let na = 0, nb = 0, ni = 0, nu = 0, g = '';
+      for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const ia = A(a, b), ib = B(a, b); na += ia; nb += ib; ni += ia && ib; nu += ia || ib;
+        const x = 30 + (b - 1) * 50, y = 30 + (a - 1) * 50, col = ia && ib ? '#7b2cbf' : ia ? '#2457c5' : ib ? '#e0115f' : 'var(--soft)', op = ia || ib ? (ia && ib ? .85 : .55) : 1;
+        g += `<rect x="${x}" y="${y}" width="46" height="46" rx="8" fill="${col}" fill-opacity="${op}"/><text x="${x + 23}" y="${y + 28}" text-anchor="middle" font-size="13" font-weight="700" style="fill:${ia || ib ? '#fff' : 'var(--mute)'}">${a},${b}</text>`; }
+      for (let i = 1; i <= 6; i++) g += `<text x="${30 + (i - 1) * 50 + 23}" y="20" text-anchor="middle" font-size="12" style="fill:var(--mute)">${i}</text><text x="18" y="${30 + (i - 1) * 50 + 28}" text-anchor="middle" font-size="12" style="fill:var(--mute)">${i}</text>`;
+      svg.innerHTML = g;
+      q('pa').textContent = fr(na); q('pb').textContent = fr(nb); q('pi').textContent = fr(ni); q('pu').textContent = fr(nu); q('pab').textContent = fmt(na * nb / 1296, 3); q('pc').textContent = nb ? fr(ni, nb) : '–';
+      const ind = Math.abs(ni / 36 - na * nb / 1296) < 1e-9;
+      q('t').innerHTML = `<span style="color:#2457c5">■</span> ${L('sadece A', 'only A')} &nbsp; <span style="color:#e0115f">■</span> ${L('sadece B', 'only B')} &nbsp; <span style="color:#7b2cbf">■</span> A ∩ B<br>` +
+        L(`Toplama kuralı: P(A ∪ B) = P(A) + P(B) − P(A ∩ B) = ${na}/36 + ${nb}/36 − ${ni}/36 = ${fr(nu)}. `, `Addition rule: P(A ∪ B) = P(A) + P(B) − P(A ∩ B) = ${na}/36 + ${nb}/36 − ${ni}/36 = ${fr(nu)}. `) +
+        (ni === 0 ? L('<b>Ayrık (disjoint):</b> ikisi birlikte olamaz. Bu, bağımsız oldukları anlamına GELMEZ: biri olursa öteki kesin olmaz.', '<b>Disjoint:</b> they cannot happen together. This does NOT mean independent: if one happens, the other certainly does not.') : ind ? L('<b>Bağımsız:</b> P(A ∩ B) = P(A)·P(B). B\'yi bilmek A\'nın olasılığını değiştirmiyor: P(A | B) = P(A).', '<b>Independent:</b> P(A ∩ B) = P(A)·P(B). Knowing B does not change A\'s probability: P(A | B) = P(A).') : L('<b>Bağımlı:</b> P(A ∩ B) ≠ P(A)·P(B). B\'yi bilmek A hakkındaki tahmini değiştiriyor.', '<b>Dependent:</b> P(A ∩ B) ≠ P(A)·P(B). Knowing B changes what we expect about A.'));
+    };
+    wire(el, C, p, draw);
+  }
+};
+
+// Birthday problem
+FIGS.birthday = el => {
+  const p = 'r' + (uid++) + '_', C = [{ id: 'n', label: L('odadaki kişi sayısı', 'people in the room'), min: 2, max: 80, step: 1, val: 23, f: x => fmt(x, 0) }];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Gerçek hayatta', 'In real life')}</span><h3>${L('Doğum günü problemi: sezgi neden yanılıyor?', 'The birthday problem: why intuition fails')}</h3>
+  <p class="lead">${L('Bir sınıfta en az iki kişinin aynı gün doğmuş olma olasılığı nedir? Çoğu kişi 365 günü düşünüp "çok düşük" der. Ama karşılaştırılan <b>çiftlerin</b> sayısı hızla büyür.', 'What is the probability that at least two people in a class share a birthday? Most people think of 365 days and say "very low". But the number of <b>pairs</b> being compared grows fast.')}</p>
+  <div class="ctl" style="max-width:420px">${controls(C, p)}</div><svg class="ch"></svg><p class="note" data-k="t"></p></div>`;
+  const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+  const P = n => { let r = 1; for (let i = 0; i < n; i++) r *= (365 - i) / 365; return 1 - r; };
+  wire(el, C, p, v => { const F = frame(svg, { x0: 0, x1: 80, y0: 0, y1: 1, h: 220, l: 44, yf: x => pct(x, 0), xl: L('kişi sayısı', 'people') });
+    const pts = curve(P, 1, 80, 79); let g = F.ax + `<path d="${path(pts, F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="3"/><line x1="${F.X(0)}" x2="${F.X(80)}" y1="${F.Y(0.5)}" y2="${F.Y(0.5)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`;
+    g += `<circle cx="${F.X(v.n)}" cy="${F.Y(P(v.n))}" r="7" fill="var(--ha)" stroke="#fff" stroke-width="2"/>`; svg.innerHTML = g;
+    q('t').innerHTML = L(`${v.n} kişide ${fmt(v.n * (v.n - 1) / 2, 0)} çift var. En az iki kişinin aynı gün doğmuş olma olasılığı: <b>${pct(P(v.n), 1)}</b>. Hesap tersinden yapılır: P(herkes farklı gün) = 365/365 · 364/365 · … ve 1'den çıkarılır.`, `${v.n} people make ${fmt(v.n * (v.n - 1) / 2, 0)} pairs. Probability at least two share a birthday: <b>${pct(P(v.n), 1)}</b>. It is computed through the complement: P(all different) = 365/365 · 364/365 · … subtracted from 1.`); });
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
