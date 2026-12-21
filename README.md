@@ -119,7 +119,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 1. ✅ [Simple ve multiple linear regression](https://ferhatmetin34.github.io/data-science-notes/#dogrusal-regresyon) / Simple and multiple linear regression
 2. ✅ [Regression assumptions ve OLS output](https://ferhatmetin34.github.io/data-science-notes/#regresyon-varsayimlari) / Regression assumptions and reading OLS output
 3. ✅ [R², adjusted R², AIC, BIC ve VIF](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC, BIC and VIF
-4. ⏳ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
+4. ✅ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
 5. ⏳ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
 6. ⏳ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
 7. ⏳ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models

@@ -104,7 +104,7 @@ window.CURRICULUM = [
   { id: 'dogrusal-regresyon', t: ['Simple ve multiple linear regression', 'Simple and multiple linear regression'], n: ['7.1', '7.2'], c: true, sim: 'olslab', k: [] },
   { id: 'regresyon-varsayimlari', t: ['Regression assumptions ve OLS output', 'Regression assumptions and reading OLS output'], n: ['7.3', '7.5'], c: true, sim: 'residlab', k: [] },
   { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], c: true, sim: 'viflab', k: [] },
-  { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], k: ['Coefficient shrinkage', 'Why L1 gives sparse weights (exact zeros) and L2 does not: the diamond vs circle picture', 'Feature selection with Lasso', 'Sparsity as a goal: simpler, faster, more interpretable models'] },
+  { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], c: true, sim: 'l1l2lab', k: [] },
   { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], k: ['MAE, RMSE, MAPE'] },
   { id: 'glm', t: ['GLM, splines ve GAM', 'GLMs, splines and GAMs'], n: [], k: ['Poisson regression', 'Non-linear relationships'] },
   { id: 'mixed-models', t: ['Mixed models ve hiyerarşik modeller', 'Mixed models and hierarchical models'], n: [], k: ['Random effects', 'Partial pooling'] },

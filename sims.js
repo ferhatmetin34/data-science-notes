@@ -7252,6 +7252,107 @@ FIGS.modularity = el => {
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${P.map((_, i) => `<div><svg class="ch" data-i="${i}"></svg><p class="cap" data-c="${i}"></p></div>`).join('')}</div></div>`;
   P.forEach(([lab, qt, qe, c], i) => { const s = el.querySelector(`[data-i="${i}"]`), W = Math.max(200, s.clientWidth || 240), H = 130; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px'; s.innerHTML = gsvg(W, H, N.map((p, j) => ({ ...p, c: C[lab[j]] })), E.map(([a, b]) => lab[a] === lab[b] ? { a, b, c: C[lab[a]], sw: 3 } : { a, b, dash: 1 }), { r: 13, pad: 20 }); el.querySelector(`[data-c="${i}"]`).innerHTML = `<b style="color:var(--ink)">${L(qt, qe)}</b><br>${c}`; });
 };
+SIMS.l1l2lab = {
+  get title() { return L('Elmas ve çember: L1 neden sıfır üretir?', 'Diamond and circle: why does L1 give zeros?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('ceza', 'penalty'), opts: [['l2', 'Ridge (L2)'], ['l1', 'Lasso (L1)'], ['en', 'Elastic Net']], val: 'l1' },
+      { id: 't', label: L('bütçe t (katsayıların toplam büyüklüğü)', 'budget t (total size of coefficients)'), min: 0.2, max: 3.5, step: 0.05, val: 1.2, f: x => fmt(x, 2) },
+      { id: 'b', label: L('OLS çözümü (β̂1, β̂2)', 'OLS solution (β̂1, β̂2)'), opts: [['a', '(2; 0,6)'], ['b', '(1,5; 1,5)'], ['c', '(2,5; −0,5)'], ['d', '(0,4; 2,2)']].map(o => [o[0], en() ? o[1].replace(/,/g, '.').replace(/;/g, ',') : o[1]]), val: 'a' },
+      { id: 'r', label: L('x1 ile x2 korelasyonu (elips eğimi)', 'correlation of x1 and x2 (ellipse tilt)'), opts: [['0', '0'], ['0.5', '0,5'], ['0.85', '0,85'], ['-0.5', '−0,5']].map(o => [o[0], en() ? o[1].replace(',', '.') : o[1]]), val: '0.5' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Katsayı düzlemi: yatay eksen β1, dikey eksen β2. Mor nokta OLS çözümü; etrafındaki elipsler eşit hata (SSE) çizgileri, dışarı çıktıkça hata artıyor. Gri bölge cezanın izin verdiği katsayılar: L2 için çember, L1 için elmas. Regularized çözüm (turuncu), bölge içinde hatası en küçük nokta: genelde en içteki elipsin bölgeye ilk değdiği yer.', 'The coefficient plane: horizontal axis β1, vertical axis β2. The purple point is the OLS solution; the ellipses around it are lines of equal error (SSE), and error grows outward. The grey region is the set of coefficients the penalty allows: a circle for L2, a diamond for L1. The regularized solution (orange) is the point in the region with the smallest error: usually where the innermost ellipse first touches the region.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const B = { a: [2, 0.6], b: [1.5, 1.5], c: [2.5, -0.5], d: [0.4, 2.2] };
+    const draw = v => {
+      const b0 = B[v.b], rho = +v.r, t = +v.t, m = v.m;
+      const f = (x, y) => { const dx = x - b0[0], dy = y - b0[1]; return dx * dx + 2 * rho * dx * dy + dy * dy; };
+      const rad = (ux, uy) => m === 'l2' ? t : m === 'l1' ? t / (Math.abs(ux) + Math.abs(uy)) : t / (0.5 * (Math.abs(ux) + Math.abs(uy)) + 0.5);
+      const g = (x, y) => { const r = Math.hypot(x, y); if (!r) return 0; return r / rad(x / r, y / r); };
+      let sol, inside = g(b0[0], b0[1]) <= 1;
+      if (inside) sol = b0.slice(); else { let best = 1e9; const N = 4000; for (let i = 0; i < N; i++) { const th = 2 * Math.PI * i / N, ux = Math.cos(th), uy = Math.sin(th), r = rad(ux, uy), x = r * ux, y = r * uy, val = f(x, y); if (val < best) { best = val; sol = [x, y]; } }
+        if (m !== 'l2') { const cands = m === 'l1' ? [[t, 0], [-t, 0], [0, t], [0, -t]] : [[t, 0], [-t, 0], [0, t], [0, -t]]; cands.forEach(c => { if (f(c[0], c[1]) <= f(sol[0], sol[1]) + 1e-9) sol = c; }); } }
+      const R = 3.4, fr = frame(q('a'), { x0: -R, x1: R, y0: -R, y1: R, h: 420, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: 'β1', yl: 'β2' });
+      let reg = ''; for (let i = 0; i <= 360; i++) { const th = 2 * Math.PI * i / 360, ux = Math.cos(th), uy = Math.sin(th), r = rad(ux, uy); reg += (i ? 'L' : 'M') + fr.X(r * ux) + ' ' + fr.Y(r * uy); }
+      const e1 = Math.sqrt(1 + rho), e2 = Math.sqrt(1 - rho), ell = c => { let s = ''; for (let i = 0; i <= 120; i++) { const ph = 2 * Math.PI * i / 120, a = Math.sqrt(c) * Math.cos(ph) / e1, bq = Math.sqrt(c) * Math.sin(ph) / e2, x = b0[0] + (a + bq) / Math.SQRT2, y = b0[1] + (a - bq) / Math.SQRT2; s += (i ? 'L' : 'M') + fr.X(Math.max(-R * 1.2, Math.min(R * 1.2, x))) + ' ' + fr.Y(Math.max(-R * 1.2, Math.min(R * 1.2, y))); } return s; };
+      const fs = f(sol[0], sol[1]), levels = inside ? [0.15, 0.6, 1.4, 2.6] : [fs * 0.25, fs, fs * 2.2, fs * 4];
+      q('a').innerHTML = fr.ax + `<defs><clipPath id="${p}c"><rect x="${fr.L}" y="${fr.T}" width="${fr.R - fr.L}" height="${fr.B - fr.T}"/></clipPath></defs><g clip-path="url(#${p}c)">` +
+        `<line x1="${fr.X(-R)}" x2="${fr.X(R)}" y1="${fr.Y(0)}" y2="${fr.Y(0)}" stroke="var(--ink)" opacity=".4"/><line x1="${fr.X(0)}" x2="${fr.X(0)}" y1="${fr.Y(-R)}" y2="${fr.Y(R)}" stroke="var(--ink)" opacity=".4"/>` +
+        `<path d="${reg}Z" fill="#868e96" fill-opacity=".25" stroke="#495057" stroke-width="1.6"/>` +
+        levels.map((c, i) => `<path d="${ell(c)}" fill="none" stroke="#7048e8" stroke-width="${i === 1 && !inside ? 2.2 : 1.2}" opacity="${i === 1 && !inside ? 0.9 : 0.45}"/>`).join('') +
+        `<circle cx="${fr.X(b0[0])}" cy="${fr.Y(b0[1])}" r="6" fill="#7048e8"/><line x1="${fr.X(b0[0])}" y1="${fr.Y(b0[1])}" x2="${fr.X(sol[0])}" y2="${fr.Y(sol[1])}" stroke="#f08c00" stroke-dasharray="4 3"/><circle cx="${fr.X(sol[0])}" cy="${fr.Y(sol[1])}" r="7" fill="#f08c00" stroke="#fff" stroke-width="2"/></g>`;
+      const z = [Math.abs(sol[0]) < 1e-3, Math.abs(sol[1]) < 1e-3], nz = z.filter(Boolean).length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, r3 = x => Math.abs(x) < 1e-3 ? '0' : fmt(x, 2);
+      q('kp').innerHTML = tile('', `(${r3(b0[0])}; ${r3(b0[1])})`.replace(';', en() ? ',' : ';'), L('OLS katsayıları', 'OLS coefficients')) + tile('', `(${r3(sol[0])}; ${r3(sol[1])})`.replace(';', en() ? ',' : ';'), L('regularized katsayılar', 'regularized coefficients')) + tile(nz ? 'a' : '', String(nz), L('tam sıfır olan katsayı', 'coefficients exactly zero')) + tile('', inside ? '0' : fmt(fs, 2), L('eklenen hata (SSE artışı, göreli)', 'added error (relative SSE increase)'));
+      let T;
+      if (inside) T = L('Bütçe OLS çözümünü zaten içine alıyor: ceza hiçbir şeyi değiştirmiyor. Bütçeyi (t) küçült.', 'The budget already contains the OLS solution: the penalty changes nothing. Shrink the budget (t).');
+      else if (m === 'l2') T = L(`Çemberin köşesi yok: elips çembere genelde eksenlerin dışında bir yerde değiyor. İki katsayı da küçülüyor (${r3(b0[0])} → ${r3(sol[0])}, ${r3(b0[1])} → ${r3(sol[1])}) ama sıfır olmuyor. Bütçeyi çok küçültsen de tam sıfıra ancak sonsuz cezada ulaşılır.`, `A circle has no corners: the ellipse usually touches it away from the axes. Both coefficients shrink (${r3(b0[0])} → ${r3(sol[0])}, ${r3(b0[1])} → ${r3(sol[1])}) but don't become zero. Even with a tiny budget, exact zero only comes with an infinite penalty.`);
+      else T = nz ? L(`Elips elmasın bir <b>köşesine</b> değdi ve köşeler eksenlerin üzerinde: bir katsayı tam olarak 0. Lasso bu değişkeni modelden çıkardı. Köşeler sivri olduğu için elipsin önce köşeye değmesi çok olası; bu yüzden L1 seyrek (sparse) çözümler üretir.`, `The ellipse touched a <b>corner</b> of the diamond, and the corners sit on the axes: one coefficient is exactly 0. Lasso dropped this variable from the model. Because the corners are sharp, the ellipse is very likely to touch a corner first; that's why L1 gives sparse solutions.`)
+        : L(`Bu sefer elips elmasın bir <b>kenarına</b> değdi: iki katsayı da sıfırdan farklı. OLS noktası iki katsayıyı da güçlü bulduğunda bu olur. Bütçeyi küçült ya da (2; 0,6) noktasını seç: elips köşeye kayar ve küçük katsayı sıfırlanır.`, `This time the ellipse touched an <b>edge</b> of the diamond: both coefficients are nonzero. That happens when OLS finds both coefficients strong. Shrink the budget or pick the point (2, 0.6): the ellipse slides to a corner and the small coefficient becomes zero.`);
+      if (m === 'en' && !inside) T += ' ' + L('Elastic Net\'in bölgesi ikisinin arası: köşeleri var (sıfır üretebilir) ama kenarları kavisli (korelasyonlu değişkenleri birlikte tutmaya yatkın).', 'Elastic Net\'s region is in between: it has corners (it can produce zeros) but curved edges (it tends to keep correlated variables together).');
+      q('t').innerHTML = T;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
+SIMS.regpath = {
+  get title() { return L('Regularization path: λ büyüdükçe katsayılar', 'Regularization path: coefficients as λ grows'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('yöntem', 'method'), opts: [['l2', 'Ridge'], ['l1', 'Lasso'], ['en', 'Elastic Net (α = 0,5)'.replace('0,5', en() ? '0.5' : '0,5')]], val: 'l1' },
+      { id: 'k', label: 'log₁₀ λ', min: -3, max: 1, step: 0.1, val: -1, f: x => fmt(x, 1) },
+      { id: 'n', label: L('eğitim verisi n', 'training size n'), opts: [['25', '25'], ['50', '50'], ['400', '400']], val: '25' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('15 değişken. Gerçekte yalnız ilk üçü etkili (3, −2, 1,5); x4, x1 ile 0,9 korelasyonlu ama etkisiz; kalan 11 değişken (gri) saf gürültü. Sol: λ\'ya göre her katsayı (sağa gittikçe ceza artıyor). Sağ: 1.000 yeni gözlemde test hatası. Dikey çizgi seçtiğin λ.', '15 variables. In truth only the first three matter (3, −2, 1.5); x4 is 0.9 correlated with x1 but has no effect; the other 11 (grey) are pure noise. Left: each coefficient against λ (the penalty grows to the right). Right: test error on 1,000 new observations. The vertical line is the λ you chose.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const P = 15, TB = [3, -2, 1.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], COL = ['#1c7ed6', '#e0115f', '#0a9f6e', '#f08c00'].concat(new Array(11).fill('#adb5bd'));
+    const gen = (R, N) => { const X = [], y = []; for (let i = 0; i < N; i++) { const r = []; for (let j = 0; j < P; j++) r.push(R.g()); r[3] = 0.9 * r[0] + Math.sqrt(1 - 0.81) * r[3]; X.push(r); y.push(r.reduce((s, v, j) => s + v * TB[j], 0) + 3 * R.g()); } return { X, y }; };
+    const cache = {}, GRID = []; for (let i = 0; i <= 40; i++) GRID.push(-3 + 4 * i / 40);
+    const fit = (n, m) => {
+      const key = n + m; if (cache[key]) return cache[key];
+      const R = mk(n * 7 + 3), tr = gen(R, n), te = gen(mk(99), 1000);
+      const mu = [], sd = []; for (let j = 0; j < P; j++) { const c = tr.X.map(r => r[j]), a = c.reduce((s, v) => s + v, 0) / n; mu.push(a); sd.push(Math.sqrt(c.reduce((s, v) => s + (v - a) ** 2, 0) / n)); }
+      const Z = tr.X.map(r => r.map((v, j) => (v - mu[j]) / sd[j])), ym = tr.y.reduce((s, v) => s + v, 0) / n, yc = tr.y.map(v => v - ym);
+      const alpha = m === 'l1' ? 1 : m === 'en' ? 0.5 : 0, out = []; let b = new Array(P).fill(0);
+      for (let gi = GRID.length - 1; gi >= 0; gi--) {
+        const lam = 10 ** GRID[gi], res = yc.map((v, i) => v - Z[i].reduce((s, z, j) => s + z * b[j], 0));
+        for (let it = 0; it < 200; it++) { let mx = 0; for (let j = 0; j < P; j++) { let rj = 0; for (let i = 0; i < n; i++) rj += Z[i][j] * (res[i] + Z[i][j] * b[j]); rj /= n; const s = Math.sign(rj) * Math.max(0, Math.abs(rj) - lam * alpha), nb = s / (1 + lam * (1 - alpha)), d = nb - b[j]; if (d) { for (let i = 0; i < n; i++) res[i] -= Z[i][j] * d; b[j] = nb; mx = Math.max(mx, Math.abs(d)); } } if (mx < 1e-6) break; }
+        const raw = b.map((v, j) => v / sd[j]), b0 = ym - raw.reduce((s, v, j) => s + v * mu[j], 0);
+        const mse = te.X.reduce((s, r, i) => s + (te.y[i] - b0 - r.reduce((a, v, j) => a + v * raw[j], 0)) ** 2, 0) / 1000;
+        out[gi] = { b: raw.slice(), mse };
+      }
+      return (cache[key] = out);
+    };
+    const draw = v => {
+      const A = fit(+v.n, v.m), gi = Math.round((+v.k + 3) * 10), cur = A[gi];
+      const lo = Math.min(-2.4, ...A.flatMap(a => a.b)), hi = Math.max(3.4, ...A.flatMap(a => a.b));
+      const fa = frame(q('a'), { x0: -3, x1: 1, y0: lo, y1: hi, h: 300, tf: x => '10^' + fmt(x, 0), yf: y => fmt(y, 0), xl: 'λ', yl: L('katsayı', 'coefficient') });
+      let s = fa.ax + `<line x1="${fa.X(-3)}" x2="${fa.X(1)}" y1="${fa.Y(0)}" y2="${fa.Y(0)}" stroke="var(--ink)" opacity=".4"/><line x1="${fa.X(GRID[gi])}" x2="${fa.X(GRID[gi])}" y1="${fa.Y(lo)}" y2="${fa.Y(hi)}" stroke="var(--ink)" opacity=".35"/>`;
+      for (let j = 0; j < P; j++) s += `<path d="${GRID.map((g, i) => (i ? 'L' : 'M') + fa.X(g) + ' ' + fa.Y(A[i].b[j])).join(' ')}" fill="none" stroke="${COL[j]}" stroke-width="${j < 4 ? 2.4 : 1.4}"/>` + (j < 4 ? `<text x="${fa.X(-3) + 4}" y="${fa.Y(A[0].b[j]) - 4}" font-size="12" font-weight="600" fill="${COL[j]}">x${j + 1}</text>` : '');
+      q('a').innerHTML = s;
+      const ms = A.map(a => a.mse), ml = Math.min(...ms), mh = Math.max(...ms), best = ms.indexOf(ml);
+      const fb = frame(q('b'), { x0: -3, x1: 1, y0: ml * 0.95, y1: mh * 1.03, h: 300, tf: x => '10^' + fmt(x, 0), yf: y => fmt(y, 1), xl: 'λ', yl: L('test MSE', 'test MSE') });
+      q('b').innerHTML = fb.ax + `<line x1="${fb.X(GRID[gi])}" x2="${fb.X(GRID[gi])}" y1="${fb.Y(ml * 0.95)}" y2="${fb.Y(mh * 1.03)}" stroke="var(--ink)" opacity=".35"/><path d="${GRID.map((g, i) => (i ? 'L' : 'M') + fb.X(g) + ' ' + fb.Y(ms[i])).join(' ')}" fill="none" stroke="#e0115f" stroke-width="2.4"/><circle cx="${fb.X(GRID[best])}" cy="${fb.Y(ml)}" r="5" fill="#0a9f6e"/><circle cx="${fb.X(GRID[gi])}" cy="${fb.Y(cur.mse)}" r="5" fill="#f08c00"/>`;
+      const nz = cur.b.filter(x => Math.abs(x) > 1e-6).length, nzBad = cur.b.slice(3).filter(x => Math.abs(x) > 1e-6).length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(10 ** GRID[gi], GRID[gi] < -1.5 ? 3 : 2), 'λ') + tile('', `${nz} / 15`, L('sıfır olmayan katsayı', 'nonzero coefficients')) + tile(nzBad ? '' : 'a', String(nzBad), L('modelde kalan gereksiz değişken (x4-x15)', 'useless variables left in (x4-x15)')) + tile(gi === best ? 'a' : '', fmt(cur.mse, 2), L('test MSE (seçilen λ)', 'test MSE (chosen λ)')) + tile('a', `${fmt(ml, 2)} @ ${fmt(10 ** GRID[best], GRID[best] < -1.5 ? 3 : 2)}`, L('en iyi test MSE @ λ', 'best test MSE @ λ')) + tile('', fmt(A[0].mse, 2), L('test MSE, λ ≈ 0 (neredeyse OLS)', 'test MSE, λ ≈ 0 (nearly OLS)'));
+      const T = { l1: L('Lasso\'da katsayılar λ büyüdükçe <b>teker teker tam sıfıra</b> iniyor: önce gürültü değişkenleri, en son en güçlü x1. x4\'ün (x1\'in ikizi) erkenden atılmasına dikkat: Lasso korelasyonlu iki değişkenden genelde birini seçer. Test hatası ortada bir λ\'da en düşük: hiç ceza yokken gürültüyü öğreniyor, çok cezada gerçek etkileri de siliyor.', 'With Lasso, coefficients drop <b>exactly to zero one by one</b> as λ grows: the noise variables first, the strongest x1 last. Notice x4 (x1\'s twin) is dropped early: Lasso usually picks one of two correlated variables. Test error is lowest at a middle λ: with no penalty the model learns noise, with too much it erases the real effects too.'),
+        l2: L('Ridge\'de bütün katsayılar birlikte ve yumuşakça sıfıra yaklaşıyor ama hiçbiri tam sıfır olmuyor: "sıfır olmayan katsayı" hep 15. x1 ve ikizi x4 etkiyi paylaşmaya yatkın. Ridge değişken seçmez; katsayıları küçülterek varyansı azaltır.', 'With Ridge all coefficients approach zero together and smoothly, but none becomes exactly zero: "nonzero coefficients" stays at 15. x1 and its twin x4 tend to share the effect. Ridge doesn\'t select variables; it reduces variance by shrinking coefficients.'),
+        en: L('Elastic Net ikisinin arası: gürültü değişkenlerini Lasso gibi sıfırlıyor, ama L2 kısmı sayesinde katsayılar daha yumuşak küçülüyor ve korelasyonlu değişkenler birlikte daha uzun kalıyor.', 'Elastic Net is in between: it zeroes the noise variables like Lasso, but thanks to its L2 part the coefficients shrink more smoothly and correlated variables stay in together longer.') };
+      q('t').innerHTML = T[v.m] + ' ' + L(`n = 400 seç: veri bol olunca en iyi λ küçülür ve regularization'ın kazancı azalır; n = 25'te, 15 değişkene karşı az veri varken kazanç büyük.`, `Pick n = 400: with plenty of data the best λ gets smaller and regularization gains less; at n = 25, with little data for 15 variables, the gain is large.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
