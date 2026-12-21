@@ -7542,6 +7542,51 @@ SIMS.poollab = {
   }
 };
 
+SIMS.conflab = {
+  get title() { return L('Tahmin aralıkları: normal varsayım, conformal, quantile regression', 'Prediction intervals: normal assumption, conformal, quantile regression'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'sh', label: L('veri', 'data'), opts: [['const', L('sabit varyans', 'constant variance')], ['fan', L('huni: x büyüdükçe yayılım artıyor', 'funnel: spread grows with x')], ['skew', L('sağa çarpık hatalar', 'right-skewed errors')]], val: 'fan' },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['norm', L('OLS ± 1,645·σ̂ (normal varsayım)', 'OLS ± 1.645·σ̂ (normal assumption)')], ['conf', L('split conformal (OLS + |artık|)', 'split conformal (OLS + |residual|)')], ['qr', L('quantile regression (%5 ve %95)', 'quantile regression (5% and 95%)')], ['cqr', 'conformalized quantile regression (CQR)']], val: 'norm' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Hedef: yeni gözlemlerin %90\'ını içine alan bir aralık. Model 300 eğitim gözlemiyle kuruluyor, conformal yöntemler ayrıca 300 kalibrasyon gözlemi kullanıyor. Noktalar modelin görmediği test verisi; kırmızılar aralığın dışında kalanlar. Kutucuklarda kapsama: hem toplam hem de x\'in küçük ve büyük yarısında ayrı ayrı.', 'Goal: an interval that contains 90% of new observations. The model is fitted on 300 training observations; conformal methods also use 300 calibration observations. Points are test data the model never saw; red ones fall outside the interval. The tiles show coverage overall and separately for the small and large halves of x.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const gen = (R, n, sh) => { const X = [], Y = []; for (let i = 0; i < n; i++) { const x = 10 * R.u(); let e = R.g(); if (sh === 'fan') e *= 0.2 + 0.35 * x; else if (sh === 'skew') e = (Math.exp(0.8 * R.g()) - Math.exp(0.32)) * 1.6; else e *= 1.6; X.push(x); Y.push(2 + 1.2 * x + e); } return { X, Y }; };
+    const ols = (X, Y) => { const n = X.length, xm = X.reduce((a, b) => a + b) / n, ym = Y.reduce((a, b) => a + b) / n; let sxx = 0, sxy = 0; X.forEach((x, i) => { sxx += (x - xm) ** 2; sxy += (x - xm) * (Y[i] - ym); }); const b = sxy / sxx; return [ym - b * xm, b]; };
+    const qreg = (X, Y, tau) => { let [a, b] = ols(X, Y); for (let it = 0; it < 150; it++) { let s00 = 0, s01 = 0, s11 = 0, t0 = 0, t1 = 0; X.forEach((x, i) => { const r = Y[i] - a - b * x, w = 1 / (Math.abs(r) + 1e-4); s00 += w; s01 += w * x; s11 += w * x * x; t0 += w * Y[i] + (2 * tau - 1); t1 += w * x * Y[i] + (2 * tau - 1) * x; }); const det = s00 * s11 - s01 * s01, na = (s11 * t0 - s01 * t1) / det, nb = (s00 * t1 - s01 * t0) / det, d = Math.abs(na - a) + Math.abs(nb - b); a = na; b = nb; if (d < 1e-8) break; } return [a, b]; };
+    const qk = (arr, lev) => { const s = arr.slice().sort((a, b) => a - b), k = Math.min(s.length, Math.ceil((s.length + 1) * lev)); return s[k - 1]; };
+    const draw = v => {
+      const R = mk(v.seed * 29 + v.sh.length), tr = gen(R, 300, v.sh), ca = gen(R, 300, v.sh), te = gen(mk(v.seed * 31 + 7), 2000, v.sh), A = 0.1;
+      let lo, hi;
+      if (v.m === 'norm' || v.m === 'conf') { const [a, b] = ols(tr.X, tr.Y), f = x => a + b * x;
+        if (v.m === 'norm') { const s = Math.sqrt(tr.X.reduce((t, x, i) => t + (tr.Y[i] - f(x)) ** 2, 0) / 298); lo = x => f(x) - 1.645 * s; hi = x => f(x) + 1.645 * s; }
+        else { const qh = qk(ca.X.map((x, i) => Math.abs(ca.Y[i] - f(x))), 1 - A); lo = x => f(x) - qh; hi = x => f(x) + qh; } }
+      else { const L5 = qreg(tr.X, tr.Y, A / 2), H5 = qreg(tr.X, tr.Y, 1 - A / 2), fl = x => L5[0] + L5[1] * x, fh = x => H5[0] + H5[1] * x;
+        if (v.m === 'qr') { lo = fl; hi = fh; } else { const qh = qk(ca.X.map((x, i) => Math.max(fl(x) - ca.Y[i], ca.Y[i] - fh(x))), 1 - A); lo = x => fl(x) - qh; hi = x => fh(x) + qh; } }
+      let cov = 0, cl = 0, nl = 0, ch = 0, nh = 0, wid = 0; te.X.forEach((x, i) => { const inn = te.Y[i] >= lo(x) && te.Y[i] <= hi(x); cov += inn; wid += hi(x) - lo(x); if (x < 5) { nl++; cl += inn; } else { nh++; ch += inn; } });
+      cov /= te.X.length; wid /= te.X.length; cl /= nl; ch /= nh;
+      const ys = te.Y.slice(0, 500), y0 = Math.min(...ys, lo(0)) - 1, y1 = Math.max(...ys, hi(10)) + 1;
+      const fr = frame(q('a'), { x0: 0, x1: 10, y0: y0, y1: y1, h: 330, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: 'x', yl: 'y' });
+      const xs = [0, 10]; let band = ''; for (let i = 0; i <= 50; i++) { const x = i / 5; band += (i ? 'L' : 'M') + fr.X(x) + ' ' + fr.Y(hi(x)); } for (let i = 50; i >= 0; i--) { const x = i / 5; band += 'L' + fr.X(x) + ' ' + fr.Y(lo(x)); }
+      q('a').innerHTML = fr.ax + `<path d="${band}Z" fill="#0a9f6e" fill-opacity=".18" stroke="#0a9f6e" stroke-width="1.6"/>` + te.X.slice(0, 500).map((x, i) => { const y = te.Y[i], out = y < lo(x) || y > hi(x); return `<circle cx="${fr.X(x)}" cy="${fr.Y(y)}" r="${out ? 3.4 : 2.4}" fill="${out ? '#e0115f' : '#1c7ed6'}" opacity="${out ? 0.85 : 0.45}"/>`; }).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, ok = x => Math.abs(x - 0.9) <= 0.025 ? 'a' : Math.abs(x - 0.9) > 0.06 ? 'x' : '';
+      q('kp').innerHTML = tile(ok(cov), pct(cov), L('toplam kapsama (hedef %90)', 'overall coverage (target 90%)')) + tile(ok(cl), pct(cl), L('kapsama, x < 5', 'coverage, x < 5')) + tile(ok(ch), pct(ch), L('kapsama, x ≥ 5', 'coverage, x ≥ 5')) + tile('', fmt(wid, 2), L('ortalama aralık genişliği', 'average interval width'));
+      const T = { norm: L('Normal varsayımlı aralık her yerde aynı genişlikte ve hataların simetrik olduğunu varsayıyor.', 'The normal-based interval has the same width everywhere and assumes symmetric errors.'), conf: L('Split conformal hiçbir dağılım varsayımı yapmadan, kalibrasyon artıklarının %90 yüzdeliğini alıyor: toplam kapsama garanti olarak %90 civarında. Ama aralık hâlâ her yerde aynı genişlikte.', 'Split conformal takes the 90th percentile of the calibration residuals with no distributional assumption: overall coverage is guaranteed to be about 90%. But the interval is still the same width everywhere.'), qr: L('Quantile regression %5 ve %95 yüzdeliklerini ayrı ayrı modelliyor: aralık yayılımın arttığı yerde genişliyor, çarpık veride asimetrik oluyor. Kapsama garantisi yok, ama model doğruysa yakın.', 'Quantile regression models the 5th and 95th percentiles separately: the interval widens where the spread grows and becomes asymmetric on skewed data. There\'s no coverage guarantee, but it\'s close if the model is right.'), cqr: L('CQR ikisinin iyi yanını birleştiriyor: quantile regression\'ın uyarlanan genişliği ve conformal kalibrasyonun kapsama garantisi.', 'CQR combines the good sides of both: the adaptive width of quantile regression and the coverage guarantee of conformal calibration.') }[v.m];
+      let T2 = '';
+      if (v.sh === 'fan' && (v.m === 'norm' || v.m === 'conf')) T2 = L(` Huni verisinde toplam kapsama ${pct(cov)} ama dağılım adil değil: küçük x'te ${pct(cl)} (aralık gereğinden geniş), büyük x'te ${pct(ch)} (aralık yetersiz). Conformal'in garantisi <b>ortalamada</b> (marginal), her x için değil.`, ` On funnel data overall coverage is ${pct(cov)}, but it isn't fair: ${pct(cl)} at small x (the interval is wider than needed) and ${pct(ch)} at large x (too narrow). Conformal's guarantee holds <b>on average</b> (marginally), not for every x.`);
+      else if (v.sh === 'fan') T2 = L(` Huni verisinde iki yarıda da kapsama %90'a yakın (${pct(cl)} ve ${pct(ch)}).`, ` On funnel data coverage is close to 90% in both halves (${pct(cl)} and ${pct(ch)}).`);
+      else if (v.sh === 'skew' && v.m === 'norm') T2 = L(' Çarpık veride simetrik aralık alt tarafta boşa yer harcıyor, üst taraftaki uzun kuyruğu ise kaçırıyor.', ' On skewed data the symmetric interval wastes room below and misses the long tail above.');
+      q('t').innerHTML = T + T2;
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
