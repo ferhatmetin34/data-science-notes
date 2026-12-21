@@ -122,7 +122,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 4. ✅ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
 5. ✅ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
 6. ✅ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
-7. ⏳ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
+7. ✅ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
 8. ⏳ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction
 9. ⏳ [Survival analysis: Kaplan-Meier, Cox modeli ve censoring](https://ferhatmetin34.github.io/data-science-notes/#survival) / Survival analysis: Kaplan-Meier, the Cox model and censoring
 

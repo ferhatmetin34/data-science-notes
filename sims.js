@@ -7499,6 +7499,49 @@ SIMS.poislab = {
   }
 };
 
+SIMS.poollab = {
+  get title() { return L('Partial pooling: küçük grupları ortalamaya çekmek', 'Partial pooling: pulling small groups toward the mean'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'tau', label: L('gruplar arası fark τ (gerçek mağaza ortalamalarının yayılımı)', 'between-group spread τ (spread of true store means)'), opts: [['3', '3'], ['10', '10'], ['25', '25']], val: '10' },
+      { id: 'sz', label: L('grup büyüklükleri', 'group sizes'), opts: [['small', L('hepsi küçük (2-10)', 'all small (2-10)')], ['mixed', L('karışık (2-200)', 'mixed (2-200)')], ['large', L('hepsi büyük (100-300)', 'all large (100-300)')]], val: 'mixed' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('12 mağaza, her birinin gerçek ortalama sepet tutarı farklı (gri ×). Her mağazadan farklı sayıda müşteri gözlüyoruz, bireysel sepetlerin yayılımı σ = 40. Mavi: mağazanın kendi ortalaması (no pooling). Yeşil: mixed model tahmini (partial pooling). Kesikli çizgi: hepsine aynı genel ortalama (complete pooling). Mağazalar müşteri sayısına göre sıralı.', '12 stores, each with a different true mean basket (grey ×). We observe a different number of customers per store; individual baskets spread with σ = 40. Blue: the store\'s own mean (no pooling). Green: the mixed model estimate (partial pooling). Dashed line: the same overall mean for all (complete pooling). Stores are sorted by number of customers.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const draw = v => {
+      const tau = +v.tau, sig = 40, J = 12, MU = 110;
+      let rmse = { no: 0, part: 0, comp: 0 }; const REP = 200, RR = mk(v.seed * 101 + tau);
+      const one = (R) => {
+        const G = []; for (let j = 0; j < J; j++) { const n = v.sz === 'small' ? 2 + Math.floor(R.u() * 9) : v.sz === 'large' ? 100 + Math.floor(R.u() * 201) : Math.round(2 * Math.pow(100, R.u())); const th = MU + tau * R.g(); let s = 0; for (let i = 0; i < n; i++) s += th + sig * R.g(); G.push({ n, th, ybar: s / n }); }
+        const N = G.reduce((a, g) => a + g.n, 0), grand = G.reduce((a, g) => a + g.n * g.ybar, 0) / N;
+        const um = G.reduce((a, g) => a + g.ybar, 0) / J, vb = G.reduce((a, g) => a + (g.ybar - um) ** 2, 0) / (J - 1), noise = G.reduce((a, g) => a + sig * sig / g.n, 0) / J, t2 = Math.max(0, vb - noise);
+        let mu = um; for (let it = 0; it < 20; it++) { let sw = 0, swy = 0; G.forEach(g => { const w = 1 / (t2 + sig * sig / g.n); sw += w; swy += w * g.ybar; }); mu = swy / sw; }
+        G.forEach(g => { g.w = t2 / (t2 + sig * sig / g.n); g.part = g.w * g.ybar + (1 - g.w) * mu; });
+        return { G, grand, mu, t2 };
+      };
+      for (let r = 0; r < REP; r++) { const o = one(RR); o.G.forEach(g => { rmse.no += (g.ybar - g.th) ** 2; rmse.part += (g.part - g.th) ** 2; rmse.comp += (o.grand - g.th) ** 2; }); }
+      Object.keys(rmse).forEach(k => rmse[k] = Math.sqrt(rmse[k] / (REP * J)));
+      const o = one(mk(v.seed * 7 + 3)), G = o.G.slice().sort((a, b) => a.n - b.n);
+      const all = G.flatMap(g => [g.ybar, g.th, g.part]), lo = Math.min(...all) - 5, hi = Math.max(...all) + 5;
+      const fr = frame(q('a'), { x0: -0.5, x1: J - 0.5, y0: lo, y1: hi, h: 320, tf: x => (Math.abs(x - Math.round(x)) < 0.01 && G[Math.round(x)] ? 'n=' + G[Math.round(x)].n : ''), yf: y => fmt(y, 0), xl: L('mağaza (müşteri sayısı)', 'store (number of customers)'), yl: L('ortalama sepet', 'mean basket') });
+      q('a').innerHTML = fr.ax + `<line x1="${fr.X(-0.5)}" x2="${fr.X(J - 0.5)}" y1="${fr.Y(o.grand)}" y2="${fr.Y(o.grand)}" stroke="#868e96" stroke-dasharray="6 4"/>` + G.map((g, j) => `<line x1="${fr.X(j)}" x2="${fr.X(j)}" y1="${fr.Y(g.ybar)}" y2="${fr.Y(g.part)}" stroke="#0a9f6e" stroke-width="1.5" opacity=".6"/><circle cx="${fr.X(j)}" cy="${fr.Y(g.ybar)}" r="5" fill="#1c7ed6"/><circle cx="${fr.X(j)}" cy="${fr.Y(g.part)}" r="5" fill="#0a9f6e"/><text x="${fr.X(j)}" y="${fr.Y(g.th) + 5}" text-anchor="middle" font-size="15" fill="#495057">×</text>`).join('');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, best = Math.min(rmse.no, rmse.part, rmse.comp), cl = x => x === best ? 'a' : x > best * 1.5 ? 'x' : '';
+      q('kp').innerHTML = tile(cl(rmse.no), fmt(rmse.no, 1), L('no pooling: gerçeğe ortalama hata', 'no pooling: average error vs truth')) + tile(cl(rmse.part), fmt(rmse.part, 1), L('partial pooling (mixed model)', 'partial pooling (mixed model)')) + tile(cl(rmse.comp), fmt(rmse.comp, 1), L('complete pooling', 'complete pooling')) + tile('', fmt(Math.sqrt(o.t2), 1), L(`tahmin edilen τ (gerçek ${tau})`, `estimated τ (true ${tau})`)) + tile('', `${fmt(G[0].w, 2)} / ${fmt(G[J - 1].w, 2)}`, L('kendi verisine verilen ağırlık: en küçük / en büyük mağaza', 'weight on own data: smallest / largest store'));
+      q('t').innerHTML = L(`Hatalar 200 tekrarın ortalaması. Yeşil noktalar maviden genel ortalamaya doğru çekiliyor; çekiş, mağazanın verisi azsa güçlü (en küçük mağazada kendi ortalamasına ağırlık ${fmt(G[0].w, 2)}), çoksa zayıf (${fmt(G[J - 1].w, 2)}). `, `Errors are averaged over 200 repeats. Green points are pulled from blue toward the overall mean; the pull is strong when a store has little data (weight on its own mean ${fmt(G[0].w, 2)} for the smallest store) and weak when it has a lot (${fmt(G[J - 1].w, 2)}). `) +
+        (v.tau === '3' ? L('Mağazalar gerçekte neredeyse aynı (τ = 3): complete pooling çok iyi, no pooling gürültüyü gerçek fark sanıyor. Mixed model bunu veriden fark edip neredeyse tamamen havuzluyor.', 'The stores are nearly identical in truth (τ = 3): complete pooling is very good, while no pooling mistakes noise for real differences. The mixed model notices this from the data and pools almost completely.')
+          : v.tau === '25' && v.sz === 'large' ? L('Mağazalar gerçekten çok farklı ve hepsinin verisi bol: herkes kendi ortalamasına güveniyor, partial pooling neredeyse no pooling ile aynı. Complete pooling ise gerçek farkları siliyor.', 'The stores really differ and all have plenty of data: each trusts its own mean, and partial pooling is almost the same as no pooling. Complete pooling erases the real differences.')
+            : L('Partial pooling her ayarda en iyiye yakın: veri hangi uca yakınsa ona uyuyor. τ = 3 ve τ = 25 ile hepsi büyük ayarını da dene.', 'Partial pooling is close to the best in every setting: it adapts to whichever extreme the data are near. Also try τ = 3, and τ = 25 with all large.'));
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
