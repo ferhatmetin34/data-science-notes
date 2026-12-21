@@ -581,6 +581,82 @@ SIMS.prophetlab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:varlab ----
+SIMS.varlab = {
+  get title() { return L('İki değişkenli VAR(1): Granger testi ve etki-tepki fonksiyonları', 'A bivariate VAR(1): the Granger test and impulse responses'); },
+  mount(el) {
+    const pre = 'va' + (uid++) + '_';
+    const C = [
+      { id: 'a11', label: L('a₁₁: x\'in kendi geçmişine bağlılığı', 'a₁₁: dependence of x on its own past'), min: -0.9, max: 0.95, step: 0.05, val: 0.6, f: x => fmt(x, 2) },
+      { id: 'a12', label: L('a₁₂: dünkü y\'nin bugünkü x\'e etkisi', 'a₁₂: effect of yesterday\'s y on today\'s x'), min: -0.8, max: 0.8, step: 0.05, val: 0, f: x => fmt(x, 2) },
+      { id: 'a21', label: L('a₂₁: dünkü x\'in bugünkü y\'ye etkisi', 'a₂₁: effect of yesterday\'s x on today\'s y'), min: -0.8, max: 0.8, step: 0.05, val: 0.3, f: x => fmt(x, 2) },
+      { id: 'a22', label: L('a₂₂: y\'nin kendi geçmişine bağlılığı', 'a₂₂: dependence of y on its own past'), min: -0.9, max: 0.95, step: 0.05, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'rho', label: L('ρ: aynı andaki şokların korelasyonu', 'ρ: correlation of same-period shocks'), min: -0.9, max: 0.9, step: 0.1, val: 0.5, f: x => fmt(x, 1) },
+      { id: 'T', label: L('gözlem sayısı T', 'number of observations T'), min: 30, max: 500, step: 10, val: 150 },
+      { id: 'ord', label: L('Cholesky sıralaması', 'Cholesky ordering'), opts: [['xy', L('önce x, sonra y', 'x first, then y')], ['yx', L('önce y, sonra x', 'y first, then x')]], val: 'xy' },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Katsayılarını senin seçtiğin bir VAR(1) sürecinden T gözlem üretiyoruz, sonra bu örnekten modeli en küçük kareler ile yeniden tahmin edip iki yönde Granger testini uyguluyoruz. Üstteki grafik serilerin son 120 gözlemini, alttaki grafik ise gerçek modelin ortogonal etki-tepki fonksiyonlarını gösterir: bir değişkene bir standart sapmalık şok verildiğinde diğerinin sonraki adımlarda nasıl tepki verdiği.', 'We generate T observations from a VAR(1) process whose coefficients you choose, then re-estimate the model from this sample by least squares and run the Granger test in both directions. The top chart shows the last 120 observations of the series; the bottom chart shows the orthogonal impulse responses of the true model: how one variable responds in later steps when the other receives a one-standard-deviation shock.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><svg class="ch" data-k="ir"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    // F dağılımının üst kuyruğu: düzenlenmiş tamamlanmamış beta fonksiyonu
+    const lg = z => { const g = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lg(1 - z); z -= 1; let x = 0.99999999999980993; g.forEach((c, i) => x += c / (z + i + 1)); const t = z + 7.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x); };
+    const bcf = (a, b, x) => { let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d; for (let m = 1; m <= 200; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c; aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break; } return h; };
+    const ibeta = (a, b, x) => { if (x <= 0) return 0; if (x >= 1) return 1; const bt = Math.exp(lg(a + b) - lg(a) - lg(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? bt * bcf(a, b, x) / a : 1 - bt * bcf(b, a, 1 - x) / b; };
+    const fsf = (F, d1, d2) => ibeta(d2 / 2, d1 / 2, d2 / (d2 + d1 * F));
+    // küçük en küçük kareler: normal denklemler (3x3)
+    const ols = (Y, X) => { const k = X[0].length, A = Array.from({ length: k }, () => new Array(k + 1).fill(0)); X.forEach((x, i) => { for (let a = 0; a < k; a++) { for (let b = 0; b < k; b++) A[a][b] += x[a] * x[b]; A[a][k] += x[a] * Y[i]; } });
+      for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < k; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= k; j++) A[r][j] -= f * A[c][j]; } }
+      const b = A.map((row, i) => row[k] / row[i]); const rss = X.reduce((s, x, i) => s + (Y[i] - x.reduce((u, v, j) => u + v * b[j], 0)) ** 2, 0); return { b, rss }; };
+    const draw = () => { rd();
+      const A = [[P.a11, P.a12], [P.a21, P.a22]], tr = A[0][0] + A[1][1], det = A[0][0] * A[1][1] - A[0][1] * A[1][0], disc = tr * tr - 4 * det;
+      const lam = disc >= 0 ? [Math.abs((tr + Math.sqrt(disc)) / 2), Math.abs((tr - Math.sqrt(disc)) / 2)] : [Math.sqrt(det), Math.sqrt(det)];
+      const mx = Math.max(...lam), stable = mx < 1;
+      const r = mulb(P.sd * 6151 + 17), s2 = Math.sqrt(1 - P.rho * P.rho), N = P.T + 100, x = [0], y = [0];
+      for (let t = 1; t < N; t++) { const e1 = nr(r), e2 = P.rho * e1 + s2 * nr(r); let nx = A[0][0] * x[t - 1] + A[0][1] * y[t - 1] + e1, ny = A[1][0] * x[t - 1] + A[1][1] * y[t - 1] + e2; if (!stable) { nx = Math.max(-1e6, Math.min(1e6, nx)); ny = Math.max(-1e6, Math.min(1e6, ny)); } x.push(nx); y.push(ny); }
+      const X = x.slice(100), Y = y.slice(100), T = P.T;
+      // Granger testleri
+      let g = null;
+      if (stable) { const yy = Y.slice(1), xx = X.slice(1);
+        const ur = ols(yy, Y.slice(0, -1).map((v, i) => [1, v, X[i]])), rr = ols(yy, Y.slice(0, -1).map(v => [1, v]));
+        const ux = ols(xx, X.slice(0, -1).map((v, i) => [1, v, Y[i]])), rx = ols(xx, X.slice(0, -1).map(v => [1, v]));
+        const d2 = T - 1 - 3, Fy = (rr.rss - ur.rss) / (ur.rss / d2), Fx = (rx.rss - ux.rss) / (ux.rss / d2);
+        g = { Fy, py: fsf(Fy, 1, d2), Fx, px: fsf(Fx, 1, d2), a21: ur.b[2], a12: ux.b[2] }; }
+      // grafik 1: seriler
+      const sx = X.slice(-120), sy = Y.slice(-120), all = sx.concat(sy).filter(Number.isFinite), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.05 + 0.1;
+      const F = frame(q('f'), { x0: T - 120, x1: T - 1, y0: lo - pd, y1: hi + pd, h: 220, xl: L('zaman', 'time'), yl: L('x (mavi) ve y (turuncu)', 'x (blue) and y (orange)'), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+      const off = Math.max(0, T - 120);
+      q('f').innerHTML = F.ax + `<path d="${path(sx.map((v, i) => [off + i, v]), F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="1.4"/><path d="${path(sy.map((v, i) => [off + i, v]), F.X, F.Y)}" fill="none" stroke="#e8590c" stroke-width="1.4"/>`;
+      // grafik 2: ortogonal etki-tepki (gerçek model)
+      const S = [[1, P.rho], [P.rho, 1]];
+      const Pm = P.ord === 'xy' ? [[1, 0], [P.rho, s2]] : [[s2, P.rho], [0, 1]];   // Σ = P Pᵀ, sıralamaya göre alt ya da üst üçgen
+      const H = 12, mul = (M, N2) => [[M[0][0] * N2[0][0] + M[0][1] * N2[1][0], M[0][0] * N2[0][1] + M[0][1] * N2[1][1]], [M[1][0] * N2[0][0] + M[1][1] * N2[1][0], M[1][0] * N2[0][1] + M[1][1] * N2[1][1]]];
+      let Ph = [[1, 0], [0, 1]]; const ryx = [], rxy = [], ryxn = [];
+      for (let h = 0; h <= H; h++) { const Th = mul(Ph, Pm); ryx.push(Th[1][0]); rxy.push(Th[0][1]); ryxn.push(Ph[1][0]); Ph = mul(A, Ph); }
+      const iv = ryx.concat(rxy, ryxn).map(v => Math.max(-5, Math.min(5, v))), ilo = Math.min(0, ...iv) - 0.05, ihi = Math.max(0, ...iv) + 0.05;
+      const G = frame(q("ir"), { x0: 0, x1: H, y0: ilo, y1: ihi, h: 190, xl: L('şoktan sonraki adım h', 'steps after the shock h'), yl: L('x şokuna y\'nin tepkisi (turuncu), y şokuna x\'in tepkisi (mavi)', 'response of y to an x shock (orange), of x to a y shock (blue)'), tf: v => fmt(v, 0), yf: v => fmt(v, 2) });
+      const cl = v => Math.max(ilo, Math.min(ihi, v));
+      q("ir").innerHTML = G.ax + `<line x1="${G.X(0)}" x2="${G.X(H)}" y1="${G.Y(0)}" y2="${G.Y(0)}" stroke="#adb5bd"/><path d="${path(ryxn.map((v, h) => [h, cl(v)]), G.X, G.Y)}" fill="none" stroke="#e8590c" stroke-width="1.2" stroke-dasharray="4 3" opacity=".7"/><path d="${path(ryx.map((v, h) => [h, cl(v)]), G.X, G.Y)}" fill="none" stroke="#e8590c" stroke-width="2.4"/><path d="${path(rxy.map((v, h) => [h, cl(v)]), G.X, G.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.4"/>`;
+      const tile = (c, v, t) => `<div class="${c}"><b>${v}</b><span>${t}</span></div>`;
+      const pv = p => p < 0.001 ? '< 0,001'.replace(',', L(',', '.')) : fmt(p, 3);
+      q('kp').innerHTML = tile(stable ? 'a' : 'x', `${fmt(lam[0], 2)} · ${fmt(lam[1], 2)}`, L('A matrisinin özdeğerlerinin mutlak değerleri', 'absolute values of the eigenvalues of A'))
+        + (g ? tile(g.py < 0.05 ? 'a' : '', `F = ${fmt(g.Fy, 2)} · p ${pv(g.py)}`, L('x → y Granger testi', 'x → y Granger test') + ` (â₂₁ = ${fmt(g.a21, 2)})`)
+          + tile(g.px < 0.05 ? 'a' : '', `F = ${fmt(g.Fx, 2)} · p ${pv(g.px)}`, L('y → x Granger testi', 'y → x Granger test') + ` (â₁₂ = ${fmt(g.a12, 2)})`) : tile('x', '—', L('süreç durağan değil, test anlamsız', 'process not stationary, test meaningless')))
+        + tile('', fmt(ryx[0], 2), L('x şokuna y\'nin aynı andaki (h = 0) ortogonal tepkisi', 'same-period (h = 0) orthogonal response of y to an x shock'));
+      let m = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Kalın çizgiler Cholesky ayrıştırmasıyla ortogonalleştirilmiş tepkilerdir; kesikli turuncu çizgi ise x\'in ham (ortogonal olmayan) şokuna y\'nin tepkisidir ve doğrudan A matrisinin kuvvetlerinden gelir. ', 'The thick lines are responses orthogonalized with the Cholesky decomposition; the dashed orange line is the response of y to a raw (non-orthogonal) x shock and comes directly from the powers of the A matrix. ');
+      if (!stable) m += L('En büyük özdeğer 1 ya da daha büyük: süreç durağan değil ve seriler patlıyor. Böyle bir sistemde Granger testinin olağan F dağılımı geçerli değildir; önce durağanlık sağlanmalı ya da eşbütünleşme incelenmelidir.', 'The largest eigenvalue is 1 or larger: the process is not stationary and the series explode. In such a system the usual F distribution of the Granger test is not valid; stationarity must be achieved first, or cointegration examined.');
+      else if (P.a21 === 0 && P.rho !== 0) m += L('a₂₁ = 0, yani x y\'yi Granger anlamında etkilemiyor; ama şoklar korelasyonlu olduğu için ortogonal tepki h = 0\'da sıfır değildir ve sıralamaya bağlıdır. Sıralamayı değiştirip h = 0 değerinin nasıl değiştiğine bak: Granger nedenselliği ile aynı andaki ilişki farklı şeylerdir.', 'a₂₁ = 0, so x does not Granger-cause y; but because the shocks are correlated, the orthogonal response at h = 0 is not zero and depends on the ordering. Change the ordering and see how the h = 0 value changes: Granger causality and the same-period relationship are different things.');
+      else if (Math.abs(P.a21) < 0.15 && P.a21 !== 0) m += L('a₂₁ küçük: etki gerçek ama zayıf. T\'yi büyütüp küçültünce testin bu etkiyi ne zaman yakalayabildiğine bak; küçük örneklerde zayıf bir Granger ilişkisi çoğu zaman görünmez.', 'a₂₁ is small: the effect is real but weak. Increase and decrease T and see when the test can detect it; in small samples a weak Granger relationship is often invisible.');
+      else m += L('Sıralamayı değiştirmek yalnızca ortogonal tepkileri değiştirir; Granger testlerini ve kesikli çizgiyi değiştirmez, çünkü onlar şokların korelasyonundan etkilenmez.', 'Changing the ordering changes only the orthogonal responses; it does not change the Granger tests or the dashed line, because those are not affected by the correlation of the shocks.');
+      q('t').innerHTML = m;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================

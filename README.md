@@ -226,7 +226,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 4. ✅ [Moving average ve exponential smoothing](https://ferhatmetin34.github.io/data-science-notes/#smoothing) / Moving averages and exponential smoothing
 5. ✅ [AR, MA, ARIMA, SARIMA, ARIMAX, SARIMAX](https://ferhatmetin34.github.io/data-science-notes/#arima)
 6. ✅ [Prophet: trend, mevsimsellik ve tatil etkileri](https://ferhatmetin34.github.io/data-science-notes/#prophet) / Prophet: trend, seasonality and holiday effects
-7. ⏳ [VAR ve Granger causality](https://ferhatmetin34.github.io/data-science-notes/#var-granger) / VAR and Granger causality
+7. ✅ [VAR ve Granger causality](https://ferhatmetin34.github.io/data-science-notes/#var-granger) / VAR and Granger causality
 8. ⏳ [Kalman filter](https://ferhatmetin34.github.io/data-science-notes/#kalman)
 9. ⏳ [Hidden Markov modelleri](https://ferhatmetin34.github.io/data-science-notes/#hmm) / Hidden Markov models
 10. ⏳ [Signal transformations: Fourier ve wavelet](https://ferhatmetin34.github.io/data-science-notes/#sinyal) / Signal transformations: Fourier and wavelets
