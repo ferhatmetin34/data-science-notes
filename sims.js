@@ -6318,6 +6318,67 @@ SIMS.reglab = {
   }
 };
 
+SIMS.convlab = {
+  get title() { return L('Convolution elle: filtre, padding, stride, pooling', 'Convolution by hand: filter, padding, stride, pooling'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'im', label: L('görüntü (12×12)', 'image (12×12)'), opts: [['house', L('ev', 'house')], ['seven', L('7 rakamı', 'digit 7')], ['ring', L('halka', 'ring')], ['step', L('dikey kenar', 'vertical edge')]], val: 'house' },
+      { id: 'f', label: L('filtre (3×3)', 'filter (3×3)'), opts: [['v', L('dikey kenar', 'vertical edge')], ['h', L('yatay kenar', 'horizontal edge')], ['sx', 'Sobel x'], ['blur', L('bulanıklaştırma (ortalama)', 'blur (average)')], ['sharp', L('keskinleştirme', 'sharpen')], ['id', L('kimlik', 'identity')]], val: 'v' },
+      { id: 'pd', label: 'padding p', opts: [['0', '0 (valid)'], ['1', '1 (same)']], val: '0' },
+      { id: 's', label: 'stride s', opts: [['1', '1'], ['2', '2']], val: '1' },
+      { id: 'r', label: L('aktivasyon', 'activation'), opts: [['0', L('yok', 'none')], ['1', 'ReLU']], val: '0' },
+      { id: 'pl', label: 'pooling', opts: [['0', L('yok', 'none')], ['max', 'max 2×2'], ['avg', L('ortalama 2×2', 'average 2×2')]], val: '0' },
+      { id: 'pos', label: L('vurgulanan pencerenin konumu', 'position of the highlighted window'), min: 0, max: 1, step: 0.01, val: 0.35, f: x => pct(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Soldaki görüntüde her hücre bir pikselin parlaklığı (0-9). 3×3 filtre görüntünün üstünde kaydırılıyor; her konumda 9 piksel filtredeki 9 sayıyla çarpılıp toplanıyor ve sağdaki feature map\'te tek bir hücre oluyor. Kırmızı pozitif, mavi negatif. Sarı çerçeve, aşağıda hesabı açık yazılan pencere.', 'In the left image each cell is a pixel\'s brightness (0-9). The 3×3 filter slides over the image; at each position the 9 pixels are multiplied by the filter\'s 9 numbers and summed into a single cell of the feature map on the right. Red is positive, blue negative. The yellow frame is the window whose arithmetic is written out below.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:5fr 2fr 5fr;gap:10px;align-items:center"><svg data-k="a" style="width:100%"></svg><svg data-k="b" style="width:100%"></svg><svg data-k="c" style="width:100%"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="calc" style="font-family:monospace"></p><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), N = 12;
+    const IM = {
+      house: (r, c) => (r >= 6 && r <= 10 && c >= 3 && c <= 8) ? (r >= 8 && c >= 5 && c <= 6 ? 2 : 9) : (r >= 2 && r <= 5 && Math.abs(c - 5.5) <= r - 1.5 ? 6 : 0),
+      seven: (r, c) => (r >= 2 && r <= 3 && c >= 3 && c <= 9) ? 9 : (r >= 4 && r <= 10 && Math.abs(c - (9 - (r - 3) * 0.6)) <= 0.8 ? 9 : 0),
+      ring: (r, c) => { const d = Math.hypot(r - 5.5, c - 5.5); return d >= 2.6 && d <= 4.4 ? 9 : 0; },
+      step: (r, c) => c < 6 ? 8 : 1 };
+    const F = { v: [[1, 0, -1], [1, 0, -1], [1, 0, -1]], h: [[1, 1, 1], [0, 0, 0], [-1, -1, -1]], sx: [[1, 0, -1], [2, 0, -2], [1, 0, -1]], blur: [[1, 1, 1], [1, 1, 1], [1, 1, 1]].map(r => r.map(x => x / 9)), sharp: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], id: [[0, 0, 0], [0, 1, 0], [0, 0, 0]] };
+    const ff = x => Number.isInteger(x) ? String(x) : fmt(x, 2);
+    const grid = (svg, M, opts) => { const n = M.length, m = M[0].length, cs = opts.cs || 26, W = m * cs, H = n * cs; svg.setAttribute('viewBox', `0 0 ${W + 2} ${H + 2}`);
+      let s = ''; for (let r = 0; r < n; r++) for (let c = 0; c < m; c++) { const v = M[r][c]; s += `<rect x="${c * cs + 1}" y="${r * cs + 1}" width="${cs}" height="${cs}" fill="${opts.fill(v)}" stroke="var(--ink)" stroke-opacity=".15"/>`;
+        if (opts.num) s += `<text x="${c * cs + 1 + cs / 2}" y="${r * cs + 1 + cs / 2 + 4}" text-anchor="middle" font-size="${opts.fs || 10}" style="fill:${opts.tc(v)}">${opts.num(v)}</text>`; }
+      if (opts.hl) { const [r0, c0, h, w] = opts.hl; s += `<rect x="${c0 * cs + 1}" y="${r0 * cs + 1}" width="${w * cs}" height="${h * cs}" fill="none" stroke="#f5b700" stroke-width="3"/>`; }
+      svg.innerHTML = s; };
+    const draw = v => {
+      const pd = +v.pd, s = +v.s, K = F[v.f];
+      const img = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => Math.round(IM[v.im](r, c))));
+      const P = Array.from({ length: N + 2 * pd }, (_, r) => Array.from({ length: N + 2 * pd }, (_, c) => { const rr = r - pd, cc = c - pd; return rr >= 0 && rr < N && cc >= 0 && cc < N ? img[rr][cc] : 0; }));
+      const O = Math.floor((N + 2 * pd - 3) / s) + 1, out = [];
+      for (let i = 0; i < O; i++) { const row = []; for (let j = 0; j < O; j++) { let t = 0; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) t += P[i * s + a][j * s + b] * K[a][b]; t = Math.round(t * 100) / 100; row.push(+v.r && t < 0 ? 0 : t); } out.push(row); }
+      let fin = out, PO = 0; if (v.pl !== '0') { PO = Math.floor(O / 2); fin = Array.from({ length: PO }, (_, i) => Array.from({ length: PO }, (_, j) => { const w = [out[2 * i][2 * j], out[2 * i][2 * j + 1], out[2 * i + 1][2 * j], out[2 * i + 1][2 * j + 1]]; return v.pl === 'max' ? Math.max(...w) : Math.round(w.reduce((x, y) => x + y, 0) / 4 * 100) / 100; })); }
+      const idx = Math.min(O * O - 1, Math.floor(v.pos * O * O)), hi = Math.floor(idx / O), hj = idx % O;
+      const mx = Math.max(1e-9, ...out.flat().map(Math.abs), ...fin.flat().map(Math.abs));
+      const div = x => x > 0 ? `rgba(224,17,95,${0.12 + 0.88 * x / mx})` : x < 0 ? `rgba(28,126,214,${0.12 + 0.88 * -x / mx})` : 'rgba(128,128,128,.08)';
+      grid(q('a'), P, { cs: 24, fill: x => `rgb(${255 - x * 25},${255 - x * 25},${255 - x * 25})`, num: x => x, tc: x => x > 4 ? '#fff' : '#333', hl: [hi * s, hj * s, 3, 3] });
+      grid(q('b'), K, { cs: 34, fill: x => x > 0 ? 'rgba(224,17,95,.25)' : x < 0 ? 'rgba(28,126,214,.25)' : 'rgba(128,128,128,.08)', num: ff, tc: () => 'var(--ink)', fs: 11 });
+      const show = v.pl !== '0' ? fin : out, cs = Math.max(18, Math.floor(288 / show.length));
+      grid(q('c'), show, { cs, fill: div, num: show.length <= 12 ? (x => Math.abs(x) >= 100 ? fmt(x, 0) : (Number.isInteger(x) ? x : fmt(x, 1))) : null, tc: x => Math.abs(x) > mx * 0.55 ? '#fff' : 'var(--ink)', fs: cs > 26 ? 10 : 8, hl: v.pl !== '0' ? [Math.floor(hi / 2), Math.floor(hj / 2), 1, 1] : [hi, hj, 1, 1] });
+      const terms = []; let sum = 0; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const x = P[hi * s + a][hj * s + b], w = K[a][b]; sum += x * w; if (w) terms.push(`${x}·${w < 0 ? '(' + ff(w) + ')' : ff(w)}`); }
+      sum = Math.round(sum * 100) / 100;
+      q('calc').innerHTML = L('Vurgulanan pencere', 'Highlighted window') + ` (${L('çıktı satır', 'output row')} ${hi + 1}, ${L('sütun', 'column')} ${hj + 1}): ${terms.join(' + ')} = <b>${fmt(sum, Number.isInteger(sum) ? 0 : 2)}</b>${+v.r && sum < 0 ? ' → ReLU → <b>0</b>' : ''}`;
+      const tile = (c, a1, b1) => `<div class="${c}"><b>${a1}</b><span>${b1}</span></div>`;
+      q('kp').innerHTML = tile('', `${N}×${N}`, L('girdi', 'input')) + tile('a', `${O}×${O}`, `⌊(${N} + 2·${pd} − 3)/${s}⌋ + 1`) + (v.pl !== '0' ? tile('', `${PO}×${PO}`, L('pooling sonrası', 'after pooling')) : '') + tile('', String(9 + 1), L('bu filtrenin parametresi (9 ağırlık + bias)', 'parameters of this filter (9 weights + bias)'));
+      const T = { v: L('Dikey kenar filtresi: solu parlak, sağı koyu bir geçişte büyük pozitif, tersinde büyük negatif değer veriyor; düz bölgelerde 0. Ev ve halkanın sol ve sağ kenarları belirgin, yatay kenarları görünmüyor.', 'Vertical edge filter: a large positive value where bright turns to dark from left to right, a large negative value for the opposite, 0 on flat regions. The left and right edges of the house and the ring stand out; horizontal edges vanish.'),
+        h: L('Yatay kenar filtresi: üstü parlak, altı koyu geçişlerde pozitif. Dikey kenar filtresinin 90° dönmüş hâli: çatının ve 7\'nin üst çizgisi belirginleşiyor.', 'Horizontal edge filter: positive where bright on top turns dark below. The vertical edge filter rotated by 90°: the roof and the top bar of the 7 stand out.'),
+        sx: L('Sobel x: dikey kenar filtresinin orta satırı 2 ağırlıklı hâli; kenarı biraz daha güçlü ve gürültüye daha dayanıklı yakalar.', 'Sobel x: the vertical edge filter with a weight of 2 in the middle row; it catches edges a bit more strongly and is more robust to noise.'),
+        blur: L('Ortalama filtresi: her piksel komşularının ortalaması olur, keskin geçişler yumuşar. Gürültü azaltmada kullanılır.', 'Averaging filter: each pixel becomes the average of its neighbours and sharp transitions soften. Used to reduce noise.'),
+        sharp: L('Keskinleştirme: merkezi 5 ile çarpıp 4 komşuyu çıkarıyor; düz bölgelerde piksel değişmiyor (5 − 4 = 1), kenarlarda fark büyüyor.', 'Sharpen: multiplies the centre by 5 and subtracts the 4 neighbours; flat regions stay the same (5 − 4 = 1), and differences grow at edges.'),
+        id: L('Kimlik filtresi: sadece merkez 1. Çıktı girdinin aynısı ama padding yoksa kenardan bir piksel kırpılmış. Padding\'i 1 yap: boyut 12×12 korunur.', 'Identity filter: only the centre is 1. The output equals the input, but without padding one pixel is trimmed from each edge. Set padding to 1: the 12×12 size is kept.') };
+      q('t').innerHTML = T[v.f] + ' ' + L('Gerçek bir CNN\'de bu 9 sayı elle seçilmez; backpropagation ile öğrenilir ve ilk katmanlarda tam da bu tür kenar dedektörleri ortaya çıkar.', 'In a real CNN these 9 numbers are not chosen by hand; they are learned with backpropagation, and edge detectors like these appear in the first layers on their own.');
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
