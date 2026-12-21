@@ -9676,6 +9676,55 @@ SIMS.cmlab = {
   }
 };
 
+SIMS.roclab = {
+  get title() { return L('ROC ve precision-recall eğrileri: aynı model, iki bakış', 'ROC and precision-recall curves: one model, two views'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('modelin ayırma gücü (iki grubun uzaklığı)', 'model\'s separating power (distance between groups)'), min: 0, max: 4, step: 0.1, val: 1.5, f: x => fmt(x, 1) },
+      { id: 'prev', label: L('pozitiflerin oranı (prevalence)', 'share of positives (prevalence)'), min: 0.005, max: 0.5, step: 0.005, val: 0.05, f: x => pct(x, 1) },
+      { id: 't', label: L('karar eşiği (skor)', 'decision threshold (score)'), min: 1, max: 99, step: 1, val: 60, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Model her gözleme 0 ile 100 arası bir skor veriyor; pozitiflerin skorları ortalamada daha yüksek. Bir eşik seçmek, aşağıdaki iki eğrinin üzerinde bir nokta seçmektir. Eşiği kaydırınca nokta eğri boyunca hareket eder. Pozitif oranını değiştir: ROC eğrisi yerinden kıpırdamaz, PR eğrisi ise aşağı yukarı gider.', 'The model gives each observation a score from 0 to 100; positives score higher on average. Choosing a threshold means choosing a point on the two curves below. Move the threshold and the point slides along the curves. Change the positive share: the ROC curve doesn\'t move, while the PR curve shifts up and down.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash, w = 3) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const dot = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${c}" stroke="#1c1c1c"/></svg>${txt}</span>`;
+    const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+    const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), SD = 12.5;
+    const draw = v => {
+      const m1 = 50 + 6.25 * v.d, m0 = 50 - 6.25 * v.d;
+      const at = t => { const tpr = 1 - Phi((t - m1) / SD), fpr = 1 - Phi((t - m0) / SD); const prec = tpr * v.prev + fpr * (1 - v.prev) > 1e-12 ? tpr * v.prev / (tpr * v.prev + fpr * (1 - v.prev)) : 1; return { tpr, fpr, prec }; };
+      const ts = []; for (let t = 160; t >= -60; t -= 0.5) ts.push(t);
+      const pts = ts.map(at);
+      let auc = 0, ap = 0; for (let i = 1; i < pts.length; i++) { auc += (pts[i].fpr - pts[i - 1].fpr) * (pts[i].tpr + pts[i - 1].tpr) / 2; ap += (pts[i].tpr - pts[i - 1].tpr) * pts[i].prec; }
+      const cur = at(v.t);
+      const fa = frame(q('a'), { x0: 0, x1: 1, y0: 0, y1: 1, h: 300, l: 44, tf: t => fmt(t, 1), yf: t => fmt(t, 1), xl: L('FPR (yanlış alarm oranı)', 'FPR (false alarm rate)'), yl: L('TPR (recall)', 'TPR (recall)') });
+      let s = fa.ax + `<line x1="${fa.X(0)}" y1="${fa.Y(0)}" x2="${fa.X(1)}" y2="${fa.Y(1)}" stroke="#868e96" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+      s += `<path d="M${fa.X(0)},${fa.Y(0)} ` + pts.map(q2 => `L${fa.X(q2.fpr).toFixed(1)},${fa.Y(q2.tpr).toFixed(1)}`).join(' ') + ` L${fa.X(1)},${fa.Y(0)} Z" fill="#1c7ed6" fill-opacity=".12"/>`;
+      s += `<path d="${path(pts.map(q2 => [q2.fpr, q2.tpr]), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>`;
+      s += `<circle cx="${fa.X(cur.fpr)}" cy="${fa.Y(cur.tpr)}" r="7" fill="#e8590c" stroke="#1c1c1c"/>`;
+      q('a').innerHTML = s;
+      const fb = frame(q('b'), { x0: 0, x1: 1, y0: 0, y1: 1, h: 300, l: 44, tf: t => fmt(t, 1), yf: t => fmt(t, 1), xl: L('recall', 'recall'), yl: L('precision', 'precision') });
+      let s2 = fb.ax + `<line x1="${fb.X(0)}" y1="${fb.Y(v.prev)}" x2="${fb.X(1)}" y2="${fb.Y(v.prev)}" stroke="#868e96" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+      const pr = pts.filter(q2 => q2.tpr > 1e-4).map(q2 => [q2.tpr, q2.prec]);
+      s2 += `<path d="${path(pr, fb.X, fb.Y)}" fill="none" stroke="#2f9e44" stroke-width="3"/>`;
+      s2 += `<circle cx="${fb.X(cur.tpr)}" cy="${fb.Y(cur.prec)}" r="7" fill="#e8590c" stroke="#1c1c1c"/>`;
+      q('b').innerHTML = s2;
+      q('lg').innerHTML = sw('#1c7ed6', L('ROC eğrisi (altı AUC)', 'ROC curve (area = AUC)')) + sw('#2f9e44', L('PR eğrisi', 'PR curve')) + sw('#868e96', L('rastgele model', 'random model'), true, 1.4) + dot('#e8590c', L('seçili eşik', 'chosen threshold'));
+      q('kp').innerHTML = tile('a', fmt(auc, 3), 'ROC-AUC') + tile('a', fmt(ap, 3), L('PR-AUC (AP) · rastgele: ', 'PR-AUC (AP) · random: ') + fmt(v.prev, 3)) +
+        tile('', fmt(cur.tpr, 3) + ' · ' + fmt(cur.fpr, 3), 'TPR · FPR') + tile('', fmt(cur.prec, 3), 'precision');
+      q('t').innerHTML = L(`ROC eğrisinde rastgele bir model köşegendir ve AUC'si 0,5'tir; PR eğrisinde rastgele bir modelin precision'ı her eşikte pozitif oranına (${pct(v.prev, 1)}) eşittir. Varsayılan ayarlarda ROC-AUC 0,855 ile iyi görünür, ama pozitifler %5 olduğu için PR-AUC sadece 0,33'tür. Pozitif oranını %50'ye çıkar: ROC-AUC aynı kalır, PR-AUC 0,85'e çıkar. %0,5'e indir: ROC yine aynıdır, PR-AUC 0,1'in altına iner. Ayırma gücü 0 iken iki eğri de rastgele çizgiye yapışır.`, `On the ROC chart a random model is the diagonal with AUC 0.5; on the PR chart a random model's precision equals the positive share (${pct(v.prev, 1)}) at every threshold. With the defaults the ROC-AUC looks good at 0.855, but since positives are 5%, the PR-AUC is only 0.33. Raise the positive share to 50%: the ROC-AUC stays the same and the PR-AUC rises to 0.85. Lower it to 0.5%: the ROC is again unchanged and the PR-AUC falls below 0.1. With separating power 0, both curves stick to the random line.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
