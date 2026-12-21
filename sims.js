@@ -9235,6 +9235,80 @@ SIMS.cohortlab = {
   }
 };
 
+SIMS.churnlab = {
+  get title() { return L('Churn kampanyası: kime ulaşmalı? Churn olasılığı mı, uplift mi?', 'Churn campaign: who to contact? Churn probability or uplift?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('görünüm', 'view'), opts: [['gain', L('1) Net kazanç eğrisi: kaç müşteriye ulaşmalı?', '1) Net gain curve: how many customers to contact?')], ['map', L('2) Müşteri haritası: churn riski ve kampanya etkisi', '2) Customer map: churn risk and campaign effect')]], val: 'gain' },
+      { id: 'k', label: L('ulaşılan müşteri payı (bütçe)', 'share of customers contacted (budget)'), min: 1, max: 100, step: 1, val: 20, f: x => fmt(x, 0) + '%' },
+      { id: 'c', label: L('müşteri başına kampanya maliyeti c (TL)', 'campaign cost per customer c (TL)'), min: 0, max: 300, step: 10, val: 60, f: x => fmt(x, 0) },
+      { id: 'q', label: L('"uyuyan köpek" payı (temas edilince ayrılma artanlar)', 'share of "sleeping dogs" (contact raises their churn)'), min: 0, max: 0.3, step: 0.01, val: 0.1, f: x => pct(x, 0) },
+      { id: 'rule', label: L('haritada vurgulanan hedefleme kuralı', 'targeting rule highlighted on the map'), opts: [['churn', L('churn olasılığına göre en yüksekler', 'highest churn probability')], ['upl', L('uplift × CLV tahminine göre en yüksekler', 'highest uplift × CLV estimate')]], val: 'churn' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir abonelik şirketinin 4.000 müşterisi var. Her müşterinin kampanya yapılmazsa ayrılma olasılığı (p₀), kampanya yapılırsa ayrılma olasılığı (p₁) ve bir CLV\'si var. Kampanya herkese aynı c TL\'ye mal oluyor; bir müşteriye ulaşmanın beklenen net kazancı (p₀ − p₁) × CLV − c. Churn modeli p₀\'ı, uplift modeli (p₀ − p₁)\'i gürültülü biçimde tahmin ediyor. İki kurala göre sıralayıp en üstteki müşterilere ulaşıyoruz ve rastgele seçimle karşılaştırıyoruz.', 'A subscription company has 4,000 customers. Each has a probability of leaving without a campaign (p₀), a probability of leaving with a campaign (p₁) and a CLV. The campaign costs the same c TL for everyone; the expected net gain from contacting a customer is (p₀ − p₁) × CLV − c. The churn model estimates p₀ with noise, the uplift model estimates (p₀ − p₁) with noise. We rank by each rule, contact the customers at the top, and compare with random selection.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const dot = (c, txt, ring) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="${ring ? 'none' : c}" stroke="${c}" stroke-width="${ring ? 2 : 0}"/></svg>${txt}</span>`;
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const sig = z => 1 / (1 + Math.exp(-z)), logit = x => Math.log(x / (1 - x));
+    const N = 4000;
+    const draw = v => {
+      const R = mk(23), nrm = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+      const D = [];
+      for (let i = 0; i < N; i++) {
+        const p0 = sig(-2 + nrm()), e = Math.max(0, Math.min(0.9, 0.55 * 4 * p0 * (1 - p0) + 0.08 * nrm())), dog = R() < v.q;
+        const p1 = dog ? Math.min(0.99, p0 + 0.08) : p0 * (1 - e), V = 1500 * Math.exp(0.5 * nrm() - 0.125);
+        const sc = sig(logit(p0) + 0.6 * nrm()), up = (p0 - p1) + 0.04 * nrm();
+        D.push({ p0, p1, tau: p0 - p1, V, dog, sc, ue: up * V, g: (p0 - p1) * V - v.c, ru: R() });
+      }
+      const order = key => D.map((_, i) => i).sort((a, b) => key(D[b]) - key(D[a]));
+      const oC = order(d => d.sc), oU = order(d => d.ue), oR = order(d => d.ru);
+      const cum = o => { const out = [[0, 0]]; let s = 0; o.forEach((i, j) => { s += D[i].g; if ((j + 1) % 20 === 0) out.push([(j + 1) / N, s]); }); return out; };
+      const cC = cum(oC), cU = cum(oU), cR = cum(oR);
+      const at = (cc, k) => cc[Math.round(k * N / 20)][1];
+      const kk = v.k / 100;
+      const best = cc => cc.reduce((b, pt) => pt[1] > b[1] ? pt : b, [0, -1e18]);
+      const bC = best(cC), bU = best(cU);
+      if (v.view === 'gain') {
+        const all = cC.concat(cU, cR).map(x => x[1]), ymin = Math.min(0, ...all), ymax = Math.max(...all);
+        const f = frame(q('a'), { x0: 0, x1: 1, y0: ymin * 1.1, y1: ymax * 1.1, h: 320, l: 64, tf: t => pct(t, 0), yf: t => fmt(t / 1000, 0) + 'k', xl: L('ulaşılan müşteri payı (sıralamanın en üstünden)', 'share of customers contacted (from the top of the ranking)'), yl: L('toplam beklenen net kazanç (bin TL)', 'total expected net gain (thousand TL)') });
+        let s = f.ax + `<line x1="${f.X(0)}" x2="${f.X(1)}" y1="${f.Y(0)}" y2="${f.Y(0)}" stroke="#495057" stroke-width="1.2"/>`;
+        s += `<line x1="${f.X(kk)}" x2="${f.X(kk)}" y1="${f.Y(ymax * 1.1)}" y2="${f.Y(ymin * 1.1)}" stroke="#868e96" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+        s += `<path d="${path(cR, f.X, f.Y)}" fill="none" stroke="#adb5bd" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+        s += `<path d="${path(cC, f.X, f.Y)}" fill="none" stroke="#f08c00" stroke-width="3"/>`;
+        s += `<path d="${path(cU, f.X, f.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>`;
+        s += `<circle cx="${f.X(bU[0])}" cy="${f.Y(bU[1])}" r="5.5" fill="#1c7ed6" stroke="#fff" stroke-width="2"/><circle cx="${f.X(bC[0])}" cy="${f.Y(bC[1])}" r="5.5" fill="#f08c00" stroke="#fff" stroke-width="2"/>`;
+        q('a').innerHTML = s;
+        q('lg').innerHTML = sw('#1c7ed6', L('uplift × CLV tahminine göre sırala', 'rank by estimated uplift × CLV')) + sw('#f08c00', L('churn olasılığına göre sırala', 'rank by churn probability')) + sw('#adb5bd', L('rastgele seç', 'pick at random'), true) + sw('#868e96', L('seçilen bütçe', 'chosen budget'), true) + dot('#495057', L('her eğrinin en yüksek noktası', 'peak of each curve'));
+      } else {
+        const sel = new Set((v.rule === 'churn' ? oC : oU).slice(0, Math.round(kk * N)));
+        const f = frame(q('a'), { x0: 0, x1: 1, y0: -0.12, y1: 0.4, h: 340, l: 52, tf: t => pct(t, 0), yf: t => fmt(t * 100, 0), xl: L('kampanyasız ayrılma olasılığı p₀', 'churn probability without a campaign p₀'), yl: L('kampanya etkisi p₀ − p₁ (puan)', 'campaign effect p₀ − p₁ (points)') });
+        let s = f.ax + `<line x1="${f.X(0)}" x2="${f.X(1)}" y1="${f.Y(0)}" y2="${f.Y(0)}" stroke="#495057" stroke-width="1.2"/>`;
+        const col = d => d.dog ? '#e0115f' : d.tau < 0.03 ? (d.p0 > 0.5 ? '#495057' : '#adb5bd') : '#2f9e44';
+        const Rj = mk(5);
+        D.forEach((d, i) => { if (i % 2) return; const cx = f.X(d.p0), cy = f.Y(d.tau + (Rj() - 0.5) * 0.004); s += sel.has(i) ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.4" fill="${col(d)}" stroke="#1c1c1c" stroke-width="1.1"/>` : `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.2" fill="${col(d)}" opacity=".45"/>`; });
+        q('a').innerHTML = s;
+        q('lg').innerHTML = dot('#2f9e44', L('ikna edilebilir (kampanya ayrılmayı azaltıyor)', 'persuadable (the campaign reduces churn)')) + dot('#adb5bd', L('zaten kalacak (düşük risk, etki yok)', 'sure thing (low risk, no effect)')) + dot('#495057', L('kayıp dava (yüksek risk, etki yok)', 'lost cause (high risk, no effect)')) + dot('#e0115f', L('uyuyan köpek (temas ayrılmayı artırıyor)', 'sleeping dog (contact raises churn)')) + dot('#1c1c1c', L('seçilen kurala göre ulaşılanlar', 'contacted under the chosen rule'), true);
+      }
+      const nSel = Math.round(kk * N);
+      const saved = o => o.slice(0, nSel).reduce((s, i) => s + D[i].tau, 0);
+      q('kp').innerHTML = tile('a', fmt(at(cU, kk) / 1000, 0) + 'k / ' + fmt(at(cC, kk) / 1000, 0) + 'k / ' + fmt(at(cR, kk) / 1000, 0) + 'k TL', L(`%${v.k} bütçede net kazanç: uplift / churn / rastgele`, `net gain at a ${v.k}% budget: uplift / churn / random`)) +
+        tile('', fmt(saved(oU), 0) + ' / ' + fmt(saved(oC), 0), L('beklenen kurtarılan müşteri: uplift / churn kuralı', 'expected customers saved: uplift / churn rule')) +
+        tile('', pct(bU[0], 0) + ' / ' + pct(bC[0], 0), L('en kârlı bütçe: uplift / churn kuralı', 'most profitable budget: uplift / churn rule'));
+      q('t').innerHTML = v.view === 'gain' ? L(`Her eğri, müşterileri bir kurala göre sıralayıp en üstten başlayarak ulaştığımızda toplam beklenen net kazancı gösterir. Eğri yükseliyorsa eklenen müşteriler kâr getiriyor, düşüyorsa zarar ettiriyor demektir; en yüksek nokta en kârlı bütçedir. Churn olasılığına göre sıralama, kampanyanın işe yaramadığı "kayıp davalara" ve kampanyanın ters teptiği "uyuyan köpeklere" de bütçe harcar. Uplift'e göre sıralama ise doğrudan kampanyanın değiştirebileceği müşterileri arar. Maliyeti artırınca eğrilerin tepe noktasının sola kaydığına, uyuyan köpek payını artırınca churn kuralının daha erken düşmeye başladığına dikkat et.`, `Each curve shows the total expected net gain when we rank customers by a rule and contact them from the top. If a curve rises, the added customers bring profit; if it falls, they cause a loss; the highest point is the most profitable budget. Ranking by churn probability also spends budget on "lost causes", where the campaign doesn't work, and on "sleeping dogs", where it backfires. Ranking by uplift looks directly for customers whose behaviour the campaign can change. Notice how the peaks move left as you raise the cost, and how the churn rule starts falling earlier as you raise the share of sleeping dogs.`) :
+        L(`Her nokta bir müşteridir (görünürlük için yarısı çizildi). Yatay eksen kampanya yapılmazsa ayrılma olasılığı, dikey eksen kampanyanın bu olasılığı kaç puan düşürdüğüdür; sıfırın altı, kampanyanın ayrılmayı artırdığı müşterilerdir. Siyah çerçeveli noktalar seçilen kurala göre ulaşılanlardır. Churn kuralı sağ tarafı, yani yüksek riskli herkesi seçer: buna, etkilenmeyen kayıp davalar ve uyuyan köpekler de dahildir. Uplift kuralı ise grafiğin üst kısmını, yani kampanyanın en çok etki ettiği müşterileri hedefler; bunlar genellikle orta risk düzeyindedir.`, `Each dot is a customer (half are drawn for readability). The horizontal axis is the probability of leaving without a campaign, the vertical axis how many points the campaign lowers that probability; below zero are customers for whom the campaign increases churn. Dots with a black outline are the ones contacted under the chosen rule. The churn rule picks the right-hand side, everyone at high risk: that includes the lost causes who aren't affected and the sleeping dogs. The uplift rule targets the upper part of the chart, the customers the campaign affects most; these are usually at medium risk.`);
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

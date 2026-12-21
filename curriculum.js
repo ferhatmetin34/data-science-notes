@@ -147,7 +147,7 @@ window.CURRICULUM = [
   { id: 'rfm', t: ['Müşteri analitiği: RFM analizi ve müşteri segmentasyonu', 'Customer analytics: RFM analysis and customer segmentation'], n: [], c: true, sim: 'rfmlab', k: [] },
   { id: 'clv', t: ['Müşteri analitiği: Customer lifetime value (CLV)', 'Customer analytics: customer lifetime value (CLV)'], n: [], c: true, sim: 'clvlab', k: [] },
   { id: 'cohort', t: ['Müşteri analitiği: Cohort analizi ve retention', 'Customer analytics: cohort analysis and retention'], n: [], c: true, sim: 'cohortlab', k: [] },
-  { id: 'churn', t: ['Müşteri analitiği: Churn modelleme', 'Customer analytics: churn modelling'], n: [], k: ['Defining churn (contractual vs non-contractual), label window and observation window', 'Churn as classification: features, leakage, class imbalance, lift and campaign targeting', 'Churn as time to event: link to survival analysis', 'Who to contact: churn probability vs uplift'] },
+  { id: 'churn', t: ['Müşteri analitiği: Churn modelleme', 'Customer analytics: churn modelling'], n: [], c: true, sim: 'churnlab', k: [] },
  ]},
  { p: ['Graph theory ve network analysis', 'Graph theory and network analysis'], d: ['İlişkileri modellemek: sosyal ağlar, yollar, ödeme ağları ve graph üzerinde ML.', 'Modelling relationships: social networks, roads, payment networks and ML on graphs.'], topics: [
   { id: 'graph-temel', t: ['Graph temelleri: node, edge, degree', 'Graph basics: nodes, edges, degree'], n: [], c: true, sim: 'graphbuild', k: [] },
