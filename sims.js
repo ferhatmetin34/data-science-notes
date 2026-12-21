@@ -657,6 +657,78 @@ SIMS.varlab = {
     el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
   }
 };
+// ---- ts:kalmanlab ----
+SIMS.kalmanlab = {
+  get title() { return L('Yerel düzey modeli: Kalman filtresi, düzleştirici ve kazanç', 'The local level model: Kalman filter, smoother and gain'); },
+  mount(el) {
+    const pre = 'kf' + (uid++) + '_';
+    const C = [
+      { id: 'lq', label: L('gerçek q = σ²η / σ²ε (log ölçek)', 'true q = σ²η / σ²ε (log scale)'), min: -3, max: 1, step: 0.1, val: -1, f: x => fmt(Math.pow(10, x), 3) },
+      { id: 'lm', label: L('filtrenin varsaydığı q (log ölçek)', 'q assumed by the filter (log scale)'), min: -3, max: 1, step: 0.1, val: -1, f: x => fmt(Math.pow(10, x), 3) },
+      { id: 'se', label: L('ölçüm gürültüsü σε', 'measurement noise σε'), min: 0.5, max: 3, step: 0.1, val: 1, f: x => fmt(x, 1) },
+      { id: 'gap', label: L('eksik veri', 'missing data'), opts: [['no', L('yok', 'none')], ['yes', L('60–79. günler eksik', 'days 60–79 missing')]], val: 'no' },
+      { id: 'sh', label: L('gösterilen tahmin', 'estimate shown'), opts: [['f', L('filtre', 'filter')], ['fs', L('filtre ve düzleştirici', 'filter and smoother')]], val: 'fs' },
+      { id: 'sd', label: L('yeni veri', 'new data'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gözlenemeyen bir düzey (siyah) her gün biraz rastgele kayıyor, biz onu gürültülü ölçümlerle (gri noktalar) izliyoruz. Kalman filtresi her gün tahmini, ölçümün tahminden ne kadar saptığına göre K kazancı kadar düzeltir (kırmızı çizgi ve %95 bandı). Düzleştirici bütün veriyi gördükten sonra geriye doğru geçerek daha iyi bir tahmin üretir (mor). Alttaki grafik kazancın zamanla durağan değerine nasıl oturduğunu gösterir.', 'An unobservable level (black) drifts a little at random every day, and we track it with noisy measurements (grey dots). Each day the Kalman filter corrects its estimate by the gain K times how far the measurement deviates from the prediction (red line and 95% band). The smoother passes backwards after seeing all the data and produces a better estimate (purple). The bottom chart shows how the gain settles to its steady-state value over time.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="f"></svg><svg class="ch" data-k="g"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = (c.f || (x => fmt(x, 0)))(P[c.id]); } };
+    const nr = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const T = 120;
+    const draw = () => { rd();
+      const r = mulb(P.sd * 3571 + 29), R = P.se * P.se, Qt = Math.pow(10, P.lq) * R, Qm = Math.pow(10, P.lm) * R;
+      const x = [10], y = [];
+      for (let t = 1; t < T; t++) x.push(x[t - 1] + Math.sqrt(Qt) * nr(r));
+      for (let t = 0; t < T; t++) y.push((P.gap === 'yes' && t >= 60 && t < 80) ? null : x[t] + P.se * nr(r));
+      // filtre: başlangıçta ilk ölçüm, P0 = R
+      const mf = [], Pf = [], mp = [], Pp = [], Kt = []; let m = y[0], Pv = R, nis = 0, nn = 0;
+      for (let t = 0; t < T; t++) {
+        let pm = m, pp = Pv; if (t > 0) { pp = Pv + Qm; }
+        mp.push(pm); Pp.push(pp);
+        if (t === 0) { mf.push(m); Pf.push(Pv); Kt.push(1); continue; }
+        if (y[t] === null) { m = pm; Pv = pp; Kt.push(0); }
+        else { const S = pp + R, e = y[t] - pm, K = pp / S; if (t >= 10) { nis += e * e / S; nn++; } m = pm + K * e; Pv = (1 - K) * pp; Kt.push(K); }
+        mf.push(m); Pf.push(Pv); }
+      // Rauch-Tung-Striebel düzleştiricisi
+      const ms = mf.slice(), Ps = Pf.slice();
+      for (let t = T - 2; t >= 0; t--) { const G = Pf[t] / Pp[t + 1]; ms[t] = mf[t] + G * (ms[t + 1] - mp[t + 1]); Ps[t] = Pf[t] + G * G * (Ps[t + 1] - Pp[t + 1]); }
+      const qm = Qm / R, Kss = (-qm + Math.sqrt(qm * qm + 4 * qm)) / 2;
+      const rm = a => Math.sqrt(a.reduce((s, v, t) => s + (v - x[t]) ** 2, 0) / T);
+      const obs = y.map((v, t) => [v, t]).filter(([v]) => v !== null), rmy = Math.sqrt(obs.reduce((s, [v, t]) => s + (v - x[t]) ** 2, 0) / obs.length);
+      const cov = mf.filter((v, t) => Math.abs(v - x[t]) <= 1.96 * Math.sqrt(Pf[t])).length / T;
+      // grafik
+      const all = x.concat(obs.map(o => o[0]), mf.map((v, t) => v + 1.96 * Math.sqrt(Pf[t])), mf.map((v, t) => v - 1.96 * Math.sqrt(Pf[t])));
+      const lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.04;
+      const F = frame(q('f'), { x0: 0, x1: T - 1, y0: lo - pd, y1: hi + pd, h: 270, xl: L('gün', 'day'), yl: L('gerçek düzey, ölçümler ve tahminler', 'true level, measurements and estimates'), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+      const band = [...mf.map((v, t) => [t, v + 1.96 * Math.sqrt(Pf[t])]), ...mf.map((v, t) => [t, v - 1.96 * Math.sqrt(Pf[t])]).reverse()];
+      let s = F.ax;
+      if (P.gap === 'yes') s += `<rect x="${F.X(59.5)}" y="${F.Y(hi + pd)}" width="${F.X(79.5) - F.X(59.5)}" height="${F.Y(lo - pd) - F.Y(hi + pd)}" fill="#fab005" opacity=".12"/>`;
+      s += `<path d="${path(band, F.X, F.Y)}Z" fill="#e03131" opacity=".12"/>` + obs.map(([v, t]) => `<circle cx="${F.X(t)}" cy="${F.Y(v)}" r="2" fill="#868e96" opacity=".7"/>`).join('');
+      s += `<path d="${path(x.map((v, t) => [t, v]), F.X, F.Y)}" fill="none" stroke="#212529" stroke-width="1.6"/><path d="${path(mf.map((v, t) => [t, v]), F.X, F.Y)}" fill="none" stroke="#e03131" stroke-width="1.8"/>`;
+      if (P.sh === 'fs') s += `<path d="${path(ms.map((v, t) => [t, v]), F.X, F.Y)}" fill="none" stroke="#7048e8" stroke-width="1.8" stroke-dasharray="5 2"/>`;
+      q('f').innerHTML = s;
+      const G = frame(q('g'), { x0: 0, x1: T - 1, y0: 0, y1: 1.05, h: 150, xl: L('gün', 'day'), yl: L('Kalman kazancı K_t ve durağan değeri K*', 'Kalman gain K_t and its steady-state value K*'), tf: v => fmt(v, 0), yf: v => fmt(v, 1) });
+      q('g').innerHTML = G.ax + `<line x1="${G.X(0)}" x2="${G.X(T - 1)}" y1="${G.Y(Kss)}" y2="${G.Y(Kss)}" stroke="#2f9e44" stroke-dasharray="5 3"/><path d="${path(Kt.map((v, t) => [t, v]), G.X, G.Y)}" fill="none" stroke="#e03131" stroke-width="1.8"/>`;
+      const tile = (c, v, t) => `<div class="${c}"><b>${v}</b><span>${t}</span></div>`;
+      const mnis = nn ? nis / nn : 1;
+      q('kp').innerHTML = tile('', fmt(Kss, 3), L('durağan kazanç K* (= eşdeğer SES α)', 'steady-state gain K* (= equivalent SES α)'))
+        + tile('', `${fmt(rmy, 2)} · ${fmt(rm(mf), 2)} · ${fmt(rm(ms), 2)}`, L('hata (RMSE): ölçüm · filtre · düzleştirici', 'error (RMSE): measurement · filter · smoother'))
+        + tile(Math.abs(cov - 0.95) < 0.07 ? 'a' : 'x', pct(cov), L('gerçek düzeyin filtrenin %95 bandında kalma oranı', 'share of the true level inside the filter\'s 95% band'))
+        + tile(Math.abs(mnis - 1) < 0.35 ? 'a' : 'x', fmt(mnis, 2), L('standartlaştırılmış yeniliklerin karesinin ortalaması (doğru modelde ≈ 1)', 'mean squared standardized innovation (≈ 1 for the correct model)'));
+      let msg = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Kazanç ilk günlerde büyüktür, çünkü filtre başlangıç tahminine az güvenir; birkaç gün içinde K* değerine oturur ve sonra filtre, α = K* olan basit üstel düzeltmeyle aynı hesabı yapar. ', 'The gain is large in the first days because the filter trusts its initial estimate little; within a few days it settles to K*, and from then on the filter does the same calculation as simple exponential smoothing with α = K*. ');
+      const d = P.lm - P.lq;
+      if (d < -0.7) msg += L('Filtrenin varsaydığı q gerçekte olandan çok küçük: filtre düzeyin neredeyse sabit olduğunu sanır, ölçümlere az ağırlık verir ve gerçek düzeyin gerisinde kalır. Band çok dardır ve gerçek düzey sık sık bandın dışına çıkar; yeniliklerin karesinin ortalaması 1\'in belirgin biçimde üstündedir. Bu, modelin yanlış kurulduğunu gösteren tanı ölçüsüdür.', 'The q assumed by the filter is much smaller than the real one: the filter thinks the level is almost constant, gives little weight to the measurements and lags behind the true level. The band is too narrow and the true level often leaves it; the mean squared innovation is clearly above 1. This is the diagnostic that shows the model is misspecified.');
+      else if (d > 0.7) msg += L('Filtrenin varsaydığı q gerçekte olandan çok büyük: filtre her ölçüme fazla güvenir ve tahmin ölçüm gürültüsünü izler. Band gereğinden geniştir ve yeniliklerin karesinin ortalaması 1\'in altına düşer.', 'The q assumed by the filter is much larger than the real one: the filter trusts each measurement too much and the estimate follows the measurement noise. The band is wider than needed and the mean squared innovation falls below 1.');
+      else msg += L('Varsayılan q gerçeğe yakın: filtrenin hatası ölçümünkinden küçüktür, düzleştiricininki daha da küçüktür, çünkü düzleştirici her gün için hem geçmiş hem gelecek ölçümleri kullanır.', 'The assumed q is close to the real one: the filter\'s error is smaller than that of the measurements, and the smoother\'s is smaller still, because the smoother uses both past and future measurements for each day.');
+      if (P.gap === 'yes') msg += L(' Sarı bölgede ölçüm yok: filtre yalnızca tahmin adımını uygular, tahmini sabit tutar ve belirsizlik her gün Q kadar büyüyerek bandı açar. Düzleştirici boşluğun iki yanındaki ölçümleri birleştirerek aradaki düzeyi çok daha iyi tahmin eder.', ' There are no measurements in the yellow region: the filter applies only the prediction step, keeps its estimate constant, and the uncertainty grows by Q every day, widening the band. The smoother combines the measurements on both sides of the gap and estimates the level in between much better.');
+      q('t').innerHTML = msg;
+    };
+    el.addEventListener('input', draw); el.addEventListener('change', draw); draw();
+  }
+};
 // ================= Time series bölümü sonu =================
 
 // ================= 5.3 Tip I / Tip II hata ve güç =================
