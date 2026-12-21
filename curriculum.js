@@ -178,7 +178,7 @@ window.CURRICULUM = [
   { id: 'anomali-degerlendirme', t: ['Anomaly detection evaluation', 'Evaluating anomaly detection'], n: [], k: [] },
  ]},
  { p: ['Interpretable ML', 'Interpretable ML'], d: ['Model neden bu kararı verdi?', 'Why did the model make this decision?'], topics: [
-  { id: 'yorumlanabilirlik', t: ['Interpretability nedir', 'What interpretability means'], n: [], k: ['Global vs local explanations', 'Intrinsically interpretable models'] },
+  { id: 'yorumlanabilirlik', t: ['Interpretability nedir', 'What interpretability means'], n: [], c: true, sim: 'surrlab', k: [] },
   { id: 'feature-importance', t: ['Permutation importance, PDP, ICE, ALE', 'Permutation importance, PDP, ICE, ALE'], n: [], c: true, sim: 'pdplab', k: [] },
   { id: 'shap-lime', t: ['SHAP ve LIME', 'SHAP and LIME'], n: [], c: true, sim: 'shaplab', k: [] },
   { id: 'counterfactual', t: ['Counterfactual explanations', 'Counterfactual explanations'], n: [], k: [] },

@@ -8714,6 +8714,63 @@ SIMS.shaplab = {
   }
 };
 
+SIMS.surrlab = {
+  get title() { return L('Global surrogate: kara kutuyu okunabilir bir ağaçla taklit etmek', 'Global surrogate: imitating a black box with a readable tree'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'md', label: L('taklit ağacının derinliği', 'depth of the surrogate tree'), min: 1, max: 6, step: 1, val: 2, f: x => fmt(x, 0) },
+      { id: 'cx', label: L('kara kutunun karmaşıklığı', 'complexity of the black box'), opts: [['1', L('düzgün (neredeyse doğrusal)', 'smooth (almost linear)')], ['2', L('etkileşimli', 'with interaction')], ['3', L('etkileşimli ve dalgalı', 'with interaction and wiggles')]], val: '2' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir spor salonu, üyelerinin iptal etme olasılığını bir kara kutu modelle tahmin ediyor. Model iki bilgiye bakıyor: üyelik süresi (ay) ve aylık ücret (TL). Solda kara kutunun tahminleri, sağda bu tahminleri taklit etmek için eğitilen bir karar ağacının tahminleri var. Ağacın derinliğini artırdıkça taklidin ne kadar iyileştiğini ve kuralların ne kadar uzadığını izle.', 'A gym predicts each member\'s probability of cancelling with a black-box model. The model looks at two things: membership length (months) and monthly fee (TL). On the left are the black box\'s predictions; on the right, the predictions of a decision tree trained to imitate them. Raise the tree\'s depth and watch how much better the imitation gets and how much longer the rules become.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px"><div><b style="font-size:13.5px">${L('Kara kutu', 'Black box')}</b><svg class="ch" data-k="a"></svg></div><div><b style="font-size:13.5px">${L('Taklit ağacı (surrogate)', 'Surrogate tree')}</b><svg class="ch" data-k="b"></svg></div></div>
+<pre data-k="tx" style="font-size:12.5px;line-height:1.45;overflow:auto;margin:8px 0 0;padding:10px;background:var(--soft);border-radius:8px;max-height:220px"></pre>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const sig = z => 1 / (1 + Math.exp(-z));
+    const bb = (cx, t, f) => { const a = (f - 300) / 100, b = (t - 24) / 12; let z = -0.6 - 1.1 * b + 0.55 * a; if (cx >= 2) z += -0.45 * a * b + 0.5 * Math.max(0, -b) * a; if (cx >= 3) z += 1.3 * Math.sin(t / 3) + 0.9 * Math.cos(f / 45); return sig(z); };
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const R = mk(9), pts = []; for (let i = 0; i < 600; i++) pts.push([60 * R(), 100 + 500 * R()]);
+    const col = v => { const t = Math.max(0, Math.min(1, v)); const r = Math.round(28 + t * 196), g = Math.round(126 - t * 109), b = Math.round(214 - t * 119); return `rgb(${r},${g},${b})`; };
+    const draw = v => {
+      const cx = +v.cx, y = pts.map(t => bb(cx, t[0], t[1]));
+      const build = (idx, d, box) => { const n = idx.length, m = idx.reduce((s, i) => s + y[i], 0) / n, node = { n, m, box, d };
+        if (d >= v.md || n < 10) return node; let best = null; const sse = a => { let s = 0, s2 = 0; a.forEach(i => { s += y[i]; s2 += y[i] * y[i]; }); return s2 - s * s / a.length; };
+        const tot = sse(idx);
+        for (const fj of [0, 1]) { const s = idx.slice().sort((a, b) => pts[a][fj] - pts[b][fj]); let ls = 0, ls2 = 0, rs = 0, rs2 = 0; s.forEach(i => { rs += y[i]; rs2 += y[i] * y[i]; });
+          for (let k = 0; k < n - 1; k++) { const yi = y[s[k]]; ls += yi; ls2 += yi * yi; rs -= yi; rs2 -= yi * yi; const nl = k + 1, nr = n - nl; if (nl < 5 || nr < 5) continue;
+            const g = tot - (ls2 - ls * ls / nl) - (rs2 - rs * rs / nr); if (!best || g > best.g) best = { g, fj, t: (pts[s[k]][fj] + pts[s[k + 1]][fj]) / 2, L: s.slice(0, nl), R: s.slice(nl) }; } }
+        if (!best || best.g < 1e-6) return node; node.f = best.fj; node.t = best.t;
+        const bl = box.slice(), br = box.slice(); if (best.fj === 0) { bl[1] = best.t; br[0] = best.t; } else { bl[3] = best.t; br[2] = best.t; }
+        node.l = build(best.L, d + 1, bl); node.r = build(best.R, d + 1, br); return node; };
+      const root = build(pts.map((_, i) => i), 0, [0, 60, 100, 600]);
+      const leaves = []; const walk = nd => nd.l ? (walk(nd.l), walk(nd.r)) : leaves.push(nd); walk(root);
+      const pred = (t, f) => { let nd = root; while (nd.l) nd = (nd.f === 0 ? t : f) < nd.t ? nd.l : nd.r; return nd.m; };
+      const Rt = mk(77); let sr = 0, st = 0, mu = 0; const te = []; for (let i = 0; i < 2000; i++) { const t = 60 * Rt(), f = 100 + 500 * Rt(); te.push([t, f, bb(cx, t, f)]); mu += te[i][2]; } mu /= 2000;
+      te.forEach(e => { sr += (e[2] - pred(e[0], e[1])) ** 2; st += (e[2] - mu) ** 2; }); const fid = 1 - sr / st;
+      let agree = 0; te.forEach(e => { if ((e[2] > 0.5) === (pred(e[0], e[1]) > 0.5)) agree++; });
+      const heat = (svg, fn) => { const fa = frame(svg, { x0: 0, x1: 60, y0: 100, y1: 600, h: 280, l: 48, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('üyelik süresi (ay)', 'membership (months)'), yl: L('aylık ücret (TL)', 'monthly fee (TL)') });
+        let s = ''; const nx = 40, ny = 30; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const t0 = 60 * i / nx, t1 = 60 * (i + 1) / nx, f0 = 100 + 500 * j / ny, f1 = 100 + 500 * (j + 1) / ny;
+          s += `<rect x="${fa.X(t0).toFixed(1)}" y="${fa.Y(f1).toFixed(1)}" width="${(fa.X(t1) - fa.X(t0) + 0.6).toFixed(1)}" height="${(fa.Y(f0) - fa.Y(f1) + 0.6).toFixed(1)}" fill="${col(fn((t0 + t1) / 2, (f0 + f1) / 2))}"/>`; }
+        return fa.ax + s; };
+      q('a').innerHTML = heat(q('a'), (t, f) => bb(cx, t, f));
+      const fb = frame(q('b'), { x0: 0, x1: 60, y0: 100, y1: 600, h: 280, l: 48, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('üyelik süresi (ay)', 'membership (months)'), yl: L('aylık ücret (TL)', 'monthly fee (TL)') });
+      q('b').innerHTML = fb.ax + leaves.map(lf => `<rect x="${fb.X(lf.box[0])}" y="${fb.Y(lf.box[3])}" width="${fb.X(lf.box[1]) - fb.X(lf.box[0])}" height="${fb.Y(lf.box[2]) - fb.Y(lf.box[3])}" fill="${col(lf.m)}" stroke="#fff" stroke-width="1.2"/>` + ((fb.X(lf.box[1]) - fb.X(lf.box[0])) > 34 && (fb.Y(lf.box[2]) - fb.Y(lf.box[3])) > 16 ? `<text x="${(fb.X(lf.box[0]) + fb.X(lf.box[1])) / 2}" y="${(fb.Y(lf.box[2]) + fb.Y(lf.box[3])) / 2 + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${pct(lf.m, 0)}</text>` : '')).join('');
+      const lines = []; const txt = (nd, ind) => { if (!nd.l) { lines.push(`${ind}→ ${L('iptal olasılığı', 'cancel probability')} ${pct(nd.m, 0)}`); return; }
+        const nm = nd.f === 0 ? L('üyelik süresi', 'membership') : L('aylık ücret', 'monthly fee'), u = nd.f === 0 ? L(' ay', ' mo') : ' TL';
+        lines.push(`${ind}${nm} < ${fmt(nd.t, 0)}${u} ?`); lines.push(`${ind}├ ${L('evet', 'yes')}:`); txt(nd.l, ind + '│  '); lines.push(`${ind}└ ${L('hayır', 'no')}:`); txt(nd.r, ind + '   '); };
+      txt(root, ''); q('tx').textContent = lines.join('\n');
+      q('lg').innerHTML = `${L('iptal olasılığı: düşük', 'cancel probability: low')}<svg width="100" height="12"><defs><linearGradient id="${p}g"><stop offset="0" stop-color="${col(0)}"/><stop offset=".5" stop-color="${col(0.5)}"/><stop offset="1" stop-color="${col(1)}"/></linearGradient></defs><rect width="100" height="12" fill="url(#${p}g)"/></svg>${L('yüksek', 'high')}<span>${L('· sağdaki her dikdörtgen bir kural (yaprak)', '· each rectangle on the right is a rule (leaf)')}</span>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', fmt(fid, 3), L('sadakat (fidelity) R²: ağaç kara kutuyu ne kadar iyi taklit ediyor', 'fidelity R²: how well the tree imitates the black box')) + tile('', pct(agree / 2000, 1), L('%50 eşiğinde aynı kararı verme oranı', 'same decision at the 50% threshold')) + tile('', String(leaves.length), L('kural (yaprak) sayısı', 'number of rules (leaves)'));
+      q('t').innerHTML = cx === 1 && v.md >= 3 ? L('Kara kutu zaten düzgün ve neredeyse doğrusal; birkaç kural onu yeterince iyi anlatıyor. Böyle bir durumda karmaşık bir model yerine doğrudan yorumlanabilir bir model kullanmak da düşünülmelidir.', 'The black box is already smooth and almost linear; a few rules describe it well enough. In a case like this, using an interpretable model directly instead of a complex one is worth considering.') : cx === 3 && v.md >= 5 ? L('Dalgalı bir kara kutuyu iyi taklit etmek için ağaç çok derinleşmek zorunda kalıyor ve kurallar artık bir bakışta okunamayacak kadar uzun. Global surrogate\'ın temel ikilemi budur: sadakat arttıkça okunabilirlik azalır. Sadakat düşükse ağacın anlattığı hikâye kara kutunun hikâyesi değildir.', 'To imitate a wiggly black box well, the tree has to grow very deep, and the rules are now too long to read at a glance. That\'s the core dilemma of a global surrogate: as fidelity rises, readability falls. If fidelity is low, the story the tree tells is not the black box\'s story.') : L(`Ağaç, kara kutunun 600 noktadaki tahminlerini hedef alarak eğitildi; gerçek etiketleri hiç görmedi. Sadakat R² değeri, ağacın kara kutuyu (gerçeği değil) ne kadar iyi taklit ettiğini ölçer: 1'e yakınsa ağacın kuralları kara kutunun davranışını güvenilir biçimde özetler. Şu an ${leaves.length} kuralla R² = ${fmt(fid, 2)}. Derinliği bir artırıp kural sayısının nasıl katlandığına bak.`, `The tree was trained to target the black box's predictions at 600 points; it never saw the real labels. Fidelity R² measures how well the tree imitates the black box (not reality): close to 1 means the tree's rules summarise the black box's behaviour reliably. Right now it's R² = ${fmt(fid, 2)} with ${leaves.length} rules. Raise the depth by one and see how the number of rules doubles.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
