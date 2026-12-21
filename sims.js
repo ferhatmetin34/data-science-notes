@@ -10049,6 +10049,81 @@ SIMS.galab = {
   }
 };
 
+const TERR = (() => { // 40x40 hücrelik "rüzgâr haritası": birkaç tepe + küçük dalgalanma (sezgisel arama simülasyonları paylaşır)
+  const N = 40, P = [[30, 28, 100, 4.2], [9, 30, 86, 6], [12, 8, 79, 5], [33, 8, 71, 4], [21, 18, 62, 3], [3, 17, 55, 3]];
+  const f = (x, y) => { let v = 12; for (const [cx, cy, h, s] of P) v += (h - 12) * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * s * s)); return v + 5 * Math.sin(x * 1.3) * Math.cos(y * 1.1); };
+  const H = []; let mx = -1e9, gx = 0, gy = 0; for (let y = 0; y < N; y++) { H.push([]); for (let x = 0; x < N; x++) { const v = f(x, y); H[y].push(v); if (v > mx) { mx = v; gx = x; gy = y; } } }
+  const VIR = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+  const col = t => { t = Math.max(0, Math.min(1, t)) * (VIR.length - 1); const i = Math.min(VIR.length - 2, Math.floor(t)), u = t - i; return 'rgb(' + VIR[i].map((c, k) => Math.round(c + (VIR[i + 1][k] - c) * u)).join(',') + ')'; };
+  let mn = 1e9; H.forEach(r => r.forEach(v => { if (v < mn) mn = v; }));
+  return { N, H, max: mx, min: mn, gx, gy, col, at: (x, y) => H[y][x] };
+})();
+const mulb = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const terrSvg = (W, H, pad) => { const N = TERR.N, cs = Math.min((W - 2 * pad) / N, (H - 2 * pad) / N), ox = (W - cs * N) / 2, oy = pad; let s = '';
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) s += `<rect x="${(ox + x * cs).toFixed(1)}" y="${(oy + y * cs).toFixed(1)}" width="${(cs + 0.6).toFixed(1)}" height="${(cs + 0.6).toFixed(1)}" fill="${TERR.col((TERR.H[y][x] - TERR.min) / (TERR.max - TERR.min))}"/>`;
+  return { s, cs, ox, oy, P: (x, y) => [ox + (x + 0.5) * cs, oy + (y + 0.5) * cs] }; };
+
+SIMS.hclab = {
+  get title() { return L('Hill climbing ve rastgele yeniden başlatma: en rüzgârlı tepeyi aramak', 'Hill climbing and random restarts: searching for the windiest hill'); },
+  mount(el) {
+    const pre = 'hc' + (uid++) + '_';
+    const C = [
+      { id: 's', label: L('komşuluk yarıçapı (kaç hücre öteye kadar bakılır)', 'neighbourhood radius (how many cells away we look)'), min: 1, max: 6, step: 1, val: 1 },
+      { id: 'm', label: L('yöntem', 'method'), opts: [['st', L('en dik tırmanış: komşuların en iyisine git', 'steepest ascent: go to the best neighbour')], ['fi', L('ilk iyileşme: rastgele sırayla bak, ilk daha iyiye git', 'first improvement: look in random order, take the first better one')]], val: 'st' },
+      { id: 'r', label: L('rastgele başlangıç sayısı', 'number of random starts'), min: 1, max: 30, step: 1, val: 8 },
+      { id: 'seed', label: L('rastgelelik tohumu', 'random seed'), min: 1, max: 30, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Harita bir bölgenin rüzgâr enerjisi potansiyelini gösteriyor: sarı yerler en rüzgârlı, mor yerler en sakin. Bir ölçüm direği için en rüzgârlı noktayı arıyoruz ama haritayı göremiyoruz; sadece durduğumuz yerin ve komşularının değerini ölçebiliyoruz. Hill climbing her adımda daha yüksek bir komşuya geçer ve daha iyi komşu kalmayınca durur. Haritaya tıklayarak başlangıç noktası seçebilir, "Adım" ile tek tek ilerleyebilir, "Tüm başlangıçlar" ile seçtiğin sayıda rastgele başlangıçtan tırmanabilirsin.', 'The map shows the wind energy potential of a region: yellow spots are the windiest, purple ones the calmest. We are looking for the windiest spot for a measurement mast, but we can\'t see the map; we can only measure the value where we stand and at our neighbours. Hill climbing moves to a higher neighbour at each step and stops when no neighbour is better. Click the map to choose a start, press "Step" to move one step at a time, or "All starts" to climb from the chosen number of random starts.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="st">${L('Adım', 'Step')}</button><button data-k="cl">${L('Zirveye kadar tırman', 'Climb to the top')}</button><button data-k="al">${L('Tüm başlangıçlar', 'All starts')}</button><button data-k="rs">${L('Temizle', 'Clear')}</button></div>
+<svg class="ch" data-k="g" style="cursor:crosshair;max-width:520px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'); const P = {};
+    const rd = () => { for (const c of C) { const e = el.querySelector('#' + pre + c.id); P[c.id] = c.opts ? e.value : +e.value; if (!c.opts) el.querySelector('#' + pre + c.id + 'o').textContent = fmt(P[c.id], 0); } };
+    const N = TERR.N, D = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    let rng, runs, cur, basin = null, basinKey = '', nl = 0;
+    const nb = (x, y) => { const o = []; for (let dy = -P.s; dy <= P.s; dy++) for (let dx = -P.s; dx <= P.s; dx++) { const a = x + dx, b = y + dy; if ((dx || dy) && a >= 0 && b >= 0 && a < N && b < N) o.push([a, b]); } return o; };
+    const move = (x, y, r) => { const h = TERR.at(x, y); let c = nb(x, y);
+      if (P.m === 'st') { let b = null, bv = h; for (const [a, d] of c) if (TERR.at(a, d) > bv) { bv = TERR.at(a, d); b = [a, d]; } return b; }
+      for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } for (const [a, d] of c) if (TERR.at(a, d) > h) return [a, d]; return null; };
+    const climb = (run, r) => { while (!run.done) stepRun(run, r); };
+    const stepRun = (run, r) => { if (run.done) return; const [x, y] = run.p.at(-1), n = move(x, y, r); if (n) run.p.push(n); else run.done = true; run.ev += (2 * P.s + 1) ** 2 - 1; };
+    const isG = ([x, y]) => x === TERR.gx && y === TERR.gy;
+    const nloc = s => { let c = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let m = true; for (let b = Math.max(0, y - s); b <= Math.min(N - 1, y + s) && m; b++) for (let a = Math.max(0, x - s); a <= Math.min(N - 1, x + s); a++) if (TERR.H[b][a] > TERR.H[y][x]) { m = false; break; } c += m; } return c; };
+    const calcBasin = () => { const k = P.s + P.m; if (k === basinKey) return; basinKey = k; nl = nloc(P.s); let g = 0; const r = mulb(99);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const run = { p: [[x, y]], done: false, ev: 0 }; climb(run, r); if (isG(run.p.at(-1))) g++; } basin = g / (N * N); };
+    const reset = () => { rd(); rng = mulb(P.seed * 131 + 7); runs = []; cur = null; draw(); };
+    const newRun = (x, y) => { cur = { p: [[x, y]], done: false, ev: 1 }; runs.push(cur); };
+    const draw = () => { calcBasin();
+      const W = Math.max(280, Math.min(520, svg.clientWidth || 520)), H = W; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const T = terrSvg(W, H, 6); let s = T.s;
+      runs.forEach(run => { const pts = run.p.map(([x, y]) => T.P(x, y)); const g = run.done && isG(run.p.at(-1));
+        s += `<polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#212529" stroke-width="1.4"/>`;
+        s += `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="4" fill="#fff" stroke="#212529" stroke-width="1.5"/>`;
+        const e = pts.at(-1); s += run.done ? `<circle cx="${e[0]}" cy="${e[1]}" r="6.5" fill="${g ? '#e03131' : '#f08c00'}" stroke="#fff" stroke-width="2"/>` : `<circle cx="${e[0]}" cy="${e[1]}" r="5.5" fill="#fff" stroke="#e03131" stroke-width="2.5"/>`; });
+      const gp = T.P(TERR.gx, TERR.gy); s += `<text x="${gp[0]}" y="${gp[1] - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#212529" stroke="#fff" stroke-width="3" paint-order="stroke">${L('en yüksek', 'highest')}</text>`;
+      svg.innerHTML = s;
+      const done = runs.filter(r => r.done), hit = done.filter(r => isG(r.p.at(-1))).length, best = runs.length ? Math.max(...runs.map(r => TERR.at(...r.p.at(-1)))) : NaN, ev = runs.reduce((a, r) => a + r.ev, 0);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', cur ? fmt(TERR.at(...cur.p.at(-1)), 1) : '–', L('şu anki noktanın değeri', 'value at the current point')) + tile(hit ? 'a' : '', fmt(best, 1) + ' / ' + fmt(TERR.max, 1), L('bulunan en iyi / haritanın en iyisi', 'best found / best on the map')) + tile('', done.length ? hit + ' / ' + done.length : '–', L('en yüksek tepeye varan tırmanış', 'climbs reaching the highest hill')) + tile('x', pct(basin, 0), L('haritanın bu bölümünden başlayan tırmanış en yüksek tepeye varır', 'share of the map from which a climb reaches the highest hill')) + tile('', pct(1 - (1 - basin) ** P.r, 0), L(`${P.r} rastgele başlangıçta en az birinin varma olasılığı`, `chance that at least one of ${P.r} random starts gets there`)) + tile('', nl, L('yerel tepe sayısı (bu yarıçapla)', 'local peaks (at this radius)')) + tile('', fmt(ev, 0), L(`yapılan ölçüm (adım başına ${(2 * P.s + 1) ** 2 - 1})`, `measurements made (${(2 * P.s + 1) ** 2 - 1} per step)`));
+      const lastLocal = cur && cur.done && !isG(cur.p.at(-1));
+      q('t').innerHTML = !runs.length ? L('Beyaz halka başlangıç, kırmızı halkalı beyaz nokta tırmanıcının şu anki yeri; kırmızı dolu nokta en yüksek tepede, turuncu dolu nokta bir yerel tepede biten tırmanıştır. Haritanın her yerinden tırmanış yapıldığında en yüksek tepeye varanların payı sağdaki üçüncü kutuda: bu, en yüksek tepenin <b>çekim havzasıdır</b>.', 'The white ring is the start, the white dot with a red ring is where the climber is now; a solid red dot is a climb that ended on the highest hill, a solid orange dot one that ended on a local hill. The third tile shows the share of the map from which a climb reaches the highest hill: this is the highest hill\'s <b>basin of attraction</b>.')
+        : lastLocal ? L(`Tırmanış ${fmt(TERR.at(...cur.p.at(-1)), 1)} değerinde bir <b>yerel tepede</b> durdu: komşuların hiçbiri daha yüksek değil, ama haritanın en yükseği ${fmt(TERR.max, 1)}. Hill climbing bunu bilemez, çünkü sadece komşularına bakar. Çare: başka noktalardan yeniden başlamak ("Tüm başlangıçlar") ya da komşuluk yarıçapını büyütüp küçük tümseklerin ötesini görmek.`, `The climb stopped on a <b>local hill</b> at ${fmt(TERR.at(...cur.p.at(-1)), 1)}: none of the neighbours is higher, yet the highest point on the map is ${fmt(TERR.max, 1)}. Hill climbing can't know this, because it only looks at its neighbours. The fix: restart from other points ("All starts") or enlarge the neighbourhood radius to see past small bumps.`)
+        : L(`Yarıçap 1'de tırmanıcı sadece hemen yanındaki 8 hücreye bakar ve haritadaki ${nl} yerel tepeden birine takılabilir; bunların çoğu büyük tepelerin yamaçlarındaki küçük tümseklerdir. Yarıçapı 2'ye çıkar: küçük tümsekler yerel tepe olmaktan çıkar ve sadece 6 gerçek tepe kalır. Bedeli, her adımda çok daha fazla ölçüm yapmaktır. Rastgele başlangıç sayısı arttıkça en az birinin en yüksek tepeye varma olasılığı 1 − (1 − havza payı)^başlangıç sayısı formülüyle artar.`, `With radius 1 the climber looks only at the 8 cells right next to it and can get stuck on one of the map's ${nl} local peaks; most are small bumps on the slopes of big hills. Raise the radius to 2: the small bumps stop being local peaks and only the 6 real hills remain. The price is many more measurements per step. As the number of random starts grows, the chance that at least one reaches the highest hill rises as 1 − (1 − basin share)^number of starts.`);
+    };
+    svg.addEventListener('click', ev => { const W = Math.max(280, Math.min(520, svg.clientWidth || 520)), r = svg.getBoundingClientRect(), T = { cs: (W - 12) / N, ox: 6, oy: 6 };
+      const x = Math.floor(((ev.clientX - r.left) * W / r.width - T.ox) / T.cs), y = Math.floor(((ev.clientY - r.top) * W / r.height - T.oy) / T.cs);
+      if (x >= 0 && y >= 0 && x < N && y < N) { newRun(x, y); draw(); } });
+    q('st').addEventListener('click', () => { if (!cur || cur.done) newRun(Math.floor(rng() * N), Math.floor(rng() * N)); else stepRun(cur, rng); draw(); });
+    q('cl').addEventListener('click', () => { if (!cur || cur.done) newRun(Math.floor(rng() * N), Math.floor(rng() * N)); climb(cur, rng); draw(); });
+    q('al').addEventListener('click', () => { runs = []; for (let i = 0; i < P.r; i++) { newRun(Math.floor(rng() * N), Math.floor(rng() * N)); climb(cur, rng); } draw(); });
+    q('rs').addEventListener('click', reset);
+    el.addEventListener('input', () => { rd(); draw(); }); el.addEventListener('change', ev => { rd(); if (/_seed$/.test(ev.target.id || '')) reset(); else draw(); });
+    el._hc = { basin: () => (calcBasin(), basin), set: (k, v) => { el.querySelector('#' + pre + k).value = v; rd(); }, T: TERR };
+    reset();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

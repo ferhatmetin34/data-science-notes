@@ -244,7 +244,7 @@ window.CURRICULUM = [
   { id: 'bayesian-opt', t: ['Bayesian optimization ve black-box optimization', 'Bayesian optimization and black-box optimization'], n: [], k: [] },
  ]},
  { p: ['Heuristic ve metaheuristic algoritmalar', 'Heuristic and metaheuristic algorithms'], d: ['Kesin çözümün çok pahalı olduğu problemlerde "yeterince iyi" cevabı hızlı bulmak: doğadan ilham alan arama yöntemleri.', 'Finding a "good enough" answer fast when the exact solution is too expensive: search methods inspired by nature.'], topics: [
-  { id: 'heuristik-temel', t: ['Heuristic search temelleri: greedy, local search, hill climbing', 'Heuristic search basics: greedy, local search, hill climbing'], n: [], k: ['Why NP-hard problems need heuristics (TSP, scheduling, knapsack)', 'Greedy and constructive heuristics', 'Neighbourhoods, hill climbing and getting stuck', 'Exploration vs exploitation', 'No free lunch theorem'] },
+  { id: 'heuristik-temel', t: ['Heuristic search temelleri: greedy, local search, hill climbing', 'Heuristic search basics: greedy, local search, hill climbing'], n: [], c: true, sim: 'hclab', k: [] },
   { id: 'simulated-annealing', t: ['Simulated annealing', 'Simulated annealing'], n: [], k: ['The metal annealing analogy', 'Accepting worse moves with probability e^(−Δ/T)', 'Cooling schedules', 'Simulated annealing for the TSP'] },
   { id: 'tabu-search', t: ['Tabu search ve iterated local search', 'Tabu search and iterated local search'], n: [], k: ['Tabu list and aspiration criteria', 'Iterated local search, variable neighbourhood search, GRASP'] },
   { id: 'genetic-algorithm', t: ['Genetic algorithms ve evolutionary computation', 'Genetic algorithms and evolutionary computation'], n: [], c: true, sim: 'galab', k: [] },
