@@ -8306,6 +8306,77 @@ SIMS.cursedim = {
   }
 };
 
+SIMS.svmlab = {
+  get title() { return L('SVM: geniş bir yol, destek vektörleri ve kernel', 'SVM: a wide street, support vectors and kernels'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('veri', 'data'), opts: [['lin', L('iki küme, biraz iç içe', 'two clusters, slightly overlapping')], ['circ', L('halka: bir sınıf diğerinin içinde', 'ring: one class inside the other')], ['moon', L('iki hilal', 'two crescents')]], val: 'lin' },
+      { id: 'k', label: 'kernel', opts: [['lin', L('linear (düz çizgi)', 'linear (straight line)')], ['rbf', 'RBF']], val: 'lin' },
+      { id: 'c', label: L('C (ihlal cezası, log ölçek)', 'C (violation penalty, log scale)'), min: -2, max: 3, step: 0.5, val: 0, f: x => fmt(Math.pow(10, x), Math.pow(10, x) < 1 ? 2 : 0) },
+      { id: 'g', label: L('RBF γ (etki alanının darlığı, log ölçek)', 'RBF γ (narrowness of influence, log scale)'), min: -1, max: 2, step: 0.5, val: 0, f: x => fmt(Math.pow(10, x), Math.pow(10, x) < 1 ? 2 : 0) },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('SVM iki sınıfı ayıran sınırı, iki tarafa da olabildiğince uzak olacak şekilde çiziyor. Kalın çizgi karar sınırı, kesikli çizgiler yolun iki kenarı (f(x) = ±1). Halka içine alınmış noktalar destek vektörleri: sınırı yalnızca bunlar belirliyor; diğer noktaları silsen sınır değişmez.', 'SVM draws the boundary between two classes so that it\'s as far as possible from both sides. The thick line is the decision boundary, the dashed lines are the two edges of the street (f(x) = ±1). The circled points are the support vectors: only they determine the boundary; if you deleted the other points, the boundary wouldn\'t change.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const gen = (R, kind, n) => { const o = []; for (let i = 0; i < n; i++) { const y = i % 2 ? 1 : -1; let a, b;
+      if (kind === 'lin') { a = (y > 0 ? 0.9 : -0.9) + 0.75 * R.g(); b = (y > 0 ? 0.5 : -0.5) + 0.75 * R.g(); }
+      else if (kind === 'circ') { const r = y > 0 ? 0.6 * Math.sqrt(R.u()) : 1.3 + 0.5 * R.u(), t = 2 * Math.PI * R.u(); a = r * Math.cos(t) + 0.12 * R.g(); b = r * Math.sin(t) + 0.12 * R.g(); }
+      else { const t = Math.PI * R.u(); a = (y > 0 ? 1 - Math.cos(t) : Math.cos(t)) - 0.5 + 0.18 * R.g(); b = (y > 0 ? 0.5 - Math.sin(t) : Math.sin(t)) - 0.25 + 0.18 * R.g(); }
+      o.push([a, b, y]); } return o; };
+    const draw = v => {
+      const R = mk(v.seed * 19 + 7), tr = gen(R, v.d, 120), te = gen(R, v.d, 800), Cc = Math.pow(10, v.c), gam = Math.pow(10, v.g);
+      const K = v.k === 'lin' ? (a, b) => a[0] * b[0] + a[1] * b[1] : (a, b) => Math.exp(-gam * ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2));
+      // basitleştirilmiş SMO / simplified SMO
+      const n = tr.length, KM = tr.map(a => tr.map(b => K(a, b))), al = new Array(n).fill(0); let b0 = 0;
+      const f = i => { let s = b0; for (let j = 0; j < n; j++) if (al[j]) s += al[j] * tr[j][2] * KM[j][i]; return s; };
+      const SR = mk(123); let passes = 0, iter = 0;
+      while (passes < 8 && iter < 400) { let changed = 0; iter++;
+        for (let i = 0; i < n; i++) { const Ei = f(i) - tr[i][2], yi = tr[i][2];
+          if ((yi * Ei < -1e-3 && al[i] < Cc) || (yi * Ei > 1e-3 && al[i] > 0)) {
+            let j = Math.floor(SR.u() * (n - 1)); if (j >= i) j++; const Ej = f(j) - tr[j][2], yj = tr[j][2], ai = al[i], aj = al[j];
+            const Lo = yi !== yj ? Math.max(0, aj - ai) : Math.max(0, ai + aj - Cc), Hi = yi !== yj ? Math.min(Cc, Cc + aj - ai) : Math.min(Cc, ai + aj);
+            if (Hi - Lo < 1e-9) continue; const eta = 2 * KM[i][j] - KM[i][i] - KM[j][j]; if (eta >= 0) continue;
+            let ajn = aj - yj * (Ei - Ej) / eta; ajn = Math.min(Hi, Math.max(Lo, ajn)); if (Math.abs(ajn - aj) < 1e-6) continue;
+            const ain = ai + yi * yj * (aj - ajn); al[i] = ain; al[j] = ajn;
+            const b1 = b0 - Ei - yi * (ain - ai) * KM[i][i] - yj * (ajn - aj) * KM[i][j], b2 = b0 - Ej - yi * (ain - ai) * KM[i][j] - yj * (ajn - aj) * KM[j][j];
+            b0 = ain > 0 && ain < Cc ? b1 : ajn > 0 && ajn < Cc ? b2 : (b1 + b2) / 2; changed++; } }
+        passes = changed ? 0 : passes + 1; }
+      const sv = al.map((a, i) => a > 1e-6 ? i : -1).filter(i => i >= 0);
+      const dec = (x, y) => { let s = b0; for (const j of sv) s += al[j] * tr[j][2] * K(tr[j], [x, y]); return s; };
+      const accOf = pts => pts.reduce((s, t) => s + ((dec(t[0], t[1]) >= 0 ? 1 : -1) === t[2] ? 1 : 0), 0) / pts.length;
+      const atr = accOf(tr), ate = accOf(te);
+      const fa = frame(q('a'), { x0: -2.6, x1: 2.6, y0: -2.2, y1: 2.2, h: 360, tf: t => fmt(t, 0), yf: t => fmt(t, 0) });
+      const G = 56, gw = (fa.X(2.6) - fa.X(-2.6)) / G, gh = (fa.Y(-2.2) - fa.Y(2.2)) / G, vals = [];
+      let bg = ''; for (let j = 0; j <= G; j++) { const row = []; for (let i = 0; i <= G; i++) row.push(dec(-2.6 + 5.2 * i / G, 2.2 - 4.4 * j / G)); vals.push(row); }
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const val = (vals[j][i] + vals[j + 1][i + 1]) / 2, a = Math.min(1, Math.abs(val) / 2); bg += `<rect x="${(fa.X(-2.6) + i * gw).toFixed(1)}" y="${(fa.Y(2.2) + j * gh).toFixed(1)}" width="${(gw + 0.5).toFixed(1)}" height="${(gh + 0.5).toFixed(1)}" fill="${val >= 0 ? '#e0115f' : '#1c7ed6'}" opacity="${(0.05 + 0.25 * a).toFixed(2)}"/>`; }
+      // marching squares (sadece kenar kesişim noktaları) / contour points
+      const iso = lev => { let s = ''; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = vals[j][i] - lev, b = vals[j][i + 1] - lev, c = vals[j + 1][i] - lev; if (a * b < 0) { const t = a / (a - b); s += `<circle cx="${(fa.X(-2.6) + (i + t) * gw).toFixed(1)}" cy="${(fa.Y(2.2) + j * gh).toFixed(1)}" r="${lev ? 1.1 : 1.7}"/>`; } if (a * c < 0) { const t = a / (a - c); s += `<circle cx="${(fa.X(-2.6) + i * gw).toFixed(1)}" cy="${(fa.Y(2.2) + (j + t) * gh).toFixed(1)}" r="${lev ? 1.1 : 1.7}"/>`; } } return s; };
+      q('a').innerHTML = bg + fa.ax + `<g fill="var(--ink)">${iso(0)}</g><g fill="var(--ink)" opacity=".55">${iso(1)}${iso(-1)}</g>` +
+        tr.map((t, i) => `<circle cx="${fa.X(t[0]).toFixed(1)}" cy="${fa.Y(t[1]).toFixed(1)}" r="3.4" fill="${t[2] > 0 ? '#e0115f' : '#1c7ed6'}" stroke="#fff" stroke-width=".8"/>`).join('') +
+        sv.map(i => `<circle cx="${fa.X(tr[i][0]).toFixed(1)}" cy="${fa.Y(tr[i][1]).toFixed(1)}" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`).join('');
+      let wn = null; if (v.k === 'lin') { let w1 = 0, w2 = 0; sv.forEach(j => { w1 += al[j] * tr[j][2] * tr[j][0]; w2 += al[j] * tr[j][2] * tr[j][1]; }); wn = Math.hypot(w1, w2); }
+      const viol = tr.filter(t => t[2] * dec(t[0], t[1]) < 1).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', String(sv.length), L('destek vektörü sayısı (120 noktadan)', 'support vectors (out of 120 points)')) + tile('', String(viol), L('yolun içinde ya da yanlış tarafta kalan nokta', 'points inside the street or on the wrong side')) +
+        (wn ? tile('', fmt(2 / wn, 2), L('yolun genişliği 2/‖w‖', 'street width 2/‖w‖')) : '') + tile('', `${pct(atr, 1)} / ${pct(ate, 1)}`, L('doğruluk: eğitim / test', 'accuracy: training / test'));
+      let T;
+      if (v.k === 'lin' && v.d !== 'lin') T = L(`Bu veri düz bir çizgiyle ayrılamıyor: linear SVM ne yaparsa yapsın test doğruluğu ${pct(ate, 0)} civarında kalıyor. Kernel'i RBF yap: veriyi dolaylı olarak daha yüksek boyutlu bir uzaya taşıyıp orada düz, burada eğri bir sınır çiziyor.`, `This data can't be separated by a straight line: whatever linear SVM does, test accuracy stays around ${pct(ate, 0)}. Switch the kernel to RBF: it implicitly moves the data into a higher-dimensional space and draws a boundary that's straight there and curved here.`);
+      else if (v.k === 'rbf' && v.g >= 1.5) T = L(`γ = ${fmt(gam, 0)} çok büyük: her destek vektörünün etki alanı küçücük, sınır her noktanın etrafında ayrı bir ada çiziyor. Eğitim doğruluğu ${pct(atr, 0)} ama test ${pct(ate, 0)}: bu ezberdir. γ'yı küçült.`, `γ = ${fmt(gam, 0)} is very large: each support vector's influence is tiny, and the boundary draws a separate island around each point. Training accuracy is ${pct(atr, 0)} but test is ${pct(ate, 0)}: this is memorisation. Lower γ.`);
+      else if (v.c <= -1) T = L(`C küçük (${fmt(Cc, 2)}): ihlallerin cezası düşük, SVM geniş bir yolu tercih ediyor ve yolun içinde ya da yanlış tarafta kalan ${viol} noktaya göz yumuyor. Destek vektörü sayısı (${sv.length}) bu yüzden büyük. Genellikle gürültülü veride bu genişlik iyi genelleme sağlar, ama fazlası sınırı kaba bırakır.`, `C is small (${fmt(Cc, 2)}): violations are cheap, so SVM prefers a wide street and tolerates ${viol} points inside it or on the wrong side. That's why the number of support vectors (${sv.length}) is large. On noisy data this width usually generalises well, but too much leaves the boundary crude.`);
+      else if (v.c >= 2) T = L(`C büyük (${fmt(Cc, 0)}): her ihlal pahalı, SVM yolu daraltıp eğitim noktalarını olabildiğince doğru tarafa koymaya çalışıyor. Eğitim doğruluğu yükselebilir ama sınır birkaç gürültülü noktaya göre bükülür; test doğruluğuna dikkat et.`, `C is large (${fmt(Cc, 0)}): every violation is expensive, so SVM narrows the street and tries to put as many training points as possible on the right side. Training accuracy may rise, but the boundary bends around a few noisy points; keep an eye on test accuracy.`);
+      else T = L(`Sınırı yalnızca halka içindeki ${sv.length} destek vektörü belirliyor; geri kalan ${120 - sv.length} nokta, yolun dışında kaldıkları sürece hiçbir etki yapmıyor. C'yi küçültüp büyüterek yolun genişliği ile ihlal sayısı arasındaki dengeyi gör.`, `Only the ${sv.length} circled support vectors determine the boundary; the other ${120 - sv.length} points have no effect as long as they stay outside the street. Lower and raise C to see the balance between the street's width and the number of violations.`);
+      q('t').innerHTML = T;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 120); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
