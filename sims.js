@@ -9512,6 +9512,63 @@ SIMS.optlab = {
   }
 };
 
+SIMS.votelab = {
+  get title() { return L('İki modelin ortalaması: korelasyon ve ağırlık hatayı nasıl değiştirir?', 'Averaging two models: how correlation and weight change the error'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 's1', label: L('model A\'nın hata standart sapması', 'model A\'s error standard deviation'), min: 1, max: 5, step: 0.1, val: 2, f: x => fmt(x, 1) },
+      { id: 's2', label: L('model B\'nin hata standart sapması', 'model B\'s error standard deviation'), min: 1, max: 5, step: 0.1, val: 3, f: x => fmt(x, 1) },
+      { id: 'r', label: L('hataların korelasyonu ρ', 'error correlation ρ'), min: -0.5, max: 0.99, step: 0.01, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'w', label: L('model A\'nın ağırlığı w (B\'nin ağırlığı 1 − w)', 'model A\'s weight w (B\'s weight is 1 − w)'), min: 0, max: 1, step: 0.01, val: 0.5, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki model aynı hedefi tahmin ediyor; ikisinin de hatası ortalamada sıfır. Topluluğun tahmini w × A + (1 − w) × B. Sol grafik, ağırlığa göre topluluğun hata varyansını (MSE) gösterir; sağdaki grafik iki modelin aynı 300 gözlemdeki hatalarını yan yana koyar. Hatalar ne kadar birlikte hareket ederse (ρ büyükse), ortalamanın kazancı o kadar azalır.', 'Two models predict the same target; both have errors that average zero. The ensemble predicts w × A + (1 − w) × B. The left chart shows the ensemble\'s error variance (MSE) as a function of the weight; the right chart plots the two models\' errors on the same 300 observations against each other. The more the errors move together (the larger ρ), the less averaging helps.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const sw = (c, txt, dash, w = 3) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''}/></svg>${txt}</span>`;
+    const dot = (c, txt) => `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${c}" stroke="#1c1c1c" stroke-width=".8"/></svg>${txt}</span>`;
+    const mse = (w, a, b, r) => w * w * a * a + (1 - w) * (1 - w) * b * b + 2 * w * (1 - w) * r * a * b;
+    const wopt = (a, b, r) => { const d = a * a + b * b - 2 * r * a * b; return d < 1e-9 ? 0.5 : (b * b - r * a * b) / d; };
+    let Z = null;
+    const draw = v => {
+      const { s1, s2, r, w } = v;
+      if (!Z) { let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; Z = []; for (let i = 0; i < 300; i++) { const u = R(), uu = R(), t = R(), tt = R(); Z.push([Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * uu), Math.sqrt(-2 * Math.log(t)) * Math.cos(2 * Math.PI * tt)]); } }
+      const wu = wopt(s1, s2, r), wc = Math.min(1, Math.max(0, wu));
+      const ymax = Math.max(s1 * s1, s2 * s2) * 1.08;
+      const fa = frame(q('a'), { x0: 0, x1: 1, y0: 0, y1: ymax, h: 300, l: 46, tf: t => fmt(t, 1), yf: t => fmt(t, 1), xl: L('model A\'nın ağırlığı w', 'model A\'s weight w'), yl: L('topluluğun MSE\'si (hata varyansı)', 'ensemble MSE (error variance)') });
+      const pts = rr => Array.from({ length: 101 }, (_, i) => [i / 100, mse(i / 100, s1, s2, rr)]);
+      let s = fa.ax;
+      [[0, '#74c0fc'], [0.9, '#ffa8a8']].forEach(([rr, c]) => { s += `<path d="${path(pts(rr), fa.X, fa.Y)}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="5 4"/>`; });
+      s += `<line x1="${fa.X(0)}" x2="${fa.X(1)}" y1="${fa.Y(Math.min(s1, s2) ** 2)}" y2="${fa.Y(Math.min(s1, s2) ** 2)}" stroke="#868e96" stroke-width="1.4" stroke-dasharray="2 3"/>`;
+      s += `<path d="${path(pts(r), fa.X, fa.Y)}" fill="none" stroke="#1c7ed6" stroke-width="3"/>`;
+      s += `<circle cx="${fa.X(0.5)}" cy="${fa.Y(mse(0.5, s1, s2, r))}" r="6" fill="#fab005" stroke="#1c1c1c"/>`;
+      s += `<circle cx="${fa.X(wc)}" cy="${fa.Y(mse(wc, s1, s2, r))}" r="6" fill="#2f9e44" stroke="#1c1c1c"/>`;
+      s += `<circle cx="${fa.X(w)}" cy="${fa.Y(mse(w, s1, s2, r))}" r="7" fill="none" stroke="#e0115f" stroke-width="2.5"/>`;
+      q('a').innerHTML = s;
+      const lim = 3 * Math.max(s1, s2);
+      const fb = frame(q('b'), { x0: -lim, x1: lim, y0: -lim, y1: lim, h: 300, l: 46, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('model A\'nın hatası', 'model A\'s error'), yl: L('model B\'nin hatası', 'model B\'s error') });
+      let s2v = fb.ax + `<line x1="${fb.X(-lim)}" x2="${fb.X(lim)}" y1="${fb.Y(lim * (w / (w - 1 || -1e-9)))}" y2="${fb.Y(-lim * (w / (w - 1 || -1e-9)))}" stroke="none"/>`;
+      const rc = Math.min(0.999, r), k = Math.sqrt(1 - rc * rc);
+      Z.forEach(([z1, z2]) => { const e1 = s1 * z1, e2 = s2 * (rc * z1 + k * z2); if (Math.abs(e1) < lim && Math.abs(e2) < lim) s2v += `<circle cx="${fb.X(e1).toFixed(1)}" cy="${fb.Y(e2).toFixed(1)}" r="2.6" fill="#1c7ed6" fill-opacity=".5"/>`; });
+      s2v += `<line x1="${fb.X(-lim)}" x2="${fb.X(lim)}" y1="${fb.Y(-lim)}" y2="${fb.Y(lim)}" stroke="#868e96" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+      q('b').innerHTML = s2v;
+      q('lg').innerHTML = sw('#1c7ed6', L('seçili ρ ile MSE', 'MSE at the chosen ρ')) + sw('#74c0fc', 'ρ = 0', true, 2) + sw('#ffa8a8', 'ρ = 0,9', true, 2) + sw('#868e96', L('iyi tek modelin MSE\'si', 'MSE of the better single model'), true, 1.4) + dot('#fab005', L('eşit ağırlık (w = 0,5)', 'equal weight (w = 0.5)')) + dot('#2f9e44', L('en iyi ağırlık', 'best weight')) + `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="14" height="14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#e0115f" stroke-width="2"/></svg>${L('senin seçtiğin w', 'your chosen w')}</span>` + dot('#1c7ed6', L('sağ: bir gözlemdeki iki hata', 'right: the two errors on one observation'));
+      const best1 = Math.min(s1, s2) ** 2, eq = mse(0.5, s1, s2, r), op = mse(wc, s1, s2, r), mine = mse(w, s1, s2, r);
+      q('kp').innerHTML = tile(eq < best1 ? 'a' : '', fmt(best1, 2) + ' / ' + fmt(eq, 2), L('iyi tek model / eşit ortalama', 'better single model / equal average')) +
+        tile('a', fmt(op, 2) + ' (w = ' + fmt(wc, 2) + ')', L('en iyi ağırlıkla MSE', 'MSE with the best weight')) +
+        tile('', fmt(mine, 2) + ' · ' + (mine < best1 ? '−' : '+') + fmt(Math.abs(100 * (mine / best1 - 1)), 0) + '%', L('seçtiğin w ile MSE · iyi tek modele göre', 'MSE at your w · vs the better single model'));
+      const note = wu > 1 || wu < 0 ? L(` Kısıtsız en iyi ağırlık w = ${fmt(wu, 2)}; yani zayıf modele <b>negatif</b> ağırlık vermek isterdi. Bu durumda iki model neredeyse aynı hatayı yapar ve zayıf olanı eklemek bir şey katmaz; ağırlıkları 0 ile 1 arasında tutunca en iyisi sadece güçlü modeli kullanmaktır.`, ` The unconstrained best weight is w = ${fmt(wu, 2)}: it would like to give the weak model a <b>negative</b> weight. Here the two models make almost the same errors and adding the weaker one brings nothing; with weights kept between 0 and 1, the best choice is the strong model alone.`) : '';
+      q('t').innerHTML = L(`Formül: MSE(w) = w²σ_A² + (1 − w)²σ_B² + 2w(1 − w)ρσ_Aσ_B. Varsayılan ayarlarda (σ_A = 2, σ_B = 3, ρ = 0,5) A tek başına 4, B 9 MSE verir; eşit ortalama 4,75 ile A'dan kötüdür, ama w = 0,86 ile MSE 3,86'ya iner. ρ'yu 0'a çek: eşit ortalama bile 3,25'e iner ve A'yı geçer. ρ'yu 0,9'a çıkar: ortalama neredeyse hiçbir şey kazandırmaz. Sağdaki nokta bulutu bu korelasyonu gösterir: noktalar kesikli köşegene yaklaştıkça iki model aynı yerde hata yapıyordur.`, `Formula: MSE(w) = w²σ_A² + (1 − w)²σ_B² + 2w(1 − w)ρσ_Aσ_B. With the defaults (σ_A = 2, σ_B = 3, ρ = 0.5), A alone gives MSE 4 and B gives 9; the equal average, at 4.75, is worse than A, but with w = 0.86 the MSE drops to 3.86. Move ρ to 0: even the equal average falls to 3.25 and beats A. Raise ρ to 0.9: averaging gains almost nothing. The cloud on the right shows this correlation: the closer the dots lie to the dashed diagonal, the more the two models err in the same place.`) + note;
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 40); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

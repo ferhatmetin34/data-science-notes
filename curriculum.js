@@ -125,7 +125,7 @@ window.CURRICULUM = [
   { id: 'boosting', t: ['Boosting: AdaBoost ve Gradient Boosting', 'Boosting: AdaBoost and Gradient Boosting'], n: ['9.3'], c: true, sim: 'boostlab', k: [] },
   { id: 'hist-boosting', t: ['Histogram-based gradient boosting', 'Histogram-based gradient boosting'], n: [], c: true, sim: 'histlab', k: [] },
   { id: 'xgboost', t: ['XGBoost, LightGBM, CatBoost', 'XGBoost, LightGBM, CatBoost'], n: ['9.4'], c: true, sim: 'xgblab', k: [] },
-  { id: 'stacking', t: ['Voting, stacking ve blending', 'Voting, stacking and blending'], n: [], k: ['Hard and soft voting', 'VotingClassifier and VotingRegressor'] },
+  { id: 'stacking', t: ['Voting, stacking ve blending', 'Voting, stacking and blending'], n: [], c: true, sim: 'votelab', k: [] },
  ]},
  { p: ['Model evaluation', 'Model evaluation'], d: ['Modelin gerçekten işe yarayıp yaramadığını ölçmek.', 'Measuring whether a model really works.'], topics: [
   { id: 'confusion', t: ['Confusion matrix metrics', 'Confusion matrix metrics'], n: ['10.3'], k: ['A memory trick for TP/FP/TN/FN: the second word is the prediction, the first says if it was right', 'Many worked scenarios: medical test, spam filter, fraud alarm, airport security, court verdict, smoke alarm', 'Interactive confusion matrix with a threshold slider', 'Precision, recall, specificity, F1', 'Matthews correlation coefficient (MCC) in depth: formula, MCC = phi, a worked imbalanced example where accuracy and F1 mislead but MCC does not', 'Which error is more costly in each scenario', 'Accuracy paradox on imbalanced data', 'A practice quiz: classify cases into TP/FP/TN/FN'] },
