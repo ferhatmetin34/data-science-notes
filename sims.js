@@ -9141,6 +9141,100 @@ SIMS.clvlab = {
   }
 };
 
+SIMS.cohortlab = {
+  get title() { return L('Cohort analizi: retention ısı haritası, eğriler ve aktif kullanıcı katmanları', 'Cohort analysis: retention heatmap, curves and active-user layers'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'view', label: L('görünüm', 'view'), opts: [['heat', L('1) Retention ısı haritası (satır = cohort)', '1) Retention heatmap (row = cohort)')], ['curve', L('2) Cohort başına retention eğrileri', '2) Retention curves per cohort')], ['layer', L('3) Aylık aktif kullanıcı: cohort katmanları', '3) Monthly active users: cohort layers')]], val: 'heat' },
+      { id: 'g', label: L('aylık yeni kullanıcı artışı (%)', 'monthly growth in new users (%)'), min: -5, max: 20, step: 1, val: 8, f: x => fmt(x, 0) + '%' },
+      { id: 'pl', label: L('ilk cohort\'un uzun vadeli tabanı (plato)', 'first cohort\'s long-run floor (plateau)'), min: 0, max: 0.4, step: 0.01, val: 0.2, f: x => pct(x, 0) },
+      { id: 'dr', label: L('her yeni cohort\'ta plato değişimi (puan)', 'plateau change with each new cohort (points)'), min: -1.5, max: 1.5, step: 0.1, val: -0.8, f: x => fmt(x, 1) },
+      { id: 'imp', label: L('ürün iyileştirmesi: bu aydan sonra gelen cohort\'lar (+8 puan)', 'product improvement: cohorts from this month on (+8 points)'), opts: [['-1', L('yok', 'none')], ['8', L('9. ay', 'month 9')], ['12', L('13. ay', 'month 13')]], val: '-1' },
+      { id: 'out', label: L('takvim olayı: kesinti ayı (herkes %30 az aktif)', 'calendar event: outage month (everyone 30% less active)'), opts: [['-1', L('yok', 'none')], ['10', L('11. ay', 'month 11')], ['14', L('15. ay', 'month 15')]], val: '-1' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir yemek tarifi uygulaması 18 ay boyunca her ay yeni kullanıcı kazanıyor. Her ay katılanlar bir cohort oluşturuyor; her cohort\'un sonraki aylarda yüzde kaçının hâlâ uygulamayı kullandığına (retention) bakıyoruz. Kaydırıcılarla kullanıcı artışını, cohort kalitesinin zamanla değişimini, bir ürün iyileştirmesini ve bir kesinti ayını değiştirip üç görünümde izini sür.', 'A recipe app gains new users every month for 18 months. Those who join in a given month form a cohort; we look at what share of each cohort is still using the app in later months (retention). Use the sliders to change user growth, how cohort quality drifts over time, a product improvement and an outage month, and trace their footprints in the three views.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="lg" style="font-size:13px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center"></div>
+<svg class="ch" data-k="a"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const mk = s => { let seed = s; return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const N = 18;
+    const heat = v => { v = Math.max(0, Math.min(1, v)); const a = [239, 246, 255], b = [8, 48, 107]; const t = Math.pow(v, 0.7); return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * t)).join(',')})`; };
+    const draw = v => {
+      const R = mk(11), nrm = () => { const u = R() || 1e-9, w = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); };
+      const imp = +v.imp, out = +v.out;
+      const size = [], act = [];
+      for (let c = 0; c < N; c++) {
+        size[c] = Math.round(1000 * Math.pow(1 + v.g / 100, c));
+        const floor = Math.max(0.01, Math.min(0.9, v.pl + v.dr / 100 * c + (imp >= 0 && c >= imp ? 0.08 : 0)));
+        act[c] = [];
+        for (let k = 0; c + k < N; k++) {
+          let r = k === 0 ? 1 : floor + (1 - floor) * Math.exp(-k / 1.6);
+          if (out >= 0 && c + k === out && k > 0) r *= 0.7;
+          const n = size[c], mu = n * r, sd = Math.sqrt(Math.max(0, n * r * (1 - r)));
+          act[c][k] = k === 0 ? n : Math.max(0, Math.round(mu + sd * nrm()));
+        }
+      }
+      const ret = (c, k) => act[c][k] / size[c];
+      // pooled (Kaplan-Meier style) average curve: chain month-over-month ratios over cohorts that reached both ages
+      const pooled = [1]; for (let k = 1; k < N; k++) { let a = 0, b = 0; for (let c = 0; c + k < N; c++) { a += act[c][k]; b += act[c][k - 1]; } pooled[k] = pooled[k - 1] * (b ? a / b : 0); }
+      const naive = [1]; for (let k = 1; k < N; k++) { let a = 0, b = 0; for (let c = 0; c + k < N; c++) { a += act[c][k]; b += size[c]; } naive[k] = a / b; }
+      const mon = L(['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'], ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+      const lab = c => mon[c % 12] + (c < 12 ? ' 25' : ' 26');
+      if (v.view === 'heat') {
+        const svg = q('a'), W = Math.max(300, svg.clientWidth || 640), Lm = 58, Tm = 26, Rm = 8, Bm = 34;
+        const cw = (W - Lm - Rm) / N, ch = 17, H = Tm + N * ch + Bm;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        let s = `<text x="${Lm}" y="14" style="font-size:12px">${L('cohort yaşı: katıldıktan sonraki ay (k) →', 'cohort age: months after joining (k) →')}</text>`;
+        for (let k = 0; k < N; k++) if (cw >= 14 || k % 3 === 0) s += `<text x="${Lm + (k + 0.5) * cw}" y="${Tm - 3}" text-anchor="middle" style="font-size:10.5px">${k}</text>`;
+        for (let c = 0; c < N; c++) {
+          s += `<text x="${Lm - 5}" y="${Tm + c * ch + ch * 0.72}" text-anchor="end" style="font-size:10.5px">${lab(c)}</text>`;
+          for (let k = 0; c + k < N; k++) { const r = ret(c, k), x = Lm + k * cw, y = Tm + c * ch;
+            s += `<rect x="${x.toFixed(1)}" y="${y}" width="${(cw - 1).toFixed(1)}" height="${ch - 1}" fill="${heat(r)}"${out >= 0 && c + k === out && k > 0 ? ' stroke="#e0115f" stroke-width="1.5"' : ''}/>`;
+            if (cw >= 27) s += `<text x="${(x + cw / 2 - 0.5).toFixed(1)}" y="${y + ch * 0.72}" text-anchor="middle" style="font-size:9.5px;fill:${r > 0.45 ? '#fff' : '#222'}">${Math.round(r * 100)}</text>`; }
+        }
+        s += `<text x="${Lm}" y="${H - 8}" style="font-size:11.5px">${L('satırlar: katılım ayına göre cohort · hücre: hâlâ aktif olanların yüzdesi', 'rows: cohort by joining month · cell: percent still active')}</text>`;
+        svg.innerHTML = s;
+        q('lg').innerHTML = `<span>${L('renk ölçeği:', 'colour scale:')}</span>` + [0, 0.1, 0.2, 0.3, 0.5, 0.7, 1].map(t => `<span style="display:inline-flex;align-items:center;gap:3px"><svg width="14" height="12"><rect width="14" height="12" fill="${heat(t)}" stroke="#adb5bd" stroke-width=".5"/></svg>${pct(t, 0)}</span>`).join('') + (out >= 0 ? `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="14" height="12"><rect x="1" y="1" width="12" height="10" fill="none" stroke="#e0115f" stroke-width="1.5"/></svg>${L('kesinti ayına denk gelen hücreler (köşegen)', 'cells falling in the outage month (diagonal)')}</span>` : '');
+      } else if (v.view === 'curve') {
+        const f = frame(q('a'), { x0: 0, x1: N - 1, y0: 0, y1: 1, h: 320, l: 48, tf: t => fmt(t, 0), yf: t => pct(t, 0), xl: L('katıldıktan sonraki ay (k)', 'months after joining (k)'), yl: L('retention: hâlâ aktif olanların oranı', 'retention: share still active') });
+        let s = f.ax;
+        for (let c = 0; c < N - 1; c++) { const pts = act[c].map((_, k) => [k, ret(c, k)]); const t = c / (N - 2); s += `<path d="${path(pts, f.X, f.Y)}" fill="none" stroke="rgb(${Math.round(165 - 140 * t)},${Math.round(216 - 150 * t)},${Math.round(255 - 70 * t)})" stroke-width="1.6" opacity=".85"/>`; }
+        s += `<path d="${path(naive.map((y, k) => [k, y]), f.X, f.Y)}" fill="none" stroke="#f08c00" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+        s += `<path d="${path(pooled.map((y, k) => [k, y]), f.X, f.Y)}" fill="none" stroke="#e0115f" stroke-width="3"/>`;
+        q('a').innerHTML = s;
+        q('lg').innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="44" height="10"><defs><linearGradient id="${p}gr"><stop offset="0" stop-color="rgb(165,216,255)"/><stop offset="1" stop-color="rgb(25,66,185)"/></linearGradient></defs><rect width="44" height="10" fill="url(#${p}gr)"/></svg>${L('cohort eğrileri (açık = eski, koyu = yeni)', 'cohort curves (light = older, dark = newer)')}</span>` +
+          `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="#f08c00" stroke-width="3" stroke-dasharray="4 3"/></svg>${L('her yaşta eldeki cohort\'ların basit ortalaması', 'plain average of the cohorts available at each age')}</span>` +
+          `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="#e0115f" stroke-width="3"/></svg>${L('zincirlenmiş (Kaplan-Meier tarzı) ortalama', 'chained (Kaplan-Meier style) average')}</span>`;
+      } else {
+        const mau = Array.from({ length: N }, (_, m) => { let s = 0; for (let c = 0; c <= m; c++) s += act[c][m - c]; return s; });
+        const ymax = Math.max(...mau) * 1.1;
+        const f = frame(q('a'), { x0: -0.5, x1: N - 0.5, y0: 0, y1: ymax, h: 320, l: 54, tf: t => Number.isInteger(t) && t >= 0 && t < N ? lab(t).split(' ')[0] : '', yf: t => fmt(t, 0), xl: L('takvim ayı', 'calendar month'), yl: L('aylık aktif kullanıcı (MAU)', 'monthly active users (MAU)') });
+        let s = f.ax; const bw = (f.X(1) - f.X(0)) * 0.8;
+        for (let m = 0; m < N; m++) { let base = 0; for (let c = 0; c <= m; c++) { const h = act[c][m - c], t = c / (N - 1); s += `<rect x="${(f.X(m) - bw / 2).toFixed(1)}" y="${f.Y(base + h).toFixed(1)}" width="${bw.toFixed(1)}" height="${(f.Y(base) - f.Y(base + h)).toFixed(1)}" fill="rgb(${Math.round(165 - 140 * t)},${Math.round(216 - 150 * t)},${Math.round(255 - 70 * t)})" stroke="#fff" stroke-width=".4"/>`; base += h; } }
+        s += `<path d="${path(size.map((y, m) => [m, y]), f.X, f.Y)}" fill="none" stroke="#2f9e44" stroke-width="2.5"/>`;
+        q('a').innerHTML = s;
+        q('lg').innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="44" height="10"><defs><linearGradient id="${p}gl"><stop offset="0" stop-color="rgb(165,216,255)"/><stop offset="1" stop-color="rgb(25,66,185)"/></linearGradient></defs><rect width="44" height="10" fill="url(#${p}gl)"/></svg>${L('her katman bir cohort (alt = en eski)', 'each layer is a cohort (bottom = oldest)')}</span>` +
+          `<span style="display:inline-flex;align-items:center;gap:5px"><svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="#2f9e44" stroke-width="3"/></svg>${L('o ay katılan yeni kullanıcı', 'new users who joined that month')}</span>`;
+      }
+      const k3first = ret(0, 3), lastc = N - 4, k3last = ret(lastc, 3);
+      const mau = Array.from({ length: N }, (_, m) => { let s = 0; for (let c = 0; c <= m; c++) s += act[c][m - c]; return s; });
+      q('kp').innerHTML = tile('a', pct(k3first, 0) + ' → ' + pct(k3last, 0), L(`3. ay retention: ilk cohort (${lab(0)}) → son ölçülebilen (${lab(lastc)})`, `month-3 retention: first cohort (${lab(0)}) → last measurable (${lab(lastc)})`)) +
+        tile('', (mau[N - 1] >= mau[N - 7] ? '+' : '') + pct(mau[N - 1] / mau[N - 7] - 1, 0), L('son 6 ayda aktif kullanıcı (MAU) değişimi', 'change in monthly active users over the last 6 months')) +
+        tile('', pct(pooled[6], 0) + ' / ' + pct(naive[6], 0), L('6. ay ortalama retention: zincirlenmiş / basit', 'average month-6 retention: chained / plain'));
+      const t = { heat: L('Her satır bir cohort, her sütun cohort\'un yaşıdır; hücrenin rengi o yaşta hâlâ aktif olanların oranını gösterir. Üçgen şekil doğaldır: yeni cohort\'ların henüz yaşlanacak zamanı olmadı. Üç yöne okunur. Satır boyunca (sağa doğru) bir cohort\'un hayatı izlenir. Sütun boyunca (aşağı doğru) farklı cohort\'lar aynı yaşta karşılaştırılır; renk aşağı doğru açılıyorsa yeni gelenler daha çabuk bırakıyor demektir. Köşegenler aynı takvim ayıdır: bir kesinti veya kampanya, bütün cohort\'ları aynı takvim ayında etkiler ve sol alttan sağ üste uzanan bir çizgi olarak görünür.', 'Each row is a cohort and each column the cohort\'s age; a cell\'s colour shows the share still active at that age. The triangular shape is natural: newer cohorts haven\'t had time to age yet. It reads in three directions. Along a row (to the right) you follow one cohort\'s life. Down a column you compare different cohorts at the same age; if the colour gets lighter going down, newcomers are quitting faster. Diagonals are the same calendar month: an outage or a campaign hits all cohorts in the same calendar month and shows up as a line running from bottom-left to top-right.'),
+        curve: L('Her ince çizgi bir cohort\'un retention eğrisidir; renk koyulaştıkça cohort yenidir. Eğriler önce hızla düşer, sonra bir plato seviyesinde düzleşir: plato, ürünü gerçekten benimseyen kullanıcıların oranıdır. Turuncu kesikli çizgi her yaşta eldeki cohort\'ların basit ortalamasıdır; ileri yaşlarda sadece eski cohort\'lar ölçülebildiği için, cohort kalitesi bozuluyorsa bu ortalama fazla iyimser kalır. Kırmızı çizgi ise her yaşta bir önceki aya göre kalma oranını bütün uygun cohort\'lardan hesaplayıp çarparak zincirler (survival analizindeki Kaplan-Meier mantığı) ve her cohort\'u ölçülebildiği yaşlarda kullanır.', 'Each thin line is one cohort\'s retention curve; the darker the colour, the newer the cohort. Curves fall fast at first, then flatten at a plateau: the plateau is the share of users who have really adopted the product. The dashed orange line is the plain average of the cohorts available at each age; because only old cohorts can be measured at later ages, this average stays too optimistic if cohort quality is getting worse. The red line instead chains the month-over-month staying rate computed from all eligible cohorts at each age (the Kaplan-Meier logic from survival analysis) and uses each cohort at the ages where it can be measured.'),
+        layer: L('Her sütun bir takvim ayındaki aktif kullanıcıları gösterir ve cohort\'lara göre katmanlara ayrılmıştır; en altta en eski cohort vardır. Yeşil çizgi o ay katılan yeni kullanıcılardır. Yeni kullanıcı artışı yüksekken toplam aktif kullanıcı sayısı büyür, ama bu büyüme her cohort\'un daha hızla eridiği gerçeğini gizleyebilir. Varsayılan ayarlarda aktif kullanıcı son 6 ayda yaklaşık %65 artarken 3. ay retention %32\'den %24\'e düşüyor. Artışı sıfıra veya eksiye çek: toplamın büyümesi belirgin biçimde yavaşlar, çünkü sayı artık büyük ölçüde platoda kalan eski kullanıcılarla ayakta duruyor. Toplam metrikler bu yüzden tek başına yanıltıcıdır.', 'Each column shows the active users in one calendar month, split into layers by cohort; the oldest cohort is at the bottom. The green line is the new users who joined that month. While growth in new users is high, the total number of active users rises, but this growth can hide the fact that each cohort is melting away faster. With the default settings active users grow by about 65% over the last 6 months while month-3 retention falls from 32% to 24%. Pull growth down to zero or below: total growth slows sharply, because the number is now held up mostly by older users sitting on the plateau. That\'s why aggregate metrics alone are misleading.') };
+      q('t').innerHTML = t[v.view];
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 60); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
