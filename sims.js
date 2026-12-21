@@ -2906,6 +2906,102 @@ FIGS.violin = el => {
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 14px">${Object.keys(kinds).map(k => `<svg viewBox="0 0 ${W} 208" style="width:100%"><text x="${W / 2}" y="16" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--ink)">${names[k]}</text>${axis}${G.map(([, s], i) => kinds[k](s)(rowY[i])).join('')}</svg>`).join('')}</div></div>`;
 };
 
+SIMS.crosstab = {
+  get title() { return L('Crosstab kurucu: satır %, sütun % ve mosaic plot', 'Crosstab builder: row %, column % and mosaic plot'); },
+  mount(el) {
+    const p = 'c' + (uid++) + '_';
+    let sd = 17; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const pick = (ps) => { const u = rnd(); let c = 0; for (let i = 0; i < ps.length; i++) { c += ps[i]; if (u < c) return i; } return ps.length - 1; };
+    const V = {
+      plan: [L('Paket', 'Plan'), ['Basic', 'Standard', 'Premium']],
+      contract: [L('Sözleşme', 'Contract'), [L('Aylık', 'Monthly'), L('Yıllık', 'Yearly')]],
+      region: [L('Bölge', 'Region'), ['İstanbul', 'Ankara', 'İzmir', L('Diğer', 'Other')]],
+      churn: ['Churn', [L('Kaldı', 'Stayed'), L('Ayrıldı', 'Left')]]
+    };
+    const N = 500, rows = Array.from({ length: N }, () => {
+      const plan = pick([0.45, 0.35, 0.2]), contract = pick([plan === 2 ? 0.3 : 0.62, 1]), region = pick([0.4, 0.25, 0.2, 0.15]);
+      const pc = 0.06 + (contract === 0 ? 0.24 : 0) + (plan === 0 ? 0.06 : plan === 2 ? -0.04 : 0) + (region === 3 ? 0.05 : 0);
+      return { plan, contract, region, churn: rnd() < pc ? 1 : 0 };
+    });
+    const vo = Object.entries(V).map(([k, v]) => [k, v[0]]);
+    const C = [
+      { id: 'r', label: L('satırlar', 'rows'), opts: vo, val: 'contract' },
+      { id: 'c', label: L('sütunlar', 'columns'), opts: vo, val: 'churn' },
+      { id: 'm', label: L('tabloda göster', 'show in table'), opts: [['n', L('sayı (count)', 'count')], ['row', L('satır % (her satır 100)', 'row % (each row sums to 100)')], ['col', L('sütun % (her sütun 100)', 'column % (each column sums to 100)')], ['tot', L('toplam % (hepsi 100)', 'total % (all cells sum to 100)')]], val: 'row' },
+      { id: 'g', label: L('grafik', 'chart'), opts: [['st', 'stacked bar (count)'], ['st100', '100% stacked bar'], ['mo', 'mosaic plot']], val: 'mo' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir telekom şirketinin 500 müşterisi. Satır ve sütun için iki categorical değişken seç. Aynı tablo üç farklı şekilde yüzdeye çevrilebilir ve her biri farklı bir soruya cevap verir. Altta aynı tablo grafik olarak.', 'A telecom company\'s 500 customers. Pick two categorical variables for rows and columns. The same table can be turned into percentages in three ways, and each answers a different question. Below, the same table as a chart.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div data-k="tb" style="overflow-x:auto"></div>
+<svg class="ch" data-k="g"></svg>
+<div class="kp"><div class="a"><b data-k="cv"></b><span>Cramér's V</span></div><div><b data-k="chi"></b><span>χ² (df)</span></div></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const COL = ['var(--h0)', '#e0115f', 'var(--ok)', '#f59e0b'];
+    wire(el, C, p, v => {
+      let rk = v.r, ck = v.c; if (rk === ck) { ck = rk === 'churn' ? 'plan' : 'churn'; }
+      const R = V[rk][1], K = V[ck][1], T = R.map(() => K.map(() => 0));
+      rows.forEach(o => T[o[rk]][o[ck]]++);
+      const rs = T.map(r => r.reduce((a, b) => a + b, 0)), cs = K.map((_, j) => T.reduce((a, r) => a + r[j], 0));
+      const cell = (i, j) => v.m === 'n' ? T[i][j] : v.m === 'row' ? T[i][j] / rs[i] : v.m === 'col' ? T[i][j] / cs[j] : T[i][j] / N;
+      const show = x => v.m === 'n' ? x : pct(x, 1);
+      const mx = Math.max(...R.flatMap((_, i) => K.map((_, j) => cell(i, j))));
+      const td = 'padding:5px 10px;text-align:right', th = td + ';border-bottom:2px solid var(--line)';
+      let h = `<table style="border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin:6px 0"><tr><th style="${th};text-align:left">${V[rk][0]} \\ ${V[ck][0]}</th>${K.map(k => `<th style="${th}">${k}</th>`).join('')}<th style="${th};color:var(--mute)">${L('toplam', 'total')}</th></tr>`;
+      R.forEach((r, i) => {
+        h += `<tr><td style="${td};text-align:left;font-weight:600">${r}</td>${K.map((_, j) => { const c = cell(i, j); return `<td style="${td};background:rgba(37,99,235,${(0.05 + 0.4 * c / mx).toFixed(2)})">${show(c)}</td>`; }).join('')}<td style="${td};color:var(--mute)">${v.m === 'n' ? rs[i] : v.m === 'row' ? '100%' : v.m === 'col' ? '' : pct(rs[i] / N, 1)}</td></tr>`;
+      });
+      h += `<tr><td style="${td};text-align:left;color:var(--mute);border-top:2px solid var(--line)">${L('toplam', 'total')}</td>${K.map((_, j) => `<td style="${td};color:var(--mute);border-top:2px solid var(--line)">${v.m === 'n' ? cs[j] : v.m === 'col' ? '100%' : v.m === 'row' ? '' : pct(cs[j] / N, 1)}</td>`).join('')}<td style="${td};color:var(--mute);border-top:2px solid var(--line)">${v.m === 'n' ? N : v.m === 'tot' ? '100%' : ''}</td></tr></table>`;
+      q('tb').innerHTML = h;
+      // chart: vertical columns, one per row category
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 600), H = 260, Lm = 44, Bm = 44, Tm = 30, PW = W - Lm - 10, PH = H - Tm - Bm;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let g = '', x = Lm; const gap = 6;
+      const maxR = Math.max(...rs);
+      R.forEach((r, i) => {
+        const w = v.g === 'mo' ? (PW - gap * (R.length - 1)) * rs[i] / N : (PW - gap * (R.length - 1)) / R.length * 0.8;
+        const x0 = v.g === 'mo' ? x : Lm + i * (PW / R.length) + (PW / R.length - w) / 2;
+        let y = Tm + PH;
+        K.forEach((_, j) => {
+          const hh = v.g === 'st' ? PH * T[i][j] / maxR : PH * T[i][j] / rs[i];
+          y -= hh;
+          g += `<rect x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${hh.toFixed(1)}" fill="${COL[j]}" fill-opacity=".7" stroke="#fff"/>`;
+          if (hh > 16 && w > 34) g += `<text x="${(x0 + w / 2).toFixed(1)}" y="${(y + hh / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:#fff;font-weight:700">${v.g === 'st' ? T[i][j] : pct(T[i][j] / rs[i], 0)}</text>`;
+        });
+        g += `<text x="${(x0 + w / 2).toFixed(1)}" y="${H - Bm + 16}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${r}</text>` + (v.g === 'mo' ? `<text x="${(x0 + w / 2).toFixed(1)}" y="${H - Bm + 31}" text-anchor="middle" font-size="10" style="fill:var(--mute)">n=${rs[i]}</text>` : '');
+        x += w + gap;
+      });
+      const yt = v.g === 'st' ? nice(0, maxR, 4) : [0, 0.25, 0.5, 0.75, 1];
+      g += yt.map(t => { const yy = Tm + PH - PH * (v.g === 'st' ? t / maxR : t); return yy < Tm - 1 ? '' : `<text x="${Lm - 6}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--mute)">${v.g === 'st' ? t : pct(t, 0)}</text>`; }).join('');
+      let lx = Lm; g += K.map((k, j) => { const s = `<rect x="${lx}" y="6" width="12" height="12" fill="${COL[j]}" fill-opacity=".7"/><text x="${lx + 16}" y="16" font-size="12" style="fill:var(--ink)">${V[ck][0]}: ${k}</text>`; lx += 30 + (V[ck][0].length + k.length) * 7; return s; }).join('');
+      svg.innerHTML = g;
+      // chi-square, Cramér's V
+      let chi = 0; R.forEach((_, i) => K.forEach((_, j) => { const e = rs[i] * cs[j] / N; chi += (T[i][j] - e) ** 2 / e; }));
+      const df = (R.length - 1) * (K.length - 1), cv = Math.sqrt(chi / (N * Math.min(R.length - 1, K.length - 1)));
+      q('cv').textContent = fmt(cv, 2); q('chi').textContent = fmt(chi, 1) + ' (' + df + ')';
+      const i0 = 0, j1 = K.length - 1;
+      const ex = {
+        n: L(`Ham sayılar. "${R[i0]}" satırında ${T[i0][j1]} kişi "${K[j1]}". Ama satırların boyu farklı (${rs.join(', ')}), o yüzden sayıları karşılaştırmak yanıltıcı olabilir.`, `Raw counts. In the "${R[i0]}" row, ${T[i0][j1]} people are "${K[j1]}". But the rows have different sizes (${rs.join(', ')}), so comparing counts can mislead.`),
+        row: L(`Satır %: "${R[i0]}" olanların ${pct(T[i0][j1] / rs[i0], 1)}'i "${K[j1]}". Soru: <b>bu satır grubunun içinde</b> dağılım nasıl? Grupları adil karşılaştırmanın yolu bu (çoğunlukla açıklayıcı değişken satırlarda).`, `Row %: of those who are "${R[i0]}", ${pct(T[i0][j1] / rs[i0], 1)} are "${K[j1]}". Question: <b>within this row group</b>, what is the split? This is the fair way to compare groups (usually the explanatory variable goes in the rows).`),
+        col: L(`Sütun %: "${K[j1]}" olanların ${pct(T[i0][j1] / cs[j1], 1)}'i "${R[i0]}". Bu, satır %'den çok farklı bir soru! P(${R[i0]} | ${K[j1]}) ile P(${K[j1]} | ${R[i0]}) aynı şey değil.`, `Column %: of those who are "${K[j1]}", ${pct(T[i0][j1] / cs[j1], 1)} are "${R[i0]}". That is a very different question from row %! P(${R[i0]} | ${K[j1]}) is not P(${K[j1]} | ${R[i0]}).`),
+        tot: L(`Toplam %: bütün müşterilerin ${pct(T[i0][j1] / N, 1)}'i hem "${R[i0]}" hem "${K[j1]}". Bu joint probability tablosu.`, `Total %: ${pct(T[i0][j1] / N, 1)} of all customers are both "${R[i0]}" and "${K[j1]}". This is a joint probability table.`)
+      }[v.m];
+      q('t').innerHTML = ex + ' ' + L(`Cramér's V = ${fmt(cv, 2)}: ${cv < 0.1 ? 'neredeyse ilişki yok' : cv < 0.3 ? 'zayıf-orta bir ilişki' : 'güçlü bir ilişki'} (0 = bağımsız, 1 = tam ilişki). Mosaic plot'ta sütun genişliği satır grubunun büyüklüğü, renk yükseklikleri satır %.`, `Cramér's V = ${fmt(cv, 2)}: ${cv < 0.1 ? 'almost no association' : cv < 0.3 ? 'a weak-to-moderate association' : 'a strong association'} (0 = independent, 1 = perfect). In the mosaic plot, column width is the size of the row group and the coloured heights are row %.`);
+    });
+  }
+};
+
+FIGS.piebar = el => {
+  const D = [['A', 21], ['B', 19], ['C', 18], ['D', 16], ['E', 14], ['F', 12]], tot = 100, COL = ['#2563eb', '#e0115f', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2'];
+  let a = -Math.PI / 2, pie = '';
+  D.forEach(([k, v], i) => { const b = a + v / tot * 2 * Math.PI, x1 = 110 + 90 * Math.cos(a), y1 = 120 + 90 * Math.sin(a), x2 = 110 + 90 * Math.cos(b), y2 = 120 + 90 * Math.sin(b), m = (a + b) / 2; pie += `<path d="M110,120L${x1.toFixed(1)},${y1.toFixed(1)}A90,90 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}Z" fill="${COL[i]}" fill-opacity=".75" stroke="#fff" stroke-width="2"/><text x="${(110 + 60 * Math.cos(m)).toFixed(1)}" y="${(124 + 60 * Math.sin(m)).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" style="fill:#fff">${k}</text>`; a = b; });
+  const bars = D.map(([k, v], i) => `<text x="14" y="${44 + i * 30}" font-size="14" font-weight="700" style="fill:var(--ink)">${k}</text><rect x="34" y="${30 + i * 30}" width="${v * 9}" height="20" fill="${COL[i]}" fill-opacity=".75"/><text x="${40 + v * 9}" y="${45 + i * 30}" font-size="12" style="fill:var(--mute)">${v}%</text>`).join('');
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Pie chart mı bar chart mı? Hangisi daha büyük: B mi C mi?', 'Pie chart or bar chart? Which is bigger: B or C?')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;justify-items:center"><svg viewBox="0 0 220 240" style="width:100%;max-width:240px">${pie}</svg><svg viewBox="0 0 260 220" style="width:100%;max-width:300px">${bars}</svg></div>
+<p class="note">${L('Pie chart\'ta B ile C\'yi (19 vs 18) ya da D ile E\'yi ayırt etmek neredeyse imkânsız: göz açıları ve alanları kötü karşılaştırır. Sıralı bar chart\'ta aynı fark hemen görünür, çünkü göz uzunlukları ortak bir başlangıç çizgisinden çok iyi karşılaştırır.', 'In the pie chart, telling B from C (19 vs 18) or D from E is almost impossible: the eye compares angles and areas badly. In the sorted bar chart the same difference is obvious, because the eye compares lengths from a common baseline very well.')}</p></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
