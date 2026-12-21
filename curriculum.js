@@ -159,7 +159,7 @@ window.CURRICULUM = [
  { p: ['Geospatial analiz', 'Geospatial analysis'], d: ['Konum verisiyle çalışmak: koordinatlar, mesafeler, mekânsal ilişki, kümeleme ve ML.', 'Working with location data: coordinates, distances, spatial dependence, clustering and ML.'], topics: [
   { id: 'geo-temel', t: ['Koordinat sistemleri, projeksiyonlar ve geospatial veri formatları', 'Coordinate systems, projections and geospatial data formats'], n: [], c: true, sim: 'projlab', k: [] },
   { id: 'geo-mesafe', t: ['Mesafeler (haversine) ve spatial join', 'Distances (haversine) and spatial joins'], n: [], c: true, sim: 'joinlab', k: [] },
-  { id: 'geo-otokorelasyon', t: ['Spatial autocorrelation: Moran\'s I ve LISA', 'Spatial autocorrelation: Moran\'s I and LISA'], n: [], k: [] },
+  { id: 'geo-otokorelasyon', t: ['Spatial autocorrelation: Moran\'s I ve LISA', 'Spatial autocorrelation: Moran\'s I and LISA'], n: [], c: true, sim: 'moranlab', k: [] },
   { id: 'geo-kume', t: ['Mekânsal kümeleme ve hotspot analizi: DBSCAN, Getis-Ord Gi*', 'Spatial clustering and hotspot analysis: DBSCAN, Getis-Ord Gi*'], n: [], k: [] },
   { id: 'geo-interpolasyon', t: ['Spatial interpolation: IDW ve kriging', 'Spatial interpolation: IDW and kriging'], n: [], k: [] },
   { id: 'geo-ml', t: ['ML için mekânsal feature\'lar ve spatial cross-validation', 'Spatial features for ML and spatial cross-validation'], n: [], k: [] },

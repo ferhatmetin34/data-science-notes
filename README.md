@@ -180,7 +180,7 @@ Interactive, bilingual (Turkish / English) study site covering data science and 
 
 1. ✅ [Koordinat sistemleri, projeksiyonlar ve geospatial veri formatları](https://ferhatmetin34.github.io/data-science-notes/#geo-temel) / Coordinate systems, projections and geospatial data formats
 2. ✅ [Mesafeler (haversine) ve spatial join](https://ferhatmetin34.github.io/data-science-notes/#geo-mesafe) / Distances (haversine) and spatial joins
-3. ⏳ [Spatial autocorrelation: Moran's I ve LISA](https://ferhatmetin34.github.io/data-science-notes/#geo-otokorelasyon) / Spatial autocorrelation: Moran's I and LISA
+3. ✅ [Spatial autocorrelation: Moran's I ve LISA](https://ferhatmetin34.github.io/data-science-notes/#geo-otokorelasyon) / Spatial autocorrelation: Moran's I and LISA
 4. ⏳ [Mekânsal kümeleme ve hotspot analizi: DBSCAN, Getis-Ord Gi*](https://ferhatmetin34.github.io/data-science-notes/#geo-kume) / Spatial clustering and hotspot analysis: DBSCAN, Getis-Ord Gi*
 5. ⏳ [Spatial interpolation: IDW ve kriging](https://ferhatmetin34.github.io/data-science-notes/#geo-interpolasyon) / Spatial interpolation: IDW and kriging
 6. ⏳ [ML için mekânsal feature'lar ve spatial cross-validation](https://ferhatmetin34.github.io/data-science-notes/#geo-ml) / Spatial features for ML and spatial cross-validation

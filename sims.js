@@ -7809,6 +7809,58 @@ SIMS.joinlab = {
   }
 };
 
+SIMS.moranlab = {
+  get title() { return L('Moran\'s I ve LISA: komşular birbirine benziyor mu?', 'Moran\'s I and LISA: do neighbours resemble each other?'); },
+  mount(el) {
+    const p = 'v' + (uid++) + '_';
+    const C = [
+      { id: 'rho', label: L('mekânsal yapı', 'spatial structure'), opts: [['-1', L('dama tahtası (negatif)', 'checkerboard (negative)')], ['0', L('rastgele (yok)', 'random (none)')], ['0.3', L('zayıf kümelenme', 'weak clustering')], ['0.9', L('güçlü kümelenme', 'strong clustering')], ['hot', L('rastgele + tek bir sıcak bölge', 'random + one hot spot')]], val: '0.9' },
+      { id: 'view', label: L('harita', 'map'), opts: [['val', L('değerler', 'values')], ['lisa', L('LISA kümeleri (p < 0,05)', 'LISA clusters (p < 0.05)')]], val: 'val' },
+      { id: 'seed', label: L('yeni veri', 'new data'), min: 1, max: 20, step: 1, val: 1, f: x => fmt(x, 0) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('15 × 15 bölgeli bir şehir, her bölgede bir değer (örneğin ortalama kira). Komşuluk: kenar paylaşan bölgeler (rook), satır standartlaştırılmış. Sağda Moran saçılım grafiği: yatayda bölgenin standart değeri, dikeyde komşularının ortalaması (spatial lag); doğrunun eğimi Moran\'s I.', 'A city of 15 × 15 areas, each with a value (say, average rent). Neighbours are areas that share an edge (rook), row-standardized. On the right, the Moran scatterplot: horizontal is the area\'s standardized value, vertical the mean of its neighbours (the spatial lag); the slope of the line is Moran\'s I.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><svg class="ch" data-k="a"></svg><svg class="ch" data-k="b"></svg></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const mk = s => { let seed = s; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { u: r, g: () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); } }; };
+    const G = 15, N = G * G, NB = []; for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) { const nb = []; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const rr = r + a, cc = c + b; if (rr >= 0 && rr < G && cc >= 0 && cc < G) nb.push(rr * G + cc); }); NB.push(nb); }
+    const lag = z => z.map((_, i) => NB[i].reduce((s, j) => s + z[j], 0) / NB[i].length);
+    const moran = z => { const l = lag(z); let num = 0, den = 0; z.forEach((v, i) => { num += v * l[i]; den += v * v; }); return num / den; };
+    const draw = v => {
+      const R = mk(v.seed * 19 + 3); let x = []; for (let i = 0; i < N; i++) x.push(R.g());
+      if (v.rho === '-1') x = x.map((t, i) => ((Math.floor(i / G) + i % G) % 2 ? 1.5 : -1.5) + 0.6 * t);
+      else if (v.rho === 'hot') { x = x.map((t, i) => { const r = Math.floor(i / G), c = i % G; return t + (Math.hypot(r - 4, c - 10) < 2.6 ? 2.6 : 0); }); }
+      else { const rho = +v.rho; if (rho > 0) { for (let it = 0; it < (rho >= 0.9 ? 30 : 1); it++) { const l = lag(x); x = x.map((t, i) => (1 - rho) * t + rho * l[i] + 0.25 * (1 - rho) * R.g()); } } }
+      const m = x.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / N), z = x.map(t => (t - m) / sd), I = moran(z), l = lag(z);
+      const PR = mk(777); let ge = 0; const perm = z.slice(); for (let k = 0; k < 199; k++) { for (let i = N - 1; i > 0; i--) { const j = Math.floor(PR.u() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; } const Ip = moran(perm); if (Math.abs(Ip + 1 / (N - 1)) >= Math.abs(I + 1 / (N - 1))) ge++; }
+      const pI = (ge + 1) / 200;
+      const lisa = z.map((zi, i) => { const obs = zi * l[i]; let cnt = 0; for (let k = 0; k < 99; k++) { let s = 0; const nb = NB[i].length; for (let t = 0; t < nb; t++) s += z[Math.floor(PR.u() * N)]; const sim = zi * s / nb; if ((obs >= 0 && sim >= obs) || (obs < 0 && sim <= obs)) cnt++; } const pv = (cnt + 1) / 100; if (pv >= 0.05) return 'ns'; return zi > 0 ? (l[i] > 0 ? 'HH' : 'HL') : (l[i] < 0 ? 'LL' : 'LH'); });
+      const S = 280, cs = S / G, svg = q('a'); svg.setAttribute('viewBox', `0 0 ${S} ${S}`); svg.style.height = Math.min(320, S + 20) + 'px';
+      const colV = t => { const a = Math.max(-2.2, Math.min(2.2, t)) / 2.2; return a >= 0 ? `rgba(224,17,95,${0.12 + 0.75 * a})` : `rgba(28,126,214,${0.12 + 0.75 * -a})`; };
+      const LC = { HH: '#e0115f', LL: '#1c7ed6', HL: '#f4a3c0', LH: '#a5c8f0', ns: 'rgba(134,142,150,.15)' };
+      svg.innerHTML = z.map((t, i) => `<rect x="${(i % G) * cs}" y="${Math.floor(i / G) * cs}" width="${cs - 1}" height="${cs - 1}" fill="${v.view === 'lisa' ? LC[lisa[i]] : colV(t)}"/>`).join('');
+      const fb = frame(q('b'), { x0: -3, x1: 3, y0: -3, y1: 3, h: 300, tf: t => fmt(t, 0), yf: t => fmt(t, 0), xl: L('bölgenin değeri (z)', 'the area\'s value (z)'), yl: L('komşu ortalaması (lag)', 'neighbour mean (lag)') });
+      const cl = t => Math.max(-3, Math.min(3, t));
+      q('b').innerHTML = fb.ax + `<line x1="${fb.X(-3)}" x2="${fb.X(3)}" y1="${fb.Y(0)}" y2="${fb.Y(0)}" stroke="var(--ink)" opacity=".4"/><line x1="${fb.X(0)}" x2="${fb.X(0)}" y1="${fb.Y(-3)}" y2="${fb.Y(3)}" stroke="var(--ink)" opacity=".4"/>` +
+        `<text x="${fb.X(2.9)}" y="${fb.Y(2.7)}" text-anchor="end" font-size="12" font-weight="600" fill="#e0115f">HH</text><text x="${fb.X(-2.9)}" y="${fb.Y(-2.5)}" font-size="12" font-weight="600" fill="#1c7ed6">LL</text><text x="${fb.X(2.9)}" y="${fb.Y(-2.5)}" text-anchor="end" font-size="12" fill="#868e96">HL</text><text x="${fb.X(-2.9)}" y="${fb.Y(2.7)}" font-size="12" fill="#868e96">LH</text>` +
+        z.map((t, i) => `<circle cx="${fb.X(cl(t))}" cy="${fb.Y(cl(l[i]))}" r="2.6" fill="${v.view === 'lisa' && lisa[i] !== 'ns' ? LC[lisa[i]] : '#7048e8'}" opacity=".6"/>`).join('') +
+        `<line x1="${fb.X(-3)}" y1="${fb.Y(cl(-3 * I))}" x2="${fb.X(3)}" y2="${fb.Y(cl(3 * I))}" stroke="#f08c00" stroke-width="2.6"/>`;
+      const cnt = k => lisa.filter(t => t === k).length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(I > 0.2 ? 'x' : I < -0.2 ? 'x' : 'a', fmt(I, 3), "Moran's I") + tile('', fmt(-1 / (N - 1), 4), L('rastgelede beklenen E[I] = −1/(n−1)', 'expected under randomness E[I] = −1/(n−1)')) + tile(pI < 0.05 ? 'x' : 'a', pI < 0.01 ? '< 0,01'.replace(',', en() ? '.' : ',') : fmt(pI, 3), L('permütasyon p (199 karıştırma)', 'permutation p (199 shuffles)')) + tile('', `${cnt('HH')} / ${cnt('LL')}`, L('anlamlı HH / LL bölge sayısı', 'significant HH / LL areas')) + tile('', `${cnt('HL') + cnt('LH')}`, L('anlamlı aykırı bölge (HL + LH)', 'significant outlier areas (HL + LH)'));
+      const ns = cnt('HH') + cnt('LL') + cnt('HL') + cnt('LH');
+      const T = { '-1': L(`Her bölge komşularının tersi: Moran's I ${fmt(I, 2)}, −1'e yakın. Saçılım grafiğinde noktalar LH ve HL çeyreklerinde. Gerçekte nadir (rekabet eden mağazaların birbirinden uzak durması gibi).`, `Every area is the opposite of its neighbours: Moran's I is ${fmt(I, 2)}, close to −1. In the scatterplot the points sit in the LH and HL quadrants. Rare in practice (like competing stores keeping away from each other).`),
+        '0': L(`Değerler rastgele dağılmış: I ${fmt(I, 3)}, beklenen değere (${fmt(-1 / (N - 1), 4)}) yakın, p büyük. Yine de LISA haritasında ${ns} "anlamlı" bölge çıkabilir: 225 ayrı test yapınca %5'lik eşikte yaklaşık 11 yanlış alarm beklenir. LISA'da çoklu test düzeltmesi (Bonferroni, FDR) ya da daha katı eşik kullan.`, `The values are scattered randomly: I is ${fmt(I, 3)}, close to the expected value (${fmt(-1 / (N - 1), 4)}), and p is large. Still, the LISA map may show ${ns} "significant" areas: with 225 separate tests at the 5% level, about 11 false alarms are expected. Use a multiple-testing correction (Bonferroni, FDR) or a stricter threshold for LISA.`),
+        '0.3': L(`Zayıf kümelenme: I ${fmt(I, 2)}. Haritada göz tam seçemiyor ama test istatistiksel olarak yakalıyor.`, `Weak clustering: I is ${fmt(I, 2)}. The eye can barely see it on the map, but the test catches it statistically.`),
+        '0.9': L(`Güçlü kümelenme: yüksek değerli bölgeler yüksek değerli komşularla, düşükler düşüklerle bir arada (I = ${fmt(I, 2)}). Bu veride gözlemler bağımsız değil: sıradan regresyonun standart hataları fazla küçük çıkar ve rastgele bölünmüş cross-validation fazla iyimser olur.`, `Strong clustering: high-value areas sit with high-value neighbours and low with low (I = ${fmt(I, 2)}). The observations here aren't independent: ordinary regression's standard errors come out too small, and randomly split cross-validation is too optimistic.`),
+        hot: L(`Genel I yalnızca ${fmt(I, 2)}: şehrin çoğu rastgele, tek bir bölgede yoğunlaşma var. Global bir sayı bu yerel yapıyı gizleyebilir; LISA haritasını aç ve sağ üstteki HH kümesini gör.`, `The global I is only ${fmt(I, 2)}: most of the city is random, with a concentration in one place. A single global number can hide this local structure; open the LISA map and see the HH cluster at the top right.`) };
+      q('t').innerHTML = T[v.rho];
+    };
+    let tm, first = true;
+    wire(el.querySelector('.ctl'), C, p, v => { if (first) { first = false; draw({ ...v }); return; } clearTimeout(tm); tm = setTimeout(() => draw({ ...v }), 80); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
