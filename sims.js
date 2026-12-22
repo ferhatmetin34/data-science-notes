@@ -17286,6 +17286,54 @@ ${b(L('Akış motoru', 'Stream engine'), L('Flink / Spark: temizle, zenginleşti
 </div>
 <p class="note">${L('Kafka olayları bir kez toplar; akış motoru onları işleyip birkaç hedefe birden yazar. Kullanıcıya dönük dashboard\'lar real-time OLAP veritabanından, canlı model feature store\'dan, analistler ve model eğitimi lakehouse\'tan okur. Aynı olaylar birden çok amaçla, birbirini bekletmeden kullanılır.', 'Kafka collects events once; the stream engine processes them and writes to several targets at once. User-facing dashboards read from the real-time OLAP database, the live model reads from the feature store, and analysts and model training read from the lakehouse. The same events serve several purposes without holding each other up.')}</p></div>`;
 };
+SIMS.cloudcost = {
+  get title() { return L('Sanal makine mi, serverless mi? Aylık maliyet', 'Virtual machine or serverless? Monthly cost'); },
+  mount(el) {
+    const pre = 'cc' + (uid++) + '_';
+    const RQ = [0.1, 0.3, 1, 3, 5, 10, 20, 30, 50, 100, 200];
+    const C = [
+      { id: 'q', label: L('aylık istek sayısı', 'requests per month'), min: 0, max: RQ.length - 1, step: 1, val: 4, f: v => fmt(RQ[v], RQ[v] < 1 ? 1 : 0) + L(' milyon', ' million') },
+      { id: 'b', label: L('en yoğun an / ortalama (dalgalanma)', 'peak / average (burstiness)'), min: 1, max: 20, step: 1, val: 5, f: v => v + '×' },
+      { id: 'ms', label: L('istek başına çalışma süresi', 'run time per request'), min: 50, max: 1000, step: 50, val: 200, f: v => v + ' ms' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir model tahmin API\'si düşün. <b>Sanal makine (VM):</b> ayda 35 $, saniyede en fazla 50 istek karşılar; en yoğun anı karşılayacak kadar VM açık tutulur. <b>Serverless fonksiyon:</b> sadece istek geldiğinde çalışır; milyon istek başına 0,20 $ ve 512 MB bellekle çalışılan her saniye için 0,0000083 $ ödenir. (Örnek fiyatlar; gerçek fiyatlar sağlayıcıya ve bölgeye göre değişir.)', 'Think of a model prediction API. <b>Virtual machine (VM):</b> $35 a month, handles at most 50 requests per second; enough VMs are kept running to handle the peak. <b>Serverless function:</b> runs only when a request arrives; you pay $0.20 per million requests and $0.0000083 for every second it runs with 512 MB of memory. (Example prices; real prices vary by provider and region.)')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const vmCost = (m, b) => { const avg = m * 1e6 / (30 * 86400), peak = avg * b, n = Math.max(1, Math.ceil(peak / 50)); return { c: n * 35, n, avg, peak }; };
+    const slCost = (m, ms) => m * 1e6 * (0.2 / 1e6 + (ms / 1000) * 0.0000083);
+    const draw = v => {
+      const m = RQ[v.q], vm = vmCost(m, v.b), sl = slCost(m, v.ms);
+      const xs = []; for (let lx = Math.log10(0.1); lx <= Math.log10(200) + 1e-9; lx += 0.02) xs.push(lx);
+      const ymax = Math.max(...xs.map(lx => Math.max(vmCost(10 ** lx, v.b).c, slCost(10 ** lx, v.ms)))) * 1.05;
+      const F = frame(svg, { x0: Math.log10(0.1), x1: Math.log10(200), y0: 0, y1: ymax, h: 230, l: 52, tf: x => { const r = 10 ** x; return Math.abs(x - Math.round(x)) < 0.01 ? fmt(r, r < 1 ? 1 : 0) + 'M' : ''; }, yf: y => '$' + fmt(y, 0), xl: L('aylık istek (log ölçek)', 'requests per month (log scale)'), yl: L('aylık maliyet', 'monthly cost') });
+      let g = `<path d="${path(xs.map(lx => [lx, vmCost(10 ** lx, v.b).c]), F.X, F.Y)}" fill="none" stroke="#0b7285" stroke-width="2.2"/><path d="${path(xs.map(lx => [lx, slCost(10 ** lx, v.ms)]), F.X, F.Y)}" fill="none" stroke="#e8590c" stroke-width="2.2"/>`;
+      const lx = Math.log10(m); g += `<line x1="${F.X(lx)}" x2="${F.X(lx)}" y1="${F.Y(ymax)}" y2="${F.Y(0)}" stroke="#adb5bd" stroke-dasharray="4 3"/><circle cx="${F.X(lx)}" cy="${F.Y(vm.c)}" r="4.5" fill="#0b7285"/><circle cx="${F.X(lx)}" cy="${F.Y(sl)}" r="4.5" fill="#e8590c"/>`;
+      g += `<text x="${F.X(Math.log10(0.12))}" y="${F.Y(ymax) + 30}" font-size="11" style="fill:#0b7285">━ VM</text><text x="${F.X(Math.log10(0.12))}" y="${F.Y(ymax) + 44}" font-size="11" style="fill:#e8590c">━ serverless</text>`;
+      svg.innerHTML = F.ax + g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, cheap = sl < vm.c;
+      q('kp').innerHTML = tile(cheap ? '' : 'a', '$' + fmt(vm.c, 0), L(`VM (${vm.n} makine)`, `VM (${vm.n} machine${vm.n > 1 ? 's' : ''})`)) + tile(cheap ? 'a' : '', '$' + fmt(sl, sl < 10 ? 2 : 0), 'serverless') + tile('', fmt(vm.avg, 1) + ' / ' + fmt(vm.peak, 0), L('ortalama / en yoğun istek (sn başına)', 'average / peak requests per second'));
+      const per = 0.2 + (v.ms / 1000) * 0.0000083 * 1e6;
+      q('t').innerHTML = L(`Elle hesap: ayda ${fmt(m, m < 1 ? 1 : 0)} milyon istek, saniyede ortalama ${fmt(m, m < 1 ? 1 : 0)} × 10⁶ / 2.592.000 ≈ ${fmt(vm.avg, 1)} istek; en yoğun an bunun ${v.b} katı, ${fmt(vm.peak, 0)} istek/sn. Bunu karşılamak için ${vm.n} VM gerekir: ${vm.n} × 35 = ${fmt(vm.c, 0)} $. Serverless'ta milyon istek ${fmt(per, 2)} $ tutar (0,20 $ + ${fmt(v.ms / 1000, 2)} sn × 0,0000083 $ × 10⁶): ${fmt(m, m < 1 ? 1 : 0)} × ${fmt(per, 2)} = ${fmt(sl, 2)} $. ${cheap ? 'Az ya da dalgalı trafikte serverless ucuzdur: boş beklerken para ödemezsin.' : 'Yüksek ve düzenli trafikte sürekli açık makineler daha ucuzdur: serverless\'ta her istek için ayrı ödeme yaparsın.'} Dalgalanmayı artırınca VM eğrisi yükselir, çünkü en yoğun anı karşılayacak kadar makineyi her zaman açık tutman gerekir (autoscaling bunu azaltır).`,
+        `By hand: ${fmt(m, m < 1 ? 1 : 0)} million requests a month is on average ${fmt(m, m < 1 ? 1 : 0)} × 10⁶ / 2,592,000 ≈ ${fmt(vm.avg, 1)} requests per second; the peak is ${v.b} times that, ${fmt(vm.peak, 0)} requests/s. Handling it takes ${vm.n} VM${vm.n > 1 ? 's' : ''}: ${vm.n} × 35 = $${fmt(vm.c, 0)}. With serverless a million requests cost $${fmt(per, 2)} ($0.20 + ${fmt(v.ms / 1000, 2)} s × $0.0000083 × 10⁶): ${fmt(m, m < 1 ? 1 : 0)} × ${fmt(per, 2)} = $${fmt(sl, 2)}. ${cheap ? 'With low or bursty traffic serverless is cheaper: you pay nothing while idle.' : 'With high, steady traffic always-on machines are cheaper: with serverless you pay for every request.'} Raising burstiness lifts the VM curve, because you must keep enough machines running for the peak at all times (autoscaling reduces this).`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.sharedresp = el => {
+  const layers = [L('uygulama ve kod', 'application and code'), L('veri ve erişim yetkileri', 'data and access rights'), L('runtime (Python, Java)', 'runtime (Python, Java)'), L('işletim sistemi', 'operating system'), L('sanallaştırma', 'virtualisation'), L('sunucular ve diskler', 'servers and disks'), L('ağ ve veri merkezi', 'network and data centre')];
+  const own = [[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 0, 0], [1, 1, 0, 0, 0, 0, 0], [1, 1, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0]];
+  const cols = ['On-premise', 'IaaS', 'PaaS', 'Serverless (FaaS)', 'SaaS'];
+  const ex = [L('kendi sunucu odan', 'your own server room'), 'EC2, Compute Engine, Azure VM', 'App Engine, Elastic Beanstalk, RDS', 'Lambda, Cloud Functions', 'Gmail, Salesforce, Notion'];
+  const cell = you => `<td style="text-align:center;font-size:11.5px;background:${you ? '#e7f5ff' : '#fff4e6'};color:${you ? '#1864ab' : '#d9480f'};font-weight:${you ? 700 : 400}">${you ? L('sen', 'you') : L('sağlayıcı', 'provider')}</td>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Kim neyi yönetir? Servis modelleri', 'Who manages what? Service models')}</h3>
+<div style="overflow-x:auto"><table class="tbl" style="font-size:12px;min-width:560px"><thead><tr><th></th>${cols.map(c => `<th style="text-align:center">${c}</th>`).join('')}</tr></thead><tbody>
+${layers.map((l, i) => `<tr><td style="font-weight:600">${l}</td>${own.map(o => cell(o[i])).join('')}</tr>`).join('')}
+<tr><td style="color:#6c757d">${L('örnek', 'example')}</td>${ex.map(e => `<td style="font-size:11px;color:#6c757d;text-align:center">${e}</td>`).join('')}</tr></tbody></table></div>
+<p class="note">${L('Sağa gittikçe sağlayıcı daha çok katmanı üstlenir: sen daha az işle uğraşırsın ama kontrolün de azalır. Bir şey hiçbir modelde sağlayıcıya geçmez: <b>verinin kendisi ve ona kimin erişebildiği</b>. SaaS\'ta bile kullanıcı hesaplarını ve paylaşım ayarlarını sen yönetirsin. Buna <b>shared responsibility model</b> (paylaşılan sorumluluk modeli) denir.', 'Moving right, the provider takes over more layers: you have less to manage, but also less control. One thing never passes to the provider in any model: <b>the data itself and who can access it</b>. Even with SaaS, you manage user accounts and sharing settings. This is called the <b>shared responsibility model</b>.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;

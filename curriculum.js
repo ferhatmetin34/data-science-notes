@@ -319,7 +319,7 @@ window.CURRICULUM = [
   { id: 'stream-engine', t: ['Stream processing engines ve real-time analytics', 'Stream processing engines and real-time analytics'], n: [], c: true, sim: 'latencylab', k: [] },
  ]},
  { p: ['Cloud, DevOps ve governance', 'Cloud, DevOps and governance'], d: ['Sistemi buluta taşımak, otomatikleştirmek ve güvenli tutmak.', 'Moving the system to the cloud, automating it and keeping it safe.'], topics: [
-  { id: 'cloud', t: ['Cloud computing temelleri', 'Cloud computing basics'], n: [], k: ['IaaS, PaaS, SaaS, serverless', 'Compute, storage, VPC, IAM', 'GCP, AWS, Azure equivalents'] },
+  { id: 'cloud', t: ['Cloud computing temelleri', 'Cloud computing basics'], n: [], c: true, sim: 'cloudcost', k: [] },
   { id: 'terraform', t: ['Infrastructure as Code: Terraform', 'Infrastructure as Code: Terraform'], n: [], k: ['Providers, state, plan and apply', 'Modules'] },
   { id: 'ci-cd', t: ['CI/CD ve DataOps', 'CI/CD and DataOps'], n: [], k: ['GitHub Actions', 'Dev, staging, prod', 'Blue-green and canary'] },
   { id: 'kubernetes', t: ['Kubernetes temelleri', 'Kubernetes basics'], n: [], k: ['Pods, deployments, services', 'Scaling and self-healing'] },
