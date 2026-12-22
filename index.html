@@ -25,6 +25,8 @@ button,select,input{font:inherit;color:inherit}
 
 /* band */
 .band{background:var(--band);color:#fff;padding:56px 16px 40px}
+.band{background:linear-gradient(90deg,var(--band) 0,var(--band) 34%,rgba(11,31,75,.55) 62%,rgba(11,31,75,.25) 100%),url(band.svg) right center/auto 100% no-repeat,var(--band)}
+@media(max-width:820px){.band{background:linear-gradient(rgba(11,31,75,.78),rgba(11,31,75,.78)),url(band.svg) right center/auto 100% no-repeat,var(--band)}}
 .band{position:relative}.lang{position:absolute;top:14px;right:16px;display:flex;border:1px solid #3a5291;border-radius:8px;overflow:hidden}.lang button{background:none;border:0;color:#c9d3ee;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:700}.lang button.on{background:#fff;color:var(--band)}
 .crumb{margin:0 0 8px!important;color:#9fb2e6!important;font-size:15px!important}.crumb a{color:#c9d3ee}
 .band .in{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 40px;align-items:end}
