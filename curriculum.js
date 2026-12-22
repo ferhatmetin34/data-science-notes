@@ -294,7 +294,7 @@ window.CURRICULUM = [
   { id: 'system-design', t: ['System design temelleri: latency, throughput, scalability, availability', 'System design basics: latency, throughput, scalability, availability'], n: [], c: true, sim: 'sdlab', k: [] },
   { id: 'mimari-stiller', t: ['Architecture styles: monolith, microservices, event-driven', 'Architecture styles: monolith, microservices, event-driven'], n: [], c: true, sim: 'archlab', k: [] },
   { id: 'cache-lb', t: ['Load balancing, caching, CDN ve rate limiting', 'Load balancing, caching, CDNs and rate limiting'], n: [], c: true, sim: 'cachelab', k: [] },
-  { id: 'replication-sharding', t: ['Replication, sharding ve consistent hashing', 'Replication, sharding and consistent hashing'], n: [], k: ['Leader-follower replication and lag', 'Range vs hash partitioning, hot partitions', 'B-tree vs LSM-tree'] },
+  { id: 'replication-sharding', t: ['Replication, sharding ve consistent hashing', 'Replication, sharding and consistent hashing'], n: [], c: true, sim: 'ringlab', k: [] },
   { id: 'cap', t: ['CAP theorem, consistency models ve fault tolerance', 'The CAP theorem, consistency models and fault tolerance'], n: [], k: ['CAP and PACELC', 'Strong vs eventual consistency', 'Idempotency, retries and backoff', 'Consensus (Raft) intuition'] },
  ]},
  { p: ['Data storage architecture', 'Data storage architecture'], d: ['Kurum genelinde data\'yı nerede biriktireceğiz.', 'Where an organisation keeps its data.'], topics: [

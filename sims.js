@@ -16300,6 +16300,84 @@ FIGS.tokenbucket = el => {
   q('c').addEventListener('input', draw); q('r').addEventListener('input', draw); new ResizeObserver(draw).observe(el); draw();
 };
 
+const fnv32 = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; return h >>> 0; };
+const RING_COL = ['#2a6fdb', '#e0115f', '#0a9f6e', '#f08c00', '#7b3fe4', '#0b8fa8', '#b5651d', '#d6336c', '#495057', '#5c940d', '#1864ab'];
+
+SIMS.ringlab = {
+  get title() { return L('Consistent hashing halkası', 'The consistent hashing ring'); },
+  mount(el) {
+    const pre = 'rg' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('sunucu sayısı', 'number of servers'), min: 2, max: 10, step: 1, val: 4 },
+      { id: 'v', label: L('sunucu başına virtual node', 'virtual nodes per server'), min: 1, max: 200, step: 1, val: 1 }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Halka, 0 ile 2³²\'ye kadar giden bir sayı çemberidir. Her sunucu (ya da onun virtual node\'ları) hash\'ine göre halkada bir noktaya oturur. 5.000 anahtar (ör. kullanıcı id\'leri) da hash\'lenir ve saat yönünde karşılaştığı ilk sunucuya gider. Sağdaki grafik her sunucunun kaç anahtar aldığını gösterir. "Sunucu ekle"ye bas ve kaç anahtarın yer değiştirdiğine bak.', 'The ring is a circle of numbers from 0 to 2³². Each server (or its virtual nodes) sits at a point on the ring according to its hash. 5,000 keys (e.g. user ids) are hashed too, and each goes to the first server it meets clockwise. The chart on the right shows how many keys each server gets. Press "add a server" and see how many keys move.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="add">${L('Sunucu ekle', 'Add a server')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), K = 5000;
+    const keys = Array.from({ length: K }, (_, i) => fnv32('user-' + i));
+    const ringOf = (n, v) => { const pts = []; for (let s = 0; s < n; s++) for (let j = 0; j < v; j++) pts.push([fnv32(`server-${s}#${j}`), s]); return pts.sort((a, b) => a[0] - b[0]); };
+    const owner = (ring, h) => { let lo = 0, hi = ring.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ring[m][0] < h) lo = m + 1; else hi = m; } return ring[lo % ring.length][1]; };
+    let added = false, ctl;
+    const draw = v => {
+      const n = v.n, vn = v.v, ring = ringOf(n, vn), own = keys.map(h => owner(ring, h)), cnt = Array(n + 1).fill(0);
+      let moved = 0, ownNow = own, N = n;
+      if (added) { const ring2 = ringOf(n + 1, vn); ownNow = keys.map(h => owner(ring2, h)); moved = ownNow.filter((o, i) => o !== own[i]).length; N = n + 1; }
+      ownNow.forEach(o => cnt[o]++);
+      const W = Math.max(320, svg.clientWidth || 640), narrow = W < 600, R = narrow ? Math.min(120, W / 2 - 30) : 120, H = narrow ? 2 * R + 40 + 200 : 2 * R + 50;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      const cx = narrow ? W / 2 : R + 30, cy = R + 22, ang = h => h / 4294967296 * 2 * Math.PI - Math.PI / 2;
+      let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#ced4da" stroke-width="10"/>`;
+      // arcs coloured by owner
+      const ringN = added ? ringOf(n + 1, vn) : ring;
+      for (let i = 0; i < ringN.length; i++) { const a0 = ang(i ? ringN[i - 1][0] : ringN[ringN.length - 1][0] - 4294967296), a1 = ang(ringN[i][0]); if (a1 - a0 < 1e-4) continue; const big = a1 - a0 > Math.PI ? 1 : 0;
+        g += `<path d="M${cx + R * Math.cos(a0)},${cy + R * Math.sin(a0)} A${R},${R} 0 ${big} 1 ${cx + R * Math.cos(a1)},${cy + R * Math.sin(a1)}" fill="none" stroke="${RING_COL[ringN[i][1]]}" stroke-width="10" stroke-opacity=".55"/>`; }
+      if (ringN.length <= 60) ringN.forEach(([h, s]) => { const a = ang(h); g += `<circle cx="${cx + R * Math.cos(a)}" cy="${cy + R * Math.sin(a)}" r="6" fill="${RING_COL[s]}" stroke="#fff" stroke-width="1.5"/>`; });
+      g += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="600">${N} ${L('sunucu', 'servers')}</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="12" style="fill:#6c757d">${L('her renk bir sunucu', 'each colour is a server')}</text>`;
+      // bars
+      const bx = narrow ? 40 : 2 * R + 90, by = narrow ? 2 * R + 66 : 40, bw = W - bx - 16, bh = narrow ? 150 : 2 * R - 30, mx = Math.max(...cnt, K / N * 1.5) * 1.1, ideal = K / N;
+      const slot = bw / N; g += `<text x="${bx}" y="${by - 22}" font-size="12" style="fill:#6c757d">${L('sunucu başına anahtar sayısı (kesikli çizgi: eşit pay = ', 'keys per server (dashed line: equal share = ')}${fmt(ideal, 0)})</text>`;
+      for (let s = 0; s < N; s++) { const h = cnt[s] / mx * bh; g += `<rect x="${bx + s * slot + slot * 0.15}" y="${by + bh - h}" width="${slot * 0.7}" height="${h}" fill="${RING_COL[s]}" fill-opacity=".8"/><text x="${bx + s * slot + slot / 2}" y="${by + bh + 14}" text-anchor="middle" font-size="11">S${s + 1}</text>`; if (slot > 34) g += `<text x="${bx + s * slot + slot / 2}" y="${by + bh - h - 4}" text-anchor="middle" font-size="10">${cnt[s]}</text>`; }
+      const iy = by + bh - ideal / mx * bh; g += `<line x1="${bx}" x2="${bx + bw}" y1="${iy}" y2="${iy}" stroke="#212529" stroke-dasharray="5 4"/>`;
+      svg.innerHTML = g;
+      const mxs = Math.max(...cnt.slice(0, N)), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(mxs / ideal > 1.5 ? 'x' : 'a', fmt(mxs / ideal, 2) + '×', L('en yüklü sunucu / eşit pay', 'busiest server / equal share')) + (added ? tile('a', pct(moved / K, 0), L('yer değiştiren anahtar (consistent hashing)', 'keys moved (consistent hashing)')) + tile('x', pct(n / (n + 1), 0), L('mod N kuralıyla yer değiştirecek olan', 'would move with the mod N rule')) : '');
+      q('add').textContent = added ? L('Eklenen sunucuyu kaldır', 'Remove the added server') : L('Sunucu ekle', 'Add a server');
+      q('t').innerHTML = (vn === 1 ? L('Her sunucunun halkada tek noktası var. Noktalar rastgele dağıldığı için aralıklar eşit değil: bazı sunucular çok daha fazla anahtar alıyor. Virtual node sayısını artır ve çubukların eşitlendiğine bak. ', 'Each server has a single point on the ring. Since the points land randomly, the arcs are uneven: some servers get far more keys. Increase the virtual nodes and watch the bars even out. ') : L(`Her sunucu halkada ${vn} farklı noktaya oturuyor. Çok sayıda küçük aralık birbirini dengeler ve yük eşitlenir. `, `Each server sits at ${vn} points on the ring. Many small arcs balance each other and the load evens out. `))
+        + (added ? L(`Yeni sunucu eklenince anahtarların sadece <b>${pct(moved / K, 0)}</b>'i yer değiştirdi; ideal değer 1/${n + 1} = ${pct(1 / (n + 1), 0)}. "anahtar mod sunucu sayısı" kuralıyla bu oran ${n}/${n + 1} = <b>${pct(n / (n + 1), 0)}</b> olurdu.`, `When the new server was added only <b>${pct(moved / K, 0)}</b> of keys moved; the ideal is 1/${n + 1} = ${pct(1 / (n + 1), 0)}. With the "key mod number of servers" rule it would be ${n}/${n + 1} = <b>${pct(n / (n + 1), 0)}</b>.`) : '');
+    };
+    ctl = wire(el, C, pre, draw);
+    q('add').addEventListener('click', () => { added = !added; draw(ctl.read()); });
+  }
+};
+
+FIGS.quorum = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Quorum: W + R > N', 'Quorum: W + R > N')}</h3>
+<p class="lead">${L('Veri N kopyada tutuluyor. Bir yazma, W kopya "yazdım" deyince başarılı sayılır. Bir okuma R kopyaya sorar ve en yeni sürümü alır. Aşağıda yeni değer (v2) yazıldı; okuma en kötü durumda hangi kopyalara denk gelir?', 'Data is kept in N copies. A write counts as successful once W copies say "written". A read asks R copies and takes the newest version. Below, a new value (v2) has been written; in the worst case, which copies does the read land on?')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 20px"><label><span>N: <b data-k="nv"></b></span><input type="range" min="3" max="7" value="3" data-k="n"></label><label><span>W: <b data-k="wv"></b></span><input type="range" min="1" max="3" value="2" data-k="w"></label><label><span>R: <b data-k="rv"></b></span><input type="range" min="1" max="3" value="2" data-k="r"></label></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const n = +q('n').value; q('w').max = n; q('r').max = n; const w = Math.min(+q('w').value, n), r = Math.min(+q('r').value, n);
+    q('nv').textContent = n; q('wv').textContent = w; q('rv').textContent = r;
+    const svg = q('g'), Wd = Math.max(300, svg.clientWidth || 600), box = Math.min(70, (Wd - 20) / n - 10), H = box + 90;
+    svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`); svg.setAttribute('height', H);
+    const x0 = (Wd - n * (box + 10) + 10) / 2, readStart = n - r; // worst case: read the last R copies
+    let g = '';
+    for (let i = 0; i < n; i++) { const x = x0 + i * (box + 10), has = i < w, rd = i >= readStart;
+      g += `<rect x="${x}" y="30" width="${box}" height="${box}" rx="8" fill="${has ? '#d3f9d8' : '#f1f3f5'}" stroke="${rd ? '#2a6fdb' : '#adb5bd'}" stroke-width="${rd ? 3 : 1.5}"/><text x="${x + box / 2}" y="${30 + box / 2 + 5}" text-anchor="middle" font-size="${box < 50 ? 12 : 15}" font-weight="600" style="fill:${has ? '#0a9f6e' : '#868e96'}">${has ? 'v2' : 'v1'}</text>`;
+      if (rd) g += `<text x="${x + box / 2}" y="${30 + box + 18}" text-anchor="middle" font-size="12" style="fill:#2a6fdb">${L('okundu', 'read')}</text>`; }
+    g += `<text x="${x0}" y="20" font-size="12" style="fill:#0a9f6e">■ ${L('yeni değeri aldı (W kopya)', 'got the new value (W copies)')}</text>`;
+    svg.innerHTML = g;
+    const ok = w + r > n, over = w + r - n;
+    q('t').innerHTML = ok ? L(`W + R = ${w} + ${r} = ${w + r} > N = ${n}. Yazılan ${w} kopya ile okunan ${r} kopya en az <b>${over}</b> kopyada kesişmek zorunda. Okuma her zaman v2'yi görür.`, `W + R = ${w} + ${r} = ${w + r} > N = ${n}. The ${w} written copies and the ${r} read copies must overlap in at least <b>${over}</b> copy. The read always sees v2.`)
+      : L(`W + R = ${w} + ${r} = ${w + r} ≤ N = ${n}. Okunan kopyaların hiçbiri yeni değeri almamış olabilir: okuma <b>eski değeri (v1)</b> döndürebilir.`, `W + R = ${w} + ${r} = ${w + r} ≤ N = ${n}. None of the copies read may have the new value: the read can return the <b>old value (v1)</b>.`);
+  };
+  ['n', 'w', 'r'].forEach(k => q(k).addEventListener('input', draw)); new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
