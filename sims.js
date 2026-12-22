@@ -16593,6 +16593,80 @@ FIGS.schemaread = el => {
   q('w').addEventListener('click', () => show('w')); q('r').addEventListener('click', () => show('r')); show('w');
 };
 
+SIMS.txlog = {
+  get title() { return L('Transaction log ve time travel', 'The transaction log and time travel'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir Delta/Iceberg tablosu, Parquet dosyaları ile bu dosyaların listesini tutan bir log\'dan oluşur. Her işlem log\'a yeni bir sürüm (commit) ekler: "şu dosyaları ekle, şu dosyaları çıkar". Eski dosyalar hemen silinmez, sadece log\'da "çıkarıldı" diye işaretlenir. İşlemleri dene, sonra alttaki kaydırıcıyla eski sürümleri sorgula.', 'A Delta/Iceberg table is made of Parquet files plus a log listing those files. Each operation adds a new version (commit) to the log: "add these files, remove these files". Old files aren\'t deleted right away; they are only marked "removed" in the log. Try the operations, then query old versions with the slider below.')}</p>
+<div class="btns"><button data-op="app">${L('100 satır ekle (append)', 'Append 100 rows')}</button><button data-op="upd">${L('10 satırı güncelle (UPDATE)', 'Update 10 rows (UPDATE)')}</button><button data-op="del">${L('30 satır sil (DELETE)', 'Delete 30 rows (DELETE)')}</button><button data-op="opt">OPTIMIZE</button><button data-op="vac">VACUUM</button><button data-op="rs">${L('Baştan başla', 'Start over')}</button></div>
+<div data-k="o" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px"></div>
+<div class="ctl" style="margin-top:8px"><label><span>${L('time travel: <code>SELECT COUNT(*) FROM siparisler VERSION AS OF</code>', 'time travel: <code>SELECT COUNT(*) FROM orders VERSION AS OF</code>')} <b data-k="vv"></b></span><input type="range" min="0" max="1" step="1" value="1" data-k="v"></label></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let files, log, n, last;
+    const reset = () => { files = []; log = []; n = 0; last = null;
+      commit(L('CREATE + append', 'CREATE + append'), [mk(100)], []); commit('append', [mk(100)], []); q('v').max = log.length - 1; q('v').value = log.length - 1; };
+    const mk = rows => ({ name: 'part-' + String(n++).padStart(3, '0'), rows, add: log.length, rem: null, gone: false });
+    const commit = (op, add, rem) => { const v = log.length; add.forEach(f => { f.add = v; files.push(f); }); rem.forEach(f => f.rem = v); log.push({ v, op, add: add.map(f => f.name), rem: rem.map(f => f.name) }); };
+    const active = () => files.filter(f => f.rem === null);
+    const op = k => {
+      const act = active(); last = k;
+      if (k === 'app') commit('append', [mk(100)], []);
+      else if (k === 'upd' && act.length) { const f = act[0]; commit('UPDATE', [mk(f.rows)], [f]); }
+      else if (k === 'del' && act.length) { const f = act.find(x => x.rows >= 30) || act[0]; commit('DELETE', [mk(Math.max(0, f.rows - 30))], [f]); }
+      else if (k === 'opt' && act.length > 1) { commit('OPTIMIZE', [mk(act.reduce((a, f) => a + f.rows, 0))], act); }
+      else if (k === 'vac') { files.forEach(f => { if (f.rem !== null) f.gone = true; }); log.push({ v: log.length, op: 'VACUUM', add: [], rem: [], vac: true }); }
+      q('v').max = log.length - 1; q('v').value = log.length - 1; draw();
+    };
+    const draw = () => {
+      const V = +q('v').value; q('vv').textContent = V;
+      let lg = `<div><div style="font-weight:600;margin-bottom:4px">_delta_log/</div><div style="font-family:monospace;font-size:12px;line-height:1.55;max-height:260px;overflow:auto">`;
+      log.forEach(e => { lg += `<div style="${e.v === V ? 'background:#e7f5ff;' : ''}padding:1px 4px;border-radius:4px">${String(e.v).padStart(5, '0')}.json <b>${e.op}</b>${e.add.length ? ` <span style="color:#0a9f6e">+${e.add.join(', +')}</span>` : ''}${e.rem.length ? ` <span style="color:#e0115f">−${e.rem.join(', −')}</span>` : ''}${e.vac ? ` <span style="color:#868e96">${L('(eski dosyalar diskten silindi; tablonun verisi değişmez)', '(old files deleted from disk; the table data is unchanged)')}</span>` : ''}</div>`; });
+      lg += '</div></div>';
+      let fs = `<div><div style="font-weight:600;margin-bottom:4px">${L('Parquet dosyaları (object storage)', 'Parquet files (object storage)')}</div><div style="display:flex;flex-wrap:wrap;gap:6px">`;
+      files.forEach(f => { const st = f.gone ? 'gone' : f.rem === null ? 'act' : 'rem'; const col = { act: '#0a9f6e', rem: '#f08c00', gone: '#adb5bd' }[st];
+        fs += `<div style="border:2px ${st === 'gone' ? 'dashed' : 'solid'} ${col};border-radius:8px;padding:4px 8px;font-size:12px;min-width:74px;${st === 'gone' ? 'color:#adb5bd;text-decoration:line-through' : ''}"><b>${f.name}</b><br>${f.rows} ${L('satır', 'rows')}</div>`; });
+      fs += `</div><div style="font-size:12px;margin-top:6px;color:#495057"><span style="color:#0a9f6e">■</span> ${L('güncel sürümde kullanılıyor', 'used by the latest version')} &nbsp; <span style="color:#f08c00">■</span> ${L('çıkarıldı ama hâlâ diskte', 'removed but still on disk')} &nbsp; <span style="color:#adb5bd">■</span> ${L('VACUUM ile fiziksel olarak silindi', 'physically deleted by VACUUM')}</div></div>`;
+      q('o').innerHTML = lg + fs;
+      // snapshot at version V: find latest non-vacuum version <= V
+      let tv = V; while (tv > 0 && log[tv].vac) tv--;
+      const snap = files.filter(f => f.add <= tv && (f.rem === null || f.rem > tv)), broken = snap.some(f => f.gone), cnt = snap.reduce((a, f) => a + f.rows, 0);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = (broken ? tile('x', L('hata', 'error'), L('bu sürümün dosyaları silinmiş', 'this version\'s files are gone')) : tile('a', fmt(cnt, 0), L(`sürüm ${V}'deki satır sayısı`, `row count at version ${V}`))) + tile('', fmt(snap.length, 0), L('o sürümün okuduğu dosya', 'files that version reads')) + tile('', fmt(files.filter(f => !f.gone).length, 0), L('diskteki dosya', 'files on disk'));
+      const msg = {
+        app: L('Append sadece yeni bir dosya ekler; mevcut dosyalara dokunulmaz.', 'Append just adds a new file; existing files aren\'t touched.'),
+        upd: L('Parquet dosyası değiştirilemez. 10 satırı güncellemek için o satırların bulunduğu dosyanın tamamı yeniden yazıldı: eski dosya log\'da "çıkarıldı", yenisi "eklendi" (copy-on-write). Eski dosya diskte duruyor, bu yüzden eski sürüm hâlâ okunabilir.', 'Parquet files can\'t be changed. To update 10 rows, the whole file holding them was rewritten: the old file is "removed" in the log and the new one "added" (copy-on-write). The old file is still on disk, so the old version can still be read.'),
+        del: L('DELETE de aynı şekilde çalışır: silinecek satırları içeren dosya, o satırlar olmadan yeniden yazılır.', 'DELETE works the same way: the file containing the rows is rewritten without them.'),
+        opt: L('OPTIMIZE küçük dosyaları tek büyük dosyada birleştirir (compaction). Satır sayısı değişmez; okunacak dosya sayısı azalır.', 'OPTIMIZE merges small files into one big file (compaction). The row count doesn\'t change; fewer files have to be read.'),
+        vac: L('VACUUM, artık hiçbir güncel sürümün kullanmadığı dosyaları diskten gerçekten siler ve yer açar. Ama o dosyalara ihtiyaç duyan eski sürümlere artık time travel yapılamaz. Kaydırıcıyı geri çekip dene.', 'VACUUM really deletes files that no current version uses, freeing space. But old versions that need those files can no longer be time-travelled to. Drag the slider back and try.')
+      };
+      q('t').innerHTML = broken ? L('Bu sürümün ihtiyaç duyduğu dosyalardan bazıları VACUUM ile silindi; sorgu hata verir. Gerçek sistemlerde VACUUM varsayılan olarak sadece belli bir süreden (ör. 7 gün) eski dosyaları siler, böylece son günlere time travel yapılabilir.', 'Some files this version needs were deleted by VACUUM, so the query fails. In real systems VACUUM by default only deletes files older than a retention period (e.g. 7 days), so the last few days stay reachable.')
+        : (last ? msg[last] + ' ' : '') + L(`Sürüm ${V}'yi okumak için log baştan ${V}. kayda kadar okunur ve o anda geçerli olan dosyalar bulunur.`, `To read version ${V}, the log is replayed from the start up to entry ${V} to find the files valid at that point.`);
+    };
+    el.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => b.dataset.op === 'rs' ? (reset(), draw()) : op(b.dataset.op)));
+    q('v').addEventListener('input', draw);
+    reset(); draw();
+  }
+};
+
+FIGS.medallion = el => {
+  const T = (h, rows) => `<table class="tbl" style="font-size:12px;margin:6px 0"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const box = (col, title, sub, body, note) => `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;background:${col}11"><div style="font-weight:700;color:${col}">${title}</div><div style="font-size:12px;color:#495057">${sub}</div>${body}<div style="font-size:12px;color:#495057">${note}</div></div>`;
+  const bronze = `<pre style="font-size:11px;white-space:pre-wrap;word-break:break-all;margin:6px 0">{"id":1,"tutar":"120","sehir":"istanbul","t":"2026-12-21"}
+{"id":2,"tutar":"85.5","sehir":"Ankara","t":"2026-12-21"}
+{"id":2,"tutar":"85.5","sehir":"Ankara","t":"2026-12-21"}
+{"id":3,"tutar":"abc","sehir":"İzmir","t":"2026-12-22"}
+{"id":4,"tutar":"40","sehir":"ISTANBUL","t":"2026-12-22"}</pre>`.replace(/tutar/g, L('tutar', 'amount')).replace(/sehir/g, L('sehir', 'city'));
+  const silver = T(['id', L('tutar', 'amount'), L('sehir', 'city'), L('tarih', 'date')], [['1', '120.0', 'İstanbul', '2026-12-21'], ['2', '85.5', 'Ankara', '2026-12-21'], ['4', '40.0', 'İstanbul', '2026-12-22']]);
+  const gold = T([L('tarih', 'date'), L('sehir', 'city'), L('ciro', 'revenue'), L('sipariş', 'orders')], [['2026-12-21', 'Ankara', '85.5', '1'], ['2026-12-21', 'İstanbul', '120.0', '1'], ['2026-12-22', 'İstanbul', '40.0', '1']]);
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Medallion architecture: aynı veri, üç katman', 'Medallion architecture: the same data, three layers')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
+${box('#b5651d', 'Bronze', L('ham, olduğu gibi', 'raw, as received'), bronze, L('5 kayıt: bir tekrar (id 2), bozuk tutar (id 3), şehir yazımı tutarsız.', '5 records: a duplicate (id 2), a broken amount (id 3), inconsistent city spelling.'))}
+${box('#868e96', 'Silver', L('temizlenmiş, tipleri doğru', 'cleaned, correct types'), silver, L('Tekrar silindi, tutar sayıya çevrildi, şehir adları düzeltildi. id 3 karantina tablosuna gitti.', 'Duplicate removed, amount cast to a number, city names fixed. id 3 went to a quarantine table.'))}
+${box('#d4a017', 'Gold', L('iş için özet', 'business-ready summary'), gold, L('Gün ve şehir başına ciro: dashboard ve ML feature\'ları buradan okur.', 'Revenue per day and city: dashboards and ML features read from here.'))}
+</div></div>`;
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
