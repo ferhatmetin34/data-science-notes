@@ -16532,6 +16532,67 @@ FIGS.dwhlayers = el => {
   new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.lifecyclelab = {
+  get title() { return L('Object storage maliyeti ve lifecycle kuralları', 'Object storage cost and lifecycle rules'); },
+  mount(el) {
+    const pre = 'lc' + (uid++) + '_';
+    const C = [
+      { id: 'tb', label: L('her ay eklenen veri', 'data added each month'), min: 1, max: 50, step: 1, val: 10, f: v => v + ' TB' },
+      { id: 'cool', label: L('kaç ay sonra "seyrek erişim" sınıfına taşınsın?', 'move to "infrequent access" after how many months?'), min: 1, max: 12, step: 1, val: 1, f: v => v + L(' ay', ' mo') },
+      { id: 'arch', label: L('kaç ay sonra arşive taşınsın? (36 = hiç)', 'move to archive after how many months? (36 = never)'), min: 2, max: 36, step: 1, val: 6, f: v => v >= 36 ? L('hiç', 'never') : v + L(' ay', ' mo') }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir data lake\'e her ay yeni log verisi ekleniyor ve hiçbir şey silinmiyor. Sorguların çoğu sadece son ayın verisine bakıyor. Lifecycle kuralı, eskiyen dosyaları otomatik olarak daha ucuz depolama sınıflarına taşır. Örnek fiyatlar (TB başına aylık): standart 23 $, seyrek erişim 12,5 $, arşiv 1 $. Grafik 3 yıl boyunca aylık faturayı gösteriyor.', 'New log data is added to a data lake every month and nothing is deleted. Most queries look only at the latest month. A lifecycle rule automatically moves ageing files to cheaper storage classes. Example prices (per TB per month): standard $23, infrequent access $12.5, archive $1. The chart shows the monthly bill over 3 years.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), P = [23, 12.5, 1], COL = ['#e0115f', '#f08c00', '#2a6fdb'];
+    const draw = v => {
+      const cool = v.cool, arch = Math.max(v.arch, cool + 1), months = 36, rows = [];
+      for (let m = 1; m <= months; m++) { const t = [0, 0, 0]; for (let a = 0; a < m; a++) { const cls = a < cool ? 0 : a < arch || v.arch >= 36 ? 1 : 2; t[cls] += v.tb; } rows.push(t); }
+      const cost = rows.map(t => t[0] * P[0] + t[1] * P[1] + t[2] * P[2]), hot = rows.map((t, i) => (i + 1) * v.tb * P[0]);
+      const mx = Math.max(...hot) * 1.05;
+      const F = frame(svg, { x0: 0.5, x1: months + 0.5, y0: 0, y1: mx, h: 240, l: 58, tf: x => Number.isInteger(x) ? fmt(x, 0) : '', yf: y => '$' + fmt(y, 0), xl: L('ay', 'month'), yl: L('aylık fatura', 'monthly bill') });
+      const bw = (F.X(2) - F.X(1)) * 0.75; let g = F.ax;
+      rows.forEach((t, i) => { let y0 = 0; [0, 1, 2].forEach(k => { const val = t[k] * P[k]; if (val <= 0) return; g += `<rect x="${F.X(i + 1) - bw / 2}" y="${F.Y(y0 + val)}" width="${bw}" height="${F.Y(y0) - F.Y(y0 + val)}" fill="${COL[k]}" fill-opacity=".8"/>`; y0 += val; }); });
+      g += `<path d="${path(hot.map((c, i) => [i + 1, c]), F.X, F.Y)}" fill="none" stroke="#212529" stroke-width="2" stroke-dasharray="6 4"/>`;
+      const lx = F.X(1) + 6; [L('standart', 'standard'), L('seyrek erişim', 'infrequent'), L('arşiv', 'archive')].forEach((n, k) => g += `<rect x="${lx + k * 110}" y="${F.Y(mx) + 16}" width="10" height="10" fill="${COL[k]}"/><text x="${lx + k * 110 + 14}" y="${F.Y(mx) + 25}" font-size="11">${n}</text>`);
+      g += `<text x="${lx}" y="${F.Y(mx) + 42}" font-size="11">- - - ${L('her şey standart sınıfta kalsaydı', 'if everything stayed in standard')}</text>`;
+      svg.innerHTML = g;
+      const sumL = cost.reduce((a, b) => a + b), sumH = hot.reduce((a, b) => a + b), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', '$' + fmt(cost[months - 1], 0), L('36. aydaki aylık fatura (lifecycle ile)', 'monthly bill in month 36 (with lifecycle)')) + tile('x', '$' + fmt(hot[months - 1], 0), L('36. ayda, her şey standart olsaydı', 'month 36, if everything stayed standard')) + tile('a', pct(1 - sumL / sumH, 0), L('3 yılda toplam tasarruf', 'total saving over 3 years'));
+      const t36 = rows[months - 1];
+      q('t').innerHTML = L(`Elle hesap, 36. ay: depoda ${fmt(months * v.tb, 0)} TB var. ${fmt(t36[0], 0)} TB standart × 23 $ + ${fmt(t36[1], 0)} TB seyrek erişim × 12,5 $ + ${fmt(t36[2], 0)} TB arşiv × 1 $ = <b>$${fmt(cost[months - 1], 0)}</b>. Hepsi standart sınıfta olsaydı ${fmt(months * v.tb, 0)} × 23 = $${fmt(hot[months - 1], 0)} olurdu. Dikkat: arşivdeki veriyi okumak saatler sürebilir ve ayrıca ücretlidir. Bu yüzden arşive sadece nadiren gerekecek veri taşınmalıdır.`, `By hand, month 36: the lake holds ${fmt(months * v.tb, 0)} TB. ${fmt(t36[0], 0)} TB standard × $23 + ${fmt(t36[1], 0)} TB infrequent × $12.5 + ${fmt(t36[2], 0)} TB archive × $1 = <b>$${fmt(cost[months - 1], 0)}</b>. If all of it were standard: ${fmt(months * v.tb, 0)} × 23 = $${fmt(hot[months - 1], 0)}. Note: reading archived data can take hours and costs extra. So only data that will rarely be needed should go to the archive.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.schemaread = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Schema-on-write ve schema-on-read', 'Schema-on-write vs schema-on-read')}</h3>
+<p class="lead">${L('Bir uygulamadan dört kayıt geliyor. Beklenen şema: <code>id</code> (sayı), <code>fiyat</code> (ondalıklı sayı), <code>sehir</code> (metin).', 'Four records arrive from an application. Expected schema: <code>id</code> (integer), <code>price</code> (decimal), <code>city</code> (text).')}</p>
+<div class="btns"><button class="p" data-k="w">Schema-on-write</button><button data-k="r">Schema-on-read</button></div><div data-k="o"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const fp = L('fiyat', 'price'), sh = L('sehir', 'city'), kp = L('kupon', 'coupon');
+  const recs = [
+    { j: `{"id": 1, "${fp}": 42.5, "${sh}": "Ankara"}`, ok: true, read: ['1', '42.5', 'Ankara'] },
+    { j: `{"id": 2, "${fp}": "12,5", "${sh}": "İzmir"}`, ok: false, why: L('fiyat metin, sayı değil', 'price is text, not a number'), read: ['2', 'NULL ⚠', 'İzmir'] },
+    { j: `{"id": 3, "${sh}": "Bursa"}`, ok: true, why2: L('fiyat yok, NULL yazıldı', 'no price, stored as NULL'), read: ['3', 'NULL', 'Bursa'] },
+    { j: `{"id": "x4", "${fp}": 30, "${sh}": "Van", "${kp}": "YENI10"}`, ok: false, why: L('id sayı değil', 'id is not a number'), read: ['NULL ⚠', '30', 'Van'] }
+  ];
+  const show = mode => {
+    q('w').className = mode === 'w' ? 'p' : ''; q('r').className = mode === 'r' ? 'p' : '';
+    let h = `<table class="tbl"><thead><tr><th>${L('gelen kayıt', 'incoming record')}</th><th>${mode === 'w' ? L('yükleme anında', 'at load time') : L('lake\'e yazıldı mı?', 'written to the lake?')}</th>${mode === 'r' ? `<th>${L('okurken (id, fiyat, sehir)', 'when read (id, price, city)')}</th>` : ''}</tr></thead><tbody>`;
+    recs.forEach(r => { h += `<tr><td><code style="font-size:12px">${r.j}</code></td>`;
+      if (mode === 'w') h += `<td>${r.ok ? '✔ ' + L('yüklendi', 'loaded') + (r.why2 ? ` (${r.why2})` : '') : '✖ ' + L('reddedildi: ', 'rejected: ') + r.why}</td>`;
+      else h += `<td>✔ ${L('olduğu gibi', 'as is')}</td><td>${r.read.join(' · ')}</td>`;
+      h += '</tr>'; });
+    q('o').innerHTML = h + '</tbody></table>';
+    q('t').innerHTML = mode === 'w' ? L('Schema-on-write: şema veriyi <b>yazarken</b> kontrol edilir (klasik veri ambarı). Bozuk kayıtlar kapıda durdurulur: tablodaki veri her zaman şemaya uyar. Ama 2. ve 4. kayıt kayboldu; onları bir hata tablosuna yazmazsan bir daha göremezsin. Yeni gelen <code>kupon</code> alanı da tabloya giremez.', 'Schema-on-write: the schema is checked <b>when writing</b> (the classic data warehouse). Bad records are stopped at the door: data in the table always fits the schema. But records 2 and 4 are gone; unless you write them to an error table, you\'ll never see them again. The new <code>coupon</code> field can\'t get into the table either.')
+      : L('Schema-on-read: veri olduğu gibi saklanır, şema <b>okurken</b> uygulanır (data lake). Hiçbir şey kaybolmaz ve yeni <code>kupon</code> alanı da dosyada durur. Ama sorun okuma anına ertelenir: "12,5" ve "x4" okunurken NULL olur ve fark edilmezse ortalama fiyat gibi hesaplar sessizce yanlış çıkar.', 'Schema-on-read: data is stored as is and the schema is applied <b>when reading</b> (the data lake). Nothing is lost, and the new <code>coupon</code> field stays in the file. But the problem is pushed to read time: "12,5" and "x4" become NULL when read, and if nobody notices, calculations such as the average price are silently wrong.');
+  };
+  q('w').addEventListener('click', () => show('w')); q('r').addEventListener('click', () => show('r')); show('w');
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
