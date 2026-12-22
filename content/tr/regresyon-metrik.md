@@ -8,6 +8,9 @@
 
 $$MAE = \frac{1}{n}\sum|y_i-\hat{y}_i| \qquad RMSE = \sqrt{\frac{1}{n}\sum(y_i-\hat{y}_i)^2} \qquad RMSLE = \sqrt{\frac{1}{n}\sum\big(\ln(\hat{y}_i+1)-\ln(y_i+1)\big)^2}$$
 
+- $y_i$: $i$'inci gerçek değer; $\hat y_i$: modelin tahmini; $n$: tahmin sayısı.
+- $|y_i - \hat y_i|$: hatanın büyüklüğü; RMSLE'deki $+1$, sıfır değerlerde logaritmanın tanımlı kalması için eklenir.
+
 | Metrik | Ne zaman |
 |---|---|
 | MAE | Outlier'a dayanıklı, yorumu kolay |

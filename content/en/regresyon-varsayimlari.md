@@ -49,11 +49,15 @@ Tests give a single number and miss some problems entirely; plots show the **sha
 
 $$DW = \frac{\sum_{t=2}^n (e_t - e_{t-1})^2}{\sum_{t=1}^n e_t^2} \approx 2(1 - \hat\rho)$$
 
+- $e_t$: the residual of observation $t$ (actual − predicted); $e_{t-1}$: the one before it; $n$: the number of observations.
+
 If the correlation $\hat\rho$ between consecutive residuals is 0, $DW \approx 2$; it moves toward 0 with positive autocorrelation and toward 4 with negative autocorrelation. It only makes sense when the data have a meaningful **order** (time).
 
 **Jarque-Bera (normality):** how far are the residuals' skewness $S$ and kurtosis $K$ from their normal values (0 and 3)?
 
 $$JB = \frac{n}{6}\left(S^2 + \frac{(K - 3)^2}{4}\right)$$
+
+- $n$: the number of observations. Under a normal distribution $S = 0$ and $K = 3$, so the bracket is 0; the bigger the departure, the bigger JB.
 
 $H_0$: the residuals are normal; chi-square with 2 degrees of freedom.
 
@@ -200,6 +204,8 @@ The value statsmodels reports is **not excess** kurtosis but raw kurtosis: it is
 **Jarque-Bera (JB) and Prob(JB).** A normality test that combines skewness and kurtosis:
 
 $$H_0: \text{residuals are normal}, \qquad \text{JB} = \frac{n}{6}\left(S^2 + \frac{(K - 3)^2}{4}\right) \sim \chi^2_2$$
+
+- $\sim \chi^2_2$: if $H_0$ is true, JB follows a chi-square distribution with 2 degrees of freedom; the p-value is read from it.
 
 In the good model $\text{JB} = \frac{120}{6}(0.437^2 + (2.883 - 3)^2/4) = 3.90$ with p = 0.143: normality is not rejected. In the problematic model JB = 493 and p ≈ 0: clearly rejected.
 

@@ -12,6 +12,9 @@ OLS kareli hatayı en küçük yapar ve koşullu **ortalamayı** bulur. Quantile
 
 $$\rho_\tau(y - \hat y) = \begin{cases} \tau \cdot (y - \hat y) & y \ge \hat y \text{ (eksik tahmin)} \\ (1 - \tau)(\hat y - y) & y < \hat y \text{ (fazla tahmin)} \end{cases}$$
 
+- $y$: gerçek değer; $\hat y$: tahmin; $\tau$: hedeflenen yüzdelik (ör. 0,8 = %80'lik yüzdelik).
+- $\rho_\tau$: pinball loss, tahminin eksik ya da fazla kalmasına farklı ceza veren loss.
+
 $\tau = 0{,}8$ ise eksik tahmin 0,8, fazla tahmin 0,2 ile cezalanır: eksik kalmak 4 kat pahalı. Model bu yüzden yukarı kayar.
 
 **Elle örnek:** değerler 10, 12, 15, 20, 40. Herkese tek bir sabit $c$ söyleyeceğiz, $\tau = 0{,}8$:
@@ -55,6 +58,9 @@ Elinde herhangi bir model var (lineer, boosting, sinir ağı). Ona dokunmadan, y
 
 $$1 - \alpha \le P(y_{\text{yeni}} \in \text{aralık}) \le 1 - \alpha + \frac{1}{n + 1}$$
 
+- $\alpha$: kabul edilen hata payı ($\alpha = 0{,}1$ ise hedef %90 kapsama); $n$: kalibrasyon setindeki örnek sayısı.
+- $P(y_{\text{yeni}} \in \text{aralık})$: yeni bir gerçek değerin verilen aralığın içine düşme olasılığı.
+
 Normallik yok, model doğruluğu varsayımı yok. Kötü bir model yine %90 kapsar, sadece aralığı geniş olur.
 
 **Neden $n+1$?** Yeni gözlem, $n$ kalibrasyon gözlemiyle birlikte $n + 1$ değerden biri. Skoru bu $n+1$ değer arasında herhangi bir sırada olmaya eşit derecede yatkın; $\lceil (n+1)(1-\alpha) \rceil$. sıranın altına düşme olasılığı en az $1 - \alpha$.
@@ -66,6 +72,9 @@ Conformal'in garantisi **marginal**: bütün $x$'ler üzerinden ortalamada %90. 
 **Conformalized Quantile Regression (CQR)** bunu düzeltir: önce %5 ve %95 yüzdeliklerini quantile regression ile tahmin et (uyarlanan genişlik), sonra skoru
 
 $$s_i = \max\big(\hat q_{lo}(x_i) - y_i,\ y_i - \hat q_{hi}(x_i)\big)$$
+
+- $\hat q_{lo}(x_i)$, $\hat q_{hi}(x_i)$: quantile regression'ın $x_i$ için verdiği alt ve üst sınır; $y_i$: gerçek değer.
+- $s_i$: gerçek değerin aralığın dışına ne kadar taştığı. Pozitifse dışarıda, negatifse içeride.
 
 olarak tanımla ve aynı conformal adımla düzelt. Örnek: $\hat q_{lo} = 40$, $\hat q_{hi} = 60$ iken $y = 65$ ise skor $\max(-25, 5) = 5$ (aralık 5 kısa); $y = 50$ ise $\max(-10, -10) = -10$ (rahatça içeride). Sonuç: genişlik yerel yayılıma uyar, kapsama garantisi korunur.
 

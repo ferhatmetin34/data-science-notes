@@ -4,6 +4,10 @@ OLS hatayı en küçük yapan katsayıları bulur, ama katsayıların ne kadar b
 
 $$\text{kayıp} = \underbrace{\sum (y_i - \hat y_i)^2}_{\text{veriye uyum}} + \underbrace{\lambda \cdot \text{ceza}(\beta)}_{\text{sadelik}}$$
 
+- $y_i$: gerçek değer; $\hat y_i$: tahmin; $\beta$: modelin katsayıları.
+- $\text{ceza}(\beta)$: katsayıların büyüklüğü. Ridge'de karelerinin toplamı ($\sum \beta_j^2$), Lasso'da mutlak değerlerinin toplamı ($\sum |\beta_j|$).
+- $\lambda$: cezanın ağırlığı.
+
 $\lambda = 0$ ise sıradan OLS; $\lambda$ büyüdükçe katsayılar sıfıra doğru çekilir (**shrinkage**).
 
 > **Gerçek hayatta:** bir e-ticaret firması müşterinin aylık harcamasını 300 değişkenle (tıklamalar, kategoriler, saatler) tahmin etmek istiyor, elinde 2.000 müşteri var. OLS eğitimde harika, testte berbat. Lasso aynı doğruluğu 25 değişkenle veriyor: model hem daha iyi genelleşiyor hem de ekip hangi davranışların önemli olduğunu okuyabiliyor.

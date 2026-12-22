@@ -44,6 +44,10 @@ Correlation only measures a **linear** relationship. If $y = x^2$ and $x$ is sym
 
 $$I(X; Y) = \sum_{x, y} p(x, y)\, \log_2 \frac{p(x, y)}{p(x)\,p(y)}$$
 
+- $X$: a feature, $Y$: the target; $x$, $y$: the values they take.
+- $p(x, y)$: the probability of seeing both together; $p(x)$, $p(y)$: the probability of each on its own.
+- $I(X; Y)$: the mutual information, in bits. 0 means $X$ says nothing about $Y$.
+
 "How many bits does knowing $X$ remove from the uncertainty about $Y$?" If X and Y are independent, $p(x,y) = p(x)p(y)$ and every term is zero. It captures non-linear relationships too.
 
 **Worked example:** 200 customers; X = "complained in the last 3 months", Y = churn.

@@ -44,6 +44,10 @@ Korelasyon sadece **doğrusal** ilişkiyi ölçer. $y = x^2$ ve $x$, $-1$ ile $1
 
 $$I(X; Y) = \sum_{x, y} p(x, y)\, \log_2 \frac{p(x, y)}{p(x)\,p(y)}$$
 
+- $X$: bir özellik, $Y$: hedef; $x$, $y$: aldıkları değerler.
+- $p(x, y)$: ikisinin birlikte görülme olasılığı; $p(x)$, $p(y)$: her birinin tek başına olasılığı.
+- $I(X; Y)$: mutual information, bit cinsinden. 0 ise $X$, $Y$ hakkında hiçbir şey söylemez.
+
 "$X$'i bilmek, $Y$ hakkındaki belirsizliği kaç bit azaltır?" X ile Y bağımsızsa $p(x,y) = p(x)p(y)$ ve her terim sıfırdır. Doğrusal olmayan ilişkileri de yakalar.
 
 **Çözümlü örnek:** 200 müşteri; X = "son 3 ayda şikâyet etti mi", Y = churn.

@@ -41,6 +41,9 @@ $$P(c \mid x_1,\dots,x_n) \propto P(c)\prod_{i=1}^{n}P(x_i \mid c)$$
 
 $$P(A \mid M)\,P(M) = \tfrac{6}{7}\cdot\tfrac{6}{7}\cdot\tfrac{2}{7}\cdot\tfrac{2}{7}\cdot\tfrac{7}{20} = 0{,}021$$
 
+- $A$: hayvanın gözlenen dört özelliği birlikte; $M$: "memeli" sınıfı, $N$: "memeli değil" sınıfı.
+- $P(A \mid M)$: memeliler arasında bu özelliklerin görülme olasılığı (dört kesrin çarpımı); $P(M)$: memelilerin önsel olasılığı (7/20).
+
 Aynı işi memeli olmayan 13 hayvan için yapalım: yalnızca 1'i doğuruyor, 10'u uçmuyor, 3'ü suda yaşıyor, 4'ünün bacağı yok, önsel olasılık $13/20$:
 
 $$P(A \mid N)\,P(N) = \tfrac{1}{13}\cdot\tfrac{10}{13}\cdot\tfrac{3}{13}\cdot\tfrac{4}{13}\cdot\tfrac{13}{20} = 0{,}0027$$

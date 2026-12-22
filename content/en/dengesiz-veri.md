@@ -45,6 +45,10 @@ With these costs the low threshold is 2.6 times cheaper. If the probabilities ar
 
 $$t^* = \frac{C_{FP}}{C_{FP} + C_{FN}} = \frac{20}{20 + 2{,}000} \approx 0.0099$$
 
+- $C_{FP}$: the cost of a false positive (reviewing a normal transaction for nothing, e.g. 20).
+- $C_{FN}$: the cost of a false negative (missing a fraud, e.g. 2,000).
+- $t^*$: the cheapest threshold; a transaction is flagged as fraud once the model's probability passes it.
+
 So every transaction with a probability above about 1% should be reviewed. Details: [Cost-sensitive learning](#cost-sensitive). If capacity is limited (200 transactions can be reviewed a day), pick the top 200 by score instead of a threshold; the right metric is then **precision@200**.
 
 **Important:** the threshold is chosen on a separate validation set (or with CV), not on the test set.
@@ -92,6 +96,9 @@ A model trained with class weights or resampling learns the fraud rate of its tr
 The correction for undersampling: if you kept a fraction $\beta$ of the majority class,
 
 $$p = \frac{\beta \, p_s}{\beta \, p_s - p_s + 1}$$
+
+- $p_s$: the probability the model gives on the undersampled data; $p$: the corrected, real-world probability.
+- $\beta$: the share of the majority class that was kept (e.g. 0.01 if 1% was kept).
 
 **Example:** 1% of the normal transactions were kept ($\beta = 0.01$). On the sampled data the model says $p_s = 0.5$ for a transaction. The true probability: $0.005 / (0.005 - 0.5 + 1) = 0.005 / 0.505 = $ **0.99%**. The model says "fifty-fifty"; the real risk is 1%. (On the odds scale: sampled odds 1, true odds $1 \times \beta = 0.01$.)
 

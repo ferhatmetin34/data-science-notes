@@ -12,9 +12,16 @@ Doğrusal regresyon, bir sayıyı (satış, fiyat, süre) başka sayılarla aç�
 
 $$y = \beta_0 + \beta_1 x + \varepsilon$$
 
+- $y$: tahmin edilen değer (ör. satış); $x$: açıklayıcı değişken (ör. reklam bütçesi).
+- $\beta_0$: intercept, $x = 0$ iken $y$'nin değeri; $\beta_1$: eğim, $x$ 1 birim artınca $y$'nin ortalama değişimi.
+- $\varepsilon$: hata terimi, doğrunun açıklayamadığı rastgele kısım.
+
 En küçük kareler (OLS) artıkların kareleri toplamını en aza indirir:
 
 $$\min \sum (y_i - b_0 - b_1 x_i)^2 \;\Rightarrow\; b_1 = \frac{\sum (x_i-\bar{x})(y_i-\bar{y})}{\sum (x_i-\bar{x})^2} \qquad b_0 = \bar{y}-b_1\bar{x}$$
+
+- $b_0$, $b_1$: veriden hesaplanan intercept ve eğim ($\beta_0$, $\beta_1$'in tahminleri).
+- $x_i$, $y_i$: $i$'inci gözlem; $\bar x$, $\bar y$: ortalamalar. $b_1$'in payı $x$ ile $y$'nin birlikte değişimi, paydası $x$'in kendi değişimidir.
 
 Matris formu: $\hat{\beta} = (X^TX)^{-1}X^Ty$
 
@@ -56,6 +63,9 @@ Reklam gideri 1 birim artınca satış ortalama 4,81 birim artar. Sonucu gözlen
 ## Çoklu regresyon: gazete örneği
 
 $$y = \beta_0 + \beta_1 x_1 + \beta_2 x_2 + \dots + \beta_p x_p + \varepsilon$$
+
+- $x_1, \dots, x_p$: $p$ tane açıklayıcı değişken (ör. TV, radyo, gazete bütçesi).
+- $\beta_j$: diğer değişkenler sabitken $x_j$ 1 birim artınca $y$'nin ortalama değişimi; $\varepsilon$: hata terimi.
 
 Reklam bütçesinin TV, radyo ve gazeteye dağılımıyla satış:
 

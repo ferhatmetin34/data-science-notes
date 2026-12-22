@@ -23,6 +23,9 @@ $$
 \mathbb{E}[y] = \mu = A'(\theta), \qquad \operatorname{Var}(y) = \phi\, A''(\theta) = \phi\, V(\mu)
 $$
 
+- $A'(\theta)$: $A$'nın birinci türevi, ortalamayı verir; $A''(\theta)$: ikinci türevi, varyansı ($\phi$ ile çarpılınca) verir.
+- $\phi$: dispersion parameter, varyansı büyüten ya da küçülten ölçek (Poisson ve Bernoulli'de 1).
+
 çıkar. $V(\mu)$'ye **variance function** denir: varyansın ortalamaya nasıl bağlı olduğunu söyler. GLM'de doğru dağılımı seçmek, aslında verideki varyans-ortalama ilişkisini seçmektir.
 
 **Elle örnek: Bernoulli'yi kalıba sokmak.** Bir müşterinin kartı onaylanır ($y = 1$) ya da onaylanmaz ($y = 0$); onay olasılığı $p$.

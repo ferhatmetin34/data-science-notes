@@ -45,6 +45,10 @@ Düşük threshold bu maliyetlerle 2,6 kat daha ucuz. Olasılıklar iyi kalibre 
 
 $$t^* = \frac{C_{FP}}{C_{FP} + C_{FN}} = \frac{20}{20 + 2.000} \approx 0{,}0099$$
 
+- $C_{FP}$: false positive'in maliyeti (normal bir işlemi boşuna incelemek, ör. 20 TL).
+- $C_{FN}$: false negative'in maliyeti (bir fraud'u kaçırmak, ör. 2.000 TL).
+- $t^*$: modelin olasılığı bu değeri geçince işlemi "fraud" sayan en ucuz threshold.
+
 Yani olasılığı yaklaşık %1'i geçen her işlem incelenmeli. Ayrıntılar: [Cost-sensitive learning](#cost-sensitive). Kapasite sınırı varsa (günde 200 işlem incelenebiliyor), threshold yerine skora göre ilk 200 işlem seçilir; o zaman doğru metrik **precision@200** olur.
 
 **Önemli:** threshold, test setinde değil, ayrı bir validation setinde (ya da CV ile) seçilir.
@@ -92,6 +96,9 @@ Class weight ya da resampling ile eğitilen bir model, eğitim verisindeki fraud
 Undersampling için düzeltme: çoğunluk sınıfının $\beta$ oranını tuttuysan,
 
 $$p = \frac{\beta \, p_s}{\beta \, p_s - p_s + 1}$$
+
+- $p_s$: modelin alt örneklenmiş veride verdiği olasılık; $p$: gerçek dünyadaki düzeltilmiş olasılık.
+- $\beta$: çoğunluk sınıfından tutulan oran (ör. %1 tutulduysa 0,01).
 
 **Örnek:** normal işlemlerin %1'i tutuldu ($\beta = 0{,}01$). Model, örneklenmiş veride bir işlem için $p_s = 0{,}5$ diyor. Gerçek olasılık: $0{,}005 / (0{,}005 - 0{,}5 + 1) = 0{,}005 / 0{,}505 = $ **%0,99**. Model "yarı yarıya" diyor, gerçekte risk %1. (Odds ölçeğinde: örneklenmiş odds 1, gerçek odds $1 \times \beta = 0{,}01$.)
 

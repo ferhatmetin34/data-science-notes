@@ -8,6 +8,9 @@
 
 $$MAE = \frac{1}{n}\sum|y_i-\hat{y}_i| \qquad RMSE = \sqrt{\frac{1}{n}\sum(y_i-\hat{y}_i)^2} \qquad RMSLE = \sqrt{\frac{1}{n}\sum\big(\ln(\hat{y}_i+1)-\ln(y_i+1)\big)^2}$$
 
+- $y_i$: the $i$-th true value; $\hat y_i$: the model's prediction; $n$: the number of predictions.
+- $|y_i - \hat y_i|$: the size of the error; the $+1$ in RMSLE keeps the log defined when a value is zero.
+
 | Metric | When |
 |---|---|
 | MAE | Robust to outliers, easy to interpret |

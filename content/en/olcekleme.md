@@ -34,6 +34,10 @@ Now C is the nearest neighbour. Scaling replaces "a difference of one unit" with
 
 $$x_{\text{minmax}} = \frac{x-x_{\min}}{x_{\max}-x_{\min}} \qquad x_{\text{std}} = \frac{x-\mu}{\sigma} \qquad x_{\text{robust}} = \frac{x - \text{median}}{Q_3 - Q_1}$$
 
+- $x$: the value to scale; $x_{\min}$, $x_{\max}$: the smallest and largest value in the column.
+- $\mu$: the column mean; $\sigma$: its standard deviation.
+- $\text{median}$: the middle value; $Q_1$, $Q_3$: the first and third quartiles (25% and 75% of the data lie below them). $Q_3 - Q_1$ = IQR.
+
 On the same 5 values: $10,\ 20,\ 30,\ 40,\ 1{,}000$ (the last one an outlier).
 
 | Method | Parameters | 10 | 20 | 30 | 40 | 1,000 |
@@ -77,6 +81,8 @@ Scaling changes **location and spread**, not shape: a standardized skewed distri
 
 $$x' = \log(x) \quad \text{or, with zeros,} \quad x' = \log(1 + x)$$
 
+- $x$: the raw value; $x'$: the transformed value. $\log(1 + x)$ is used because the log of 0 is undefined: $x = 0$ gives 0.
+
 **Example:** 1, 10, 100, 1,000 → $\log_{10}$: 0, 1, 2, 3. In the raw data the last value is 9 times the sum of the first three; on a log scale the values are equally spaced. The log turns **multiplicative** differences into **additive** ones.
 
 **Interpretation bonus:** in a log-log regression the coefficient is an **elasticity**. If $\log(\text{sales}) = a + b \log(\text{price})$ and $b = -1.5$: a 1% price rise lowers sales by about 1.5%. If only the target is logged ($\log y = a + b x$), a one-unit increase in $x$ changes $y$ by about $100 \cdot b$ percent.
@@ -86,6 +92,9 @@ $$x' = \log(x) \quad \text{or, with zeros,} \quad x' = \log(1 + x)$$
 The log is a special case of a family of transformations. **Box-Cox**:
 
 $$x^{(\lambda)} = \begin{cases} \dfrac{x^\lambda - 1}{\lambda} & \lambda \neq 0 \\[4pt] \log x & \lambda = 0 \end{cases}$$
+
+- $x$: a positive value; $x^{(\lambda)}$: the transformed value.
+- $\lambda$: the parameter that sets the strength of the transform. It is picked from the data so that the result looks as close to a normal distribution as possible.
 
 | $\lambda$ | Transformation |
 |---|---|

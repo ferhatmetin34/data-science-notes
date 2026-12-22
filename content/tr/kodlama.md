@@ -53,6 +53,10 @@ A'nın oranı tamamen şans olabilir; 2 işlemden bir şey çıkmaz. **Smoothing
 
 $$\text{enc}(c) = \frac{n_c \cdot \bar y_c + m \cdot \bar y_{\text{global}}}{n_c + m}$$
 
+- $c$: kategori (ör. bir şehir); $\text{enc}(c)$: o kategoriye verilen sayı.
+- $n_c$: kategorideki gözlem sayısı; $\bar y_c$: kategorideki hedef ortalaması (ör. fraud oranı).
+- $\bar y_{\text{global}}$: bütün verideki hedef ortalaması; $m$: smoothing gücü (aşağıda).
+
 $m$, "global ortalamaya kaç sanal işlem kadar güveniyorum" demek. Global fraud oranı %2 ve $m = 20$ ise:
 
 - A: $(2 \times 0{,}5 + 20 \times 0{,}02)/(2 + 20) = 1{,}4/22 = $ **%6,4** (ham %50'den çok aşağı çekildi)
@@ -233,6 +237,9 @@ Bir tarih kolonu doğrudan kullanılamaz, ama içinden çok şey çıkar: yıl, 
 **Döngüsel değişkenler:** saat 23 ile saat 0 arasında sadece 1 saat var, ama sayısal fark 23. Saati bir çember üzerine yerleştir:
 
 $$\text{saat}_{\sin} = \sin\left(\frac{2\pi \cdot \text{saat}}{24}\right), \qquad \text{saat}_{\cos} = \cos\left(\frac{2\pi \cdot \text{saat}}{24}\right)$$
+
+- $\text{saat}$: 0 ile 23 arasında saat; 24: bir turun uzunluğu. $2\pi \cdot \text{saat} / 24$, saati çember üzerinde bir açıya çevirir (saat 6 = çeyrek tur).
+- $\sin$ ve $\cos$ bu açının çember üzerindeki dikey ve yatay konumunu verir; ikisi birlikte saati tek bir noktayla gösterir.
 
 - Saat 0: (0, 1). Saat 23: (−0,26, 0,97). Aralarındaki mesafe **0,26**.
 - Saat 12: (0, −1). Saat 0'a mesafesi **2** (çemberin karşı tarafı).

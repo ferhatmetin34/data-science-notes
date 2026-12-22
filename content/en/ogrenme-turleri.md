@@ -32,9 +32,16 @@ The goal of supervised learning fits in one sentence: find the model with the sm
 
 $$R(h) = \mathbb{E}_{(x, y) \sim P}\big[L(y, h(x))\big]$$
 
+- $h$: the model (a function that turns an input $x$ into a prediction $h(x)$); $y$: the true value.
+- $L(y, h(x))$: the loss, how wrong a single prediction is.
+- $P$: the true distribution the data come from; $\mathbb{E}$: the average over that distribution. $R(h)$: the model's average loss on new data.
+
 But we don't know $P$; we only have $n$ training examples. So instead of the true risk we minimize the average on the training data, the **empirical risk**:
 
 $$\hat R(h) = \frac{1}{n}\sum_{i=1}^n L\big(y_i, h(x_i)\big), \qquad \hat h = \arg\min_{h \in \mathcal H} \hat R(h)$$
+
+- $n$: the number of training examples; $(x_i, y_i)$: the $i$-th example; $\hat R(h)$: the average loss on the training data.
+- $\mathcal H$: the family of models we can choose from (e.g. all straight lines); $\hat h$: the model in that family with the smallest $\hat R$.
 
 This is called **empirical risk minimization (ERM)**. Linear regression, logistic regression, neural networks: all are instances of ERM.
 

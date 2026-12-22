@@ -12,6 +12,9 @@ OLS minimizes squared error and finds the conditional **mean**. Quantile regress
 
 $$\rho_\tau(y - \hat y) = \begin{cases} \tau \cdot (y - \hat y) & y \ge \hat y \text{ (under-forecast)} \\ (1 - \tau)(\hat y - y) & y < \hat y \text{ (over-forecast)} \end{cases}$$
 
+- $y$: the true value; $\hat y$: the prediction; $\tau$: the target quantile (e.g. 0.8 = the 80th percentile).
+- $\rho_\tau$: the pinball loss, a loss that punishes under- and over-forecasts differently.
+
 With $\tau = 0.8$, an under-forecast is penalized by 0.8 and an over-forecast by 0.2: falling short is 4 times as expensive, so the model moves up.
 
 **By hand:** the values are 10, 12, 15, 20, 40. We'll tell everyone a single constant $c$, with $\tau = 0.8$:
@@ -55,6 +58,9 @@ You have some model (linear, boosting, a neural network). Without touching it, y
 
 $$1 - \alpha \le P(y_{\text{new}} \in \text{interval}) \le 1 - \alpha + \frac{1}{n + 1}$$
 
+- $\alpha$: the allowed miss rate ($\alpha = 0.1$ means a 90% coverage target); $n$: the number of examples in the calibration set.
+- $P(y_{\text{new}} \in \text{interval})$: the probability that a new true value falls inside the given interval.
+
 No normality and no assumption that the model is correct. A poor model still covers 90%; its interval is just wide.
 
 **Why $n+1$?** The new observation is one of $n + 1$ values together with the $n$ calibration observations. Its score is equally likely to be in any rank among these $n+1$ values, so the probability that it falls below rank $\lceil (n+1)(1-\alpha) \rceil$ is at least $1 - \alpha$.
@@ -66,6 +72,9 @@ Conformal's guarantee is **marginal**: 90% on average over all $x$. If the sprea
 **Conformalized Quantile Regression (CQR)** fixes this: first estimate the 5th and 95th percentiles with quantile regression (an adaptive width), then define the score as
 
 $$s_i = \max\big(\hat q_{lo}(x_i) - y_i,\ y_i - \hat q_{hi}(x_i)\big)$$
+
+- $\hat q_{lo}(x_i)$, $\hat q_{hi}(x_i)$: the lower and upper bounds quantile regression gives for $x_i$; $y_i$: the true value.
+- $s_i$: how far the true value spills outside the interval. Positive means outside, negative means inside.
 
 and correct it with the same conformal step. Example: with $\hat q_{lo} = 40$ and $\hat q_{hi} = 60$, $y = 65$ gives a score of $\max(-25, 5) = 5$ (the interval is 5 short); $y = 50$ gives $\max(-10, -10) = -10$ (comfortably inside). The result: the width adapts to the local spread, and the coverage guarantee is kept.
 

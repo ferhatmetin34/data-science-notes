@@ -23,6 +23,9 @@ $$
 \mathbb{E}[y] = \mu = A'(\theta), \qquad \operatorname{Var}(y) = \phi\, A''(\theta) = \phi\, V(\mu)
 $$
 
+- $A'(\theta)$: the first derivative of $A$, which gives the mean; $A''(\theta)$: the second derivative, which gives the variance (once multiplied by $\phi$).
+- $\phi$: the dispersion parameter, a scale that stretches or shrinks the variance (1 for Poisson and Bernoulli).
+
 $V(\mu)$ is the **variance function**: it says how the variance depends on the mean. Choosing the right distribution in a GLM is really choosing the variance-mean relationship in the data.
 
 **Worked example: putting the Bernoulli in the form.** A customer's card is approved ($y = 1$) or not ($y = 0$); the approval probability is $p$.

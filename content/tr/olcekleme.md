@@ -34,6 +34,10 @@ Artık C en yakın komşu. Ölçekleme, "bir birimlik fark" yerine "**tipik bir 
 
 $$x_{\text{minmax}} = \frac{x-x_{\min}}{x_{\max}-x_{\min}} \qquad x_{\text{std}} = \frac{x-\mu}{\sigma} \qquad x_{\text{robust}} = \frac{x - \text{median}}{Q_3 - Q_1}$$
 
+- $x$: ölçeklenecek değer; $x_{\min}$, $x_{\max}$: sütundaki en küçük ve en büyük değer.
+- $\mu$: sütunun ortalaması; $\sigma$: standart sapması.
+- $\text{median}$: ortanca değer; $Q_1$, $Q_3$: birinci ve üçüncü çeyrek (verinin %25'i ve %75'i bu değerlerin altında). $Q_3 - Q_1$ = IQR.
+
 Aynı 5 değer üzerinde: $10,\ 20,\ 30,\ 40,\ 1.000$ (son değer aykırı).
 
 | Yöntem | Formül | 10 | 20 | 30 | 40 | 1.000 |
@@ -77,6 +81,8 @@ Okuma:
 
 $$x' = \log(x) \quad \text{ya da sıfır varsa} \quad x' = \log(1 + x)$$
 
+- $x$: ham değer; $x'$: dönüştürülmüş değer. $\log(1 + x)$, 0'ın logaritması tanımsız olduğu için kullanılır: $x = 0$ iken sonuç 0 olur.
+
 **Örnek:** 1, 10, 100, 1.000 → $\log_{10}$: 0, 1, 2, 3. Ham veride son değer ilk üçün toplamından 9 kat büyükken, log ölçeğinde değerler eşit aralıklı. Log **çarpımsal** farkları **toplamsal** farka çevirir.
 
 **Yorum avantajı:** log-log bir regression'da katsayı **esneklik**tir. $\log(\text{satış}) = a + b \log(\text{fiyat})$ ve $b = -1{,}5$ ise: fiyat %1 artarsa satış yaklaşık %1,5 düşer. Sadece hedef log'lu ise ($\log y = a + b x$), $x$'teki bir birim artış $y$'yi yaklaşık $100 \cdot b$ yüzde değiştirir.
@@ -86,6 +92,9 @@ $$x' = \log(x) \quad \text{ya da sıfır varsa} \quad x' = \log(1 + x)$$
 Log, bir dönüşüm ailesinin özel bir durumu. **Box-Cox**:
 
 $$x^{(\lambda)} = \begin{cases} \dfrac{x^\lambda - 1}{\lambda} & \lambda \neq 0 \\[4pt] \log x & \lambda = 0 \end{cases}$$
+
+- $x$: pozitif bir değer; $x^{(\lambda)}$: dönüştürülmüş değer.
+- $\lambda$: dönüşümün gücünü ayarlayan parametre. Veriden, sonuç normal dağılıma en çok benzeyecek şekilde seçilir.
 
 | $\lambda$ | Dönüşüm |
 |---|---|

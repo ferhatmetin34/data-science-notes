@@ -43,6 +43,10 @@ $R^2$ arttı, çünkü en küçük kareler $z$'yi gürültünün küçük bir k�
 
 $$AIC = 2k - 2\ln(\hat{L}) \qquad BIC = k\ln(n) - 2\ln(\hat{L})$$
 
+- $k$: modeldeki parametre sayısı; $n$: gözlem sayısı.
+- $\hat L$: modelin en iyi parametrelerle ulaştığı likelihood (veriyi ne kadar iyi açıkladığı). $-2\ln\hat L$ küçüldükçe uyum artar.
+- $2k$ ve $k\ln(n)$: karmaşıklık cezası. Küçük AIC/BIC daha iyi modeldir.
+
 Normal hatalı regresyonda: $AIC = n\ln(SSE/n) + 2k$ (sabitler hariç).
 
 İkisi de uyumu ödüllendirir, parametre sayısını cezalandırır. **Düşük olan seçilir.** BIC, $n \ge 8$ olduğunda daha ağır ceza verir ve daha sade modelleri tercih eder. Değerler yalnızca aynı veri üzerindeki modeller arasında kıyaslanır.
@@ -64,6 +68,8 @@ $z$ uyumu yalnızca 0,05 iyileştirdi ama 2 (AIC) ya da 1,95 (BIC) fiyatı var: 
 **Küçük örnekte AICc:** parametre sayısı $n$'ye yaklaşınca AIC'nin cezası yetersiz kalır. Düzeltilmiş versiyon:
 
 $$AICc = AIC + \frac{2k(k+1)}{n - k - 1}$$
+
+- $k$: parametre sayısı; $n$: gözlem sayısı. $n$ büyüdükçe ek terim sıfıra iner ve AICc, AIC'ye eşit olur.
 
 Örnekte $n = 7$ için AICc 40,72'ye karşı 47,66: fark 1,94'ten 6,95'e çıkıyor. Kabaca $n / k < 40$ ise AICc kullan.
 

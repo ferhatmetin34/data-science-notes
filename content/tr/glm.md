@@ -58,6 +58,9 @@ Aynı veriye OLS: $\hat y = 1{,}26 + 2{,}53 \cdot \text{eposta}$. Her bin e-post
 
 $$\log\mu = \log(\text{süre}) + \beta_0 + \beta_1 \cdot B$$
 
+- $\mu$: beklenen hasar sayısı; $\text{süre}$: gözlem süresi (poliçe-yılı). $\log(\text{süre})$ offset'tir: katsayısı tahmin edilmez, 1'e sabitlenir.
+- $\beta_0$: A grubunun yıllık hasar oranının log'u; $\beta_1$: B grubunun A'dan farkı (log ölçeğinde); $B$: B grubundaysa 1, değilse 0.
+
 Sonuç: $e^{\beta_0} = 0{,}05$ (A'nın yıllık hasar oranı = 20/400), $e^{\beta_1} = $ **2,0** (B'nin oranı 30/300 = 0,10, A'nın iki katı).
 
 ## Aşırı yayılım (overdispersion)
@@ -99,6 +102,9 @@ $$\hat y = 10 + 2x - 2{,}5\max(0, x - 40)$$
 **Generalized Additive Model**, GLM'deki $\beta_j x_j$ terimlerini esnek eğrilerle değiştirir:
 
 $$g(\mu) = \beta_0 + f_1(x_1) + f_2(x_2) + \dots$$
+
+- $\mu$: hedefin beklenen değeri; $g$: link function (ör. sayımlar için $\log$, olasılık için logit).
+- $\beta_0$: sabit terim; $f_j(x_j)$: $j$'inci değişkenin etkisini gösteren esnek eğri.
 
 Her $f_j$ çok düğümlü bir spline; aşırı kıvrılmayı bir pürüzlülük cezası ($\lambda$) engeller ve $\lambda$ cross-validation ile seçilir. Sonuç:
 - **Esnek:** her değişkenin şekli veriden öğrenilir.

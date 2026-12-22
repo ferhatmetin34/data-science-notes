@@ -22,6 +22,9 @@ $$120,\ 135,\ 140,\ 150,\ 155,\ 160,\ 170,\ 180,\ 190,\ 210,\ 950$$
 
 $$z = \frac{x - \bar x}{s}$$
 
+- $x$: incelenen değer (ör. 950 TL); $\bar x$: bütün değerlerin ortalaması; $s$: standart sapma.
+- $z$: değerin ortalamadan kaç standart sapma uzakta olduğu. $z = 2$ ise değer, ortalamanın 2 standart sapma üstündedir.
+
 Kural: $|z| > 3$ ise aykırı (normal dağılımda verinin %99,7'si ±3 standart sapma içindedir).
 
 - Ortalama $\bar x = 232{,}7$, standart sapma $s = 239{,}3$.
@@ -44,6 +47,10 @@ $$\text{alt sınır} = Q_1 - 1{,}5 \cdot IQR, \qquad \text{üst sınır} = Q_3 +
 Ortalamanın yerine **median**, standart sapmanın yerine **MAD** (median absolute deviation) koy:
 
 $$\text{MAD} = \text{median}\big(|x_i - \text{median}(x)|\big), \qquad z_{\text{robust}} = \frac{x - \text{median}(x)}{1{,}4826 \cdot \text{MAD}}$$
+
+- $x_i$: tek tek değerler; $\text{median}(x)$: değerler sıralanınca ortadaki değer.
+- $\text{MAD}$: her değerin median'dan uzaklığı alınır, bu uzaklıkların median'ı hesaplanır. Tipik bir değerin merkezden ne kadar saptığını söyler.
+- $z_{\text{robust}}$: z-score'un aykırı değerlerden etkilenmeyen versiyonu.
 
 1,4826 çarpanı, normal dağılımda MAD'i standart sapmayla aynı ölçeğe getirir. Kural genelde $|z_{\text{robust}}| > 3{,}5$.
 

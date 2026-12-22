@@ -53,6 +53,10 @@ A's rate may be pure chance; you can't conclude anything from 2 transactions. **
 
 $$\text{enc}(c) = \frac{n_c \cdot \bar y_c + m \cdot \bar y_{\text{global}}}{n_c + m}$$
 
+- $c$: the category (e.g. a city); $\text{enc}(c)$: the number given to that category.
+- $n_c$: the number of rows in the category; $\bar y_c$: the target mean in the category (e.g. the fraud rate).
+- $\bar y_{\text{global}}$: the target mean over all data; $m$: the smoothing strength (below).
+
 $m$ means "I trust the global mean as much as this many virtual transactions". With a global fraud rate of 2% and $m = 20$:
 
 - A: $(2 \times 0.5 + 20 \times 0.02)/(2 + 20) = 1.4/22 = $ **6.4%** (pulled far down from the raw 50%)
@@ -233,6 +237,9 @@ A date column cannot be used directly, but a lot comes out of it: year, month, d
 **Cyclical variables:** there is only 1 hour between 23:00 and 00:00, but the numeric gap is 23. Put the hour on a circle:
 
 $$\text{hour}_{\sin} = \sin\left(\frac{2\pi \cdot \text{hour}}{24}\right), \qquad \text{hour}_{\cos} = \cos\left(\frac{2\pi \cdot \text{hour}}{24}\right)$$
+
+- $\text{hour}$: the hour from 0 to 23; 24: the length of one cycle. $2\pi \cdot \text{hour} / 24$ turns the hour into an angle on a circle (hour 6 = a quarter turn).
+- $\sin$ and $\cos$ give the vertical and horizontal position of that angle on the circle; together they mark the hour as one point.
 
 - Hour 0: (0, 1). Hour 23: (−0.26, 0.97). The distance between them is **0.26**.
 - Hour 12: (0, −1). Its distance to hour 0 is **2** (the opposite side of the circle).

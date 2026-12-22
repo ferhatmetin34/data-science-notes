@@ -23,6 +23,8 @@ Hata olasılığını en küçük yapan kural, sonsal olasılığı en büyük o
 
 $$\delta_k(x) = \log \pi_k + \log f_k(x)$$
 
+- $\delta_k(x)$: $k$ sınıfının $x$ noktası için aldığı puan (discriminant function); en yüksek puanı alan sınıf seçilir.
+
 Üretici yöntemlerin hepsi bu kuralı kullanır; aralarındaki fark $f_k(x)$ için hangi modelin seçildiğidir. Naive Bayes özellikleri sınıf içinde bağımsız sayar, LDA ve QDA ise özellikler arasındaki korelasyonu da içeren çok değişkenli normal dağılım kullanır.
 
 **Kısaca:** üretici sınıflandırıcılar her sınıfın veri dağılımını ve önsel olasılığını tahmin eder, sonra $\log \pi_k + \log f_k(x)$ değeri en büyük olan sınıfı seçer; dağılımlar doğru modellenirse bu kural ulaşılabilecek en düşük hatayı verir.
@@ -66,6 +68,9 @@ $$\delta_k(x) = x^{\top}\Sigma^{-1}\mu_k - \tfrac{1}{2}\mu_k^{\top}\Sigma^{-1}\m
 İki sınıf için $\delta_1(x) - \delta_0(x)$ farkı sonsal olasılıkların logaritmik oranına (log-odds) eşittir ve tam olarak bir doğrusal fonksiyondur:
 
 $$\log\frac{P(y = 1 \mid x)}{P(y = 0 \mid x)} = w^{\top}x + b, \qquad w = \Sigma^{-1}(\mu_1 - \mu_0), \qquad b = -\tfrac{1}{2}(\mu_1 + \mu_0)^{\top}\Sigma^{-1}(\mu_1 - \mu_0) + \log\frac{\pi_1}{\pi_0}$$
+
+- $\mu_1$, $\mu_0$: iki sınıfın merkezleri (ortalama vektörleri); $\Sigma$: iki sınıfın ortak kovaryans matrisi; $\pi_1$, $\pi_0$: önsel olasılıklar.
+- $w$: karar sınırına dik yön (hangi özelliğin ne kadar ağırlık aldığı); $b$: sınırın yerini kaydıran sabit.
 
 Karar sınırı $w^{\top}x + b = 0$ hiper düzlemidir. Önseller eşitse bu düzlem iki merkezin tam ortasından geçer; bir sınıf daha sıksa düzlem öbür sınıfa doğru kayar. Sınırın yönü merkezleri birleştiren doğruya dik değildir; kovaryansın tersi bu doğrultuyu verinin yayılımına göre büker.
 

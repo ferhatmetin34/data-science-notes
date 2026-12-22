@@ -58,6 +58,9 @@ OLS on the same data: $\hat y = 1.26 + 2.53 \cdot \text{emails}$. It gives a con
 
 $$\log\mu = \log(\text{duration}) + \beta_0 + \beta_1 \cdot B$$
 
+- $\mu$: the expected number of claims; $\text{duration}$: the exposure time (policy-years). $\log(\text{duration})$ is the offset: its coefficient is not estimated but fixed at 1.
+- $\beta_0$: the log of group A's yearly claim rate; $\beta_1$: group B's difference from A (on the log scale); $B$: 1 for group B, 0 otherwise.
+
 Result: $e^{\beta_0} = 0.05$ (A's yearly claim rate = 20/400), $e^{\beta_1} = $ **2.0** (B's rate is 30/300 = 0.10, twice A's).
 
 ## Overdispersion
@@ -99,6 +102,9 @@ The slope is 2 up to 40, then $2 - 2.5 = -0.5$. It's still a linear model: you o
 A **Generalized Additive Model** replaces the $\beta_j x_j$ terms of a GLM with flexible curves:
 
 $$g(\mu) = \beta_0 + f_1(x_1) + f_2(x_2) + \dots$$
+
+- $\mu$: the expected value of the target; $g$: the link function (e.g. $\log$ for counts, logit for probabilities).
+- $\beta_0$: the intercept; $f_j(x_j)$: a flexible curve showing the effect of variable $j$.
 
 Each $f_j$ is a spline with many knots; a roughness penalty ($\lambda$) stops it from wiggling too much, and $\lambda$ is chosen with cross-validation. The result:
 - **Flexible:** the shape of each variable's effect is learned from the data.

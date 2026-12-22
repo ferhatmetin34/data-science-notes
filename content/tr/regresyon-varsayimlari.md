@@ -49,11 +49,15 @@ Testler tek bir sayı verir ve bazı sorunları hiç görmez; grafikler sorunun 
 
 $$DW = \frac{\sum_{t=2}^n (e_t - e_{t-1})^2}{\sum_{t=1}^n e_t^2} \approx 2(1 - \hat\rho)$$
 
+- $e_t$: $t$'inci gözlemin artığı (gerçek − tahmin); $e_{t-1}$: bir önceki gözleminki; $n$: gözlem sayısı.
+
 Ardışık artıklar arasındaki korelasyon $\hat\rho$ 0 ise $DW \approx 2$; pozitif otokorelasyonda 0'a, negatif otokorelasyonda 4'e yaklaşır. Sadece veri anlamlı bir **sırada** (zaman) ise anlamlıdır.
 
 **Jarque-Bera (normallik):** artıkların çarpıklığı $S$ ve basıklığı $K$ normaldeki değerlerden (0 ve 3) ne kadar uzak?
 
 $$JB = \frac{n}{6}\left(S^2 + \frac{(K - 3)^2}{4}\right)$$
+
+- $n$: gözlem sayısı. Normal dağılımda $S = 0$ ve $K = 3$ olduğu için parantez içi 0 olur; sapma büyüdükçe JB büyür.
 
 $H_0$: artıklar normal; 2 serbestlik dereceli ki-kare.
 
@@ -200,6 +204,8 @@ statsmodels'ın verdiği değer **excess değil**, ham basıklıktır: normal da
 **Jarque-Bera (JB) ve Prob(JB).** Çarpıklık ve basıklığı birleştiren bir normallik testidir:
 
 $$H_0: \text{artıklar normal}, \qquad \text{JB} = \frac{n}{6}\left(S^2 + \frac{(K - 3)^2}{4}\right) \sim \chi^2_2$$
+
+- $\sim \chi^2_2$: $H_0$ doğruysa JB, 2 serbestlik dereceli ki-kare dağılımına uyar; p-value buradan okunur.
 
 İyi modelde $\text{JB} = \frac{120}{6}(0{,}437^2 + (2{,}883 - 3)^2/4) = 3{,}90$ ve p = 0,143: normallik reddedilmez. Sorunlu modelde JB = 493 ve p ≈ 0: kesin reddedilir.
 

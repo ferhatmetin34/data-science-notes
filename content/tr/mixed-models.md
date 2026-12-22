@@ -22,9 +22,16 @@ En basit mixed model, rastgele kesişimli (random intercept) model:
 
 $$y_{ij} = \beta_0 + u_j + \varepsilon_{ij}, \qquad u_j \sim N(0, \tau^2), \quad \varepsilon_{ij} \sim N(0, \sigma^2)$$
 
+- $y_{ij}$: $j$'inci gruptaki (ör. mağaza) $i$'inci gözlem (ör. bir müşterinin sepeti).
+- $\beta_0$: bütün grupların ortalaması; $u_j$: $j$'inci grubun bu ortalamadan sapması; $\varepsilon_{ij}$: bireyin kendi grubunun ortalamasından sapması.
+- $N(0, \tau^2)$: ortalaması 0, varyansı $\tau^2$ olan normal dağılım.
+
 $\tau$: grupların gerçek ortalamaları birbirinden ne kadar farklı. $\sigma$: grup içinde bireyler ne kadar dağınık. $j$. grubun tahmini:
 
 $$\hat\theta_j = w_j \bar y_j + (1 - w_j)\hat\mu, \qquad w_j = \frac{\tau^2}{\tau^2 + \sigma^2 / n_j}$$
+
+- $\hat\theta_j$: $j$'inci grubun tahmini ortalaması; $\bar y_j$: grubun kendi verisinin ortalaması; $\hat\mu$: bütün grupların ortalaması.
+- $n_j$: gruptaki gözlem sayısı.
 
 $w_j$ grubun **kendi verisine** verilen ağırlık. $\sigma^2/n_j$, grup ortalamasının gürültüsü: $n_j$ büyüdükçe küçülür, $w_j$ 1'e yaklaşır.
 

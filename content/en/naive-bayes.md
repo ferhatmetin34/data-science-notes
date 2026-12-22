@@ -41,6 +41,9 @@ $$P(c \mid x_1,\dots,x_n) \propto P(c)\prod_{i=1}^{n}P(x_i \mid c)$$
 
 $$P(A \mid M)\,P(M) = \tfrac{6}{7}\cdot\tfrac{6}{7}\cdot\tfrac{2}{7}\cdot\tfrac{2}{7}\cdot\tfrac{7}{20} = 0.021$$
 
+- $A$: the animal's four observed features together; $M$: the "mammal" class, $N$: the "not a mammal" class.
+- $P(A \mid M)$: the probability of these features among mammals (the product of the four fractions); $P(M)$: the prior probability of mammals (7/20).
+
 Let's do the same for the 13 non-mammals: only 1 gives birth, 10 don't fly, 3 live in water, 4 have no legs, and the prior is $13/20$:
 
 $$P(A \mid N)\,P(N) = \tfrac{1}{13}\cdot\tfrac{10}{13}\cdot\tfrac{3}{13}\cdot\tfrac{4}{13}\cdot\tfrac{13}{20} = 0.0027$$

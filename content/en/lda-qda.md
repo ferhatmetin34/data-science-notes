@@ -23,6 +23,8 @@ The rule that minimises the probability of error picks the class with the larges
 
 $$\delta_k(x) = \log \pi_k + \log f_k(x)$$
 
+- $\delta_k(x)$: the score class $k$ gets at point $x$ (the discriminant function); the class with the highest score is chosen.
+
 All generative methods use this rule; they differ in the model chosen for $f_k(x)$. Naive Bayes treats features as independent within a class, while LDA and QDA use a multivariate normal distribution that also includes the correlation between features.
 
 **In short:** generative classifiers estimate each class's data distribution and prior, then pick the class with the largest $\log \pi_k + \log f_k(x)$; if the distributions are modelled correctly, this rule gives the lowest achievable error.
@@ -66,6 +68,9 @@ $$\delta_k(x) = x^{\top}\Sigma^{-1}\mu_k - \tfrac{1}{2}\mu_k^{\top}\Sigma^{-1}\m
 For two classes the difference $\delta_1(x) - \delta_0(x)$ equals the log ratio of the posteriors (the log-odds) and is exactly a linear function:
 
 $$\log\frac{P(y = 1 \mid x)}{P(y = 0 \mid x)} = w^{\top}x + b, \qquad w = \Sigma^{-1}(\mu_1 - \mu_0), \qquad b = -\tfrac{1}{2}(\mu_1 + \mu_0)^{\top}\Sigma^{-1}(\mu_1 - \mu_0) + \log\frac{\pi_1}{\pi_0}$$
+
+- $\mu_1$, $\mu_0$: the centers (mean vectors) of the two classes; $\Sigma$: their shared covariance matrix; $\pi_1$, $\pi_0$: the priors.
+- $w$: the direction perpendicular to the decision boundary (how much weight each feature gets); $b$: the constant that shifts the boundary.
 
 The decision boundary is the hyperplane $w^{\top}x + b = 0$. With equal priors it passes exactly through the midpoint of the two centres; if one class is more frequent, the plane moves towards the other class. The boundary is not perpendicular to the line joining the centres; the inverse covariance bends this direction according to the spread of the data.
 

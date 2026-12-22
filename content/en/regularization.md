@@ -4,6 +4,10 @@ OLS finds the coefficients with the smallest error but never looks at how big th
 
 $$\text{loss} = \underbrace{\sum (y_i - \hat y_i)^2}_{\text{fit}} + \underbrace{\lambda \cdot \text{penalty}(\beta)}_{\text{simplicity}}$$
 
+- $y_i$: the true value; $\hat y_i$: the prediction; $\beta$: the model's coefficients.
+- $\text{penalty}(\beta)$: the size of the coefficients. In Ridge the sum of their squares ($\sum \beta_j^2$), in Lasso the sum of their absolute values ($\sum |\beta_j|$).
+- $\lambda$: the weight of the penalty.
+
 With $\lambda = 0$ it's plain OLS; as $\lambda$ grows, coefficients are pulled toward zero (**shrinkage**).
 
 > **In real life:** an e-commerce company wants to predict a customer's monthly spend from 300 variables (clicks, categories, hours) and has 2,000 customers. OLS is great in training and terrible on test. Lasso gives the same accuracy with 25 variables: the model generalizes better and the team can read which behaviours matter.

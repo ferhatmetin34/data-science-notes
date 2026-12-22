@@ -32,9 +32,16 @@ Supervised öğrenmenin hedefini tek bir cümleyle yazabiliriz: gelecekte görec
 
 $$R(h) = \mathbb{E}_{(x, y) \sim P}\big[L(y, h(x))\big]$$
 
+- $h$: model (girdi $x$'ten tahmin $h(x)$ üreten fonksiyon); $y$: gerçek değer.
+- $L(y, h(x))$: loss, tek bir tahminin ne kadar yanlış olduğu.
+- $P$: verinin geldiği gerçek dağılım; $\mathbb{E}$: bu dağılım üzerinden ortalama. $R(h)$: modelin yeni verideki ortalama loss'u.
+
 Ama $P$'yi bilmiyoruz; elimizde sadece $n$ eğitim örneği var. O yüzden gerçek riskin yerine eğitim verisindeki ortalamayı, yani **empirical risk**'i küçültürüz:
 
 $$\hat R(h) = \frac{1}{n}\sum_{i=1}^n L\big(y_i, h(x_i)\big), \qquad \hat h = \arg\min_{h \in \mathcal H} \hat R(h)$$
+
+- $n$: eğitim örneği sayısı; $(x_i, y_i)$: $i$'inci örnek; $\hat R(h)$: eğitim verisindeki ortalama loss.
+- $\mathcal H$: denenebilecek modellerin ailesi (ör. bütün doğrular); $\hat h$: bu aile içinde $\hat R$'yi en küçük yapan model.
 
 Buna **empirical risk minimization (ERM)** denir. Linear regression, logistic regression, sinir ağları: hepsi ERM'nin örnekleri.
 

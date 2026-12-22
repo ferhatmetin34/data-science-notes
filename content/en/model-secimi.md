@@ -43,6 +43,10 @@ $R^2$ went up because least squares could use $z$ to explain a tiny part of the 
 
 $$AIC = 2k - 2\ln(\hat{L}) \qquad BIC = k\ln(n) - 2\ln(\hat{L})$$
 
+- $k$: the number of parameters in the model; $n$: the number of observations.
+- $\hat L$: the likelihood the model reaches with its best parameters (how well it explains the data). The smaller $-2\ln\hat L$, the better the fit.
+- $2k$ and $k\ln(n)$: the complexity penalty. A smaller AIC/BIC means a better model.
+
 For regression with normal errors: $AIC = n\ln(SSE/n) + 2k$ (up to constants).
 
 Both reward fit and penalize the number of parameters. **Pick the lower one.** BIC penalizes more heavily once $n \ge 8$ and prefers simpler models. Values are only compared between models fitted to the same data.
@@ -64,6 +68,8 @@ $z$ improved the fit by only 0.05 but costs 2 (AIC) or 1.95 (BIC): both pick the
 **AICc for small samples:** when the number of parameters approaches $n$, AIC's penalty is too weak. The corrected version:
 
 $$AICc = AIC + \frac{2k(k+1)}{n - k - 1}$$
+
+- $k$: the number of parameters; $n$: the number of observations. As $n$ grows the extra term goes to zero and AICc equals AIC.
 
 In the example with $n = 7$, AICc is 40.72 vs 47.66: the difference grows from 1.94 to 6.95. Roughly, use AICc when $n / k < 40$.
 

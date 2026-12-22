@@ -22,9 +22,16 @@ The simplest mixed model is the random intercept model:
 
 $$y_{ij} = \beta_0 + u_j + \varepsilon_{ij}, \qquad u_j \sim N(0, \tau^2), \quad \varepsilon_{ij} \sim N(0, \sigma^2)$$
 
+- $y_{ij}$: observation $i$ (e.g. a customer's basket) in group $j$ (e.g. a store).
+- $\beta_0$: the overall mean across groups; $u_j$: group $j$'s departure from that mean; $\varepsilon_{ij}$: the individual's departure from their group's mean.
+- $N(0, \tau^2)$: a normal distribution with mean 0 and variance $\tau^2$.
+
 $\tau$: how much the groups' true means differ from each other. $\sigma$: how spread out individuals are within a group. The estimate for group $j$:
 
 $$\hat\theta_j = w_j \bar y_j + (1 - w_j)\hat\mu, \qquad w_j = \frac{\tau^2}{\tau^2 + \sigma^2 / n_j}$$
+
+- $\hat\theta_j$: the estimated mean of group $j$; $\bar y_j$: the mean of the group's own data; $\hat\mu$: the mean across all groups.
+- $n_j$: the number of observations in the group.
 
 $w_j$ is the weight given to the group's **own data**. $\sigma^2/n_j$ is the noise in the group mean: it shrinks as $n_j$ grows, and $w_j$ approaches 1.
 

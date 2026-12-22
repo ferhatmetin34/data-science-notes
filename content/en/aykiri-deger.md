@@ -22,6 +22,9 @@ $$120,\ 135,\ 140,\ 150,\ 155,\ 160,\ 170,\ 180,\ 190,\ 210,\ 950$$
 
 $$z = \frac{x - \bar x}{s}$$
 
+- $x$: the value being checked (e.g. 950); $\bar x$: the mean of all values; $s$: the standard deviation.
+- $z$: how many standard deviations the value is from the mean. $z = 2$ means the value sits 2 standard deviations above the mean.
+
 Rule: outlier if $|z| > 3$ (in a normal distribution 99.7% of the data lies within ±3 standard deviations).
 
 - Mean $\bar x = 232.7$, standard deviation $s = 239.3$.
@@ -44,6 +47,10 @@ The quartiles are barely affected by the outlier: with 9,500 instead of 950, $Q_
 Replace the mean with the **median** and the standard deviation with the **MAD** (median absolute deviation):
 
 $$\text{MAD} = \text{median}\big(|x_i - \text{median}(x)|\big), \qquad z_{\text{robust}} = \frac{x - \text{median}(x)}{1.4826 \cdot \text{MAD}}$$
+
+- $x_i$: the individual values; $\text{median}(x)$: the middle value once the values are sorted.
+- $\text{MAD}$: take each value's distance from the median, then take the median of those distances. It says how far a typical value strays from the center.
+- $z_{\text{robust}}$: a version of the z-score that outliers do not distort.
 
 The 1.4826 factor puts the MAD on the same scale as the standard deviation for normal data. The usual rule is $|z_{\text{robust}}| > 3.5$.
 

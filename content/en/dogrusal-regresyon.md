@@ -12,9 +12,16 @@ Linear regression is the most basic way to explain and predict a number (sales, 
 
 $$y = \beta_0 + \beta_1 x + \varepsilon$$
 
+- $y$: the value being predicted (e.g. sales); $x$: the explanatory variable (e.g. ad budget).
+- $\beta_0$: the intercept, the value of $y$ when $x = 0$; $\beta_1$: the slope, the average change in $y$ when $x$ grows by 1 unit.
+- $\varepsilon$: the error term, the random part the line cannot explain.
+
 Ordinary least squares (OLS) minimizes the sum of squared residuals:
 
 $$\min \sum (y_i - b_0 - b_1 x_i)^2 \;\Rightarrow\; b_1 = \frac{\sum (x_i-\bar{x})(y_i-\bar{y})}{\sum (x_i-\bar{x})^2} \qquad b_0 = \bar{y}-b_1\bar{x}$$
+
+- $b_0$, $b_1$: the intercept and slope computed from the data (estimates of $\beta_0$, $\beta_1$).
+- $x_i$, $y_i$: the $i$-th observation; $\bar x$, $\bar y$: the means. The numerator of $b_1$ is how $x$ and $y$ move together, the denominator is how much $x$ varies on its own.
 
 Matrix form: $\hat{\beta} = (X^TX)^{-1}X^Ty$
 
@@ -56,6 +63,9 @@ When ad spend rises by 1 unit, sales rise by 4.81 units on average. Carrying the
 ## Multiple regression: the newspaper example
 
 $$y = \beta_0 + \beta_1 x_1 + \beta_2 x_2 + \dots + \beta_p x_p + \varepsilon$$
+
+- $x_1, \dots, x_p$: the $p$ explanatory variables (e.g. TV, radio, newspaper budget).
+- $\beta_j$: the average change in $y$ when $x_j$ grows by 1 unit and the other variables stay fixed; $\varepsilon$: the error term.
 
 Sales against how the ad budget is split between TV, radio and newspapers:
 
