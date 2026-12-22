@@ -16748,6 +16748,50 @@ FIGS.lambdakappa = el => {
   new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.cdclab = {
+  get title() { return L('Query-based CDC ve log-based CDC', 'Query-based vs log-based CDC'); },
+  mount(el) {
+    const pre = 'cd' + (uid++) + '_';
+    const C = [{ id: 'k', label: L('sorgu aralığı (query-based CDC kaç dakikada bir çalışıyor?)', 'polling interval (how often does query-based CDC run?)'), min: 1, max: 30, step: 1, val: 10, f: v => v + L(' dk', ' min') }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Kaynak veritabanındaki <code>urunler</code> tablosunda 60 dakika içinde 12 değişiklik oluyor (üstteki çizgi). Query-based CDC her N dakikada bir <code>WHERE updated_at &gt; son_okuma</code> sorgusu çalıştırıp değişen satırları alıyor. Log-based CDC ise veritabanının değişiklik log\'unu (WAL/binlog) okuyup her değişikliği ayrı ayrı yakalıyor. Hedef tablo, gelen kayıtlarla güncelleniyor (upsert).', 'In the source database\'s <code>products</code> table, 12 changes happen within 60 minutes (top line). Query-based CDC runs <code>WHERE updated_at &gt; last_read</code> every N minutes and takes the changed rows. Log-based CDC reads the database\'s change log (WAL/binlog) and captures every change separately. The target table is updated with the incoming records (upsert).')}</p>
+<div class="ctl">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><div data-k="tb"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const OPS = [[2, 'I', 1, 100], [5, 'I', 2, 50], [9, 'U', 1, 110], [11, 'U', 1, 120], [18, 'D', 2], [24, 'I', 3, 70], [27, 'U', 3, 75], [33, 'U', 1, 90], [41, 'I', 4, 30], [44, 'D', 4], [52, 'U', 3, 80], [58, 'D', 1]];
+    const COL = { I: '#0a9f6e', U: '#2a6fdb', D: '#e0115f' };
+    const draw = v => {
+      const k = v.k, polls = []; for (let t = k; t <= 60; t += k) polls.push(t); if (polls[polls.length - 1] !== 60) polls.push(60);
+      // source state over time
+      const src = new Map(), upd = new Map(); let pi = 0, last = 0; const tgt = new Map(); let captured = 0; const seenOps = new Set();
+      const ev = OPS.map((o, i) => ({ o, i }));
+      for (const p of polls) { // apply ops up to p
+        while (pi < OPS.length && OPS[pi][0] <= p) { const [t, op, id, val] = OPS[pi]; if (op === 'D') { src.delete(id); upd.delete(id); } else { src.set(id, val); upd.set(id, { t, i: pi }); } pi++; }
+        for (const [id, u] of upd) if (u.t > last) { tgt.set(id, src.get(id)); captured++; seenOps.add(u.i); }
+        last = p; }
+      const srcEnd = new Map(); OPS.forEach(([t, op, id, val]) => op === 'D' ? srcEnd.delete(id) : srcEnd.set(id, val));
+      const ids = [...new Set([...srcEnd.keys(), ...tgt.keys()])].sort();
+      const wrong = ids.filter(id => srcEnd.get(id) !== tgt.get(id)).length, delMiss = OPS.filter(o => o[1] === 'D').length;
+      // draw timeline
+      const W = Math.max(320, svg.clientWidth || 640), H = W < 560 ? 168 : 150, x0 = 20, x1 = W - 14, X = t => x0 + (x1 - x0) * t / 60;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      let g = `<text x="${x0}" y="14" font-size="12" font-weight="600">${L('kaynakta olan değişiklikler', 'changes in the source')}</text><line x1="${x0}" x2="${x1}" y1="40" y2="40" stroke="#adb5bd"/>`;
+      const nar = W < 560; OPS.forEach(([t, op, id], i) => { const hit = seenOps.has(i), cy = nar ? (i % 2 ? 50 : 30) : 40; g += `<circle cx="${X(t)}" cy="${cy}" r="${nar ? 8 : 10}" fill="${COL[op]}" fill-opacity="${hit ? 1 : 0.25}" stroke="${COL[op]}"/><text x="${X(t)}" y="${cy + 3.5}" text-anchor="middle" font-size="${nar ? 8 : 10}" style="fill:#fff;font-weight:700">${op}${id}</text>`; });
+      g += `<text x="${x0}" y="78" font-size="12" font-weight="600">${L('query-based CDC sorguları', 'query-based CDC polls')}</text><line x1="${x0}" x2="${x1}" y1="100" y2="100" stroke="#adb5bd"/>`;
+      polls.forEach(p => g += `<line x1="${X(p)}" x2="${X(p)}" y1="90" y2="110" stroke="#495057" stroke-width="2"/>`);
+      [0, 15, 30, 45, 60].forEach(t => g += `<text x="${X(t)}" y="128" text-anchor="middle" font-size="10" style="fill:#6c757d">${t}${L(' dk', ' min')}</text>`);
+      g += `<text x="${x0}" y="146" font-size="10.5" style="fill:#6c757d"><tspan style="fill:#0a9f6e">● INSERT</tspan>  <tspan style="fill:#2a6fdb">● UPDATE</tspan>  <tspan style="fill:#e0115f">● DELETE</tspan>${nar ? '' : '  ' + L('soluk = query-based CDC görmedi', 'faded = missed by query-based CDC')}</text>` + (nar ? `<text x="${x0}" y="162" font-size="10.5" style="fill:#6c757d">${L('soluk = query-based CDC görmedi', 'faded = missed by query-based CDC')}</text>` : '');
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(seenOps.size < 12 ? 'x' : 'a', `${seenOps.size} / 12`, L('query-based CDC\'nin gördüğü değişiklik', 'changes seen by query-based CDC')) + tile('a', '12 / 12', L('log-based CDC\'nin gördüğü değişiklik', 'changes seen by log-based CDC')) + tile(wrong ? 'x' : 'a', wrong, L('60. dakikada hedefte yanlış duran satır (query-based)', 'rows wrong in the target at minute 60 (query-based)')) + tile('', polls.length, L('kaynağa giden sorgu sayısı', 'queries sent to the source'));
+      const cell = v => v === undefined ? `<span style="color:#868e96">${L('yok', 'none')}</span>` : v;
+      q('tb').innerHTML = `<table class="tbl" style="font-size:13px"><thead><tr><th>id</th><th>${L('kaynakta (60. dk)', 'in the source (min 60)')}</th><th>${L('hedefte, query-based', 'target, query-based')}</th><th>${L('hedefte, log-based', 'target, log-based')}</th></tr></thead><tbody>${ids.map(id => `<tr><td>${id}</td><td>${cell(srcEnd.get(id))}</td><td style="${srcEnd.get(id) !== tgt.get(id) ? 'color:#e0115f;font-weight:600' : ''}">${cell(tgt.get(id))}</td><td>${cell(srcEnd.get(id))}</td></tr>`).join('')}</tbody></table>`;
+      q('t').innerHTML = L(`Query-based CDC iki şeyi göremez. <b>1) Silmeler:</b> silinen satır artık tabloda olmadığı için hiçbir sorguda çıkmaz; ${delMiss} silmenin hiçbiri yakalanmadı ve silinen ürünler hedefte durmaya devam ediyor. <b>2) Ara durumlar:</b> iki sorgu arasında bir satır birkaç kez değişirse sadece son hali görülür (soluk UPDATE ve INSERT'ler). Aralığı kısaltmak ara durumları azaltır ama kaynağa daha çok sorgu gönderir ve silmeleri yine yakalayamaz. Log-based CDC her değişikliği, silmeler dahil, sırasıyla alır.`, `Query-based CDC can't see two things. <b>1) Deletes:</b> a deleted row is no longer in the table, so no query returns it; none of the ${delMiss} deletes were captured, and the deleted products stay in the target. <b>2) Intermediate states:</b> if a row changes several times between two polls, only its last state is seen (the faded UPDATEs and INSERTs). A shorter interval reduces missed intermediate states but sends more queries to the source, and still can't catch deletes. Log-based CDC receives every change in order, deletes included.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
