@@ -1,192 +1,257 @@
 ## Bu konu neden önemli?
 
-Gerçek network'ler topak topaktır. İnsanlar arkadaş çevreleri, çalışanlar ekipler, web sayfaları konular, hesaplar kendi aralarında işlem yapan gruplar oluşturur. **Community**, **içinde çok, dışarıya az linki** olan bir node grubudur. **Community detection** bu grupları, kimin nereye ait olduğu söylenmeden, sadece link'lerden bulur.
+Gerçek ağlar rastgele değildir; **topaklanır**. Bir sosyal ağda aile, okul ve iş arkadaşları ayrı kümeler oluşturur. Bir bankanın transfer ağında bir şirketin çalışanları, bir apartmanın sakinleri ya da bir dolandırıcılık halkasının hesapları kendi aralarında yoğun para alışverişi yapar. Bir e-ticaret sitesinde birlikte satın alınan ürünler kategoriler halinde öbeklenir.
 
-Graph'lar için clustering'dir. k-means feature uzayında birbirine yakın noktaları gruplarken, community detection birbirine yoğun bağlı node'ları gruplar.
+**Community** (topluluk), içinde çok, dışarıyla az bağlantısı olan node grubudur. **Community detection**, bu grupları **sadece edge'lere bakarak** bulma işidir: kimin hangi gruba ait olduğunu kimse söylemez. Graph'lar için **clustering** gibi düşünebilirsin (unsupervised learning bölümündeki clustering konusu); fark, benzerliğin feature'lardan değil bağlantılardan gelmesi.
 
-> **Gerçek hayatta:** Bir telekom şirketinin müşteri tablosunda "arkadaş grubu" sütunu yoktur, ama arama kayıtları bir graph oluşturur. O graph'taki community'ler aileleri, iş yerlerini ve arkadaş gruplarını ortaya çıkarır. Bu churn için önemlidir: sıkı bağlı bir community'nin bir üyesi rakibe geçince diğerleri de çoğu zaman peşinden gider; şirket de elde tutma tekliflerini grubun geri kalanına yöneltebilir.
+Bu sayfada önce "iyi bir bölünme ne demek" sorusunu **modularity** ile cevaplayacağız, sonra dört yaklaşımı aynı küçük örnek üzerinde adım adım çalıştıracağız: **label propagation, Girvan-Newman, Louvain** ve **spectral clustering**.
 
-Her kullanım kendi örneğiyle:
+> **Gerçek hayatta:** 1970'lerde Wayne Zachary, bir üniversitenin karate kulübündeki 34 üyenin kulüp dışında kimlerle görüştüğünü kaydetti. Çalışma sürerken hoca ile kulüp yöneticisi arasında bir anlaşmazlık çıktı ve kulüp ikiye bölündü. Community detection algoritmaları, sadece arkadaşlık ağına bakarak üyelerin hangi tarafa geçeceğini neredeyse kusursuz tahmin eder. Bu "Zachary's karate club" ağı, bugün bütün graph kütüphanelerinde örnek veri olarak durur.
 
-| Kullanım | Örnek |
-|---|---|
-| **Müşteri segmentasyonu** | Aynı şeyleri alan müşteri grupları (birlikte satın alma graph'ındaki community'ler) |
-| **Fraud ring'leri** | Parayı çoğunlukla kendi aralarında transfer eden küçük bir hesap community'si |
-| **Öneriler** | "Çevrende popüler" listeleri |
-| **Biyoloji** | Tek bir işlev üzerinde birlikte çalışan protein grupları |
-| **Organizasyonlar** | Kimin kime e-posta attığından, organizasyon şemasının arkasındaki gerçek ekipler |
-| **Metin ve knowledge graph'lar** | Kelimelerin birlikte geçtiği graph'ta community olarak konular |
+## Çalışma örneği
 
-## Modularity: bir bölüm ne kadar iyi?
+Network yapısı konusundaki arkadaş grubu: Ali, Banu, Can üniversiteden; Deniz, Ece, Fırat iş yerinden; Can ile Deniz kuzen. Gözle bakınca iki community var. Algoritmalar bunu nasıl görecek?
 
-Bir bölümü değerlendirmek için bir skor gerekir. **Modularity**, community'lerin **içindeki** edge sayısını, edge'ler rastgele yerleştirilseydi ama her node degree'sini koruyor olsaydı **şans eseri beklenecek** sayıyla karşılaştırır:
+```mermaid
+flowchart LR
+    A((Ali)) --- B((Banu))
+    A --- C((Can))
+    B --- C
+    C --- D((Deniz))
+    D --- E((Ece))
+    D --- F((Fırat))
+    E --- F
+```
+
+## Modularity: bir bölünme ne kadar iyi?
+
+**Sezgi:** iyi bir bölünmede community'lerin **içinde**, rastgele bir ağda beklenenden **daha fazla** edge vardır. "Rastgele beklenen" ne demek? Her node'un degree'sini koruyup edge'leri rastgele dağıtsaydık, iki grubu arasında kaç edge düşerdi?
 
 $$Q = \sum_{c} \left[ \frac{L_c}{m} - \left( \frac{d_c}{2m} \right)^2 \right]$$
 
-- $m$: graph'taki edge sayısı,
-- $L_c$: $c$ community'sinin içindeki edge sayısı,
-- $d_c$: $c$'deki node'ların degree'lerinin toplamı.
+- $m$: toplam edge sayısı.
+- $L_c$: community $c$'nin **içindeki** edge sayısı. $L_c / m$: edge'lerin ne kadarı bu community'nin içinde.
+- $d_c$: community'deki node'ların degree toplamı. $(d_c / 2m)^2$: edge'ler rastgele dağılsaydı içeride kalması beklenen pay.
 
-Birinci terim $c$'nin içindeki edge'lerin **gerçek** payıdır. İkincisi, o kadar toplam degree'si olan bir grup için **şans eseri beklenen** paydır. $Q$ yaklaşık −0,5 ile 1 arasındadır. 0,3'ün üstü genelde gerçek bir community yapısı demektir.
+$Q$, "gerçekte içeride olan" ile "rastgele beklenen" arasındaki farktır. 0'a yakın: rastgeleden iyi değil. 0,3-0,7: belirgin community yapısı.
 
-**Çözümlü örnek.** İki üçgen {1, 2, 3} ve {4, 5, 6}, tek bir edge 3–4 ile bağlı: $m = 7$, $2m = 14$.
+**Hesaplayalım** ($m = 7$; degree'ler Ali 2, Banu 2, Can 3, Deniz 3, Ece 2, Fırat 2):
 
-- **İki üçgene ayırmak.** Her birinin $L_c = 3$ iç edge'i ve toplam degree'si $d_c = 2 + 2 + 3 = 7$. $Q = 2 \times \left(\tfrac{3}{7} - \left(\tfrac{7}{14}\right)^2\right) = 2 \times (0{,}429 - 0{,}25) = \mathbf{0{,}357}$.
-- **Herkes tek grupta:** $L = 7$, $d = 14$: $Q = 1 - 1 = \mathbf{0}$. Tanım gereği her zaman 0.
-- **Çiftler {1,2}, {3,4}, {5,6}:** üç iç edge, degree toplamları 4, 6, 4: $Q = \tfrac{3}{7} - \tfrac{16 + 36 + 16}{196} = 0{,}429 - 0{,}347 = \mathbf{0{,}082}$.
-- **Herkes tek başına:** hiç iç edge yok: $Q = -\tfrac{4 \cdot 4 + 2 \cdot 9}{196} = \mathbf{-0{,}173}$.
+**Bölünme 1: {Ali, Banu, Can} ve {Deniz, Ece, Fırat}**
 
-Doğal bölüm kazanır. Community detection algoritmaları $Q$'su (veya benzer bir skoru) en yüksek olan bölümü arar.
+| Community | İçteki edge $L_c$ | $L_c/m$ | Degree toplamı $d_c$ | $(d_c/2m)^2$ | Katkı |
+|---|---|---|---|---|---|
+| {Ali, Banu, Can} | 3 | 0,429 | 2+2+3 = 7 | $(7/14)^2 = 0,25$ | 0,179 |
+| {Deniz, Ece, Fırat} | 3 | 0,429 | 7 | 0,25 | 0,179 |
+| | | | | **Q** | **0,357** |
+
+**Bölünme 2: {Ali, Banu} ve {Can, Deniz, Ece, Fırat}** (kötü bir bölünme)
+
+| Community | $L_c$ | $L_c/m$ | $d_c$ | $(d_c/2m)^2$ | Katkı |
+|---|---|---|---|---|---|
+| {Ali, Banu} | 1 | 0,143 | 4 | 0,082 | 0,061 |
+| {Can, Deniz, Ece, Fırat} | 4 | 0,571 | 10 | 0,510 | 0,061 |
+| | | | | **Q** | **0,122** |
+
+**Bölünme 3: herkes tek community'de.** $L = 7$, $d = 14$: $Q = 7/7 - 1^2 =$ **0**.
+
+Gözümüzün seçtiği bölünme en yüksek modularity'yi veriyor. Community detection algoritmalarının çoğu, **modularity'yi en büyük yapan bölünmeyi** aramaktır. Tam en iyiyi bulmak NP-hard olduğu için akıllı yaklaşık yöntemler kullanılır.
 
 <!-- fig:modularity -->
 
-**Resolution limit.** Modularity'nin bir kör noktası var: çok büyük bir network'te "şans eseri beklenen" terim minicik olduğu için, küçük ve açıkça ayrı community'leri birleştirmeyi tercih edebilir. *Örnek:* milyonlarca kullanıcılı bir network'te tek bir linkle bağlı iki ayrı 10 kişilik grup tek community olarak raporlanabilir. Çözümler: bir **resolution parametresi** $\gamma$ (yüksek $\gamma$ → daha küçük community'ler) ya da başka kalite skorları.
+## Yöntem 1: Label propagation
 
-## Girvan–Newman: köprüleri kes
+**Sezgi:** her node bir "takım forması" giyer. Her turda herkes, komşularının çoğunun giydiği formayı giyer. Sıkı bir grupta bir forma hızla yayılır; gruplar arasında az bağlantı olduğu için sınırda durur.
 
-**Fikir:** community'ler arasındaki edge'ler köprüdür; köprüler çok sayıda shortest path taşır, yani **edge betweenness**'ları yüksektir (centrality konusuna bak).
+**Algoritma:**
+1. Her node'a farklı bir etiket ver.
+2. Node'ları rastgele sırayla dolaş; her node, komşuları arasında en sık görülen etiketi alır (eşitlikte rastgele seç).
+3. Hiçbir etiket değişmeyene kadar tekrarla. Aynı etiketi taşıyanlar bir community'dir.
 
-1. Her edge'in edge betweenness'ını hesapla.
-2. En yüksek değerli edge'i sil.
-3. Yeniden hesapla ve tekrarla. Graph parçalara ayrılır: community'lerden oluşan bir hiyerarşi.
-4. Modularity'si en iyi olan bölümü tut.
+**Adım adım** (etiketler küçük harflerle: Ali = a, Banu = b, ...; sıra Ali, Banu, Can, Fırat, Ece, Deniz; eşitlikte kendi etiketin eşitler arasındaysa onu koru, değilse alfabetik ilkini al):
 
-*Örnek:* iki üçgen graph'ında 3–4 edge'i üçgenler arasındaki 9 shortest path'in hepsini taşır, bu yüzden ilk o gider ve geriye iki üçgen kalır.
+| Adım | Node | Komşuların etiketleri | Yeni etiket |
+|---|---|---|---|
+| 1 | Ali | b, c (eşit) | b |
+| 2 | Banu | b (Ali), c (Can): eşit, kendi etiketi b aralarında | b |
+| 3 | Can | b, b, d | **b** (2 oy) |
+| 4 | Fırat | d, e (eşit) | d |
+| 5 | Ece | d, d | **d** |
+| 6 | Deniz | b, d, d | **d** (2 oy) |
 
-Sezgiseldir ama yavaştır ($O(m^2 n)$), bu yüzden küçük graph'larda ve öğretmek için kullanılır.
+İkinci turda hiçbir etiket değişmez: {Ali, Banu, Can} = b, {Deniz, Ece, Fırat} = d.
 
-## Louvain: greedy modularity, hızlı
+**Artıları:** çok hızlı, neredeyse $O(m)$; milyarlarca edge'e ölçeklenir. **Eksileri:** rastgele: farklı çalıştırmalar farklı sonuç verebilir; bazen dev bir community bütün graph'ı yutar.
 
-**Louvain** yöntemi pratikte en yaygın kullanılan algoritmadır. İki fazı tekrarlar:
+## Yöntem 2: Girvan-Newman
 
-1. **Yerel taşıma (local moving).** Her node kendi community'sinde başlar. Node'ları tek tek ziyaret et; her birini $Q$'yu en çok artıran komşu community'ye taşı (hiçbir şey yardım etmiyorsa yerinde bırak). Hiçbir taşıma $Q$'yu iyileştirmeyene kadar tekrarla.
-2. **Birleştirme (aggregation).** Her community'yi tek bir **süper node**'a sıkıştır. Community'ler arasındaki edge'ler süper node'lar arasında weighted edge'ler olur; içerideki edge'ler self-loop olur.
+**Sezgi:** community'ler arasındaki edge'ler **köprüdür**: bir gruptan diğerine giden bütün shortest path'ler o birkaç edge'den geçmek zorunda. Köprüleri bul ve kes; geriye community'ler kalır.
 
-Sonra 1. fazı küçük graph üzerinde tekrar çalıştır ve böyle devam et, ta ki hiçbir şey değişmeyene kadar. Her seviye daha kaba community'ler verir: doğal bir hiyerarşi (insanlar → arkadaş grupları → mahalleler).
+Bir edge'in köprü olup olmadığını **edge betweenness** ölçer: o edge'in üzerinden geçen shortest path sayısı (centrality konusundaki betweenness'in edge versiyonu).
 
-Kabaca $O(m \log n)$'de çalışır ve yüz milyonlarca edge'li graph'ları kaldırır. Bilinen bir kusuru: içten **disconnected** community'ler üretebilir. **Leiden** algoritması bunu düzelten bir iyileştirme adımı ekler ve artık çoğu zaman tercih edilir.
+**Örnekte edge betweenness:**
 
-## Label propagation: etiket yaymak
+| Edge | Üzerinden geçen çiftler | Edge betweenness |
+|---|---|---|
+| **Can–Deniz** | Sol gruptan sağ gruba giden **her** çift: 3 × 3 | **9** |
+| Ali–Can, Banu–Can | Örneğin Ali–Can, Ali–Deniz, Ali–Ece, Ali–Fırat | 4 |
+| Deniz–Ece, Deniz–Fırat | Simetrik | 4 |
+| Ali–Banu, Ece–Fırat | Sadece kendi çifti | 1 |
 
-Daha da basit ve çok hızlı:
+**Algoritma:**
+1. Bütün edge'lerin betweenness'ini hesapla.
+2. En yüksek olanı sil (burada Can–Deniz).
+3. Betweenness'leri **yeniden hesapla** (yollar değişti) ve tekrarla.
 
-1. Her node'a kendi etiketini ver.
-2. Node'ları rastgele sırayla ziyaret et. Her node, **komşuları arasında en yaygın olan** etiketi alır (eşitlikte rastgele).
-3. Her node zaten en yaygın etiketlerden birine sahip olana kadar tekrarla.
+Can–Deniz silinince graph iki parçaya ayrılır: {Ali, Banu, Can} ve {Deniz, Ece, Fırat}. Devam edersen parçalar daha da bölünür; sonuç bir **dendrogram**'dır (hierarchical clustering'deki gibi). Hangi seviyede keseceğine modularity'si en yüksek olan seviye karar verir.
 
-Yoğun gruplar hızla tek bir etikette anlaşır ve etiket gruplar arasındaki az sayıdaki linkten kolay kolay geçemez.
+**Artıları:** anlaşılır, hiyerarşi verir. **Eksileri:** çok yavaş: her adımda bütün betweenness'ler yeniden hesaplanır ($O(m^2 n)$). Birkaç bin node'dan büyük graph'lar için pratik değil.
 
-- **Artıları:** neredeyse lineer süre, parametre yok, community sayısını bilmek gerekmez.
-- **Eksileri:** sonuçlar çalıştırmadan çalıştırmaya değişir ve bazen tek bir etiket her şeyi yutar. *Örnek:* simülasyonda yüksek bir karışıklık değeriyle birkaç kez çalıştır ve sonuçları karşılaştır.
+## Yöntem 3: Louvain (ve Leiden)
 
-<!-- sim:community -->
+**Sezgi:** modularity'yi açgözlü (greedy) şekilde artır, sonra community'leri tek bir "süper node"a sıkıştırıp aynı şeyi daha büyük ölçekte tekrarla.
 
-## Spectral clustering: eigenvector'lerden community'ler
+**İki faz, tekrar tekrar:**
+1. **Local moving:** her node kendi community'sinde başlar. Her node için, onu komşularından birinin community'sine taşımanın modularity'yi ne kadar artırdığını hesapla; en çok artıran taşımayı yap (artış yoksa yerinde kalsın). Hiçbir taşıma Q'yu artırmayana kadar devam et.
+2. **Aggregation:** her community tek bir node olur. İç edge'ler self-loop'a, community'ler arası edge'ler ağırlıklı edge'lere dönüşür. Bu küçük graph üzerinde 1. fazı tekrarla.
 
-**Graph Laplacian** $L = D - A$'dır; $D$ degree'lerin köşegen matrisi, $A$ adjacency matrix. Eigenvalue ve eigenvector'leri community yapısını taşır:
+**Örnekte:** 1. fazda Ali ile Banu birleşir, Can onlara katılır (Can'ı Ali'nin grubuna taşımak, Deniz'inkine taşımaktan daha çok Q kazandırır); sağda da aynısı olur. 2. fazda graph iki süper node'a iner: her birinde ağırlığı 3 olan bir self-loop, aralarında ağırlığı 1 olan tek bir edge. İkisini birleştirmek Q'yu 0,357'den 0'a düşürür, bu yüzden algoritma durur.
 
-- 0'a eşit eigenvalue sayısı, **connected component sayısıdır**.
-- Graph connected ama gevşek bağlı iki parçası varsa, **ikinci en küçük** eigenvalue küçüktür ve onun eigenvector'ünün (**Fiedler vector**) işaretleri graph'ı iki parçaya ayırır.
+**Leiden** algoritması, Louvain'in bazen içten kopuk community'ler üretmesi sorununu düzeltir ve genelde daha iyi sonuç verir. Pratikte büyük graph'lar için ilk tercihtir.
 
-**Çözümlü örnek** (yine iki üçgen, node'lar 1–6): $L$'nin eigenvalue'ları 0, **0,438**, 3, 3, 3, 4,562. Fiedler vector yaklaşık $(-0{,}47; -0{,}47; -0{,}26; +0{,}26; +0{,}47; +0{,}47)$. Negatif elemanlar: {1, 2, 3}; pozitifler: {4, 5, 6}. Tam olarak iki üçgen. Köprüyü tutan 3 ve 4 numaralı node'ların değerleri 0'a en yakın: en az emin olunan üyeler onlar.
+**Artıları:** hızlı ($O(m \log n)$ civarı), yüksek modularity, milyonlarca node'a ölçeklenir. **Eksileri:** modularity'nin kendi sınırlarını taşır (aşağıda); sonuç node sırasına biraz bağlıdır.
 
-$k$ community için: en küçük $k$ eigenvector'ü her node için yeni koordinat olarak al ve üzerlerinde k-means çalıştır. **Eigengap** (ardışık eigenvalue'lar arasında büyük bir sıçrama) kaç community olduğuna dair ipucu verir. Aynı yöntem sıradan veriyi de kümeler: önce noktaların bir similarity graph'ını kur (ör. k en yakın komşu), sonra spectral clustering uygula. k-means'in ayıramadığı, iç içe geçmiş iki halka gibi şekilleri böyle ayırır.
+## Yöntem 4: Spectral clustering
+
+**Sezgi:** graph'ı bir yay sistemi gibi düşün: edge'ler node'ları birbirine çeken yaylar. Sistemi titreştirdiğinde, en yavaş titreşim modu graph'ı iki "yarım"a ayırır: bir taraf yukarı, diğer taraf aşağı gider. Bu mod **Laplacian** matrisin eigenvector'ünden gelir.
+
+**Graph Laplacian:** $\mathbf{L} = D - A$ ($D$: degree'leri köşegende tutan matris, $A$: adjacency matrix). En küçük eigenvalue her zaman 0'dır. **İkinci en küçük** eigenvalue'nun eigenvector'ü **Fiedler vector**'dür; işaretleri graph'ı ikiye böler.
+
+**Örnekte:** eigenvalue'lar 0; **0,44**; 3; 3; 3; 4,56. Fiedler vector:
+
+| Node | Ali | Banu | Can | Deniz | Ece | Fırat |
+|---|---|---|---|---|---|---|
+| Fiedler değeri | −0,47 | −0,47 | −0,26 | +0,26 | +0,47 | +0,47 |
+
+Negatifler bir community, pozitifler diğeri. Can ve Deniz sıfıra en yakın değerlere sahip: sınırdalar. İkinci eigenvalue'nun küçük olması (0,44), graph'ın kolayca ikiye bölünebildiğini gösterir.
+
+$k$ community için: ilk $k$ eigenvector'ü al, her node'u $k$ boyutlu bir nokta olarak düşün ve bu noktalara **k-means** uygula. Unsupervised learning bölümündeki spectral clustering de tam olarak budur; orada graph, noktalar arası benzerlikten kurulur.
+
+**Artıları:** sağlam matematik, global yapıyı görür. **Eksileri:** $k$'yı önceden vermek gerekir; büyük graph'larda eigenvector hesabı pahalıdır.
+
+<!-- sim -->
 
 ## Hangi yöntem ne zaman?
 
-| Yöntem | Hız | Güçlü yanı | Zayıf yanı | Örnek kullanım |
+| Yöntem | Hız | $k$ gerekli mi? | Ne zaman | Örnek |
 |---|---|---|---|---|
-| **Girvan–Newman** | yavaş | Sezgisel, hiyerarşi verir | Sadece küçük graph'lar | Öğretim, 200 kişilik bir organizasyon |
-| **Louvain / Leiden** | hızlı | İyi modularity, hiyerarşi, dev graph'lar | Resolution limit; rastgele değişkenlik | Milyonlarca node'lu müşteri graph'ları |
-| **Label propagation** | en hızlı | Parametre yok | Kararsız sonuçlar | Dev bir graph'a hızlı ilk bakış |
-| **Spectral** | orta (eigenvector'ler) | Sağlam teori, nokta verisinde de çalışır | $k$ gerekir; büyük graph'larda pahalı | Görüntü segmentasyonu, kıvrımlı şekilleri kümelemek |
-| **Stochastic block model** | yavaş | Olasılıksal bir model; assortative olmayan yapıyı da bulur | Fit etmesi karmaşık | Hub'lar ve uçlar gibi "rolleri" bulmak |
-| **Overlapping yöntemler** (clique percolation, BigCLAM) | değişir | Bir node birkaç community'ye ait olabilir | Daha çok parametre | Hem bir aileye hem bir iş grubuna ait olan bir kişi |
+| **Label propagation** | Çok hızlı | Hayır | Dev graph'lar, hızlı bir ilk bakış | Milyarlarca edge'li bir sosyal ağda kaba gruplama |
+| **Girvan-Newman** | Çok yavaş | Hayır (dendrogram) | Küçük graph'lar, hiyerarşiyi görmek | 200 kişilik bir şirketin yazışma ağı |
+| **Louvain / Leiden** | Hızlı | Hayır | Varsayılan seçim | Bir bankanın 10 milyon müşterili transfer ağı |
+| **Spectral** | Orta | Evet | Az sayıda dengeli grup, matematiksel analiz | Görüntü segmentasyonu, kümelerin sayısı biliniyorsa |
+| **Infomap** | Hızlı | Hayır | Directed ve akış odaklı ağlar | Para akışı, web trafiği, atıf ağları |
 
-## Community'ler nasıl değerlendirilir
+## Modularity'nin sınırları
 
-- **Ground truth olmadan:** modularity, **conductance** (bir community'nin edge uçlarından dışarı gidenlerin payı; düşük daha iyi), community boyut dağılımı ve birkaç community'ye elle bakmak.
-- **Ground truth ile** (bilinen gruplar): bölümleri **NMI** (normalized mutual information) veya **ARI** (adjusted Rand index) ile karşılaştır; clustering kalitesi konusu bunları anlatıyor.
-- **Kararlılık:** algoritmayı farklı seed'lerle birkaç kez çalıştır; tekrar tekrar çıkan community'ler güvenilirdir.
+**Resolution limit:** modularity, belirli bir boyuttan küçük community'leri göremez. Büyük bir ağda iki küçük ama çok sıkı grup (örneğin iki ayrı 5 kişilik fraud ring), sadece tek bir edge ile bağlıysalar bile tek community'ye birleştirilebilir. **Çözüm:** resolution parametresi $\gamma$:
+
+$$Q_\gamma = \sum_c \left[ \frac{L_c}{m} - \gamma \left( \frac{d_c}{2m} \right)^2 \right]$$
+
+$\gamma > 1$ daha çok ve daha küçük community, $\gamma < 1$ daha az ve daha büyük community verir. Birkaç $\gamma$ değeri dene ve sonuçların ne kadar kararlı olduğuna bak.
+
+**Rastgele graph'lar da yüksek Q verebilir:** tamamen rastgele bir graph'ta bile modularity 0,2-0,3 çıkabilir. Bulduğun Q'yu, aynı degree dağılımına sahip rastgele graph'larda bulunan Q ile karşılaştır.
+
+**Overlapping community'ler:** gerçekte bir kişi hem ailesinin hem iş yerinin hem spor kulübünün parçasıdır. Klasik yöntemler her node'u tek bir community'ye koyar. Örtüşen community'ler için: **clique percolation**, ego network'lerini tek tek bölüp birleştirme (ego-splitting) ya da node'ları edge'lere göre gruplayan **link communities**.
+
+## Sonucu değerlendirmek
+
+- **Gerçek etiketler yoksa** (çoğu durum): modularity, **conductance** (community'den dışarı giden edge'lerin, community'nin bütün edge uçlarına oranı; küçük olmalı), community boyut dağılımı ve **anlamlılık**: community'leri feature'larıyla incele (aynı şehirden mi, aynı şirkette mi çalışıyorlar?).
+- **Gerçek etiketler varsa:** **NMI** (normalized mutual information) ve **ARI** (adjusted Rand index), clustering değerlendirmesindeki gibi. Karate kulübünde, bulunan community'ler ile kulübün gerçek bölünmesi karşılaştırılır.
+- **Kararlılık:** farklı seed'lerle ve hafif değiştirilmiş graph'larla (birkaç edge'i silip) tekrar çalıştır. Her seferinde değişen bir community'ye güvenme.
 
 ## Python'da
 
 ```python
 import networkx as nx
+import pandas as pd
 from networkx.algorithms import community as nxc
 
-G = nx.Graph([(1,2), (1,3), (2,3), (4,5), (4,6), (5,6), (3,4)])
-print(nxc.modularity(G, [{1,2,3}, {4,5,6}]))           # 0.357
+G = nx.Graph([("Ali", "Banu"), ("Ali", "Can"), ("Banu", "Can"), ("Can", "Deniz"),
+              ("Deniz", "Ece"), ("Deniz", "Fırat"), ("Ece", "Fırat")])
 
-# Louvain (ve resolution: yüksek -> daha küçük community'ler)
-parts = nxc.louvain_communities(G, resolution=1.0, seed=0)
-print(parts, nxc.modularity(G, parts))
+# Modularity: üç bölünmeyi karşılaştır
+bolunmeler = {"doğal": [{"Ali", "Banu", "Can"}, {"Deniz", "Ece", "Fırat"}],
+              "kötü": [{"Ali", "Banu"}, {"Can", "Deniz", "Ece", "Fırat"}],
+              "tek grup": [set(G)]}
+pd.Series({ad: nxc.modularity(G, b) for ad, b in bolunmeler.items()}).round(3)
 
-# Girvan-Newman: ilk bölünme
-first = next(nxc.girvan_newman(G))
-print(first)                                            # ({1,2,3}, {4,5,6})
+# Edge betweenness (Girvan-Newman'ın ilk adımı)
+pd.Series(nx.edge_betweenness_centrality(G, normalized=False)).sort_values(ascending=False)
 
-# Label propagation
-print(list(nxc.label_propagation_communities(G)))
+# Dört yöntem, Zachary karate kulübü
+K = nx.karate_club_graph()
+gercek = [{n for n in K if K.nodes[n]["club"] == c} for c in ("Mr. Hi", "Officer")]
+sonuc = {
+    "label propagation": list(nxc.label_propagation_communities(K)),
+    "Girvan-Newman (2 grup)": list(next(nxc.girvan_newman(K))),
+    "Louvain": nxc.louvain_communities(K, seed=0),
+    "greedy modularity": list(nxc.greedy_modularity_communities(K)),
+}
+pd.DataFrame({ad: {"community sayısı": len(c), "modularity": nxc.modularity(K, c)}
+              for ad, c in sonuc.items()}).T.round(3)
 
-# Spectral: Fiedler vector
-import numpy as np
-L = nx.laplacian_matrix(G, nodelist=[1,2,3,4,5,6]).toarray()
-vals, vecs = np.linalg.eigh(L)
-print(np.round(vals, 3), np.sign(vecs[:, 1]))           # 0, 0.438, ...; işaretler üçgenleri ayırır
+# Resolution parametresi: daha küçük community'ler
+[len(nxc.louvain_communities(K, resolution=g, seed=0)) for g in (0.5, 1, 2)]
 
-# Nokta verisinde spectral clustering
-from sklearn.cluster import SpectralClustering
-from sklearn.datasets import make_moons
-X, _ = make_moons(300, noise=0.06, random_state=0)
-labels = SpectralClustering(2, affinity='nearest_neighbors', random_state=0).fit_predict(X)
-
-# Bilinen gruplarla karşılaştırma
-from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
+# Gerçek bölünmeyle uyum (NMI)
+from sklearn.metrics import normalized_mutual_info_score
+def etiket(c): return [next(i for i, s in enumerate(c) if n in s) for n in K]
+normalized_mutual_info_score(etiket(gercek), etiket(sonuc["Louvain"]))
 ```
+
+Büyük graph'lar için: `igraph` (`community_leiden`, `community_infomap`), `leidenalg`, `cdlib` (onlarca algoritma ve değerlendirme metriği tek pakette), Spark'ta GraphFrames `labelPropagation`, Neo4j GDS.
+
+## ML'de nerede karşına çıkar
+
+- **Fraud ring tespiti:** transfer, cihaz ya da telefon numarası paylaşımı graph'ında, gerçek müşterilerden beklenmeyecek kadar sıkı ve yeni hesaplardan oluşan community'ler. Bir community'de bir dolandırıcı yakalanınca diğer üyeler incelemeye alınır.
+- **Müşteri segmentasyonu:** feature'lar yerine ilişkilerden segment: aile hesapları, şirket çalışanları, aynı esnafla alışveriş yapan mahalle.
+- **Feature engineering:** community ID'si, community boyutu, community içindeki fraud oranı, node'un community dışına giden edge oranı tabular modellere eklenir.
+- **Öneri sistemleri:** birlikte satın alma graph'ındaki community'ler ürün kategorilerini ve "bundle"ları ortaya çıkarır.
+- **Graph partitioning:** büyük bir graph'ı makineler arasında bölerken (distributed GNN eğitimi) makineler arası edge sayısını azaltmak için.
+- **Bilimsel ağlar:** protein etkileşim ağlarında fonksiyonel modüller, atıf ağlarında araştırma alanları.
 
 ## Problemler ve çözümleri
 
-**1. Sonuçlar her çalıştırmada değişiyor.**
-- *Tespit:* Louvain veya label propagation farklı seed'lerle farklı bölümler veriyor.
-- *Çözüm:* tekrarlanabilirlik için seed'i sabitle; çok kez çalıştır ve tutarlı çıkan community'leri tut (consensus clustering); Leiden'ı tercih et.
-
-**2. Community'ler çok büyük veya çok küçük.**
-- *Tespit:* tek bir community graph'ın yarısını tutuyor ya da binlerce minik community var.
-- *Çözüm:* resolution parametresini ayarla; community boyut dağılımına bak; tespitten önce hub node'ları çıkar (ör. herkesin ödeme yaptığı bankanın kendi hesabı).
-
-**3. İçten disconnected community'ler.**
-- *Tespit:* bazı community'ler için `nx.is_connected(G.subgraph(c))` False.
-- *Çözüm:* Leiden kullan ya da böyle community'leri connected component'lerine ayır.
-
-**4. Rastgele gürültüde "community" bulmak.**
-- *Tespit:* modularity pozitif ama küçük; aynı boyuttaki random graph'lar benzer değerler veriyor.
-- *Çözüm:* degree'yi koruyan karıştırılmış graph'lardaki modularity ile karşılaştır; sadece bu referansın açıkça üstündeki yapıya güven.
-
-**5. Ağırlıkları ve yönü yok saymak.**
-- *Tespit:* edge'ler tutar veya arama sayısı taşıyor, ama tespit unweighted bir graph'la yapılmış.
-- *Çözüm:* `weight=` ver; directed graph'larda yönü destekleyen yöntemler kullan ya da dikkatle simetrik hale getir.
+| Problem | Nasıl fark edilir | Çözüm |
+|---|---|---|
+| Tek bir dev community | Node'ların %80'i aynı community'de | Resolution'ı artır, Leiden kullan, hub node'ları ayrı ele al |
+| Binlerce tek node'luk community | Degree'si 1 olan çok sayıda node | Önce düşük degree'li node'ları çıkar ya da k-core üzerinde çalış |
+| Her çalıştırmada farklı sonuç | Seed değişince community'ler kayıyor | Birden çok seed ile çalıştır, **consensus clustering** yap |
+| Directed / weighted ağ | Para akışının yönü kayboluyor | Ağırlıklı Louvain / Leiden, directed için Infomap |
+| Zamanla değişen ağ | Geçen ayın community'leri bugün dağılmış | Zaman pencerelerinde çalıştır, community'leri pencereler arasında eşleştir |
+| Anlamsız community'ler | Q yüksek ama community'lerin ortak hiçbir özelliği yok | Rastgele graph'larla karşılaştır, community'leri feature'larla profille |
 
 ## Sık yapılan hatalar
 
-- **Modularity'yi bir olasılık veya accuracy sanmak.** **Aynı** graph'ın bölümlerini karşılaştırmak için göreli bir skordur.
-- **Tek bir "doğru" cevap beklemek.** Network'lerin çoğu zaman birkaç ölçekte community'leri vardır.
-- **Bir node'un birkaç gruba ait olabileceğini unutmak** (aile ve iş); hızlı yöntemlerin çoğu tek bir gruba zorlar.
-- Graph yöntemi kullanmak yerine **adjacency matrix satırlarında k-means çalıştırmak**.
+- **Modularity'yi bir doğruluk metriği sanmak:** yüksek Q her zaman anlamlı community demek değildir.
+- Resolution limit'i bilmeden küçük ama önemli grupların kaybolmasına izin vermek.
+- Tek bir çalıştırmanın sonucunu kesin kabul etmek.
+- Para transferi gibi **directed** ve **weighted** bir ağı düz undirected graph'a çevirip bilgi kaybetmek.
+- Community'leri hiç profillememek: bir community'nin "ne olduğu" (aile? şirket? fraud ring?) feature'lara bakmadan anlaşılmaz.
 
 ## Kendini test et
 
-<details><summary><b>1. "Herkes tek community'de" bölümünün modularity'si neden hep 0'dır?</b></summary>
+<details><summary><b>1. Bir transfer ağında Louvain 8 kişilik bir community buldu: hesapların hepsi son 2 ayda açılmış, birbirlerine çok sayıda küçük transfer yapıyorlar ve community dışına giden tek bağlantıları aynı hesaba. Bu neye benziyor?</b></summary>
 
-O zaman $L_c = m$ ve $d_c = 2m$ olur, yani $Q = m/m - (2m/2m)^2 = 1 - 1 = 0$. Bütün edge'ler community'nin içindedir, ama şans da tam olarak bunu verirdi: karşılaştıracak bir şey yoktur.
+Tipik bir **fraud ring** ya da mule ağı deseni: yeni hesaplar, kendi içinde yoğun ama ekonomik anlamı belirsiz transferler (hesapları "ısıtmak" ya da izi karıştırmak için) ve parayı dışarı çıkaran tek bir çıkış noktası (yüksek betweenness'li bir köprü). Community'nin feature'larına (açılış kanalı, cihaz, IP, adres) ve dış bağlantının ne olduğuna bakmak gerekir. Bir üyede fraud doğrulanırsa diğerleri de incelemeye alınmalı.
 </details>
 
-<details><summary><b>2. Louvain'in ilk fazında bir node'un A community'sine 3, B'ye 1 linki var. Her zaman A'ya mı taşınır?</b></summary>
+<details><summary><b>2. Aynı graph'ta Louvain'i resolution 1 ile çalıştırınca 12 community, resolution 2 ile 45 community çıkıyor. Hangisi "doğru"?</b></summary>
 
-Şart değil. Kazanç, community'nin toplam degree'siyle büyüyen beklenen link sayısını da çıkarır. A çok büyükse ve B küçükse, B'ye katılmak modularity'yi daha çok artırabilir. Pratikte node genelde en çok linki olduğu yere gider.
+İkisi de olabilir: community yapısı genelde **hiyerarşiktir** (aile → mahalle → şehir). Hangi ölçeğin işine yaradığına amaç karar verir: fraud ring arıyorsan küçük, sıkı gruplar (yüksek resolution); pazarlama segmenti arıyorsan daha büyük gruplar. Her iki seviyede de community'leri profille ve kararlılıklarını kontrol et. Resolution limit yüzünden, küçük sıkı grupları görmek için yüksek resolution gerekebilir.
 </details>
 
-<details><summary><b>3. Bir graph'ın Laplacian'ının eigenvalue'ları 0, 0, 0, 1,2, 3,5, … Bu sana ne söyler?</b></summary>
+<details><summary><b>3. Neden Girvan-Newman her edge silindikten sonra betweenness'leri yeniden hesaplar? Bir kere hesaplayıp en yüksekten başlayarak sırayla silmek yetmez mi?</b></summary>
 
-Üç sıfır eigenvalue: graph'ın 3 connected component'i var. Bunlar en bariz "community"lerdir; her component'in içindeki ek yapı sonraki en küçük eigenvalue'larda görünür.
+Bir köprü silinince shortest path'ler başka edge'lere kayar. Örneğin iki grup arasında iki köprü varsa, başta ikisi de yolların yarısını taşır; biri silinince bütün yollar diğerine geçer ve onun betweenness'i ikiye katlanır. Bir kere hesaplanan değerler bu değişimi görmez; yanlış edge'ler silinir ve community'ler yanlış bölünür. Yeniden hesaplama Girvan-Newman'ı doğru yapan ama yavaşlatan adımdır.
 </details>
