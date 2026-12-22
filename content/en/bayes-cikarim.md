@@ -23,6 +23,8 @@ flowchart LR
 
 $$\underbrace{p(\theta \mid \text{data})}_{\text{posterior}} \;\propto\; \underbrace{p(\text{data} \mid \theta)}_{\text{likelihood}} \times \underbrace{p(\theta)}_{\text{prior}}$$
 
+- $\theta$: the unknown parameter (e.g. the conversion rate); $p(\theta)$: the prior; $p(\text{data} \mid \theta)$: the likelihood; $p(\theta \mid \text{data})$: the posterior.
+
 The likelihood is the same one from the MLE topic. The only new ingredient is the prior, and the output is a whole **distribution** for θ instead of one number.
 
 ## Choosing a prior
@@ -81,6 +83,8 @@ With a flat prior the two intervals are almost the same numbers; the difference 
 
 $$\text{Expected loss of choosing B} = E[\max(p_A - p_B, 0)]$$
 
+- $p_A, p_B$: the true (unknown) conversion rates of A and B; $\max(p_A - p_B, 0)$: the amount lost if A is better, otherwise 0; $E[\cdot]$: the average over the posterior.
+
 "If I ship B and A was actually better, how much conversion do I lose, on average over my uncertainty?" Pick a **threshold of caring** ε (e.g. 0.1 points of conversion) and:
 - Ship B when its expected loss < ε.
 - Keep A when A's expected loss < ε.
@@ -108,6 +112,8 @@ A **ROPE** (region of practical equivalence) does a similar job for "is there an
 A **Bayes factor** compares how well two hypotheses predicted the data:
 
 $$BF_{10} = \frac{p(\text{data} \mid H_1)}{p(\text{data} \mid H_0)}$$
+
+- $H_0$: the "no difference" hypothesis; $H_1$: the "there is a difference" hypothesis; $p(\text{data} \mid H)$: the probability of this data if that hypothesis is true.
 
 | $BF_{10}$ | Evidence for $H_1$ |
 |---|---|

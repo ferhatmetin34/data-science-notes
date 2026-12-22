@@ -49,6 +49,9 @@ Tahmin, stratum ortalamalarını **population** ağırlıklarıyla birleştirir:
 
 $$\bar{x}_{st} = \sum_h W_h \, \bar{x}_h, \qquad W_h = \frac{N_h}{N}$$
 
+- $h$: stratum (katman) numarası; $\bar{x}_h$: o katmandaki örneklem ortalaması.
+- $N_h$: katmanın population'daki büyüklüğü; $N$: toplam population; $W_h$: katmanın population içindeki payı.
+
 **Çözümlü örnek.** Bir şehir: hanelerin %40'ı batıda, %35'i ortada, %25'i doğuda. Örneklemdeki gelir ortalamaları: 20, 33 ve 61 bin TL. Stratified tahmin: $0.40 \times 20 + 0.35 \times 33 + 0.25 \times 61 = 8 + 11.55 + 15.25 = $ **34.8** bin TL. Örneklemdeki hanelerin yarısı kazara doğudan gelseydi, düz örneklem ortalaması çok yüksek çıkardı; ağırlıklar bunu düzeltir.
 
 > **Gerçek hayatta:** Bir anket şirketi seçim sonuçlarını tahmin etmek istiyor. 81 ilin her birinden seçmen sayısıyla orantılı örneklem alıyor, böylece rastgele bir çekiliş kazara koca bir bölgeyi dışarıda bırakamıyor.
@@ -94,6 +97,8 @@ Ucuzdurlar ve bazen tek seçenektirler (ör. ulaşılması zor gruplar), ama ge�
 Bir ortalamanın isabeti, population büyüklüğü N'den çok daha fazla **örneklem büyüklüğü** n'e bağlıdır:
 
 $$SE(\bar{x}) = \frac{\sigma}{\sqrt{n}}\sqrt{\frac{N - n}{N - 1}}$$
+
+- $\sigma$: population'daki standard deviation; $n$: örneklem büyüklüğü; $N$: population büyüklüğü.
 
 İkinci çarpan (**finite population correction**), örneklem population'ın büyük bir kısmı (~%5'ten fazlası) olmadıkça 1'e yakındır. Yani iyi seçilmiş 1.000 kişilik bir örneklem, 85 milyonluk bir ülke için de 1 milyonluk bir şehir için de yaklaşık aynı isabettedir.
 

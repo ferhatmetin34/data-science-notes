@@ -12,6 +12,8 @@ But careful: summaries lose information, and the wrong summary misleads. That is
 
 $$\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$$
 
+- $x_i$: the $i$-th value; $n$: the number of values; $\sum_{i=1}^{n}$: add up all values from the first to the $n$-th; $\bar{x}$: the mean.
+
 The sum of all values divided by their count. Physical reading: if you put the values as weights on a ruler, the mean is **the point where the ruler balances**. That's why a single distant weight (an outlier) pulls the balance point toward itself.
 
 **Strength:** it uses all the data, it is tied directly to the total (mean × n = total), and it is mathematically very convenient.
@@ -55,6 +57,8 @@ When some values matter more:
 
 $$\bar{x}_w = \frac{\sum w_i x_i}{\sum w_i}$$
 
+- $x_i$: the $i$-th value; $w_i$: its weight (e.g. the course credits). The weighted sum is divided by the sum of the weights.
+
 > **In real life:** Your GPA: you scored 90 in a 3-credit course, 70 in a 4-credit one and 50 in a 3-credit one. The simple average is 70 and the weighted average is $(3 \cdot 90 + 4 \cdot 70 + 3 \cdot 50)/10 = 70$. The same here by coincidence; but had you scored 90 in the 4-credit course, the weighted average would be 72. A portfolio's return, an inflation basket and a weighted survey result are all weighted means.
 
 ### Trimmed mean
@@ -69,6 +73,8 @@ The right average is **multiplicative**:
 
 $$\bar{x}_g = \left(\prod x_i\right)^{1/n} = \sqrt{1.5 \times 0.5} = 0.866$$
 
+- $x_i$: each period's growth factor (a 50% rise is 1.5, a 50% fall 0.5); $\prod$: multiply them all; the power $1/n$: the $n$-th root.
+
 So the average per year is **−13.4%**. Use the geometric mean for growth rates, interest, population growth and percentage improvements in model performance.
 
 ### Harmonic mean: for rates
@@ -78,6 +84,8 @@ So the average per year is **−13.4%**. Use the geometric mean for growth rates
 If you drive 120 km at 60 km/h and come back at 30 km/h, your average speed is not 45 but **40** km/h:
 
 $$\bar{x}_h = \frac{n}{\sum 1/x_i} = \frac{2}{1/60 + 1/30} = 40$$
+
+- $x_i$: the speed on each leg; $n$: the number of legs; $\sum 1/x_i$: the sum of the reciprocals of the speeds.
 
 You spend more time on the road while driving slowly, so the slow speed gets more "weight". The most famous harmonic mean in ML: the **F1 score**, the harmonic mean of precision and recall. If one of them is very low, F1 is low too; an arithmetic mean would hide that.
 
@@ -96,6 +104,9 @@ $\max - \min$. The easiest to compute, but it looks only at the two extremes; a 
 The average of the squared distances of each value from the mean:
 
 $$\sigma^2 = \frac{1}{N}\sum (x_i - \mu)^2 \;\;(\text{population}) \qquad s^2 = \frac{1}{n-1}\sum (x_i - \bar{x})^2 \;\;(\text{sample})$$
+
+- $\mu$, $N$: the mean and size of the whole population; $\bar{x}$, $n$: the mean and size of the sample.
+- $\sigma^2$: the population variance; $s^2$: the variance computed from the sample. Dividing by $n - 1$ makes up for the sample mean sitting too close to the data.
 
 The **standard deviation** ($s$ or $\sigma$) is the square root of the variance and is in the data's own unit. It answers "roughly how far is a typical value from the mean?".
 

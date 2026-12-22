@@ -49,6 +49,9 @@ The estimate combines the stratum means with the **population** weights:
 
 $$\bar{x}_{st} = \sum_h W_h \, \bar{x}_h, \qquad W_h = \frac{N_h}{N}$$
 
+- $h$: the stratum (layer) number; $\bar{x}_h$: the sample mean in that stratum.
+- $N_h$: the stratum's size in the population; $N$: the total population; $W_h$: the stratum's share of the population.
+
 **Worked example.** A city: west 40% of households, middle 35%, east 25%. Sample means of income: 20, 33 and 61 thousand TL. Stratified estimate: $0.40 \times 20 + 0.35 \times 33 + 0.25 \times 61 = 8 + 11.55 + 15.25 = $ **34.8** thousand TL. If the sample had accidentally contained half its households from the east, the plain sample mean would have been far too high; the weights fix that.
 
 > **In real life:** A polling company wants to estimate election results. It samples within each of the 81 provinces in proportion to the number of voters, so a random draw can't accidentally leave out a whole region.
@@ -94,6 +97,8 @@ They're cheap and sometimes the only option (e.g. hard-to-reach groups), but the
 The precision of a mean depends on the **sample size** n, much more than on the population size N:
 
 $$SE(\bar{x}) = \frac{\sigma}{\sqrt{n}}\sqrt{\frac{N - n}{N - 1}}$$
+
+- $\sigma$: the standard deviation in the population; $n$: the sample size; $N$: the population size.
 
 The second factor (the **finite population correction**) is close to 1 unless the sample is a large part of the population (more than ~5%). So a well-chosen sample of 1,000 is about as precise for a country of 85 million as for a city of 1 million.
 

@@ -13,6 +13,9 @@ Mixing them up leads to two opposite mistakes: hiding a real difference (using S
 
 $$s = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(x_i - \bar{x})^2} \qquad\qquad SE(\bar{x}) = \frac{s}{\sqrt{n}}$$
 
+- $x_i$: the $i$-th observation; $\bar{x}$: the sample mean; $n$: the number of observations.
+- $s$: how spread out the individual data points are; $SE(\bar{x})$: how much the mean itself moves from sample to sample.
+
 | | Standard deviation (s) | Standard error (SE) |
 |---|---|---|
 | Describes | The spread of the **data** around the mean | The spread of the **sample mean** across repeated samples |

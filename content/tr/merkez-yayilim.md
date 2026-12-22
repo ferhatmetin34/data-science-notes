@@ -12,6 +12,8 @@ Ama dikkat: özetler bilgi kaybettirir ve yanlış özet yanıltır. "Ortalama m
 
 $$\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$$
 
+- $x_i$: $i$'nci değer; $n$: değer sayısı; $\sum_{i=1}^{n}$: birinciden $n$'inciye kadar bütün değerleri topla; $\bar{x}$: ortalama.
+
 Bütün değerlerin toplamının, değer sayısına bölümü. Fiziksel yorumu: değerleri bir cetvelin üstüne ağırlık olarak koyarsan, cetvelin **dengede durduğu nokta**. Bu yüzden uzaktaki tek bir ağırlık (outlier) denge noktasını kendine doğru çeker.
 
 **Güçlü yanı:** bütün veriyi kullanır, toplamla doğrudan ilişkilidir (mean × n = toplam), matematiksel olarak çok kullanışlıdır.
@@ -55,6 +57,8 @@ Bazı değerler daha önemliyse:
 
 $$\bar{x}_w = \frac{\sum w_i x_i}{\sum w_i}$$
 
+- $x_i$: $i$'nci değer; $w_i$: onun ağırlığı (ör. dersin kredisi). Ağırlıklı toplam, ağırlıkların toplamına bölünür.
+
 > **Gerçek hayatta:** Not ortalaman: 3 kredilik dersten 90, 4 kredilikten 70, 3 kredilikten 50 aldın. Basit ortalama 70, ağırlıklı ortalama $(3 \cdot 90 + 4 \cdot 70 + 3 \cdot 50)/10 = 70$. Burada tesadüfen aynı; ama 4 kredilik dersten 90 alsaydın ağırlıklı ortalama 72 olurdu. Bir portföyün getirisi, bir enflasyon sepeti ve bir anketin ağırlıklandırılmış sonuçları hep weighted mean'dir.
 
 ### Trimmed mean
@@ -69,6 +73,8 @@ Doğru ortalama **çarpımsal** olmalı:
 
 $$\bar{x}_g = \left(\prod x_i\right)^{1/n} = \sqrt{1{,}5 \times 0{,}5} = 0{,}866$$
 
+- $x_i$: her dönemin büyüme çarpanı (%50 artış 1,5; %50 düşüş 0,5); $\prod$: hepsini çarp; $1/n$ üssü: $n$'inci kök.
+
 Yani yıllık ortalama **−%13,4**. Büyüme oranları, faiz, nüfus artışı, model performansındaki yüzdesel iyileşmeler için geometric mean kullanılır.
 
 ### Harmonic mean: oranlar için
@@ -78,6 +84,8 @@ Yani yıllık ortalama **−%13,4**. Büyüme oranları, faiz, nüfus artışı,
 120 km'yi 60 km/sa ile gidip 30 km/sa ile dönersen ortalama hızın 45 değil, **40** km/sa'dir:
 
 $$\bar{x}_h = \frac{n}{\sum 1/x_i} = \frac{2}{1/60 + 1/30} = 40$$
+
+- $x_i$: her bölümdeki hız; $n$: bölüm sayısı; $\sum 1/x_i$: hızların terslerinin toplamı.
 
 Yavaş giderken yolda daha uzun zaman geçirirsin; o yüzden yavaş hız daha çok "ağırlık" alır. ML'deki en ünlü harmonic mean: **F1 score** = precision ve recall'un harmonic mean'i. Biri çok düşükse F1 de düşük olur; aritmetik ortalama bunu gizlerdi.
 
@@ -96,6 +104,9 @@ $\max - \min$. Hesaplaması en kolay, ama sadece iki uç değere bakar; tek bir 
 Her değerin ortalamadan uzaklığının karesinin ortalaması:
 
 $$\sigma^2 = \frac{1}{N}\sum (x_i - \mu)^2 \;\;(\text{population}) \qquad s^2 = \frac{1}{n-1}\sum (x_i - \bar{x})^2 \;\;(\text{sample})$$
+
+- $\mu$, $N$: bütün population'ın ortalaması ve büyüklüğü; $\bar{x}$, $n$: örneklemin ortalaması ve büyüklüğü.
+- $\sigma^2$: population variance'ı; $s^2$: örneklemden hesaplanan variance. $n - 1$'e bölmek, örneklem ortalamasının veriye fazla yakın olmasını telafi eder.
 
 **Standard deviation** ($s$ ya da $\sigma$), variance'ın kareköküdür ve verinin kendi birimindedir. "Tipik bir değer ortalamadan aşağı yukarı ne kadar uzakta?" sorusunun cevabıdır.
 

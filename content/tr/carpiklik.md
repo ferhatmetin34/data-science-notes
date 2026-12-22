@@ -18,6 +18,8 @@ Formül (sample skewness, üçüncü standardize moment):
 
 $$g_1 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^3$$
 
+- $x_i$: $i$'nci değer; $\bar{x}$: ortalama; $s$: standard deviation; $n$: değer sayısı. Parantezin içi, değerin ortalamadan kaç standard deviation uzakta olduğudur (z-score).
+
 Küpü almak işareti korur: ortalamanın sağındaki büyük sapmalar pozitif, solundakiler negatif katkı verir. Kaba bir rehber: |skewness| < 0,5 yaklaşık simetrik, 0,5–1 orta, > 1 güçlü çarpıklık.
 
 > **Gerçek hayatta:** Bir e-ticaret sitesinde "ortalama sepet tutarı 850 TL" ama median 320 TL. Birkaç kurumsal müşterinin 50.000 TL'lik siparişleri ortalamayı yukarı çekiyor. Pazarlama ekibi "tipik müşteri" için 850 TL'ye göre kampanya tasarlarsa, müşterilerin çoğuna uymayan teklifler yapar.
@@ -27,6 +29,8 @@ Küpü almak işareti korur: ortalamanın sağındaki büyük sapmalar pozitif, 
 **Kurtosis**, uç değerlerin ne kadar sık olduğunu ölçer (yaygın bir yanlış inanışın aksine "tepenin sivriliği" değil, esas olarak **kuyrukların ağırlığı**dır). Genelde **excess kurtosis** raporlanır (normal = 0):
 
 $$g_2 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^4 - 3$$
+
+- Semboller skewness'takiyle aynı; burada z-score'lar dördüncü kuvvete yükseltilir. Normal dağılımda bu ortalama 3 çıktığı için 3 çıkarılır; böylece normal dağılım 0 alır.
 
 - **≈ 0 (mesokurtic):** normal dağılım gibi.
 - **> 0 (leptokurtic):** kalın kuyruklar. Uç olaylar normalden çok daha sık. Finansal getiriler, sigorta hasarları, ağ trafiği.

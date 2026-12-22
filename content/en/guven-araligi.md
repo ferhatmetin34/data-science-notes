@@ -15,6 +15,9 @@ $$\text{CI} = \text{estimate} \pm \underbrace{\text{critical value} \times SE}_{
 For a mean:
 $$\bar{x} \pm z^{*}\frac{\sigma}{\sqrt{n}} \quad (\sigma \text{ known}) \qquad\qquad \bar{x} \pm t^{*}_{n-1}\frac{s}{\sqrt{n}} \quad (\sigma \text{ unknown, the usual case})$$
 
+- $\bar{x}$: the sample mean; $n$: the sample size; $\sigma$: the population standard deviation; $s$: the standard deviation computed from the sample.
+- $z^{*}$: the critical value from the standard normal (1.96 for 95%); $t^{*}_{n-1}$: the critical value from the t distribution with $n - 1$ degrees of freedom.
+
 | Confidence level | $z^{*}$ | Meaning |
 |---|---|---|
 | 90% | 1.645 | Narrower net, misses 1 in 10 |

@@ -23,6 +23,9 @@ The estimator is a **random variable**: a different sample gives a different est
 
 **Bias.** On average over many samples, does the estimator hit the true value?
 $$\text{Bias}(\hat\theta) = E[\hat\theta] - \theta$$
+
+- $\theta$: the true (unknown) parameter; $\hat\theta$: its estimate computed from the data; $E[\hat\theta]$: the average of the estimates over many samples.
+
 If the bias is 0 the estimator is **unbiased**. The sample mean is an unbiased estimator of $\mu$.
 
 **Variance.** How much does the estimate jump from sample to sample? Its square root is the **standard error** from the previous topic.
@@ -52,8 +55,13 @@ The idea in one sentence: **choose the parameter value that makes the data you a
 
 The **likelihood** is the probability of the observed data, viewed as a function of the parameter:
 $$L(\theta) = P(\text{data} \mid \theta) = \prod_{i=1}^{n} f(x_i \mid \theta)$$
+
+- $f(x_i \mid \theta)$: the probability (or density) of the $i$-th observation when the parameter is $\theta$; $\prod$: multiply over all observations (assumed independent).
+
 The data is fixed; θ moves. The **maximum likelihood estimate** is
 $$\hat\theta_{MLE} = \arg\max_\theta L(\theta) = \arg\max_\theta \log L(\theta)$$
+
+- $\arg\max_\theta$: "the value of $\theta$ that makes the function largest"; $\hat\theta_{MLE}$: that value.
 
 We almost always maximize the **log-likelihood**: the log turns the product into a sum (easy to differentiate), avoids numbers like $10^{-300}$ that computers round to 0, and has its peak at the same θ because log is increasing.
 
@@ -66,6 +74,9 @@ Check: $L(0.5) = 0.5^{10} = 0.00098$, $L(0.7) = 0.7^7 \times 0.3^3 = 0.00222$. T
 
 **Worked example 2 (Poisson).** Calls per hour over 12 hours: 3, 5, 2, 4, 6, 3, 1, 4, 5, 2, 4, 3 (total 42). For a Poisson with rate λ:
 $$\log L(\lambda) = \sum x_i \log\lambda - n\lambda - \sum \log(x_i!)$$
+
+- $x_i$: the number of calls in hour $i$; $n$: the number of hours (12); $\lambda$: the average call rate per hour.
+
 Derivative: $\frac{\sum x_i}{\lambda} - n = 0 \Rightarrow \hat\lambda = \bar x = 42/12 = 3.5$ calls per hour.
 
 Try both examples yourself:

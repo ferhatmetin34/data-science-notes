@@ -12,6 +12,8 @@ As the number of independent observations grows, the sample mean gets closer and
 
 $$\bar{X}_n = \frac{1}{n}\sum_{i=1}^{n} X_i \;\longrightarrow\; \mu \quad (n \to \infty)$$
 
+- $X_i$: the $i$-th observation; $\bar{X}_n$: the mean of the first $n$ observations; $\mu$: the population mean; the arrow: "gets closer as $n$ grows".
+
 <!-- fig:lln -->
 
 Two things it does **not** say:
@@ -37,6 +39,9 @@ We only ever have **one** sample in practice. The sampling distribution tells us
 If $X_1, \dots, X_n$ are independent draws from any population with mean μ and **finite** standard deviation σ, then for large n:
 
 $$\bar{X}_n \;\approx\; N\!\left(\mu,\; \frac{\sigma^2}{n}\right) \qquad \text{equivalently} \qquad \frac{\bar{X}_n - \mu}{\sigma/\sqrt{n}} \approx N(0, 1)$$
+
+- $N(\mu, \sigma^2/n)$: the normal distribution with mean $\mu$ and variance $\sigma^2/n$; $N(0, 1)$: the standard normal.
+- $\sigma/\sqrt{n}$: the standard error of the sample mean.
 
 Three facts in one formula:
 - **Centre:** the sample means are centred on μ (the mean is unbiased).

@@ -17,6 +17,8 @@ Her gözlemi al ve iki soru sor: x ortalamasının üstünde mi altında mı? y 
 
 $$\text{Cov}(X,Y) = \frac{1}{n-1}\sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y})$$
 
+- $x_i, y_i$: $i$'nci gözlemin iki değişkendeki değerleri; $\bar{x}, \bar{y}$: ortalamalar; $n$: gözlem sayısı.
+
 Geometrik olarak her çarpım, noktadan iki ortalamanın kesiştiği yere çizilen bir **dikdörtgenin işaretli alanıdır**. Aşağıdaki simülasyonda bu dikdörtgenleri göreceksin.
 
 **Çözümlü örnek.** 5 öğrenci, çalışma saati ve sınav notu:
@@ -98,6 +100,8 @@ Doğrudan bir olasılık olarak okunur: τ = 0.4, rastgele seçilen bir çiftin 
 | Toplam | 800 | 200 | 1000 |
 
 $$\varphi = \frac{ad - bc}{\sqrt{(a+b)(c+d)(a+c)(b+d)}} = \frac{420 \cdot 20 - 180 \cdot 380}{\sqrt{600 \cdot 400 \cdot 800 \cdot 200}} = \frac{-60.000}{195.959} = -0.31$$
+
+- $a, b, c, d$: 2×2 tablonun dört hücresi (üst satır $a, b$; alt satır $c, d$). Paydadaki toplamlar, satır ve sütun toplamlarıdır.
 
 İşaret, kategorileri nasıl kodladığına bağlıdır (burada: yıllık olmak ile ayrılmak negatif ilişkili). 2×2 bir tablo için Cramér's V = |φ| = **0.31**, orta bir ilişki. Ayrıca $\chi^2 = N \varphi^2 = 1000 \times 0.094 = 94$.
 

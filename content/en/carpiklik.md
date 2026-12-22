@@ -18,6 +18,8 @@ Formula (sample skewness, the third standardized moment):
 
 $$g_1 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^3$$
 
+- $x_i$: the $i$-th value; $\bar{x}$: the mean; $s$: the standard deviation; $n$: the number of values. The bracket is how many standard deviations the value is from the mean (the z-score).
+
 Cubing keeps the sign: large deviations to the right of the mean contribute positively, those to the left negatively. A rough guide: |skewness| < 0.5 roughly symmetric, 0.5–1 moderate, > 1 strong skew.
 
 > **In real life:** An e-commerce site reports "average basket value 850 TL", but the median is 320 TL. A few corporate customers' 50,000 TL orders pull the mean up. If marketing designs campaigns for a "typical customer" at 850 TL, the offers won't fit most customers.
@@ -27,6 +29,8 @@ Cubing keeps the sign: large deviations to the right of the mean contribute posi
 **Kurtosis** measures how frequent extreme values are (contrary to a common belief, it is mainly about **tail weight**, not the "pointiness of the peak"). Usually the **excess kurtosis** is reported (normal = 0):
 
 $$g_2 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^4 - 3$$
+
+- The symbols are the same as for skewness; here the z-scores are raised to the fourth power. Since this average is 3 for a normal distribution, 3 is subtracted so that the normal scores 0.
 
 - **≈ 0 (mesokurtic):** like the normal distribution.
 - **> 0 (leptokurtic):** heavy tails. Extreme events are far more frequent than under a normal. Financial returns, insurance claims, network traffic.

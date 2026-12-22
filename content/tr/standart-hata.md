@@ -13,6 +13,9 @@ Bunları karıştırmak birbirine zıt iki hataya yol açar: gerçek bir farkı 
 
 $$s = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(x_i - \bar{x})^2} \qquad\qquad SE(\bar{x}) = \frac{s}{\sqrt{n}}$$
 
+- $x_i$: $i$'nci gözlem; $\bar{x}$: örneklem ortalaması; $n$: gözlem sayısı.
+- $s$: verinin tek tek ne kadar dağınık olduğu; $SE(\bar{x})$: ortalamanın kendisinin örneklemden örnekleme ne kadar oynadığı.
+
 | | Standard deviation (s) | Standard error (SE) |
 |---|---|---|
 | Neyi anlatır | **Verinin** mean etrafındaki yayılımını | Tekrarlanan örneklemlerde **sample mean**'in yayılımını |

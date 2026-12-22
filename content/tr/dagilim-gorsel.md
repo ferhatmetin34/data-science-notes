@@ -44,6 +44,9 @@ Noktaların kalabalık olduğu yerde tepeler üst üste biner ve eğri yükselir
 
 $$\hat{f}(x) = \frac{1}{n h} \sum_{i=1}^{n} K\!\left(\frac{x - x_i}{h}\right)$$
 
+- $x_i$: veri noktaları; $n$: nokta sayısı; $x$: yoğunluğun hesaplandığı yer.
+- $K$: kernel, her noktaya konan küçük tepenin şekli (genellikle normal eğri); $h$: bandwidth, tepenin genişliği.
+
 Her tepenin genişliği **bandwidth** $h$'dir. Histogramdaki bin genişliğinin rolünün aynısını oynar:
 
 - **Küçük h:** her nokta kendi sivri tepesini alır. Gürültülü.
@@ -69,6 +72,8 @@ Denemen gerekenler:
 **ECDF (Empirical Cumulative Distribution Function)** her x için tek bir soruya cevap verir: **verinin ne kadarı ≤ x?**
 
 $$\hat{F}(x) = \frac{\#\{x_i \le x\}}{n}$$
+
+- $\#\{x_i \le x\}$: $x$'ten küçük ya da ona eşit olan veri noktalarının sayısı; $n$: toplam nokta sayısı.
 
 Çizmek için veriyi sırala ve her noktada $1/n$ kadar yukarı çık. Sonuç 0'dan 1'e çıkan bir merdivendir.
 

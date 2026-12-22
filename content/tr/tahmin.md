@@ -23,6 +23,9 @@ Estimator bir **random variable**'dır: farklı örneklem farklı tahmin verir. 
 
 **Bias.** Çok sayıda örneklem üzerinden ortalamada estimator gerçek değeri tutturuyor mu?
 $$\text{Bias}(\hat\theta) = E[\hat\theta] - \theta$$
+
+- $\theta$: gerçek (bilinmeyen) parametre; $\hat\theta$: veriden hesaplanan tahmini; $E[\hat\theta]$: çok sayıda örneklemde tahminlerin ortalaması.
+
 Bias 0 ise estimator **unbiased**'dır. Sample mean, $\mu$ için unbiased bir estimator'dır.
 
 **Variance.** Tahmin örneklemden örnekleme ne kadar zıplıyor? Karekökü önceki konudaki **standard error**'dır.
@@ -52,8 +55,13 @@ Tek cümlede fikir: **gerçekten gördüğün veriyi en olası kılan parametre 
 
 **Likelihood**, gözlenen verinin olasılığıdır, ama parametrenin bir fonksiyonu olarak görülür:
 $$L(\theta) = P(\text{data} \mid \theta) = \prod_{i=1}^{n} f(x_i \mid \theta)$$
+
+- $f(x_i \mid \theta)$: parametre $\theta$ iken $i$'nci gözlemi görme olasılığı (ya da yoğunluğu); $\prod$: bütün gözlemler için çarp (gözlemler bağımsız varsayılır).
+
 Veri sabit; θ hareket ediyor. **Maximum likelihood estimate** şudur:
 $$\hat\theta_{MLE} = \arg\max_\theta L(\theta) = \arg\max_\theta \log L(\theta)$$
+
+- $\arg\max_\theta$: "fonksiyonu en büyük yapan $\theta$ değeri"; $\hat\theta_{MLE}$: o değer.
 
 Neredeyse her zaman **log-likelihood**'u maksimize ederiz: log çarpımı toplama çevirir (türev almak kolay), bilgisayarların 0'a yuvarladığı $10^{-300}$ gibi sayılardan kurtarır ve log artan bir fonksiyon olduğu için tepe noktası aynı θ'dadır.
 
@@ -66,6 +74,9 @@ Kontrol: $L(0,5) = 0,5^{10} = 0,00098$, $L(0,7) = 0,7^7 \times 0,3^3 = 0,00222$.
 
 **Çözümlü örnek 2 (Poisson).** 12 saat boyunca saatlik çağrı sayısı: 3, 5, 2, 4, 6, 3, 1, 4, 5, 2, 4, 3 (toplam 42). Oranı λ olan bir Poisson için:
 $$\log L(\lambda) = \sum x_i \log\lambda - n\lambda - \sum \log(x_i!)$$
+
+- $x_i$: $i$'nci saatteki çağrı sayısı; $n$: saat sayısı (12); $\lambda$: saatlik ortalama çağrı oranı.
+
 Türev: $\frac{\sum x_i}{\lambda} - n = 0 \Rightarrow \hat\lambda = \bar x = 42/12 = 3,5$ çağrı/saat.
 
 İki örneği kendin dene:

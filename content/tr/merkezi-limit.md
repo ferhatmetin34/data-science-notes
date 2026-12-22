@@ -12,6 +12,8 @@ Bağımsız gözlemlerin sayısı arttıkça örneklem ortalaması population or
 
 $$\bar{X}_n = \frac{1}{n}\sum_{i=1}^{n} X_i \;\longrightarrow\; \mu \quad (n \to \infty)$$
 
+- $X_i$: $i$'nci gözlem; $\bar{X}_n$: ilk $n$ gözlemin ortalaması; $\mu$: population ortalaması; ok: "$n$ büyüdükçe yaklaşır".
+
 <!-- fig:lln -->
 
 **Söylemediği** iki şey:
@@ -37,6 +39,9 @@ Pratikte elimizde hep **tek** bir örneklem vardır. Sampling distribution, o te
 $X_1, \dots, X_n$, mean'i μ ve **sonlu** standard deviation'ı σ olan herhangi bir population'dan bağımsız çekilişlerse, büyük n için:
 
 $$\bar{X}_n \;\approx\; N\!\left(\mu,\; \frac{\sigma^2}{n}\right) \qquad \text{yani} \qquad \frac{\bar{X}_n - \mu}{\sigma/\sqrt{n}} \approx N(0, 1)$$
+
+- $N(\mu, \sigma^2/n)$: ortalaması $\mu$, variance'ı $\sigma^2/n$ olan normal dağılım; $N(0, 1)$: standard normal.
+- $\sigma/\sqrt{n}$: örneklem ortalamasının standard error'u.
 
 Tek formülde üç gerçek:
 - **Merkez:** örneklem ortalamaları μ etrafında toplanır (ortalama unbiased'dır).

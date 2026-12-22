@@ -44,6 +44,9 @@ Where points are crowded, the hills pile up and the curve rises. Where points ar
 
 $$\hat{f}(x) = \frac{1}{n h} \sum_{i=1}^{n} K\!\left(\frac{x - x_i}{h}\right)$$
 
+- $x_i$: the data points; $n$: the number of points; $x$: where the density is computed.
+- $K$: the kernel, the shape of the small bump placed on each point (usually a normal curve); $h$: the bandwidth, the width of the bump.
+
 The width of each hill is the **bandwidth** $h$. It plays exactly the role the bin width plays in a histogram:
 
 - **Small h:** every point gets its own spike. Noisy.
@@ -69,6 +72,8 @@ Things to try:
 The **ECDF (Empirical Cumulative Distribution Function)** answers one question for every x: **what fraction of the data is ≤ x?**
 
 $$\hat{F}(x) = \frac{\#\{x_i \le x\}}{n}$$
+
+- $\#\{x_i \le x\}$: the number of data points less than or equal to $x$; $n$: the total number of points.
 
 Draw it by sorting the data and climbing by $1/n$ at each point. The result is a staircase from 0 to 1.
 

@@ -15,6 +15,9 @@ $$\text{CI} = \text{tahmin} \pm \underbrace{\text{kritik değer} \times SE}_{\te
 Bir mean için:
 $$\bar{x} \pm z^{*}\frac{\sigma}{\sqrt{n}} \quad (\sigma \text{ biliniyor}) \qquad\qquad \bar{x} \pm t^{*}_{n-1}\frac{s}{\sqrt{n}} \quad (\sigma \text{ bilinmiyor, olağan durum})$$
 
+- $\bar{x}$: örneklem ortalaması; $n$: örneklem büyüklüğü; $\sigma$: population standard deviation'ı; $s$: örneklemden hesaplanan standard deviation.
+- $z^{*}$: standard normal'den gelen kritik değer (%95 için 1,96); $t^{*}_{n-1}$: $n - 1$ serbestlik dereceli t dağılımından gelen kritik değer.
+
 | Confidence level | $z^{*}$ | Anlamı |
 |---|---|---|
 | %90 | 1,645 | Daha dar ağ, 10'da 1 ıskalar |

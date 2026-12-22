@@ -17,6 +17,8 @@ Take each observation and ask two questions: is x above or below its mean? Is y 
 
 $$\text{Cov}(X,Y) = \frac{1}{n-1}\sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y})$$
 
+- $x_i, y_i$: the values of the $i$-th observation on the two variables; $\bar{x}, \bar{y}$: the means; $n$: the number of observations.
+
 Geometrically, each product is the signed **area of a rectangle** from the point to the crossing of the two means. You'll see these rectangles in the simulation below.
 
 **Worked example.** 5 students, hours studied and exam score:
@@ -98,6 +100,8 @@ It reads directly as a probability: τ = 0.4 means a randomly chosen pair is 40 
 | Total | 800 | 200 | 1000 |
 
 $$\varphi = \frac{ad - bc}{\sqrt{(a+b)(c+d)(a+c)(b+d)}} = \frac{420 \cdot 20 - 180 \cdot 380}{\sqrt{600 \cdot 400 \cdot 800 \cdot 200}} = \frac{-60{,}000}{195{,}959} = -0.31$$
+
+- $a, b, c, d$: the four cells of the 2×2 table (top row $a, b$; bottom row $c, d$). The sums in the denominator are the row and column totals.
 
 The sign depends on how you code the categories (here: yearly and leaving are negatively associated). For a 2×2 table, Cramér's V = |φ| = **0.31**, a moderate association. Also $\chi^2 = N \varphi^2 = 1000 \times 0.094 = 94$.
 

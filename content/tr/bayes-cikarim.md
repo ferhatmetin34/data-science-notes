@@ -23,6 +23,8 @@ flowchart LR
 
 $$\underbrace{p(\theta \mid \text{data})}_{\text{posterior}} \;\propto\; \underbrace{p(\text{data} \mid \theta)}_{\text{likelihood}} \times \underbrace{p(\theta)}_{\text{prior}}$$
 
+- $\theta$: bilinmeyen parametre (ör. conversion oranı); $p(\theta)$: prior; $p(\text{data} \mid \theta)$: likelihood; $p(\theta \mid \text{data})$: posterior.
+
 Likelihood, MLE konusundakiyle aynı. Tek yeni malzeme prior ve çıktı tek bir sayı yerine θ için bütün bir **dağılım**.
 
 ## Prior seçmek
@@ -81,6 +83,8 @@ Tek başına "P(B > A) = %97" bir karar değildir. B anlamsız bir 0,01 puanla d
 
 $$\text{B'yi seçmenin expected loss'u} = E[\max(p_A - p_B, 0)]$$
 
+- $p_A, p_B$: A ve B'nin gerçek (bilinmeyen) conversion oranları; $\max(p_A - p_B, 0)$: A daha iyiyse kaybedilen miktar, değilse 0; $E[\cdot]$: posterior üzerinden ortalama.
+
 "B'yi yayınlarsam ve aslında A daha iyiyse, belirsizliğim üzerinden ortalamada ne kadar conversion kaybederim?" Bir **umursama eşiği** ε seç (ör. 0,1 puan conversion) ve:
 - B'nin expected loss'u < ε ise B'yi yayınla.
 - A'nın expected loss'u < ε ise A'da kal.
@@ -108,6 +112,8 @@ $$\text{B'yi seçmenin expected loss'u} = E[\max(p_A - p_B, 0)]$$
 Bir **Bayes factor**, iki hipotezin veriyi ne kadar iyi tahmin ettiğini karşılaştırır:
 
 $$BF_{10} = \frac{p(\text{data} \mid H_1)}{p(\text{data} \mid H_0)}$$
+
+- $H_0$: "fark yok" hipotezi; $H_1$: "fark var" hipotezi; $p(\text{data} \mid H)$: o hipotez doğruysa bu veriyi görme olasılığı.
 
 | $BF_{10}$ | $H_1$ lehine kanıt |
 |---|---|
