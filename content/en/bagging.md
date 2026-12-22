@@ -64,13 +64,19 @@ $$\hat p_k(x) = \frac{1}{B}\sum_{b=1}^{B} \hat p_k^{(b)}(x), \qquad \hat y(x) = 
 
 Why deep trees? Bagging reduces variance but not bias (the model's systematic error). Deep trees have low bias but high variance; bagging solves exactly that second problem. Shallow trees are already stable but coarse; their problem is bias, and averaging can't fix it. Reducing the bias of shallow trees is the job of [boosting](#boosting) methods.
 
-| | Bagging | Boosting |
-|---|---|---|
-| Trees | Parallel, independent | Sequential, each fixes the previous one's errors |
-| Reduces | Variance | Bias (and variance) |
-| Base learner | Deep tree | Shallow tree |
-| Too many trees | Low risk of overfitting | Can overfit, needs early stopping |
-| Example | Random Forest | AdaBoost, GBM, XGBoost, LightGBM |
+**How bootstrap, bagging and boosting differ.** The three names sound alike but they are different things. Bootstrap is a **sampling method**; bagging and boosting are **ensemble methods** that combine many models. Bagging uses bootstrap inside it; boosting does not have to.
+
+| | Bootstrap | Bagging | Boosting |
+|---|---|---|---|
+| What does it do? | Draws new samples of the same size from the data, putting each drawn row back | Trains a separate model on each bootstrap sample and averages the predictions (or takes a vote) | Trains models one after another; each new model tries to fix the errors of the previous ones |
+| Does it need a model? | No, it can just compute a statistic (mean, median, AUC) | Yes, many models | Yes, many models |
+| How the models relate | – | Independent of each other, can be trained in parallel | Depend on each other, trained in sequence |
+| Goal | Measure how uncertain a result is (SE, confidence interval) | Reduce variance | Mainly reduce bias (variance can drop too) |
+| Typical base model | – | Deep tree | Shallow tree (a stump or depth 3-6) |
+| Too many repeats or trees | A more precise interval; no harm, only slower | Low risk of overfitting | Can overfit, needs early stopping |
+| Example | 95% confidence interval for a mean | Random Forest | AdaBoost, GBM, XGBoost, LightGBM |
+
+**An analogy:** bagging is asking 100 people the same question without letting them talk to each other and averaging their answers. In boosting the people answer one after another, and each focuses on fixing the previous ones' mistakes. Bootstrap is the way to give each of those people a slightly different copy of our single data set, drawn with replacement.
 
 **End-to-end hand example.** Let six weeks of ad budget ($x$, thousand TL) and sales ($y$, hundreds of units) be: with budgets 1, 2, 3, 4, 5, 6 sales were 3, 5, 4, 8, 7, 11. Real bagging uses deep trees and hundreds of them. Here we use 3 trees with a single split each (stumps) so every step can be followed by hand. Each tree picks the one split point that reduces the error in its own sample the most; each leaf predicts the mean of the sales that fall into it.
 

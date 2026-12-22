@@ -64,13 +64,19 @@ $$\hat p_k(x) = \frac{1}{B}\sum_{b=1}^{B} \hat p_k^{(b)}(x), \qquad \hat y(x) = 
 
 Neden derin ağaçlar? Bagging varyansı azaltır ama bias'ı (modelin sistematik yanlılığını) azaltmaz. Derin ağaçlar düşük bias'lı ama yüksek varyanslıdır; bagging tam olarak bu ikinci sorunu çözer. Sığ ağaçlar ise zaten kararlıdır ama kabadır; onların sorunu bias'tır ve ortalama almak bunu düzeltemez. Sığ ağaçların bias'ını azaltmak [boosting](#boosting) yöntemlerinin işidir.
 
-| | Bagging | Boosting |
-|---|---|---|
-| Ağaçlar | Paralel, bağımsız | Sıralı, öncekinin hatasını düzeltir |
-| Azalttığı | Varyans | Bias (ve varyans) |
-| Temel öğrenici | Derin ağaç | Sığ ağaç |
-| Fazla ağaç | Overfit riski düşük | Overfit olabilir, early stopping gerekir |
-| Örnek | Random Forest | AdaBoost, GBM, XGBoost, LightGBM |
+**Bootstrap, bagging ve boosting arasındaki fark.** Üç isim birbirine benziyor ama üçü farklı şeyler. Bootstrap bir **örnekleme yöntemi**; bagging ve boosting ise birçok modeli birleştiren **ensemble yöntemleri**. Bagging, bootstrap'i kendi içinde kullanır; boosting kullanmak zorunda değildir.
+
+| | Bootstrap | Bagging | Boosting |
+|---|---|---|---|
+| Ne yapar? | Veriden, seçileni geri koyarak aynı büyüklükte yeni örneklemler çeker | Her bootstrap örnekleminde ayrı bir model eğitir, tahminlerin ortalamasını alır (ya da oylatır) | Modelleri sırayla eğitir; her yeni model, öncekilerin hatalarını düzeltmeye çalışır |
+| Model gerekir mi? | Hayır, yalnızca bir istatistik (mean, median, AUC) hesaplanabilir | Evet, birçok model | Evet, birçok model |
+| Modeller arasındaki ilişki | – | Birbirinden bağımsız, paralel eğitilebilir | Birbirine bağlı, sırayla eğitilir |
+| Amacı | Bir sonucun ne kadar belirsiz olduğunu ölçmek (SE, güven aralığı) | Variance'ı azaltmak | Öncelikle bias'ı azaltmak (variance da azalabilir) |
+| Tipik temel model | – | Derin ağaç | Sığ ağaç (stump ya da derinliği 3-6) |
+| Çok fazla tekrar ya da ağaç | Daha kesin bir aralık; zararı yok, sadece yavaşlar | Overfitting riski düşük | Overfitting olabilir, early stopping gerekir |
+| Örnek | Ortalama için %95 güven aralığı | Random Forest | AdaBoost, GBM, XGBoost, LightGBM |
+
+**Benzetme:** bagging, aynı soruyu birbirinden habersiz 100 kişiye sorup cevaplarının ortalamasını almaktır. Boosting'de kişiler sırayla cevap verir ve her biri öncekilerin yanlışını düzeltmeye odaklanır. Bootstrap ise bu kişilerin her birine, elimizdeki tek veri setinden yerine koyarak çekilmiş biraz farklı bir kopya vermenin yoludur.
 
 **Baştan sona el örneği.** Altı haftalık reklam bütçesi ($x$, bin TL) ve satış ($y$, yüz adet) şöyle olsun: bütçe 1, 2, 3, 4, 5, 6 iken satış 3, 5, 4, 8, 7, 11. Gerçek bagging'de derin ağaçlar ve yüzlerce ağaç kullanılır. Burada her adım elle izlenebilsin diye 3 ağaç ve tek bölmeli ağaç (stump) kullanıyoruz. Her ağaç, kendi örneklemindeki hatayı en çok azaltan tek bir bölme noktası seçer; her yaprağın tahmini, o yaprağa düşen satışların ortalamasıdır.
 
