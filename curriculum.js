@@ -305,7 +305,7 @@ window.CURRICULUM = [
   { id: 'veri-mimarileri', t: ['Data architecture patterns: Lambda, Kappa, data mesh, data fabric', 'Data architecture patterns: Lambda, Kappa, data mesh, data fabric'], n: [], k: ['Lambda vs Kappa', 'Data mesh and data as a product', 'The modern data stack'] },
  ]},
  { p: ['Data pipelines', 'Data pipelines'], d: ['Data\'yı kaynaktan alıp kullanılır hale getirmek.', 'Taking data from its source and making it usable.'], topics: [
-  { id: 'etl-elt', t: ['ETL vs ELT ve pipeline patterns', 'ETL vs ELT and pipeline patterns'], n: [], k: ['Full vs incremental load', 'Idempotency and backfills'] },
+  { id: 'etl-elt', t: ['ETL vs ELT ve pipeline patterns', 'ETL vs ELT and pipeline patterns'], n: [], c: true, sim: 'pipelab', k: [] },
   { id: 'ingestion', t: ['Data ingestion ve Change Data Capture (CDC)', 'Data ingestion and Change Data Capture (CDC)'], n: [], k: ['APIs, files, replication', 'Log-based CDC', 'Ingestion tools'] },
   { id: 'dbt', t: ['Analytics engineering ve dbt', 'Analytics engineering and dbt'], n: [], k: ['Staging, intermediate, mart models', 'Tests and documentation', 'Incremental models and lineage'] },
   { id: 'orchestration', t: ['Workflow orchestration: DAG ve Airflow', 'Workflow orchestration: DAGs and Airflow'], n: [], k: ['Dependencies, scheduling, retries, sensors', 'Alerting', 'Dagster, Prefect, Kestra'] },

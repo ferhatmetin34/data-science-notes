@@ -15489,6 +15489,57 @@ SIMS.sdlab = {
   }
 };
 
+SIMS.pipelab = {
+  get title() { return L('Bir pipeline\'ın üç kararı: yükleme stratejisi, geç gelen veri ve tekrar çalıştırma', 'Three pipeline decisions: load strategy, late data and reruns'); },
+  mount(el) {
+    const pre = 'pl' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('kaynak tablo (milyon satır)', 'source table (million rows)'), min: 1, max: 1000, step: 1, val: 200 },
+      { id: 'c', label: L('günlük değişen satır oranı (%)', 'daily share of rows changed (%)'), min: 0.1, max: 20, step: 0.1, val: 0.5, f: x => fmt(x, 1) },
+      { id: 'mu', label: L('olayların ortalama gecikmesi (saat)', 'mean delay of events (hours)'), min: 1, max: 24, step: 1, val: 6 },
+      { id: 'lb', label: L('geri bakış penceresi (saat)', 'lookback window (hours)'), min: 0, max: 72, step: 1, val: 24 },
+      { id: 'w', label: L('yazma biçimi', 'write mode'), opts: [['ap', 'append'], ['up', 'upsert (MERGE)'], ['po', 'partition overwrite']], val: 'ap' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir sipariş tablosu her gün analitik depoya taşınıyor. Full load her gün bütün tabloyu, incremental load yalnızca değişen satırları kopyalar. Olaylar kaynağa gecikmeyle ulaşır; olay zamanına göre çeken bir iş son L saati yeniden tarayarak geç gelenleri yakalamaya çalışır (gecikme üstel dağılımlı varsayılır). En altta aynı yüklemenin yanlışlıkla iki kez çalıştığı durumda hedef tablonun ne olduğu gösterilir.', 'An orders table is moved to the analytical store every day. A full load copies the whole table daily, an incremental load only the changed rows. Events reach the source with a delay; a job extracting by event time re-scans the last L hours to catch late arrivals (delays are assumed exponential). At the bottom you see what happens to the target table when the same load accidentally runs twice.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div data-k="tb" style="overflow-x:auto"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const hedef = [[1, 100, '12-20'], [2, 250, '12-20'], [3, 80, '12-20']], yeni = [[3, 90, '12-21'], [4, 40, '12-21'], [5, 300, '12-21']];
+    const apply = (t, y, w) => w === 'ap' ? t.concat(y) : w === 'up' ? t.filter(r => !y.some(z => z[0] === r[0])).concat(y) : t.filter(r => r[2] !== y[0][2]).concat(y);
+    const draw = P => {
+      const N = P.n * 1e6, c = P.c / 100, mu = P.mu, lb = P.lb, miss = Math.exp(-lb / mu);
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), H = 210, l = 46, r = 12, t = 22, b = 36;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const X = h => l + (W - l - r) * h / 72, Y = v => t + (H - t - b) * (1 - v);
+      let g = `<text x="${l}" y="13" font-size="12" fill="currentColor">${L('olay zamanına göre çekerken kaçan geç olayların oranı', 'share of late events missed when extracting by event time')}</text>`;
+      for (let i = 0; i <= 4; i++) { const v = i / 4; g += `<line x1="${l}" y1="${Y(v)}" x2="${W - r}" y2="${Y(v)}" stroke="var(--line)" opacity="0.5"/><text x="${l - 4}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${pct(v, 0)}</text>`; }
+      [0, 12, 24, 36, 48, 60, 72].forEach(h => g += `<text x="${X(h)}" y="${H - 20}" font-size="10.5" text-anchor="middle" fill="currentColor">${h}</text>`);
+      const pts = []; for (let h = 0; h <= 72; h += 1) pts.push([h, Math.exp(-h / mu)]);
+      g += `<path d="${path(pts, X, Y)}" fill="none" stroke="#4c6ef5" stroke-width="2.5"/>`;
+      g += `<line x1="${X(lb)}" y1="${t}" x2="${X(lb)}" y2="${Y(0)}" stroke="#f08c00" stroke-dasharray="4 3"/><circle cx="${X(lb)}" cy="${Y(miss)}" r="5" fill="#f08c00" stroke="#fff"/>`;
+      g += `<text x="${l}" y="${H - 4}" font-size="10.5" fill="currentColor">${L('yatay eksen: geri bakış penceresi (saat); turuncu: seçilen pencere', 'horizontal axis: lookback window (hours); orange: chosen window')}</text>`;
+      svg.innerHTML = g;
+      const one = apply(hedef, yeni, P.w), two = apply(one, yeni, P.w), dup = two.length - new Set(two.map(x => x[0])).size, sum = two.reduce((a, x) => a + x[1], 0);
+      const cell = s => `<td style="padding:3px 10px;text-align:center">${s}</td>`;
+      q('tb').innerHTML = `<table style="font-size:13px;margin:8px auto;border-collapse:collapse"><tr><th style="padding:3px 10px">${L('aynı yükleme iki kez çalışınca', 'after the same load runs twice')}</th><th style="padding:3px 10px">${L('satır', 'rows')}</th><th style="padding:3px 10px">${L('tekrar eden kimlik', 'duplicate ids')}</th><th style="padding:3px 10px">${L('toplam tutar (doğrusu 780)', 'total amount (correct: 780)')}</th></tr>`
+        + `<tr>${cell(L('1. çalışma', 'run 1'))}${cell(one.length)}${cell(one.length - new Set(one.map(x => x[0])).size)}${cell(one.reduce((a, x) => a + x[1], 0))}</tr>`
+        + `<tr>${cell(L('2. çalışma (tekrar)', 'run 2 (rerun)'))}${cell(two.length)}${cell(dup)}${cell(sum)}</tr></table>`;
+      const tile = (cl, a, s) => `<div class="${cl}"><b>${a}</b><span>${s}</span></div>`;
+      const big = v => v >= 1e9 ? fmt(v / 1e9, 2) + ' ' + L('milyar', 'bn') : fmt(v / 1e6, 1) + ' ' + L('milyon', 'm');
+      q('kp').innerHTML = tile('', big(N), L('full load: günlük kopya', 'full load: daily copy')) + tile('a', big(c * N), L('incremental: günlük kopya', 'incremental: daily copy'))
+        + tile('', fmt(1 / c, 0) + '×', L('incremental kazancı', 'incremental gain')) + tile(miss > 0.05 ? 'x' : '', pct(miss, 2), L('kaçan geç olay', 'late events missed'))
+        + tile(sum !== 780 ? 'x' : 'a', sum === 780 ? L('doğru', 'correct') : L('bozuk', 'wrong'), L('tekrar sonrası hedef', 'target after rerun'));
+      const wmsg = P.w === 'ap' ? L('Append her çalışmada satırları ekler; tekrar çalışınca yeni satırlar ikinci kez eklenir ve toplam tutar şişer. Append idempotent değildir.', 'Append adds rows on every run; a rerun adds the new rows a second time and inflates the total. Append is not idempotent.')
+        : P.w === 'up' ? L('Upsert her satırı kimliğine göre günceller ya da ekler; kaç kez çalışırsa çalışsın sonuç aynıdır (idempotent) ve 3 numaralı siparişin güncellenmiş tutarı eski satırın yerini alır.', 'Upsert updates or inserts each row by its id; however many times it runs the result is the same (idempotent), and order 3\'s updated amount replaces the old row.')
+        : L('Partition overwrite o günün bölümünü silip yeniden yazar; tekrar çalışmak sonucu değiştirmez (idempotent). Ama 3 numaralı sipariş hem eski hem yeni günün bölümünde kaldığı için bir tekrar oluşur: bölüm yeniden yazmak güncellemeleri değil, aynı bölümün tekrarını çözer.', 'Partition overwrite deletes and rewrites that day\'s partition; rerunning does not change the result (idempotent). But order 3 stays in both the old and the new day\'s partition, leaving one duplicate: rewriting a partition fixes reruns of the same partition, not updates.');
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Eğri, geri bakış penceresi uzadıkça olay zamanına göre çeken bir işin kaçırdığı geç olayların oranının nasıl düştüğünü gösterir: gecikmesi pencereden uzun olan olaylar kaçar. Tablo, örnekteki üç eski ve üç yeni siparişin seçilen yazma biçimiyle hedef tabloya bir ve iki kez yazılmasının sonucudur. ', 'The curve shows how the share of late events missed by a job extracting by event time falls as the lookback window grows: events whose delay exceeds the window are missed. The table shows the result of writing the example\'s three old and three new orders to the target once and twice with the chosen write mode. ') + L(`Ortalama gecikme ${mu} saatken ${lb} saatlik pencere geç olayların ${pct(miss, 2)}'ini kaçırır. `, `With a mean delay of ${mu} hours, a ${lb}-hour window misses ${pct(miss, 2)} of late events. `) + wmsg;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

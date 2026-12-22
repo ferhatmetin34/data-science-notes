@@ -354,7 +354,7 @@ Heuristic ve metaheuristic yöntemler bir sonraki bölümdedir / Heuristic and m
 
 ### 32. Data pipelines
 
-1. ⏳ [ETL vs ELT ve pipeline patterns](https://ferhatmetin34.github.io/data-science-notes/#etl-elt) / ETL vs ELT and pipeline patterns
+1. ✅ [ETL vs ELT ve pipeline patterns](https://ferhatmetin34.github.io/data-science-notes/#etl-elt) / ETL vs ELT and pipeline patterns
 2. ⏳ [Data ingestion ve Change Data Capture (CDC)](https://ferhatmetin34.github.io/data-science-notes/#ingestion) / Data ingestion and Change Data Capture (CDC)
 3. ⏳ [Analytics engineering ve dbt](https://ferhatmetin34.github.io/data-science-notes/#dbt) / Analytics engineering and dbt
 4. ⏳ [Workflow orchestration: DAG ve Airflow](https://ferhatmetin34.github.io/data-science-notes/#orchestration) / Workflow orchestration: DAGs and Airflow
