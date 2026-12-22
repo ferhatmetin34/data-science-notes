@@ -15970,6 +15970,86 @@ FIGS.cronlab = el => {
   q('in').addEventListener('input', draw); draw();
 };
 
+SIMS.apilab = {
+  get title() { return L('Bir API\'den veri çekmek: pagination, rate limit ve retry', 'Pulling data from an API: pagination, rate limits and retries'); },
+  mount(el) {
+    const pre = 'ap' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('toplam kayıt', 'total records'), min: 500, max: 5000, step: 50, val: 2350, f: v => fmt(v, 0) },
+      { id: 'ps', label: L('sayfa başına kayıt (page size)', 'records per page (page size)'), min: 50, max: 500, step: 50, val: 100, f: v => fmt(v, 0) },
+      { id: 'rl', label: L('rate limit (istek / dakika)', 'rate limit (requests / minute)'), min: 10, max: 120, step: 10, val: 60, f: v => fmt(v, 0) },
+      { id: 'fr', label: L('isteklerin geçici hata verme olasılığı', 'chance a request fails temporarily'), min: 0, max: 0.4, step: 0.05, val: 0.15, f: v => pct(v, 0) },
+      { id: 'st', label: L('hata olunca ne yapılsın?', 'what to do on failure?'), opts: [['none', L('hiçbir şey (sayfayı atla)', 'nothing (skip the page)')], ['fixed', L('hemen tekrar dene (en fazla 5 kez)', 'retry immediately (up to 5 times)')], ['exp', L('exponential backoff ile tekrar dene', 'retry with exponential backoff')]], val: 'exp' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir ödeme şirketinin API\'si kayıtları sayfa sayfa veriyor ve dakikada belli sayıda isteğe izin veriyor. Fazlasına <b>429 Too Many Requests</b> cevabı veriyor. Bazen de sunucu geçici olarak <b>503</b> hatası veriyor. Her çubuk bir istek. Ayarları değiştir ve "Çalıştır"a bas.', 'A payment provider\'s API returns records page by page and allows a set number of requests per minute. Beyond that it answers <b>429 Too Many Requests</b>. Sometimes the server also fails temporarily with <b>503</b>. Each bar is one request. Change the settings and press "Run".')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="go">${L('Çalıştır', 'Run')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'); let seed = 7, V = null;
+    const sim = v => {
+      const r = mulb(seed), pages = Math.ceil(v.n / v.ps), gap = 60 / v.rl, reqs = []; let t = 0, ok = 0, lost = 0, recs = 0, win = [];
+      for (let p = 0; p < pages; p++) {
+        let tries = 0, done = false;
+        while (!done) {
+          win = win.filter(x => x > t - 60);
+          let code;
+          if (v.st !== 'exp' && win.length >= v.rl) code = 429;
+          else code = r() < v.fr ? 503 : 200;
+          if (v.st === 'exp') { while (win.filter(x => x > t - 60).length >= v.rl) t += 0.05; }
+          reqs.push({ t, code, p }); win.push(t); t += 0.4 + (v.st === 'exp' ? gap * 0.98 : 0.05);
+          if (code === 200) { ok++; recs += Math.min(v.ps, v.n - p * v.ps); done = true; }
+          else { tries++; if (v.st === 'none' || tries > 5) { lost++; done = true; } else if (v.st === 'exp') t += Math.min(32, 2 ** (tries - 1)) * (0.5 + r() * 0.5); }
+        }
+      }
+      return { reqs, t, ok, lost, recs, pages };
+    };
+    const draw = v => {
+      V = v; const R = sim(v), W = Math.max(320, svg.clientWidth || 640), H = 172, l = 8, X = t => l + t / Math.max(R.t, 1) * (W - l - 10);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const col = { 200: '#0a9f6e', 429: '#f08c00', 503: '#e0115f' }, y = { 200: 22, 429: 66, 503: 110 };
+      let g = '';
+      [[200, L('200 başarılı', '200 success')], [429, L('429 çok fazla istek', '429 too many requests')], [503, L('503 geçici hata', '503 temporary error')]].forEach(([c, n]) => { g += `<text x="${l}" y="${y[c] + 31}" font-size="11" style="fill:${col[c]}">${n}</text>`; });
+      const bw = Math.max(1, Math.min(6, (W - 20) / R.reqs.length * 0.7));
+      R.reqs.forEach(q0 => { g += `<rect x="${X(q0.t)}" y="${y[q0.code]}" width="${bw}" height="18" fill="${col[q0.code]}"/>`; });
+      const ticks = 5; for (let i = 0; i <= ticks; i++) { const tt = R.t * i / ticks; g += `<text x="${X(tt)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === ticks ? 'end' : 'middle'}" font-size="11" style="fill:var(--mute)">${tt >= 120 ? fmt(tt / 60, 1) + L(' dk', ' min') : fmt(tt, 0) + ' s'}</text>`; }
+      svg.innerHTML = g;
+      const c429 = R.reqs.filter(x => x.code === 429).length, c503 = R.reqs.filter(x => x.code === 503).length, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', `${R.pages}`, L(`gereken sayfa: ⌈${v.n} / ${v.ps}⌉`, `pages needed: ⌈${v.n} / ${v.ps}⌉`)) + tile('', R.reqs.length, L('toplam istek', 'total requests')) + tile(R.lost ? 'x' : 'a', `${fmt(R.recs, 0)} / ${fmt(v.n, 0)}`, L('çekilen kayıt', 'records fetched')) + tile('', R.t >= 120 ? fmt(R.t / 60, 1) + L(' dk', ' min') : fmt(R.t, 0) + ' s', L('toplam süre', 'total time'));
+      const minT = (R.pages - 1) * 60 / v.rl;
+      q('t').innerHTML = (R.lost ? L(`<b>${R.lost} sayfa kayboldu.</b> Pipeline "başarılı" bitti ama ${fmt(v.n - R.recs, 0)} kayıt eksik. Bu, sessiz veri kaybının tipik bir örneğidir. `, `<b>${R.lost} pages were lost.</b> The pipeline finished "successfully" but ${fmt(v.n - R.recs, 0)} records are missing. This is a typical case of silent data loss. `) : L('Bütün kayıtlar geldi. ', 'All records arrived. '))
+        + (v.st === 'fixed' && c429 ? L(`Hemen tekrar denemek rate limit\'i daha da zorluyor: ${c429} tane 429 cevabı alındı. `, `Retrying immediately pushes the rate limit even harder: ${c429} answers were 429. `) : '')
+        + (v.st === 'exp' ? L(`Exponential backoff her başarısız denemeden sonra 1, 2, 4, 8... saniye (biraz da rastgele) bekler ve istekleri rate limit\'e göre aralıklar. ${c503} geçici hata oldu ama hiçbiri veri kaybına yol açmadı. `, `Exponential backoff waits 1, 2, 4, 8... seconds (plus a little randomness) after each failed try, and spaces requests to the rate limit. There were ${c503} temporary errors, but none caused data loss. `) : '')
+        + L(`Rate limit yüzünden en kısa süre bile yaklaşık (${R.pages} − 1) × 60 / ${v.rl} ≈ ${fmt(minT, 0)} saniye. Page size\'ı büyütmek istek sayısını azaltır.`, `Because of the rate limit, even the shortest run takes about (${R.pages} − 1) × 60 / ${v.rl} ≈ ${fmt(minT, 0)} seconds. A bigger page size means fewer requests.`);
+    };
+    const w = wire(el, C, pre, draw);
+    q('go').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e6); draw(w.read()); });
+  }
+};
+
+FIGS.chunkmem = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Büyük dosyayı bir kerede mi, parça parça mı okumalı?', 'Read a big file all at once, or in chunks?')}</h3>
+<p class="lead">${L('Bilgisayarda 16 GB bellek var. pandas bir CSV\'yi okurken genelde dosya boyutunun birkaç katı bellek kullanır (burada 3 kat varsaydık). Dosyayı büyüt ve iki yöntemin bellek kullanımını karşılaştır.', 'The computer has 16 GB of memory. pandas usually uses several times the file size in memory when reading a CSV (we assume 3× here). Grow the file and compare the memory use of the two methods.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('dosya boyutu', 'file size')}: <b data-k="fv"></b></span><input type="range" min="1" max="20" step="1" value="8" data-k="f"></label><label><span>${L('chunk boyutu', 'chunk size')}: <b data-k="cv"></b></span><input type="range" min="0.1" max="2" step="0.1" value="0.5" data-k="c"></label></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), RAM = 16, K = 3;
+  const draw = () => {
+    const f = +q('f').value, c = +q('c').value; q('fv').textContent = f + ' GB'; q('cv').textContent = fmt(c, 1) + ' GB';
+    const ymax = Math.max(RAM * 1.25, f * K * 1.1), T = 10;
+    const F = frame(q('g'), { x0: 0, x1: T, y0: 0, y1: ymax, h: 250, l: 42, tf: () => '', yf: v => fmt(v, 0) + ' GB', xl: L('zaman →', 'time →'), yl: L('kullanılan bellek', 'memory used') });
+    const crash = f * K > RAM, whole = [[0, 0.5]]; for (let i = 0; i <= 40; i++) { const t = i / 40 * T * 0.8, m = 0.5 + Math.min(1, t / (T * 0.7)) * f * K; if (crash && m > RAM) { whole.push([t, RAM]); break; } whole.push([t, m]); } if (!crash) whole.push([T * 0.8, 0.5 + f * K], [T * 0.82, 0.5]);
+    const n = Math.ceil(f / c), ch = [[0, 0.5]]; for (let i = 0; i < n; i++) { const a = i / n * T, b = (i + 0.9) / n * T; ch.push([a, 0.5], [b, 0.5 + c * K], [b + 0.0001, 0.5]); } ch.push([T, 0.5]);
+    let g = F.ax + `<rect x="${F.X(0)}" y="${F.Y(ymax)}" width="${F.X(T) - F.X(0)}" height="${F.Y(RAM) - F.Y(ymax)}" fill="#e0115f" fill-opacity=".07"/><line x1="${F.X(0)}" x2="${F.X(T)}" y1="${F.Y(RAM)}" y2="${F.Y(RAM)}" stroke="#e0115f" stroke-width="2" stroke-dasharray="6 4"/><text x="${F.X(T) - 4}" y="${F.Y(RAM) - 6}" text-anchor="end" font-size="12" style="fill:#e0115f">${L('bellek sınırı 16 GB', 'memory limit 16 GB')}</text>`;
+    g += `<path d="${whole.map((p, i) => (i ? 'L' : 'M') + F.X(p[0]) + ',' + F.Y(p[1])).join('')}" fill="none" stroke="#f08c00" stroke-width="3"/>`;
+    if (crash) { const p = whole[whole.length - 1]; g += `<text x="${F.X(p[0]) + 6}" y="${F.Y(p[1]) + 18}" font-size="13" font-weight="700" style="fill:#e0115f">💥 MemoryError</text>`; }
+    g += `<path d="${ch.map((p, i) => (i ? 'L' : 'M') + F.X(p[0]) + ',' + F.Y(p[1])).join('')}" fill="none" stroke="#2a6fdb" stroke-width="2"/>`;
+    g += `<text x="${F.X(0.1)}" y="${F.Y(ymax) + 14}" font-size="12" style="fill:#f08c00">— ${L('hepsini birden oku: pd.read_csv(dosya)', 'read it all: pd.read_csv(file)')}</text><text x="${F.X(0.1)}" y="${F.Y(ymax) + 30}" font-size="12" style="fill:#2a6fdb">— ${L('parça parça: pd.read_csv(dosya, chunksize=...)', 'in chunks: pd.read_csv(file, chunksize=...)')}</text>`;
+    q('g').innerHTML = g;
+    q('t').innerHTML = L(`Hepsini birden okumak yaklaşık ${f} × ${K} = <b>${f * K} GB</b> bellek ister${crash ? ', bu 16 GB\'ı aşar ve program çöker' : ''}. Parça parça okumada bellekte aynı anda sadece bir chunk durur: yaklaşık ${fmt(c, 1)} × ${K} = <b>${fmt(c * K, 1)} GB</b>. Toplam ${n} chunk işlenir; dosya ne kadar büyük olursa olsun bellek kullanımı değişmez.`, `Reading it all needs about ${f} × ${K} = <b>${f * K} GB</b> of memory${crash ? ', which exceeds 16 GB and the program crashes' : ''}. In chunked reading only one chunk is in memory at a time: about ${fmt(c, 1)} × ${K} = <b>${fmt(c * K, 1)} GB</b>. ${n} chunks are processed in total; memory use stays the same however big the file gets.`);
+  };
+  q('f').addEventListener('input', draw); q('c').addEventListener('input', draw); new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
