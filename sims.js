@@ -16970,6 +16970,65 @@ FIGS.rowband = el => {
 <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${g}</svg>
 <p class="note">${L('Son 7 günün ortalaması 10.000, standart sapması yaklaşık 216. Bugün 6.100 satır geldi: z = (6.100 − 10.000) / 216 ≈ −18. Bu, bandın çok dışında. Pipeline "başarılı" bitse bile bir kaynağın veri göndermeyi kısmen bıraktığı anlaşılır.', 'The mean of the last 7 days is 10,000 and the standard deviation is about 216. Today 6,100 rows arrived: z = (6,100 − 10,000) / 216 ≈ −18, far outside the band. Even though the pipeline finished "successfully", it shows a source has partly stopped sending data.')}</p></div>`;
 };
+SIMS.mrlab = {
+  get title() { return L('MapReduce ile kelime sayma: map, shuffle, reduce', 'Word count with MapReduce: map, shuffle, reduce'); },
+  mount(el) {
+    const pre = 'mr' + (uid++) + '_';
+    const C = [
+      { id: 'r', label: L('reducer sayısı', 'number of reducers'), min: 1, max: 4, step: 1, val: 2 },
+      { id: 'c', label: 'combiner', val: 'off', opts: [['off', L('kapalı', 'off')], ['on', L('açık', 'on')]] },
+      { id: 'l', label: 'data locality', val: 'on', opts: [['on', L('açık: map, bloğun olduğu makinede çalışır', 'on: map runs where the block is')], ['off', L('kapalı: blok ağ üzerinden taşınır', 'off: the block is moved over the network')]] }
+    ];
+    const W = () => L(['elma armut elma kiraz', 'armut kiraz elma üzüm', 'kiraz kiraz armut elma kiraz'], ['apple pear apple cherry', 'pear cherry apple grape', 'cherry cherry pear apple cherry']);
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir metin dosyası HDFS\'te 3 bloğa bölünmüş, her blok farklı bir makinede. Her makinedeki map görevi kendi bloğundaki kelimeler için <code>(kelime, 1)</code> çiftleri üretir. Shuffle aynı kelimeyi aynı reducer\'a gönderir; reducer\'lar sayıları toplar.', 'A text file is split into 3 blocks in HDFS, each on a different machine. The map task on each machine emits <code>(word, 1)</code> pairs for the words in its block. The shuffle sends the same word to the same reducer; the reducers add up the counts.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="v"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const hsh = w => { let h = 43; for (const ch of w) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 13; };
+    const COLS = ['#0b7285', '#e8590c', '#7048e8', '#2b8a3e'];
+    const card = (title, body, col) => `<div style="border:1.5px solid ${col || '#ced4da'};border-radius:10px;padding:8px 10px;background:${col ? col + '0d' : '#fff'}"><div style="font-weight:700;font-size:13px;margin-bottom:4px">${title}</div>${body}</div>`;
+    const stage = (t, inner) => `<div style="margin:10px 0 4px;font-weight:700;color:#495057;font-size:13px">${t}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${inner}</div>`;
+    const draw = v => {
+      const splits = W().map(s => s.split(' ')), R = v.r, red = w => hsh(w) % R;
+      const mapOut = splits.map(ws => { if (v.c === 'on') { const m = {}; ws.forEach(w => m[w] = (m[w] || 0) + 1); return Object.entries(m); } return ws.map(w => [w, 1]); });
+      const pair = ([w, n]) => `<span style="display:inline-block;font-family:monospace;font-size:12px;padding:1px 6px;margin:2px;border-radius:6px;background:${COLS[red(w)]}22;border:1px solid ${COLS[red(w)]}">(${w}, ${n})</span>`;
+      let h = stage(L('1. Map: her makine kendi bloğunu işler', '1. Map: each machine processes its own block'), splits.map((ws, i) => card(`${L('Makine', 'Machine')} ${i + 1} · ${L('blok', 'block')} ${i + 1}${v.l === 'off' ? ` <span style="color:#e0115f;font-weight:400;font-size:11px">${L('(blok ağdan geldi)', '(block came over network)')}</span>` : ''}`, `<div style="font-size:12px;color:#495057;margin-bottom:4px">"${ws.join(' ')}"</div>${mapOut[i].map(pair).join('')}`)).join(''));
+      const groups = Array.from({ length: R }, () => ({}));
+      mapOut.flat().forEach(([w, n]) => { const g = groups[red(w)]; (g[w] = g[w] || []).push(n); });
+      h += stage(L('2. Shuffle ve sort: aynı kelime aynı reducer\'a gider (renk = reducer)', '2. Shuffle and sort: the same word goes to the same reducer (colour = reducer)'), groups.map((g, j) => card(`Reducer ${j + 1}`, Object.keys(g).sort().map(w => `<div style="font-family:monospace;font-size:12px">${w} → [${g[w].join(', ')}]</div>`).join('') || `<div style="font-size:12px;color:#868e96">${L('boş', 'empty')}</div>`, COLS[j])).join(''));
+      h += stage(L('3. Reduce: her kelimenin sayıları toplanır', '3. Reduce: each word\'s counts are added up'), groups.map((g, j) => card(`Reducer ${j + 1} ${L('çıktısı', 'output')}`, Object.keys(g).sort().map(w => `<div style="font-family:monospace;font-size:12px"><b>${w}</b>: ${g[w].reduce((a, b) => a + b, 0)}</div>`).join('') || `<div style="font-size:12px;color:#868e96">—</div>`, COLS[j])).join(''));
+      q('v').innerHTML = h;
+      const shuf = mapOut.flat().length, loads = groups.map(g => Object.values(g).reduce((a, x) => a + x.length, 0)), mx = Math.max(...loads);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(v.c === 'on' ? 'a' : '', shuf, L('ağdan geçen shuffle kaydı', 'shuffle records sent over the network')) + tile(mx > shuf / R * 1.5 && R > 1 ? 'x' : '', loads.join(' / '), L('reducer başına gelen kayıt', 'records per reducer')) + tile(v.l === 'off' ? 'x' : 'a', v.l === 'off' ? '384 MB' : '0 MB', L('map girdisi için ağdan okunan (blok 128 MB)', 'map input read over the network (128 MB blocks)'));
+      q('t').innerHTML = L(`Map çıktısı ${v.c === 'on' ? '10' : '13'} kayıt. ${v.c === 'on' ? 'Combiner her makinede aynı kelimeleri önceden topladı (makine 1\'deki iki <code>(elma, 1)</code> → <code>(elma, 2)</code>), shuffle 13 kayıttan 10 kayda indi. Gerçek bir metinde "ve", "bir" gibi kelimeler milyonlarca kez geçtiği için kazanç çok daha büyüktür.' : 'Combiner kapalıyken her kelime ayrı bir kayıt olarak ağdan geçer. Combiner\'ı açıp shuffle kaydının nasıl azaldığına bak.'} Hangi kelimenin hangi reducer'a gideceğine hash(kelime) mod ${R} karar verir; bu yüzden bir reducer diğerlerinden fazla iş alabilir (skew). ${v.l === 'off' ? 'Data locality kapalıyken her 128 MB\'lık blok önce ağ üzerinden map\'in çalıştığı makineye taşınır: 3 blok için 384 MB. 1 TB\'lık bir girdide bu yaklaşık 1 TB ağ trafiği demektir.' : 'Data locality açıkken kod veriye gider: map, bloğun zaten bulunduğu makinede çalışır ve girdi için ağ kullanılmaz.'} Sonuç: ${L('elma', 'apple')} 4, armut 3, kiraz 5, üzüm 1.`,
+        `The map output is ${v.c === 'on' ? '10' : '13'} records. ${v.c === 'on' ? 'The combiner pre-added identical words on each machine (the two <code>(apple, 1)</code> on machine 1 → <code>(apple, 2)</code>), so the shuffle went from 13 records to 10. In real text, words like "the" and "and" appear millions of times, so the saving is far larger.' : 'With the combiner off, every word crosses the network as its own record. Turn the combiner on and watch the shuffle shrink.'} hash(word) mod ${R} decides which reducer a word goes to, so one reducer can get more work than the others (skew). ${v.l === 'off' ? 'With data locality off, each 128 MB block is first moved over the network to the machine running the map: 384 MB for 3 blocks. On 1 TB of input that means about 1 TB of network traffic.' : 'With data locality on, the code goes to the data: the map runs on the machine that already holds the block, and no network is used for input.'} Result: apple 4, pear 3, cherry 5, grape 1.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.hdfsrep = el => {
+  const P = { B1: ['N1', 'N3', 'N4'], B2: ['N2', 'N4', 'N5'], B3: ['N3', 'N1', 'N2'], B4: ['N4', 'N1', 'N2'], B5: ['N5', 'N2', 'N1'] };
+  const RACK = { A: ['N1', 'N2'], B: ['N3', 'N4', 'N5'] }, BC = { B1: '#0b7285', B2: '#e8590c', B3: '#7048e8', B4: '#2b8a3e', B5: '#c2255c' };
+  let dead = null;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('HDFS: bloklar ve replication', 'HDFS: blocks and replication')}</h3>
+<p class="lead">${L('640 MB\'lık bir dosya 128 MB\'lık 5 bloğa bölünüyor (B1–B5). Her bloğun 3 kopyası var ve kopyalar iki rack\'e yayılıyor. Bir makineyi "çökert" ve dosyanın hâlâ okunabildiğini gör.', 'A 640 MB file is split into five 128 MB blocks (B1–B5). Each block has 3 copies, spread over two racks. "Crash" a machine and see that the file can still be read.')}</p>
+<div class="btns" data-k="b"></div><div data-k="g"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    q('b').innerHTML = ['N1', 'N2', 'N3', 'N4', 'N5'].map(n => `<button class="${dead === n ? 'p' : ''}" data-n="${n}">${dead === n ? L(`${n} geri gelsin`, `bring ${n} back`) : L(`${n} çöksün`, `crash ${n}`)}</button>`).join('');
+    const node = n => { const bl = Object.keys(P).filter(b => P[b].includes(n)), d = dead === n; return `<div style="border:1.5px solid ${d ? '#adb5bd' : '#495057'};border-radius:8px;padding:6px;min-width:84px;flex:1;background:${d ? '#f1f3f5' : '#fff'};opacity:${d ? 0.55 : 1}"><div style="font-weight:700;font-size:12px">${n}${d ? ' ✕' : ''}</div><div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">${bl.map(b => `<span style="font-size:11px;font-family:monospace;padding:1px 5px;border-radius:5px;color:#fff;background:${d ? '#adb5bd' : BC[b]}">${b}</span>`).join('')}</div></div>`; };
+    q('g').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${Object.entries(RACK).map(([r, ns]) => `<div style="border:1px dashed #adb5bd;border-radius:10px;padding:8px"><div style="font-size:12px;color:#6c757d;margin-bottom:6px">Rack ${r}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${ns.map(node).join('')}</div></div>`).join('')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${Object.keys(P).map(b => { const alive = P[b].filter(n => n !== dead).length; return `<span style="font-size:12px;padding:3px 8px;border-radius:12px;border:1px solid ${BC[b]}">${b}: ${alive} ${L('kopya', 'copies')}${alive < 3 ? ' ⚠' : ' ✓'}</span>`; }).join('')}</div>`;
+    const lost = dead ? Object.keys(P).filter(b => P[b].includes(dead)) : [];
+    q('t').innerHTML = dead ? L(`${dead} çöktü ve üzerindeki ${lost.length} blok kopyası (${lost.join(', ')}) kayboldu. Ama her bloğun en az 2 kopyası başka makinelerde duruyor, yani dosyanın tamamı hâlâ okunabilir. NameNode eksik kopyaları fark eder ve ${lost.length} × 128 = ${lost.length * 128} MB veriyi sağlam makinelere yeniden kopyalayarak her bloğu tekrar 3 kopyaya çıkarır.`, `${dead} crashed and the ${lost.length} block copies on it (${lost.join(', ')}) are gone. But every block still has at least 2 copies on other machines, so the whole file can still be read. The NameNode notices the missing copies and re-copies ${lost.length} × 128 = ${lost.length * 128} MB to healthy machines, bringing every block back to 3 copies.`)
+      : L('Elle hesap: 640 MB / 128 MB = 5 blok. 3 kopya ile diskte 5 × 3 × 128 = 1.920 MB yer kaplar, yani dosyanın 3 katı. Her bloğun bir kopyası bir rack\'te, diğer ikisi öbür rack\'te: bütün bir rack (örneğin elektriği kesilen bir dolap) giderse bile her bloğun kopyası kalır.', 'By hand: 640 MB / 128 MB = 5 blocks. With 3 copies they take 5 × 3 × 128 = 1,920 MB of disk, three times the file. One copy of each block sits in one rack and the other two in the other rack: even if a whole rack goes down (say a cabinet loses power), a copy of every block survives.');
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (!b) return; dead = dead === b.dataset.n ? null : b.dataset.n; draw(); });
+  draw();
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
