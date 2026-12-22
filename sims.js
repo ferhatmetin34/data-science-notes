@@ -16902,6 +16902,74 @@ SIMS.airflowlab = {
     q('new').addEventListener('click', () => { seed++; draw(ctl.read()); });
   }
 };
+SIMS.dqlab = {
+  get title() { return L('Veri kalitesi testleri: pipeline\'ı durdur, karantinaya al ya da sadece uyar', 'Data quality tests: stop the pipeline, quarantine, or just warn'); },
+  mount(el) {
+    const pre = 'dq' + (uid++) + '_';
+    const C = [{ id: 'm', label: L('bir test başarısız olunca ne yapılsın?', 'what happens when a test fails?'), val: 'q', opts: [['q', L('kötü satırları karantinaya al', 'quarantine bad rows')], ['f', L('bütün batch\'i durdur (fail)', 'stop the whole batch (fail)')], ['w', L('sadece uyar (warn)', 'just warn')]] }];
+    const TESTS = [
+      { id: 'nn', name: 'not_null(customer_id)', dim: L('completeness', 'completeness') },
+      { id: 'un', name: 'unique(order_id)', dim: 'uniqueness' },
+      { id: 'av', name: "accepted_values(status)", dim: 'validity' },
+      { id: 'rg', name: 'amount: 0 – 100.000', dim: 'validity' },
+      { id: 'fu', name: L('created_at gelecekte olamaz', 'created_at not in the future'), dim: 'accuracy' }
+    ];
+    const on = { nn: true, un: true, av: true, rg: false, fu: false };
+    const R = [
+      [1001, 'C17', 120, 'paid', '12-21 09:14'], [1002, 'C03', 85, 'paid', '12-21 09:40'], [1003, 'C17', 42, 'shipped', '12-21 10:02'],
+      [1004, null, 310, 'paid', '12-21 10:15', 'nn'], [1005, 'C22', 64, 'cancelled', '12-21 11:30'], [1006, 'C08', 199, 'paid', '12-21 12:05'],
+      [1006, 'C08', 199, 'paid', '12-21 12:05', 'un'], [1007, 'C11', 27, 'shipped', '12-21 13:20'], [1008, 'C05', -50, 'paid', '12-21 14:45', 'rg'],
+      [1009, 'C30', 75, 'shipd', '12-21 15:10', 'av'], [1010, 'C02', 140, 'paid', '12-21 16:00'], [1011, 'C14', 90, 'paid', '27-03-01 08:00', 'fu'],
+      [1012, 'C19', 1250000, 'paid', '12-21 17:25', 'rg'], [1013, 'C09', 55, 'shipped', '12-21 18:40']
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir kaynaktan 14 satırlık sipariş batch\'i geldi. İçinde 6 sorunlu satır saklı. Hangi testlerin açık olduğunu ve bir test başarısız olunca ne yapılacağını seç; hangi satırların production tablosuna ulaştığını gör.', 'A 14-row batch of orders arrived from a source. Six problem rows are hidden in it. Choose which tests are on and what happens when a test fails, and see which rows reach the production table.')}</p>
+<div data-k="tg" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px"></div>
+<div class="ctl">${controls(C, pre)}</div>
+<div style="overflow-x:auto"><table class="tbl" data-k="tb" style="font-size:12px;min-width:330px"></table></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tg = q('tg');
+    tg.innerHTML = TESTS.map(t => `<button type="button" data-t="${t.id}" style="font-size:12px;padding:4px 9px;border-radius:14px;cursor:pointer;font-family:monospace"></button>`).join('');
+    const paintTg = () => tg.querySelectorAll('button').forEach(b => { const o = on[b.dataset.t]; b.style.background = o ? '#0b7285' : '#fff'; b.style.color = o ? '#fff' : '#495057'; b.style.border = '1px solid ' + (o ? '#0b7285' : '#ced4da'); b.textContent = (o ? '✓ ' : '○ ') + TESTS.find(t => t.id === b.dataset.t).name; });
+    let ctl;
+    tg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; on[b.dataset.t] = !on[b.dataset.t]; ctl && ctl.set('m', ctl.read().m); });
+    const draw = v => {
+      paintTg();
+      const caught = R.map(r => r[5] && on[r[5]]), bad = R.map(r => !!r[5]);
+      const anyFail = caught.some(x => x);
+      const st = R.map((r, i) => v.m === 'f' ? (anyFail ? 'stop' : (bad[i] ? 'leak' : 'ok')) : v.m === 'q' ? (caught[i] ? 'quar' : bad[i] ? 'leak' : 'ok') : (bad[i] ? (caught[i] ? 'warnleak' : 'leak') : 'ok'));
+      const bg = { ok: '', leak: '#ffe3e3', quar: '#fff3bf', stop: '#f1f3f5', warnleak: '#ffe3e3' };
+      const lab = { ok: L('prod', 'prod'), leak: L('prod (fark edilmedi)', 'prod (unnoticed)'), quar: L('karantina', 'quarantine'), stop: L('yüklenmedi', 'not loaded'), warnleak: L('prod + uyarı', 'prod + warning') };
+      const cell = (x, i, k) => { const hit = R[i][5] && ((k === 1 && R[i][5] === 'nn') || (k === 0 && R[i][5] === 'un') || (k === 2 && R[i][5] === 'rg') || (k === 3 && R[i][5] === 'av') || (k === 4 && R[i][5] === 'fu')); const s = x === null ? 'NULL' : k === 2 ? fmt(x, 0) : k === 4 ? (x.startsWith('27') ? '2027-03-01' : '2026-' + x.slice(0, 5)) : x; return `<td style="font-family:monospace;white-space:nowrap;${hit ? 'color:#c92a2a;font-weight:700' : ''}">${s}</td>`; };
+      q('tb').innerHTML = `<thead><tr><th>order_id</th><th>customer_id</th><th>amount</th><th>status</th><th>created_at</th><th>${L('nereye?', 'where?')}</th></tr></thead><tbody>${R.map((r, i) => `<tr style="background:${bg[st[i]]}">${r.slice(0, 5).map((x, k) => cell(x, i, k)).join('')}<td style="font-size:11px;${st[i] === 'stop' ? 'color:#868e96' : ''}">${lab[st[i]]}</td></tr>`).join('')}</tbody>`;
+      const nProd = st.filter(s => s === 'ok' || s === 'leak' || s === 'warnleak').length, nLeak = st.filter(s => s === 'leak' || s === 'warnleak').length, nQ = st.filter(s => s === 'quar').length, nGoodBlocked = st.filter((s, i) => s === 'stop' && !bad[i]).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', nProd + ' / 14', L('production\'a yazılan satır', 'rows written to production')) + tile(nLeak ? 'x' : 'a', nLeak, L('production\'a sızan kötü satır', 'bad rows that leaked into production')) + tile(v.m === 'f' && anyFail ? 'x' : '', v.m === 'f' ? nGoodBlocked : nQ, v.m === 'f' ? L('bekletilen sağlam satır', 'good rows held back') : L('karantinadaki satır', 'rows in quarantine'));
+      const nOn = TESTS.filter(t => on[t.id]).length, nCaught = caught.filter(x => x).length;
+      const modeT = v.m === 'q' ? L('Karantina modunda sağlam satırlar yoluna devam ediyor, yakalanan satırlar ayrı bir tabloya gidiyor ve biri onları sonra inceliyor.', 'In quarantine mode good rows carry on, caught rows go to a separate table, and someone reviews them later.') : v.m === 'f' ? (anyFail ? L(`Fail modunda tek bir kötü satır bile bütün batch'i durdurdu: ${nGoodBlocked} sağlam satır da bekliyor. Para ve muhasebe gibi "yanlış veri, eksik veriden kötüdür" denen tablolarda doğru seçim budur.`, `In fail mode a single bad row stopped the whole batch: ${nGoodBlocked} good rows are waiting too. For tables like money and accounting, where "wrong data is worse than missing data", this is the right choice.`) : L('Fail modunda hiçbir test başarısız olmadığı için batch yüklendi; ama kapalı testlerin yakalayacağı satırlar fark edilmeden geçti.', 'In fail mode no test failed, so the batch loaded; but rows the switched-off tests would have caught passed unnoticed.')) : L('Warn modunda her şey production\'a yazılıyor; sadece bir uyarı gidiyor. Uyarıyı kimse okumazsa bu, hiç test yokmuş gibidir.', 'In warn mode everything is written to production and only a warning goes out. If nobody reads the warning, it\'s as if there were no tests.');
+      q('t').innerHTML = L(`${nOn} test açık, 6 sorunlu satırdan ${nCaught} tanesi yakalandı. Kırmızı hücre, satırı sorunlu yapan değerdir. ${modeT} Elle hesap: completeness (customer_id) = 13 / 14 = %92,9; uniqueness (order_id) = 13 farklı değer / 14 satır = %92,9.`,
+        `${nOn} tests are on; ${nCaught} of the 6 problem rows were caught. A red cell is the value that makes a row bad. ${modeT} By hand: completeness (customer_id) = 13 / 14 = 92.9%; uniqueness (order_id) = 13 distinct values / 14 rows = 92.9%.`);
+    };
+    ctl = wire(el, C, pre, draw);
+  }
+};
+
+FIGS.rowband = el => {
+  const d = [10200, 9800, 10100, 9900, 10300, 9700, 10000], today = 6100, m = 10000, s = 216;
+  const W = 560, H = 250, x0 = 58, x1 = W - 20, y0 = 20, y1 = H - 46, lo = 0, hi = 11500;
+  const X = i => x0 + (x1 - x0) * (i + 0.5) / 8, Y = v => y1 - (y1 - y0) * (v - lo) / (hi - lo);
+  let g = '';
+  for (let v = 0; v <= 10000; v += 2500) g += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="#f1f3f5"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" style="fill:#6c757d">${fmt(v, 0)}</text>`;
+  g += `<rect x="${x0}" y="${Y(m + 3 * s)}" width="${x1 - x0}" height="${Y(m - 3 * s) - Y(m + 3 * s)}" fill="#0b7285" fill-opacity="0.12"/><line x1="${x0}" x2="${x1}" y1="${Y(m)}" y2="${Y(m)}" stroke="#0b7285" stroke-dasharray="4 3"/>`;
+  g += `<text x="${x1 - 4}" y="${Y(m + 3 * s) - 5}" text-anchor="end" font-size="11" style="fill:#0b7285">${L('ortalama ± 3σ: 9.352 – 10.648', 'mean ± 3σ: 9,352 – 10,648')}</text>`;
+  [...d, today].forEach((v, i) => { const bad = i === 7, bw = (x1 - x0) / 8 * 0.55; g += `<rect x="${X(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${y1 - Y(v)}" rx="3" fill="${bad ? '#e0115f' : '#adb5bd'}"/><text x="${X(i)}" y="${y1 + 15}" text-anchor="middle" font-size="11" style="fill:#495057">${bad ? L('bugün', 'today') : (15 + i) + L(' Ara', ' Dec')}</text>`; });
+  g += `<text x="${X(7)}" y="${Y(today) - 6}" text-anchor="middle" font-size="12" font-weight="700" style="fill:#e0115f">6.100</text>`.replace('6.100', L('6.100', '6,100'));
+  g += `<text x="${x0}" y="${H - 8}" font-size="11" style="fill:#6c757d">${L('günlük satır sayısı (orders tablosu)', 'daily row count (orders table)')}</text>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Volume anomaly: satır sayısı normal bandın dışında', 'Volume anomaly: the row count falls outside the normal band')}</h3>
+<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${g}</svg>
+<p class="note">${L('Son 7 günün ortalaması 10.000, standart sapması yaklaşık 216. Bugün 6.100 satır geldi: z = (6.100 − 10.000) / 216 ≈ −18. Bu, bandın çok dışında. Pipeline "başarılı" bitse bile bir kaynağın veri göndermeyi kısmen bıraktığı anlaşılır.', 'The mean of the last 7 days is 10,000 and the standard deviation is about 216. Today 6,100 rows arrived: z = (6,100 − 10,000) / 216 ≈ −18, far outside the band. Even though the pipeline finished "successfully", it shows a source has partly stopped sending data.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;

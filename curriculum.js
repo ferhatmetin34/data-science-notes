@@ -309,7 +309,7 @@ window.CURRICULUM = [
   { id: 'ingestion', t: ['Data ingestion ve Change Data Capture (CDC)', 'Data ingestion and Change Data Capture (CDC)'], n: [], c: true, sim: 'cdclab', k: [] },
   { id: 'dbt', t: ['Analytics engineering ve dbt', 'Analytics engineering and dbt'], n: [], c: true, sim: 'dbtdag', k: [] },
   { id: 'orchestration', t: ['Workflow orchestration: DAG ve Airflow', 'Workflow orchestration: DAGs and Airflow'], n: [], c: true, sim: 'airflowlab', k: [] },
-  { id: 'data-quality', t: ['Data quality, observability ve data contracts', 'Data quality, observability and data contracts'], n: [], k: ['Quality dimensions', 'Tests and quarantine tables', 'Data contracts'] },
+  { id: 'data-quality', t: ['Data quality, observability ve data contracts', 'Data quality, observability and data contracts'], n: [], c: true, sim: 'dqlab', k: [] },
  ]},
  { p: ['Big data ve streaming', 'Big data and streaming'], d: ['Tek makineye sığmayan ve durmadan akan data.', 'Data that does not fit on one machine and never stops flowing.'], topics: [
   { id: 'mapreduce', t: ['Distributed processing: Hadoop, HDFS, MapReduce', 'Distributed processing: Hadoop, HDFS, MapReduce'], n: [], k: ['Data locality', 'HDFS blocks and replication', 'Map, shuffle, reduce'] },
