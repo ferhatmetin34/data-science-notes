@@ -18,6 +18,13 @@ Grafik seçmeden önce soruyu tek bir cümleyle yaz. Neredeyse her grafik beş t
 | **Bileşim:** bütün hangi parçalardan oluşuyor? | %100 stacked bar, stacked area (zaman içinde), treemap | 3'ten fazla dilimli pie chart |
 | **Trend:** zamanla nasıl değişiyor? | Line chart, area chart, small multiples | 200 çubuklu bar chart, eşit olmayan zaman adımları |
 
+Tablodaki az bilinen adlar:
+- **Treemap:** bütün, alanları paylarla orantılı kutulara bölünür.
+- **Hexbin:** noktalar tek tek çizilmez, küçük altıgenlerde sayılır; koyu altıgen daha çok nokta demektir.
+- **Dual axis:** solda ve sağda iki ayrı y ekseni olan grafik.
+- **Dynamite plot:** yalnızca ortalamayı gösteren çubuk ve üstünde bir hata çizgisi.
+- **Small multiples:** aynı eksenlerle yan yana dizilmiş küçük grafikler.
+
 > **Gerçek hayatta:** Bir pazarlama analistine "yeni kampanya insanların ödeme şeklini değiştirdi mi?" diye soruluyor. Bu, zaman içinde bir bileşim sorusu: her hafta için bir %100 stacked bar (kart, havale, cüzdan, nakit) kaymayı gösterir. Analistin ilk çizdiği toplam satışların line chart'ı başka bir soruya cevap veriyor.
 
 ## Göz neyi iyi okur?
@@ -39,13 +46,13 @@ Birkaç ilke daha:
 - **Karşılaştırdığın şeyler için aynı ölçek.** Farklı y eksenli iki panel yanlış karşılaştırmaya davet eder; ortak eksen kullan (`sharey=True`).
 - **Small multiples:** tek bir karmakarışık grafikte 8 çizgi yerine, aynı eksenlerle yan yana 8 küçük grafik.
 
-## Yanıltıcı grafikler: numaraları kendin dene
+## Yanıltıcı grafikler: hileleri kendin dene
 
 <!-- sim:honestchart -->
 
-En yaygın numaralar, nasıl fark edileceği ve yerine ne yapılacağı:
+En yaygın grafik hileleri, bunları nasıl fark edeceğin ve yerine ne yapacağın:
 
-| Numara | Nasıl fark edilir | Dürüst alternatif |
+| Hile | Nasıl fark edilir | Dürüst alternatif |
 |---|---|---|
 | **Bar chart'ta kesik y ekseni** | Eksen 0'dan başlamıyor; çubuk boyları değerlerle orantılı değil | Bar'ları 0'dan başlat. Küçük farkları göstermek için dot plot kullan ya da farkın kendisini çiz |
 | **Grafiği germek ya da ezmek** | Aynı büyüme roket ya da düz bir çizgi gibi görünüyor | Veriye uyan bir aralık ve önemli eğimlerin 45° civarında olduğu bir en-boy oranı seç |
@@ -56,9 +63,9 @@ En yaygın numaralar, nasıl fark edileceği ve yerine ne yapılacağı:
 | **Düşen bir miktar için kümülatif grafik** | "Toplam kullanıcı" hep artar, aylık kayıtlar düşse bile | Aylık (kümülatif olmayan) değerleri de göster |
 | **Eşit olmayan zaman adımları** | 2010, 2015, 2020, 2021, 2022 çubukları eşit aralıklarla | Gerçek bir zaman ekseni kullan ya da boşlukları işaretle |
 
-**Lie factor** bir grafiğin ne kadar abarttığını ölçer: (ekranda gösterilen etkinin büyüklüğü) ÷ (verideki etkinin büyüklüğü). Lie factor 1 dürüsttür; 1.05'in üstü ya da 0.95'in altı bir çarpıtmadır.
+**Lie factor** bir grafiğin ne kadar abarttığını ölçer: (grafikte görünen yüzde değişim) ÷ (verideki yüzde değişim). Lie factor 1 dürüsttür; 1,05'in üstü ya da 0,95'in altı bir çarpıtmadır.
 
-> **Gerçek hayatta:** Bir haber kanalı işsizliğin %5.0'tan %5.3'e "keskin şekilde yükseldiğini" 4.9 ile 5.4 arası bir y ekseniyle gösteriyor: çizgi ekranın dibinden tepesine fırlıyor. 0-10 arası bir eksenle aynı değişim küçük bir tümsek. İki grafik de "doğru"; sadece biri dürüst bir izlenim veriyor. (Line chart'ta 0'dan başlamak zorunlu değil, ama aralık bilinçli seçilmeli ve açıkça gösterilmeli.)
+> **Gerçek hayatta:** Bir haber kanalı işsizliğin %5,0'tan %5,3'e "keskin şekilde yükseldiğini" 4,9 ile 5,4 arası bir y ekseniyle gösteriyor: çizgi ekranın dibinden tepesine fırlıyor. 0-10 arası bir eksenle aynı değişim küçük bir tümsek. İki grafik de "doğru"; sadece biri dürüst bir izlenim veriyor. (Line chart'ta 0'dan başlamak zorunlu değil, ama aralık bilinçli seçilmeli ve açıkça gösterilmeli.)
 
 ## Renk, etiketler ve erişilebilirlik
 
@@ -71,7 +78,7 @@ En yaygın numaralar, nasıl fark edileceği ve yerine ne yapılacağı:
 <!-- fig:colorblind -->
 
 Erişilebilirlik kuralları:
-- **Erkeklerin yaklaşık %8'i** ve kadınların %0.5'i bir tür renk görme bozukluğuna sahip, en sık kırmızı-yeşil. Tek ayrım olarak kırmızıya karşı yeşil kullanma. Renk körü dostu paletler kullan (`viridis`, `cividis`, Okabe-Ito paleti, seaborn'un `colorblind` paleti).
+- **Erkeklerin yaklaşık %8'i** ve kadınların %0,5'i bir tür renk görme bozukluğuna sahip, en sık kırmızı-yeşil. Tek ayrım olarak kırmızıya karşı yeşil kullanma. Renk körü dostu paletler kullan (`viridis`, `cividis`, Okabe-Ito paleti, seaborn'un `colorblind` paleti).
 - **Sadece renge güvenme:** etiket, çizgi stili (düz/kesikli) ya da işaret şekli ekle.
 - **Gökkuşağı colormap'lerinden kaçın** (`jet`): sahte sınırlar yaratan parlak bantları var ve gri baskıda okunmuyor.
 - **Kontrast ve boyut:** sunum yansıtıldığında eksen etiketleri okunur olmalı; en az 10-12 pt.
@@ -110,10 +117,10 @@ Bunların her birinin ileride kendi konusu var; bu sayfadaki ilkeler hepsi için
 - *Çözüm:* grafik ailesini sorudan seç (karşılaştırma, dağılım, ilişki, bileşim, trend).
 - *Örnek:* Soru: "hangi bölgeler hedefin altında?" Satış paylarının pie chart'ı hedefi göstermez. Dikey bir hedef çizgili yatay bir satış bar chart'ı gösterir.
 
-**2. Abartılmış ya da saklanmış farklar (eksen numaraları).**
-- *Nasıl anlarsın:* lie factor'ü hesapla: (görsel oran) ÷ (veri oranı). y ekseninin nerede başladığına bak.
+**2. Abartılmış ya da saklanmış farklar (eksen hileleri).**
+- *Nasıl anlarsın:* lie factor'ü hesapla: (grafikteki yüzde fark) ÷ (verideki yüzde fark). y ekseninin nerede başladığına bak.
 - *Çözüm:* bar'lar 0'dan başlar; çizgiler için aralığı bilinçli seç ve etiketle.
-- *Örnek:* başlangıcı 45 olan %52'ye %48 bar'ları: görsel oran (52−45)/(48−45) = 2.33, veri oranı 1.08, lie factor 2.15. Başlangıç 0 olunca: lie factor 1.
+- *Örnek:* başlangıcı 45 olan %52'ye %48 bar'ları: çubukların oranı (52−45)/(48−45) = 2,33, yani fark %133 görünüyor. Gerçek oran 52/48 = 1,083, yani fark %8,3. Lie factor 133 / 8,3 ≈ 16. Başlangıç 0 olunca: lie factor 1.
 
 **3. Spagetti grafik: çok fazla çizgi ya da kategori.**
 - *Nasıl anlarsın:* ~5'ten fazla çizgi ya da ~7'den fazla renk; ayırt etmek için legend'a ihtiyacın var.
@@ -183,14 +190,14 @@ fig = px.scatter(tips, x="total_bill", y="tip", color="time", hover_data=["day",
 Bu bir **zaman içinde bileşim** sorusu. İyi: %100 stacked area chart, ya da üç payın line chart'ı (her çizgi % olarak pay). Small multiples da işe yarar. Kaçın: 24 pie chart (24 pasta arasında açıları karşılaştırmak imkânsız), ve soru paylarla ilgiliyse ham sayıların stacked area'sı (toplam trafiğin büyümesi kaymayı saklar).
 </details>
 
-<details><summary><b>2. Bir bar chart, y ekseni 3.0'dan 3.5'e giden, %3.1 (eski sayfa) ve %3.4 (yeni sayfa) conversion oranlarını gösteriyor. Lie factor nedir, nasıl yeniden çizersin?</b></summary>
+<details><summary><b>2. Bir bar chart, y ekseni 3,0'dan 3,5'e giden, %3,1 (eski sayfa) ve %3,4 (yeni sayfa) conversion oranlarını gösteriyor. Lie factor nedir, nasıl yeniden çizersin?</b></summary>
 
-Görsel oran: (3.4 − 3.0) / (3.1 − 3.0) = 4. Veri oranı: 3.4 / 3.1 = 1.097. Lie factor ≈ 4 / 1.097 ≈ 3.6: grafik farkı üç kattan fazla abartıyor.
+Çubukların oranı: (3,4 − 3,0) / (3,1 − 3,0) = 4, yani ikinci çubuk %300 daha uzun. Verideki oran: 3,4 / 3,1 = 1,097, yani gerçek artış %9,7. Lie factor ≈ 300 / 9,7 ≈ 31: grafik farkı yaklaşık 31 kat abartıyor.
 
-Yeniden çiz: 0'dan başlayan bar'lar (fark küçük görünecek, ki bu dürüst), ya da iki oran için confidence interval'lı bir dot plot, ya da confidence interval'ıyla **farkın** grafiği (+0.3 yüzde puan, %9.7 göreli). Interval, farkın gürültüden fazlası olup olmadığını da cevaplar.
+Yeniden çiz: 0'dan başlayan bar'lar (fark küçük görünecek, ki bu dürüst), ya da iki oran için confidence interval'lı bir dot plot, ya da confidence interval'ıyla **farkın** grafiği (+0,3 yüzde puan, %9,7 göreli). Interval, farkın gürültüden fazlası olup olmadığını da cevaplar.
 </details>
 
 <details><summary><b>3. Bir correlation matrix heatmap'i −1'den 1'e `jet` (gökkuşağı) colormap kullanıyor. Yanlış olan ne, ne kullanırsın?</b></summary>
 
-Correlation'ın anlamlı bir orta noktası (0) ve bir işareti var: 0'da ortalanmış bir **diverging** palet gerekir (ör. `vmin=-1, vmax=1, center=0` ile `RdBu_r`). `jet`'in nötr bir orta noktası yok, parlak sarı/camgöbeği bantları sahte sınırlar yaratır (0.3 ile 0.4 farklı dünyalar gibi görünebilir), renk körü okuyucular için zordur ve gri tonlamada okunmaz. Hücrelere sayıları yazmak (`annot=True`) da yardımcı olur.
+Correlation'ın anlamlı bir orta noktası (0) ve bir işareti var: 0'da ortalanmış bir **diverging** palet gerekir (ör. `vmin=-1, vmax=1, center=0` ile `RdBu_r`). `jet`'in nötr bir orta noktası yok, parlak sarı/camgöbeği bantları sahte sınırlar yaratır (0,3 ile 0,4 farklı dünyalar gibi görünebilir), renk körü okuyucular için zordur ve gri tonlamada okunmaz. Hücrelere sayıları yazmak (`annot=True`) da yardımcı olur.
 </details>

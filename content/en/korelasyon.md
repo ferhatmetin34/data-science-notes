@@ -19,7 +19,7 @@ $$\text{Cov}(X,Y) = \frac{1}{n-1}\sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y})$$
 
 - $x_i, y_i$: the values of the $i$-th observation on the two variables; $\bar{x}, \bar{y}$: the means; $n$: the number of observations.
 
-Geometrically, each product is the signed **area of a rectangle** from the point to the crossing of the two means. You'll see these rectangles in the simulation below.
+Picture it: draw a **rectangle** from the point to where the two mean lines cross. Its area is the size of the product. The area counts as plus for points that move together and as minus for points that move apart. You'll see these rectangles in the simulation below.
 
 **Worked example.** 5 students, hours studied and exam score:
 
@@ -65,11 +65,17 @@ Things to try:
 
 $$\rho = 1 - \frac{6 \sum d_i^2}{n(n^2 - 1)} \quad (d_i = \text{rank difference, no ties})$$
 
+- $\rho$: the Spearman correlation; $d_i$: the difference between the two ranks of observation $i$; $n$: the number of observations.
+
+**By hand.** Two judges rank 5 wines. The first ranks them 1, 2, 3, 4, 5; the second 2, 1, 3, 5, 4. The squared rank differences are 1, 1, 0, 1, 1, with a sum of 4. $\rho = 1 - \frac{6 \times 4}{5 \times 24} = 0.8$: the judges largely agree.
+
 Advantages: robust to outliers (the most extreme point is just "rank n", however far it is), works for **ordinal** data (satisfaction 1–5, education level), and catches curved but monotonic relations (e.g. salary vs years of experience, which flattens out).
 
 **Kendall's τ** looks at **pairs** of observations. A pair is **concordant** if the one with the larger x also has the larger y, and **discordant** otherwise.
 
 $$\tau = \frac{(\#\text{concordant}) - (\#\text{discordant})}{n(n-1)/2}$$
+
+**By hand.** The same 5 wines give $5 \times 4 / 2 = 10$ pairs. The judges disagree on only two: 1 vs 2 and 4 vs 5. Concordant 8, discordant 2: $\tau = (8 - 2)/10 = 0.6$.
 
 It reads directly as a probability: τ = 0.4 means a randomly chosen pair is 40 percentage points more likely to be concordant than discordant. It's usually smaller in size than Spearman, and better behaved for small samples and many ties.
 
@@ -89,7 +95,7 @@ It reads directly as a probability: τ = 0.4 means a randomly chosen pair is 40 
 | Numeric – binary (0/1) | **Point-biserial** | Pearson with the 0/1 variable. Large when the two groups' means differ a lot relative to the spread |
 | Binary – binary | **Phi (φ)** | Pearson on two 0/1 variables. For a confusion matrix it's called **MCC** |
 | Categorical – categorical (any number of levels) | **Cramér's V** | Based on the χ² test: how far the crosstab is from "independent". 0 to 1, no direction |
-| Numeric – categorical (many levels) | **Correlation ratio η** | Share of the variance of the numeric variable explained by the groups |
+| Numeric – categorical (many levels) | **Correlation ratio η** | Its square (η²) is the share of the variance of the numeric variable explained by the groups |
 
 **Worked example (phi and Cramér's V).** The churn table from the previous topic:
 
@@ -127,6 +133,8 @@ Four datasets with the same means, variances, correlation (0.816) and regression
 ## Is the correlation real? (a test)
 
 A sample correlation is never exactly 0, even for independent variables. To check whether an observed r could be just chance, test it.
+
+The ideas H0, α and p used here are explained from scratch later, in the hypothesis testing part. For now this is enough: H0 is the assumption "there is no relation". p is the probability of a result this strong appearing by chance when there really is no relation. If p is below the limit α (here 5%), we give up H0.
 
 **Example.** For 30 customers, the correlation between number of support calls and months as a customer is r = −0.40. Is that real?
 
@@ -170,11 +178,13 @@ To claim causation you need an experiment (A/B test, randomization) or causal in
 
 ## Where it shows up in ML
 
+This table is a bridge to later topics. If you don't know these model names yet, you can skip it for now.
+
 | Place | How correlation is used |
 |---|---|
-| Feature selection (filter) | Rank features by |r|, Spearman or MI with the target; a quick first pass |
+| Feature selection (filter) | Rank features by \|r\|, Spearman or MI with the target; a quick first pass |
 | Multicollinearity | Highly correlated features make linear model coefficients unstable; check with the heatmap or **VIF** |
-| Redundancy | Drop one of two features with |r| > 0.95 to make the model simpler and faster |
+| Redundancy | Drop one of two features with \|r\| > 0.95 to make the model simpler and faster |
 | Leakage hunt | A feature with r ≈ 1 with the target is suspicious |
 | PCA | PCA is an eigen-decomposition of the covariance (or correlation) matrix |
 | Model evaluation | Spearman between predicted and true values for ranking tasks; MCC (phi) for classification |

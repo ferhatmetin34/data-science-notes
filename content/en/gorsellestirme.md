@@ -18,6 +18,13 @@ Before picking a chart, write the question in one sentence. Almost every chart a
 | **Composition:** what parts make up the whole? | 100% stacked bar, stacked area (over time), treemap | Pie chart with more than 3 slices |
 | **Trend:** how does it change over time? | Line chart, area chart, small multiples | Bar charts with 200 bars, unequal time steps |
 
+The less familiar names in the table:
+- **Treemap:** the whole is split into boxes whose areas match the shares.
+- **Hexbin:** points are counted in small hexagons instead of drawn one by one; a darker hexagon means more points.
+- **Dual axis:** a chart with two separate y-axes, left and right.
+- **Dynamite plot:** a bar that shows only the mean, with an error line on top.
+- **Small multiples:** small charts side by side with the same axes.
+
 > **In real life:** A marketing analyst is asked "did the new campaign change how people pay?" That's a composition question over time: a 100% stacked bar for each week (card, transfer, wallet, cash) shows the shift. A line chart of total sales, which the analyst first drew, answers a different question.
 
 ## What the eye reads well
@@ -56,7 +63,7 @@ The most common tricks, how to spot them and what to do instead:
 | **Cumulative chart for a falling quantity** | "Total users ever" always goes up, even if monthly signups fall | Show the monthly (non-cumulative) values too |
 | **Uneven time steps** | Bars for 2010, 2015, 2020, 2021, 2022 at equal spacing | Use a real time axis, or mark the gaps |
 
-The **lie factor** measures how much a chart exaggerates: (size of the effect shown on screen) ÷ (size of the effect in the data). A lie factor of 1 is honest; above 1.05 or below 0.95 is a distortion.
+The **lie factor** measures how much a chart exaggerates: (percentage change shown in the chart) ÷ (percentage change in the data). A lie factor of 1 is honest; above 1.05 or below 0.95 is a distortion.
 
 > **In real life:** A news channel shows unemployment "rising sharply" from 5.0% to 5.3% with a y-axis from 4.9 to 5.4: the line shoots from the bottom to the top of the screen. With an axis from 0 to 10, the same change is a small bump. Both charts are "correct"; only one gives an honest impression. (For line charts, starting at 0 isn't mandatory, but the range should be chosen deliberately and shown clearly.)
 
@@ -111,9 +118,9 @@ Each of these has its own topic later; the principles on this page apply to all 
 - *Example:* Question: "which regions are below target?" A pie chart of sales share doesn't show the target. A horizontal bar chart of sales with a vertical target line does.
 
 **2. Exaggerated or hidden differences (axis tricks).**
-- *Detect:* compute the lie factor: (visual ratio) ÷ (data ratio). Check where the y-axis starts.
+- *Detect:* compute the lie factor: (percentage difference in the chart) ÷ (percentage difference in the data). Check where the y-axis starts.
 - *Fix:* bars start at 0; for lines, choose and label the range deliberately.
-- *Example:* bars for 52% vs 48% with a baseline of 45: visual ratio (52−45)/(48−45) = 2.33, data ratio 1.08, lie factor 2.15. With baseline 0: lie factor 1.
+- *Example:* bars for 52% vs 48% with a baseline of 45: the bars have a ratio of (52−45)/(48−45) = 2.33, so the difference looks like 133%. The real ratio is 52/48 = 1.083, a difference of 8.3%. The lie factor is 133 / 8.3 ≈ 16. With baseline 0: lie factor 1.
 
 **3. Spaghetti chart: too many lines or categories.**
 - *Detect:* more than ~5 lines or ~7 colours; you need the legend to tell them apart.
@@ -185,7 +192,7 @@ It's a **composition over time** question. Good: a 100% stacked area chart, or a
 
 <details><summary><b>2. A bar chart shows conversion rates of 3.1% (old page) and 3.4% (new page), with a y-axis from 3.0 to 3.5. What's the lie factor and how would you redraw it?</b></summary>
 
-Visual ratio: (3.4 − 3.0) / (3.1 − 3.0) = 4. Data ratio: 3.4 / 3.1 = 1.097. Lie factor ≈ 4 / 1.097 ≈ 3.6: the chart exaggerates the difference more than three times.
+Ratio of the bars: (3.4 − 3.0) / (3.1 − 3.0) = 4, so the second bar is 300% taller. Ratio in the data: 3.4 / 3.1 = 1.097, a real increase of 9.7%. Lie factor ≈ 300 / 9.7 ≈ 31: the chart exaggerates the difference about 31 times.
 
 Redraw: bars starting at 0 (the difference will look small, which is honest), or a dot plot with confidence intervals for both rates, or a chart of the **difference** (+0.3 percentage points, +9.7% relative) with its confidence interval. The interval also answers whether the difference is more than noise.
 </details>

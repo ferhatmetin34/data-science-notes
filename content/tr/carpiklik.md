@@ -14,11 +14,13 @@
 
 **Hatırlatma kuralı:** kuyruk hangi taraftaysa çarpıklık o taraftır, ve **mean her zaman kuyruğa doğru çekilir**. (Tepe değil, kuyruk ismi verir: sağa çarpık bir dağılımın tepesi solda durur.)
 
-Formül (sample skewness, üçüncü standardize moment):
+Formül, her değerin z-score'unun küpünü alıp ortalamasını hesaplar:
 
 $$g_1 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^3$$
 
-- $x_i$: $i$'nci değer; $\bar{x}$: ortalama; $s$: standard deviation; $n$: değer sayısı. Parantezin içi, değerin ortalamadan kaç standard deviation uzakta olduğudur (z-score).
+- $x_i$: $i$'nci değer; $\bar{x}$: ortalama; $s$: standard deviation (burada $n - 1$'e değil, $n$'e bölünerek hesaplanır); $n$: değer sayısı. Parantezin içi, değerin ortalamadan kaç standard deviation uzakta olduğudur (z-score).
+
+**Elle örnek.** Değerler: 1, 2, 3, 4, 10. Ortalama 4. Sapmalar −3, −2, −1, 0, 6. Karelerinin ortalaması 50/5 = 10, yani $s = 3{,}16$. Küplerinin ortalaması (−27 − 8 − 1 + 0 + 216)/5 = 36. Skewness = 36 / 3,16³ ≈ 1,14: güçlü sağa çarpık. Bunu yapan tek değer 10.
 
 Küpü almak işareti korur: ortalamanın sağındaki büyük sapmalar pozitif, solundakiler negatif katkı verir. Kaba bir rehber: |skewness| < 0,5 yaklaşık simetrik, 0,5–1 orta, > 1 güçlü çarpıklık.
 
@@ -31,6 +33,10 @@ Küpü almak işareti korur: ortalamanın sağındaki büyük sapmalar pozitif, 
 $$g_2 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^4 - 3$$
 
 - Semboller skewness'takiyle aynı; burada z-score'lar dördüncü kuvvete yükseltilir. Normal dağılımda bu ortalama 3 çıktığı için 3 çıkarılır; böylece normal dağılım 0 alır.
+
+**Elle örnek.** 10 değer: bir −10, sekiz 0, bir 10. Ortalama 0, variance 200/10 = 20. Dördüncü kuvvetlerin ortalaması 20.000/10 = 2.000. Excess kurtosis = 2.000/20² − 3 = **2**: çoğu değer ortada, ama uçlar çok uzakta. Beşi −10, beşi 10 olsaydı sonuç 1 − 3 = **−2** olurdu: hiç kuyruk yok.
+
+Parantez içindeki isimler yalnızca etikettir, ezberlemen gerekmez:
 
 - **≈ 0 (mesokurtic):** normal dağılım gibi.
 - **> 0 (leptokurtic):** kalın kuyruklar. Uç olaylar normalden çok daha sık. Finansal getiriler, sigorta hasarları, ağ trafiği.
@@ -52,7 +58,7 @@ Bir boxplot, five-number summary'nin resmidir, artı outlier'lar:
 
 Veri: 30, 34, 36, 38, 40, 41, 42, 43, 44, 45, 46, 48, 50, 52, 55, 88, 97.
 
-1. $Q_1 = 40$, median $= 44$, $Q_3 = 50$ (linear interpolation).
+1. $Q_1 = 40$, median $= 44$, $Q_3 = 50$. (Önceki konudaki ikinci yöntem: $0{,}25 \times 16 = 4$, en küçükten 4 adım ilerle: 40. $0{,}75 \times 16 = 12$ adım: 50.)
 2. $\text{IQR} = 50 - 40 = 10$.
 3. Alt fence: $40 - 1{,}5 \times 10 = 25$. Üst fence: $50 + 1{,}5 \times 10 = 65$.
 4. Fence'lerin içindeki en küçük değer 30, en büyük 55: bıyıklar 30 ve 55'e uzanır.
@@ -94,11 +100,15 @@ Birçok yöntem (linear regression'ın residual varsayımları, t-test, mesafe t
 | **Box-Cox** | $\frac{x^\lambda - 1}{\lambda}$ ($\lambda = 0$ ise $\log x$) | Sadece pozitif veri; en iyi $\lambda$ veriden seçilir |
 | **Yeo-Johnson** | Box-Cox'un genellemesi | Sıfır ve negatif değerler de olabilir |
 
+Box-Cox'taki $\lambda$ (lambda), dönüşümün gücünü ayarlayan sayıdır. $\lambda = 1$ şekli değiştirmez, $\lambda = 0{,}5$ karekök gibi, $\lambda = 0$ log gibi davranır. Program birçok $\lambda$ dener ve veriyi normal dağılıma en çok benzeteni seçer.
+
 <!-- fig:boxcox -->
 
 > **Gerçek hayatta:** Ev fiyatı tahmininde target'ı $\log(\text{fiyat})$ olarak modellemek çok yaygındır. Bir modelin 100.000 TL'lik bir evde 50.000 TL hata yapmasıyla 10 milyon TL'lik bir evde 50.000 TL hata yapması aynı değildir. Log ölçeğinde hatalar **yüzdesel** hale gelir, bu da genelde iş tarafının umursadığı şeydir.
 
 ## Machine learning'de nerede?
+
+Bu tablo ileriki konulara köprü. Buradaki model adlarını henüz bilmiyorsan şimdilik atlayabilirsin.
 
 | Kavram | ML'deki yeri |
 |---|---|
@@ -125,7 +135,7 @@ Birçok yöntem (linear regression'ın residual varsayımları, t-test, mesafe t
 
 **4. Tahmini geri dönüştürmeyi unutmak.**
 - *Nasıl fark edilir:* $\log(y)$ ile eğitilen modelin tahminleri doğrudan raporlanıyor (ör. "tahmini fiyat 13,2").
-- *Nasıl çözülür:* `np.expm1` ile geri çevir ya da `TransformedTargetRegressor` kullan; mean için smearing düzeltmesini hatırla.
+- *Nasıl çözülür:* `np.expm1` ile geri çevir ya da `TransformedTargetRegressor` kullan; geri çevrilen tahmin ortalamayı biraz düşük gösterir. Ortalama önemliyse tahminleri, eğitim hatalarından hesaplanan bir düzeltme çarpanıyla çarp (buna **smearing** denir).
 
 ## Python
 

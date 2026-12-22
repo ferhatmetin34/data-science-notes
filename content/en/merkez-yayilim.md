@@ -45,7 +45,7 @@ The most frequent value. For categorical data (best-selling colour, most common 
 
 Try this in the simulation:
 
-- Press **A billionaire walks in**: the mean jumps from 35 to 417, the SD from 5 to 1,377; the median stays at 35, and the IQR and MAD barely change.
+- Press **A billionaire walks in**: the mean jumps from 35 to 417, while the median stays at 35. The standard deviation (SD), the typical distance of the values from the mean, also jumps from 5 to 1,377. The IQR and MAD measure spread too; we'll meet them shortly. For now, just notice that they barely move.
 - Press **A typo**: a single bad record (350 instead of 35) is enough to break the mean and the SD. Errors like this are very common in real datasets.
 - Grab a point and slowly drag it right: the mean follows you, but the median doesn't move at all until the point crosses the middle.
 
@@ -59,11 +59,11 @@ $$\bar{x}_w = \frac{\sum w_i x_i}{\sum w_i}$$
 
 - $x_i$: the $i$-th value; $w_i$: its weight (e.g. the course credits). The weighted sum is divided by the sum of the weights.
 
-> **In real life:** Your GPA: you scored 90 in a 3-credit course, 70 in a 4-credit one and 50 in a 3-credit one. The simple average is 70 and the weighted average is $(3 \cdot 90 + 4 \cdot 70 + 3 \cdot 50)/10 = 70$. The same here by coincidence; but had you scored 90 in the 4-credit course, the weighted average would be 72. A portfolio's return, an inflation basket and a weighted survey result are all weighted means.
+> **In real life:** Your GPA: you scored 90 in a 3-credit course, 70 in a 4-credit one and 50 in a 3-credit one. The simple average is 70 and the weighted average is $(3 \cdot 90 + 4 \cdot 70 + 3 \cdot 50)/10 = 70$. The same here by coincidence; but had you scored 90 instead of 70 in the 4-credit course, the simple average would be 76.7 and the weighted average 78. A portfolio's return, an inflation basket and a weighted survey result are all weighted means.
 
 ### Trimmed mean
 
-Drop a percentage (e.g. 10%) of the smallest and largest values and average the rest. A compromise between mean and median. That's why the highest and lowest judges' scores are dropped in gymnastics and figure skating.
+Drop a percentage (e.g. 10%) of the smallest and largest values and average the rest. A compromise between mean and median. That's why the highest and lowest judges' scores are dropped in gymnastics and figure skating. Example: 10% of the 12 café incomes is 1.2, rounded down, so 1 value is dropped at each end (28 and 45). The other 10 values add up to 352, so the trimmed mean is 35.2.
 
 ### Geometric mean: for growth rates
 
@@ -75,7 +75,7 @@ $$\bar{x}_g = \left(\prod x_i\right)^{1/n} = \sqrt{1.5 \times 0.5} = 0.866$$
 
 - $x_i$: each period's growth factor (a 50% rise is 1.5, a 50% fall 0.5); $\prod$: multiply them all; the power $1/n$: the $n$-th root.
 
-So the average per year is **−13.4%**. Use the geometric mean for growth rates, interest, population growth and percentage improvements in model performance.
+The factor 0.866 says the money shrinks to 86.6% per year on average: 0.866 − 1 = −0.134. So the average per year is **−13.4%**. Use the geometric mean for growth rates, interest, population growth and percentage improvements in model performance.
 
 ### Harmonic mean: for rates
 
@@ -87,7 +87,7 @@ $$\bar{x}_h = \frac{n}{\sum 1/x_i} = \frac{2}{1/60 + 1/30} = 40$$
 
 - $x_i$: the speed on each leg; $n$: the number of legs; $\sum 1/x_i$: the sum of the reciprocals of the speeds.
 
-You spend more time on the road while driving slowly, so the slow speed gets more "weight". The most famous harmonic mean in ML: the **F1 score**, the harmonic mean of precision and recall. If one of them is very low, F1 is low too; an arithmetic mean would hide that.
+You spend more time on the road while driving slowly, so the slow speed gets more "weight". The most famous harmonic mean in ML: the **F1 score**, the harmonic mean of precision and recall. Precision is the share of the model's "yes" answers that are right. Recall is the share of the real cases that it finds. If one of them is very low, F1 is low too; an arithmetic mean would hide that.
 
 Always: **harmonic ≤ geometric ≤ arithmetic** (all three are equal when all values are equal).
 
@@ -112,7 +112,7 @@ The **standard deviation** ($s$ or $\sigma$) is the square root of the variance 
 
 **Why square?** The sum of the deviations is always 0 (positive and negative deviations cancel). Squaring makes them all positive, emphasizes large deviations, and keeps the function differentiable (important for optimization).
 
-**Why $n - 1$?** (**Bessel's correction**) The values in a sample sit closer to the sample's **own** mean than to the population mean (because $\bar{x}$ places itself right in the middle of them). Dividing by $n$ systematically underestimates the variance. We "spent" one **degree of freedom** computing the mean: if the mean of $n$ values is known, only $n - 1$ of them are free.
+**Why $n - 1$?** (**Bessel's correction**) The values in a sample sit closer to the sample's **own** mean than to the population mean (because $\bar{x}$ places itself right in the middle of them). Dividing by $n$ systematically underestimates the variance. The number $n - 1$ is called the **degrees of freedom**: how many values can be chosen freely. Example: let the mean of three numbers be 5. You can pick the first two as you like, say 4 and 8. The third must then be 3, because the total has to be 15. Only two of the three values are free.
 
 ### Worked example: variance by hand
 
@@ -126,7 +126,7 @@ Values: 2, 4, 4, 4, 5, 5, 7, 9.
 
 ### IQR (interquartile range)
 
-The width of the middle 50%: $\text{IQR} = Q_3 - Q_1$. It ignores the 25% at each end completely, which makes it **robust**. It is the box of a boxplot (more in the skewness topic).
+The width of the middle 50%: $\text{IQR} = Q_3 - Q_1$. It ignores the 25% at each end completely, which makes it **robust**, meaning extreme values hardly affect it. For the 8 values above (2, 4, 4, 4, 5, 5, 7, 9), $Q_1 = 4$ and $Q_3 = 5.5$, so IQR = 1.5. The next topic shows how to find quartiles by hand. It is the box of a boxplot (more in the skewness topic).
 
 ### MAD (median absolute deviation)
 
@@ -134,7 +134,9 @@ The median of each value's distance from the median:
 
 $$\text{MAD} = \text{median}\big(|x_i - \text{median}(x)|\big)$$
 
-The robust counterpart of the standard deviation. For a normal distribution $\sigma \approx 1.4826 \times \text{MAD}$. It is used for the **robust z-score** in outlier detection: $(x - \text{median}) / (1.4826 \cdot \text{MAD})$.
+For the same 8 values the median is 4.5. The distances from it, in order, are 0.5, 0.5, 0.5, 0.5, 0.5, 2.5, 2.5, 4.5. The middle of these is 0.5, so MAD = 0.5.
+
+MAD is the robust counterpart of the standard deviation. For a normal distribution $\sigma \approx 1.4826 \times \text{MAD}$. It is used for the **robust z-score** in outlier detection: $(x - \text{median}) / (1.4826 \cdot \text{MAD})$.
 
 ### Coefficient of variation (CV)
 
@@ -145,6 +147,8 @@ To compare the spread of variables on different scales: $\text{CV} = s / \bar{x}
 ## Robust vs sensitive: the billionaire in the café
 
 A summary of the two situations in the simulation:
+
+Values are in thousand TL: 5,000 means 5 million TL a month.
 
 | Measure | 12 people | + billionaire (5,000) | Change |
 |---|---|---|---|
@@ -159,6 +163,8 @@ How many "bad" values a statistic can withstand is called its **breakdown point*
 
 ## Where is it in machine learning?
 
+This table is a bridge to later topics. If you don't know these model names yet, you can skip it for now.
+
 | Concept | Where it shows up in ML |
 |---|---|
 | Mean and SD | StandardScaler (z-score), batch normalization, filling missing values with the mean |
@@ -169,7 +175,7 @@ How many "bad" values a statistic can withstand is called its **breakdown point*
 | Harmonic mean | F1 score, F-beta |
 | Geometric mean | Growth rates, the G-mean metric (geometric mean of sensitivity and specificity on imbalanced data) |
 | MAD | Anomaly detection with the robust z-score |
-| CV | Consistency of cross-validation scores, relative variability of features |
+| Coefficient of variation | Relative variability of features; how much a model's scores move across different parts of the data |
 
 ## Problems: how to detect them, how to fix them
 

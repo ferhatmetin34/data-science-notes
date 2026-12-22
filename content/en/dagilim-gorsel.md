@@ -11,7 +11,7 @@ There are many ways to draw that picture, and each answers a different question.
 The idea is the simplest of all: cut the number line into equal **bins**, count how many observations fall into each bin, and draw a bar for each count.
 
 - The **height** of a bar is the count (or the proportion, or the **density**).
-- **Density** = proportion ÷ bin width. With the density scale, the total area of the bars is 1. That lets you draw a curve (KDE, normal) on top and compare histograms with different bin widths.
+- **Density** = proportion ÷ bin width. With the density scale, the total area of the bars is 1. That lets you draw a curve (KDE, normal) on top and compare histograms with different bin widths. Example: 60 of 300 customers fall in a bin 2 hours wide. The proportion is 60/300 = 0.2, the density 0.2/2 = 0.1.
 
 ### The bin width trap
 
@@ -27,6 +27,8 @@ Rules of thumb for a starting point:
 | Sturges | $k = \lceil \log_2 n \rceil + 1$ | Small, roughly normal data. Too few bins for large n |
 | Square root | $k = \lceil \sqrt{n} \rceil$ | Quick default |
 | Freedman-Diaconis | bin width $= 2 \cdot \text{IQR} \cdot n^{-1/3}$ | Skewed data or data with outliers (uses IQR, so it's robust) |
+
+$k$: number of bins; $n$: number of observations; $\lceil\;\rceil$: round up; $\log_2 n$: the power of 2 that gives $n$; IQR: the width of the middle 50%. Example: for $n = 300$, $\log_2 300 \approx 8.2$, round up to 9, add 1: Sturges suggests 10 bins. The square root rule gives $\sqrt{300} \approx 17.3$, so 18 bins.
 
 These are starting points, not answers. **Always try 2–3 different bin counts.** If the shape you see survives across them, it's real.
 
@@ -47,25 +49,17 @@ $$\hat{f}(x) = \frac{1}{n h} \sum_{i=1}^{n} K\!\left(\frac{x - x_i}{h}\right)$$
 - $x_i$: the data points; $n$: the number of points; $x$: where the density is computed.
 - $K$: the kernel, the shape of the small bump placed on each point (usually a normal curve); $h$: the bandwidth, the width of the bump.
 
+**By hand.** Data 1, 2, 4 and $h = 1$. At $x = 2$ the three hills have heights 0.242 (from 1), 0.399 (from 2) and 0.054 (from 4). The sum is 0.695; divide by three: 0.23. At $x = 6$ only the hill of 4 reaches a little: 0.054/3 ≈ 0.02. The curve is high near the points and low far away.
+
 The width of each hill is the **bandwidth** $h$. It plays exactly the role the bin width plays in a histogram:
 
 - **Small h:** every point gets its own spike. Noisy.
 - **Large h:** everything melts into one smooth hill. Real peaks disappear.
-- Default (Silverman's rule): $h = 0.9 \cdot \min(s, \text{IQR}/1.34) \cdot n^{-1/5}$.
+- Default (Silverman's rule): $h = 0.9 \cdot \min(s, \text{IQR}/1.34) \cdot n^{-1/5}$. Here $s$ is the standard deviation, IQR the width of the middle 50%, $n$ the number of points, and $\min$ means take the smaller one. Dividing the IQR by 1.34 puts it on the same scale as the standard deviation for normal data.
 
 KDE has one more trap: the curve "leaks" past the edges of the data. A KDE of delivery times can show density below 0 minutes, and a KDE of exam scores can show density above 100. The data can't be there, the hills just spill over. (Fix: `cut=0` in seaborn, or a boundary-corrected KDE, or simply knowing to ignore that region.)
 
 > **In real life:** A real-estate site shows a smooth KDE of flat prices per neighbourhood. In one neighbourhood the curve has two humps: older flats and new luxury builds. A KDE draws this more cleanly than a histogram, and it's easier to overlay 5 neighbourhoods as 5 curves than as 5 histograms.
-
-## Try it: the same data, four views
-
-<!-- sim:distview -->
-
-Things to try:
-- "Café arrival time", bins = 3: one wide hump. Bins = 20: two peaks. Bins = 80 with n = 30: random teeth.
-- Set the bandwidth to 0.2×, then to 3×. Same data, three different stories.
-- "Daily stock return": the histogram looks like a fairly normal bell, but the QQ plot shows both ends flying off the line.
-- ECDF and QQ plot have no smoothing knob. That's why they are the "honest" views.
 
 ## ECDF: the curve of "how many are at most x?"
 
@@ -76,6 +70,8 @@ $$\hat{F}(x) = \frac{\#\{x_i \le x\}}{n}$$
 - $\#\{x_i \le x\}$: the number of data points less than or equal to $x$; $n$: the total number of points.
 
 Draw it by sorting the data and climbing by $1/n$ at each point. The result is a staircase from 0 to 1.
+
+**By hand.** Five deliveries: 12, 15, 15, 20, 30 minutes. Three took 15 minutes or less: $\hat{F}(15) = 3/5 = 0.6$. At 20 minutes it is 4/5 = 0.8.
 
 How to read it:
 - **Percentiles straight off the curve:** go across from 0.5 on the y-axis to the curve, then down: that's the median. From 0.9: the 90th percentile (P90).
@@ -95,7 +91,7 @@ Many methods (the t-test, the confidence intervals of linear regression, some an
 
 How it's built:
 1. Sort the data: $x_{(1)} \le x_{(2)} \le \dots \le x_{(n)}$.
-2. For each position $i$, compute where a standard normal would put the $i$-th of $n$ points: $z_i = \Phi^{-1}\!\left(\frac{i - 0.5}{n}\right)$.
+2. For each position $i$, compute where a standard normal would put the $i$-th of $n$ points: $z_i = \Phi^{-1}\!\left(\frac{i - 0.5}{n}\right)$. $\Phi^{-1}$ answers "below which z value does this share of the data lie?". Example: for the smallest of 10 points, $(1 - 0.5)/10 = 0.05$ and $\Phi^{-1}(0.05) = -1.64$.
 3. Plot the pairs $(z_i, x_{(i)})$.
 
 If the data are normal, the points fall on a **straight line** (the slope is the SD, the intercept is the mean). Every deviation from the line has a meaning:
@@ -114,9 +110,19 @@ If the data are normal, the points fall on a **straight line** (the slope is the
 
 Wiggling at the very ends is normal for small samples (the extremes are noisy). Look at the **overall pattern**, not at 2–3 points.
 
-> **In real life:** A risk team checks whether daily returns are normal before using a normal-based Value-at-Risk model. The histogram looks bell-shaped, but in the QQ plot the bottom-left points plunge far below the line. The bad days are worse than the normal predicts, so the model underestimates the risk. They switch to a Student t or historical-simulation model.
+> **In real life:** A risk team checks whether daily returns are normal before using a normal distribution to answer "how much could we lose on a bad day?". The histogram looks bell-shaped, but in the QQ plot the bottom-left points plunge far below the line. The bad days are worse than the normal predicts, so the model underestimates the risk. They switch to a distribution that leaves more room for extreme days.
 
 QQ plots aren't only for the normal: you can compare against any distribution (e.g. exponential for waiting times), or compare two samples to each other (quantiles of group A vs group B).
+
+## Try it: the same data, four views
+
+<!-- sim:distview -->
+
+Things to try:
+- "Café arrival time", bins = 3: one wide hump. Bins = 20: two peaks. Bins = 80 with n = 30: random teeth.
+- Set the bandwidth to 0.2×, then to 3×. Same data, three different stories.
+- "Daily stock return": the histogram looks like a fairly normal bell, but the QQ plot shows both ends flying off the line.
+- ECDF and QQ plot have no smoothing knob. That's why they are the "honest" views.
 
 ## Violin, strip and swarm: comparing groups
 
@@ -149,6 +155,8 @@ The boxplot is great for comparing many groups side by side, but it shows only 5
 | Very little data | Strip / swarm, or ECDF |
 
 ## Where it shows up in ML
+
+This table is a bridge to later topics. If you don't know these model names yet, you can skip it for now.
 
 | Place | Why look at the distribution |
 |---|---|

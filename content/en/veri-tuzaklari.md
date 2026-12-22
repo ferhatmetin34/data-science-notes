@@ -33,7 +33,7 @@ Real cases: admission rates by gender at universities (overall one gender seemed
 
 **How to fix it:**
 - Compare within groups (**stratify**), and report the stratified result.
-- Use a weighted average with the **same** weights for both arms (standardization), or a regression that includes the confounder.
+- Recompute A and B as if both had the **same** share of mild and severe patients. With half and half, A: (93 + 73)/2 = 83%, B: (87 + 69)/2 = 78%. This is called **standardization** (the same name as turning values into z-scores, but a different operation), or a regression that includes the confounder.
 - Best: design it away with **randomization** (A/B tests), so the confounder is balanced by chance.
 - Decide with a causal diagram which variables to adjust for. (Not every third variable should be adjusted for; that's in the causal inference part.)
 
@@ -50,7 +50,7 @@ Everyday versions:
 - Investment funds with great 10-year track records: the funds that did badly were closed and dropped from the database.
 
 **In ML:**
-- **Credit models** trained only on approved loans (the opening example). The fix has a name: **reject inference**.
+- **Credit models** trained only on approved loans (the opening example). The fix has a name: **reject inference**, estimating from what you know how the rejected applicants would have done and adding them to the model.
 - **Churn models** trained only on customers who are still active at the snapshot date.
 - **Predictive maintenance** with sensor data only from machines that are still running.
 
@@ -63,6 +63,8 @@ Everyday versions:
 When the data includes only cases that passed a filter based on **two** variables, those two variables can look negatively related even if they are independent in the whole population.
 
 <!-- fig:berkson -->
+
+**By hand.** There are 100 restaurants. Good or bad food is unrelated to a good or bad location, so there are 25 of each combination. The 25 with both bad food and a bad location close. Of the 50 left with a good location, 25 have good food: 50%. All 25 left with a bad location have good food: 100%. A bad location looks like a sign of good food, but the closed restaurants created that.
 
 Everyday versions:
 - "The restaurants with the best food have the worst locations": a bad location **and** bad food → it closed. Among the survivors, a bad location must be compensated by good food.
@@ -117,6 +119,8 @@ Ignoring how common something is (the **base rate**, or **prior**) when interpre
 
 <!-- fig:baserate -->
 
+The same calculation as a formula. The disease affects 1% (0.01), the test catches 90% of the sick (0.90) and wrongly flags 5% (0.05) of the healthy (0.99). $P(\text{sick} \mid +)$ is the probability that someone who tests positive is really sick:
+
 $$P(\text{sick} \mid +) = \frac{P(+ \mid \text{sick})\,P(\text{sick})}{P(+)} = \frac{0.90 \times 0.01}{0.90 \times 0.01 + 0.05 \times 0.99} = \frac{0.009}{0.0585} \approx 15\%$$
 
 **In ML:** this is why **precision** collapses for rare classes. A fraud model with 95% recall and a 2% false positive rate, applied to transactions where 0.1% are fraud, flags about 21 legitimate transactions for every real fraud (precision ≈ 4.5%). The model is good; the base rate is low.
@@ -132,7 +136,7 @@ $$P(\text{sick} \mid +) = \frac{P(+ \mid \text{sick})\,P(\text{sick})}{P(+)} = \
 | **Sampling / selection bias** | The sample isn't representative of the population | An online survey about internet use | Random sampling, weighting, compare with known population stats |
 | **Measurement bias** | The measuring process is systematically off | A scale that always adds 1 kg; questions that push answers | Calibrate, validate against a gold standard |
 | **Label bias** | The target labels reflect past decisions, not the truth | "Good employee" labels from biased past reviews | Audit labels, use more objective outcomes |
-| **Look-ahead bias** | Using information that wasn't available at the time | Backtesting with revised economic data | Point-in-time data, time-based splits |
+| **Look-ahead bias** | Using information that wasn't available at the time | Backtesting with revised economic data | Use only the values known on that date in each row (point-in-time data), time-based splits |
 | **Confirmation bias** | Looking for and keeping only results that confirm the hypothesis | Stopping the analysis once the expected effect appears | Pre-register the analysis plan, let others review |
 | **Omitted variable bias** | A missing confounder distorts the effect of an included variable | Ice cream "causes" drowning | Include the confounder, or randomize |
 

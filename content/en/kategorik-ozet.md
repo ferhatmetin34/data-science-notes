@@ -4,7 +4,7 @@ Means and standard deviations don't work for **categorical** data. What's the "a
 
 That sounds trivial, but one table of counts can be turned into percentages in **three different ways**, and each answers a completely different question. Mixing them up is one of the most common mistakes in reports and dashboards.
 
-> **In real life:** A news headline: "70% of drivers in accidents had not been drinking, so sober drivers are more dangerous!" That's a column percentage (of the accidents, how many drivers were sober) read as if it were a row percentage (of sober drivers, how many have accidents). Since most drivers on the road are sober, most accidents naturally involve sober drivers. The real question is the accident **rate** within each group.
+> **In real life:** A news headline: "70% of drivers in accidents had not been drinking, so sober drivers are more dangerous!" The headline answers "what share of drivers in accidents were sober?" but reads it as "what share of sober drivers have accidents?". Those are two different questions. Since most drivers on the road are sober, most accidents naturally involve sober drivers. The real question is the accident **rate** within each group.
 
 ## Frequency table and bar chart: one variable
 
@@ -66,6 +66,11 @@ The **Total** row and column are the **margins** (marginal totals): the distribu
 
 **Total %** (all cells sum to 100%): *what share of all customers are in each combination?*
 
+| | Stayed | Left |
+|---|---|---|
+| Monthly | 42% | **18%** |
+| Yearly | 38% | 2% |
+
 → 18% of all customers are "monthly and left". This is the **joint probability** table from the probability part.
 
 In the language of probability: row % = $P(\text{churn} \mid \text{contract})$, column % = $P(\text{contract} \mid \text{churn})$, total % = $P(\text{contract}, \text{churn})$. They are connected by Bayes' theorem, but they're **not the same number**.
@@ -78,9 +83,11 @@ In the language of probability: row % = $P(\text{churn} \mid \text{contract})$, 
 
 <!-- sim:crosstab -->
 
+The 500 customers in the simulation are a separate example, so their percentages differ from the 1,000-customer table above.
+
 Things to try:
 - Rows = Contract, columns = Churn. Switch between row % and column %: the same cell changes meaning.
-- Rows = Region, columns = Plan: Cramér's V is close to 0. The two are almost independent, so all rows look alike in row %.
+- Rows = Region, columns = Plan: Cramér's V is close to 0. Cramér's V says how related two categories are, from 0 (not at all) to 1 (fully); the next topic computes it. The two are almost independent, so all rows look alike in row %.
 - Chart = mosaic plot: the column widths show group sizes, the colour heights show row %. If all columns have the same colour heights, the variables are independent.
 
 ## Stacked bars and the mosaic plot
@@ -113,6 +120,8 @@ A **pivot table** is the same thing laid out with one grouping variable in the r
 
 ## Where it shows up in ML
 
+This table is a bridge to later topics. If you don't know these model names yet, you can skip it for now.
+
 | Place | What you do |
 |---|---|
 | EDA | Frequency table of every categorical feature: rare levels, typos ("istanbul", "Istanbul", "İST"), missing as its own category |
@@ -132,7 +141,7 @@ A **pivot table** is the same thing laid out with one grouping variable in the r
 **2. Rates from tiny groups.**
 - *Detect:* a category with a 0% or 100% rate, or a rate far from all others, with small n.
 - *Fix:* show n and a confidence interval (e.g. Wilson), merge rare categories, or shrink toward the overall rate (**smoothing**, as in a Bayesian average).
-- *Example:* "Branch X has a 100% conversion rate!" It had 3 visitors and 3 bought. With smoothing (add 10 pseudo-visitors at the overall rate of 12%): (3 + 1.2) / (3 + 10) = 32%. Still high, but no longer absurd.
+- *Example:* "Branch X has a 100% conversion rate!" It had 3 visitors and 3 bought. Smoothing adds 10 imaginary visitors who behave at the overall rate. If that rate is 12%, 10 × 0.12 = 1.2 of them count as buyers. The new rate is (3 + 1.2) / (3 + 10) = 4.2 / 13 = 32%. Still high, but no longer absurd.
 
 **3. Too many categories (high cardinality).**
 - *Detect:* the frequency table has hundreds of rows, most with a count of 1–5.

@@ -19,6 +19,8 @@
 
 **Percentile rank** ise ters sorudur: "Bu değer, verinin yüzde kaçından büyük?" Sınavda 80 alan biri, sınıfın %90'ından yüksekse 90. percentile'dadır.
 
+Elle örnek: 10 öğrencinin notları 45, 52, 60, 64, 66, 70, 72, 80, 85, 94. 80 alan öğrencinin altında 7 kişi var: 7/10 = %70. Bazı programlar eşit notları yarım sayar: (7 + 0,5)/10 = %75. Aşağıdaki simülasyon ve kod bu ikinci yolu kullanıyor.
+
 ### Worked example: çeyrekleri elle bulmak
 
 Değerler (sıralı, $n = 9$): 11, 12, 13, 16, 16, 17, 18, 21, 22.
@@ -27,7 +29,7 @@ Değerler (sıralı, $n = 9$): 11, 12, 13, 16, 16, 17, 18, 21, 22.
 - **$Q_1$ ($(n+1)$ yöntemi):** pozisyon $0{,}25 \times (9 + 1) = 2{,}5$, yani 2. ve 3. değerin ortası: $(12 + 13)/2 = 12{,}5$.
 - **$Q_3$:** pozisyon $0{,}75 \times 10 = 7{,}5$: $(18 + 21)/2 = 19{,}5$.
 
-**Dikkat: tek bir "doğru" yöntem yok.** numpy ve pandas'ın varsayılan yöntemi (linear interpolation, pozisyon $p \times (n-1)$) burada $Q_1 = 13$ ve $Q_3 = 18$ verir. Excel, R ve ders kitapları farklı yöntemler kullanabilir. Büyük veride fark önemsizdir; küçük veride rapora hangi yöntemi kullandığını yaz.
+**Dikkat: tek bir "doğru" yöntem yok.** numpy ve pandas'ın varsayılan yöntemi (linear interpolation, pozisyon $p \times (n-1)$) burada $Q_1 = 13$ ve $Q_3 = 18$ verir. Hesabı şöyle: $0{,}25 \times 8 = 2$, yani en küçük değerden 2 adım ilerle ve 13'e gel. $0{,}75 \times 8 = 6$, yani 6 adım ilerle ve 18'e gel. Excel, R ve ders kitapları farklı yöntemler kullanabilir. Büyük veride fark önemsizdir; küçük veride rapora hangi yöntemi kullandığını yaz.
 
 > **Gerçek hayatta:** Web servislerinde hız genelde ortalamayla değil, percentile'larla ölçülür: **p50, p95, p99 latency**. "Ortalama yanıt süresi 120 ms" iyi görünür, ama p99 = 3 saniye ise her 100 kullanıcıdan biri sayfanın donduğunu yaşıyor. SLA'lar (hizmet seviyesi anlaşmaları) çoğu zaman "isteklerin %99'u 500 ms'nin altında" diye yazılır.
 
@@ -45,6 +47,8 @@ Yukarıdaki örnek için ($(n+1)$ yöntemiyle): 11, 12,5, 16, 19,5, 22. Bu beş 
 
 $$z = \frac{x - \bar{x}}{s}$$
 
+- $x$: baktığın değer; $\bar{x}$: ortalama; $s$: standard deviation.
+
 - $z = 0$: tam ortalamada.
 - $z = +2$: ortalamanın 2 SD üstünde.
 - $z = -1{,}5$: ortalamanın 1,5 SD altında.
@@ -60,7 +64,7 @@ z-score'un birimi yoktur. Bu yüzden **farklı ölçekleri** karşılaştırman�
 
 Ham sayılar karşılaştırılamaz (3,4 ile 82). z-score'lar karşılaştırılabilir: Mehmet kendi okulunda göreceli olarak biraz daha iyi. (Elbette okulların zorluğu farklıysa bu karşılaştırma da eksik kalır: z-score sadece "kendi grubuna göre" konumu söyler.)
 
-**Standardization:** bir kolonun bütün değerlerini z-score'a çevirmeye standardization denir. Sonuçta kolonun ortalaması 0, SD'si 1 olur. ML'de **StandardScaler** budur ve mesafe tabanlı modeller (KNN, k-means, SVM), regularization ve gradient descent için çok önemlidir: yoksa birimi büyük olan feature (ör. maaş, TL cinsinden) küçük olanı (ör. yaş) ezer.
+**Standardization:** bir kolonun bütün değerlerini z-score'a çevirmeye standardization denir. Sonuçta kolonun ortalaması 0, SD'si 1 olur. ML'de **StandardScaler** budur ve değerler arasındaki mesafeye bakan modeller için çok önemlidir (bunları ileride göreceğiz): yoksa birimi büyük olan feature (ör. maaş, TL cinsinden) küçük olanı (ör. yaş) ezer.
 
 **z-score ve percentile ilişkisi:** veri yaklaşık normal ise z-score'dan percentile'a geçebilirsin: $z = 1$ ≈ 84. percentile, $z = 2$ ≈ 97,7. percentile. Veri çarpıksa bu dönüşüm yanlıştır; doğrudan percentile hesapla.
 
@@ -102,6 +106,8 @@ Simülasyonda dene:
 - Bin genişliğini 5, 10 ve 20 arasında değiştir: aynı veri, farklı tablo ve histogram. Hangi bin genişliğinde 18 alan öğrenci (bir outlier) en net görünüyor?
 
 ## Machine learning'de nerede?
+
+Bu tablo ileriki konulara köprü. Buradaki model adlarını henüz bilmiyorsan şimdilik atlayabilirsin.
 
 | Kavram | ML'deki yeri |
 |---|---|
@@ -146,7 +152,7 @@ print(s.describe())                                      # five-number summary +
 # Percentile rank
 from scipy import stats
 notlar = np.array([45, 52, 60, 64, 66, 70, 72, 80, 85, 94])
-print(stats.percentileofscore(notlar, 80, kind="mean"))  # 75.0
+print(stats.percentileofscore(notlar, 80, kind="mean"))  # 75.0 (eşit not yarım sayılır)
 
 # z-score ve standardization
 z = (notlar - notlar.mean()) / notlar.std(ddof=1)

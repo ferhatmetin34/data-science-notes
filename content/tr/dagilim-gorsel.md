@@ -11,7 +11,7 @@ Bu resmi çizmenin birçok yolu var ve her biri farklı bir soruya cevap veriyor
 Fikir en basitinden: sayı doğrusunu eşit **bin**'lere (kovalara) böl, her kovaya kaç gözlem düştüğünü say ve her sayı için bir çubuk çiz.
 
 - Çubuğun **yüksekliği** sayıdır (ya da oran, ya da **density**).
-- **Density** = oran ÷ bin genişliği. Density ölçeğinde çubukların toplam alanı 1 olur. Böylece üstüne bir eğri (KDE, normal) çizebilir ve farklı bin genişlikli histogramları karşılaştırabilirsin.
+- **Density** = oran ÷ bin genişliği. Density ölçeğinde çubukların toplam alanı 1 olur. Böylece üstüne bir eğri (KDE, normal) çizebilir ve farklı bin genişlikli histogramları karşılaştırabilirsin. Örnek: 300 müşterinin 60'ı 2 saat genişliğindeki bir bin'de. Oran 60/300 = 0,2, density 0,2/2 = 0,1.
 
 ### Bin genişliği tuzağı
 
@@ -27,6 +27,8 @@ Başlangıç noktası için pratik kurallar:
 | Sturges | $k = \lceil \log_2 n \rceil + 1$ | Küçük, yaklaşık normal veri. Büyük n için çok az bin verir |
 | Karekök | $k = \lceil \sqrt{n} \rceil$ | Hızlı varsayılan |
 | Freedman-Diaconis | bin genişliği $= 2 \cdot \text{IQR} \cdot n^{-1/3}$ | Çarpık ya da outlier'lı veri (IQR kullandığı için robust) |
+
+$k$: bin sayısı; $n$: gözlem sayısı; $\lceil\;\rceil$: yukarı yuvarla; $\log_2 n$: 2'yi kaçıncı kuvvete alırsan $n$ eder; IQR: ortadaki %50'nin genişliği. Örnek: $n = 300$ için $\log_2 300 \approx 8{,}2$, yukarı yuvarla 9, 1 ekle: Sturges 10 bin önerir. Karekök kuralı $\sqrt{300} \approx 17{,}3$, yani 18 bin önerir.
 
 Bunlar cevap değil, başlangıç noktası. **Her zaman 2-3 farklı bin sayısı dene.** Gördüğün şekil hepsinde ayakta kalıyorsa gerçektir.
 
@@ -47,25 +49,17 @@ $$\hat{f}(x) = \frac{1}{n h} \sum_{i=1}^{n} K\!\left(\frac{x - x_i}{h}\right)$$
 - $x_i$: veri noktaları; $n$: nokta sayısı; $x$: yoğunluğun hesaplandığı yer.
 - $K$: kernel, her noktaya konan küçük tepenin şekli (genellikle normal eğri); $h$: bandwidth, tepenin genişliği.
 
+**Elle örnek.** Veri 1, 2, 4 ve $h = 1$. $x = 2$'de üç tepenin yüksekliği: 1'den gelen 0,242, 2'den gelen 0,399, 4'ten gelen 0,054. Toplam 0,695, üçe böl: 0,23. $x = 6$'da ise yalnızca 4'ün tepesi biraz ulaşır: 0,054/3 ≈ 0,02. Eğri noktaların yanında yüksek, uzağında alçaktır.
+
 Her tepenin genişliği **bandwidth** $h$'dir. Histogramdaki bin genişliğinin rolünün aynısını oynar:
 
 - **Küçük h:** her nokta kendi sivri tepesini alır. Gürültülü.
 - **Büyük h:** her şey tek bir yumuşak tepeye erir. Gerçek tepeler kaybolur.
-- Varsayılan (Silverman kuralı): $h = 0.9 \cdot \min(s, \text{IQR}/1.34) \cdot n^{-1/5}$.
+- Varsayılan (Silverman kuralı): $h = 0{,}9 \cdot \min(s, \text{IQR}/1{,}34) \cdot n^{-1/5}$. Burada $s$ standard deviation, IQR ortadaki %50'nin genişliği, $n$ nokta sayısı, $\min$ ikisinden küçük olanı seç demektir. IQR'yi 1,34'e bölmek onu normal veride standard deviation ile aynı ölçeğe getirir.
 
 KDE'nin bir tuzağı daha var: eğri verinin sınırlarının dışına "taşar". Teslimat sürelerinin KDE'si 0 dakikanın altında, sınav notlarının KDE'si 100'ün üstünde density gösterebilir. Veri orada olamaz, sadece tepeler taşmıştır. (Çözüm: seaborn'da `cut=0`, sınır düzeltmeli bir KDE, ya da o bölgeyi yok saymayı bilmek.)
 
 > **Gerçek hayatta:** Bir emlak sitesi her mahalle için daire fiyatlarının yumuşak bir KDE'sini gösteriyor. Bir mahallede eğrinin iki hörgücü var: eski daireler ve yeni lüks projeler. KDE bunu histogramdan daha temiz çizer, ve 5 mahalleyi üst üste 5 eğri olarak koymak 5 histogramdan çok daha kolay okunur.
-
-## Dene: aynı veri, dört bakış
-
-<!-- sim:distview -->
-
-Denemen gerekenler:
-- "Kafeye giriş saati", bin = 3: tek geniş bir hörgüç. Bin = 20: iki tepe. n = 30 ile bin = 80: rastgele dişler.
-- Bandwidth'i 0.2×'e, sonra 3×'e getir. Aynı veri, üç farklı hikâye.
-- "Günlük hisse getirisi": histogram oldukça normal bir çan gibi görünüyor, ama QQ plot'ta iki uç da çizgiden kaçıyor.
-- ECDF ve QQ plot'un yumuşatma düğmesi yok. O yüzden onlar "dürüst" bakışlar.
 
 ## ECDF: "en fazla x olanlar ne kadar?" eğrisi
 
@@ -77,15 +71,17 @@ $$\hat{F}(x) = \frac{\#\{x_i \le x\}}{n}$$
 
 Çizmek için veriyi sırala ve her noktada $1/n$ kadar yukarı çık. Sonuç 0'dan 1'e çıkan bir merdivendir.
 
+**Elle örnek.** Beş teslimat: 12, 15, 15, 20, 30 dakika. 15 dakika ya da daha kısa süren 3 teslimat var: $\hat{F}(15) = 3/5 = 0{,}6$. 20 dakikada bu 4/5 = 0,8 olur.
+
 Nasıl okunur:
-- **Percentile'lar doğrudan eğriden:** y ekseninde 0.5'ten yatay git, eğriye değince aşağı in: bu median. 0.9'dan: 90. percentile (P90).
+- **Percentile'lar doğrudan eğriden:** y ekseninde 0,5'ten yatay git, eğriye değince aşağı in: bu median. 0,9'dan: 90. percentile (P90).
 - **Dik bölge** = o aralıkta çok nokta var (histogramda tepe olacak yer).
 - **Düz bölge** = boşluk, orada veri yok.
 - **Grupları karşılaştırmak:** iki ECDF birlikte çizildiğinde **sağda** kalan eğri, değerleri daha büyük olan gruba aittir. Kesişiyorlarsa karşılaştırma, dağılımın hangi kısmını önemsediğine bağlıdır.
 
 Neden kullanılır? **Bin ya da bandwidth seçimi yok**: her nokta olduğu gibi çizilir. Çok az veride bile bilgi kaybetmezsin.
 
-> **Gerçek hayatta:** Bir web ekibi sayfa yükleme sürelerini ölçüyor. Yönetim "kullanıcıların ne kadarı 2 saniyeden az bekliyor?" diye soruyor. ECDF'in x ekseninde 2 s'yi bul ve y değerini oku: 0.83. Cevap bu, %83. "P95 < 3 s" SLA'sı da aynı şekilde kontrol edilir: 0.95'ten yatay git ve nereye düştüğüne bak.
+> **Gerçek hayatta:** Bir web ekibi sayfa yükleme sürelerini ölçüyor. Yönetim "kullanıcıların ne kadarı 2 saniyeden az bekliyor?" diye soruyor. ECDF'in x ekseninde 2 s'yi bul ve y değerini oku: 0,83. Cevap bu, %83. "P95 < 3 s" SLA'sı da aynı şekilde kontrol edilir: 0,95'ten yatay git ve nereye düştüğüne bak.
 
 ECDF aynı zamanda **Kolmogorov-Smirnov test**'inin temelidir: test istatistiği iki ECDF (ya da bir ECDF ile teorik bir CDF) arasındaki en büyük dikey farktır. Bunu hypothesis testing bölümünde göreceğiz.
 
@@ -95,7 +91,7 @@ Birçok yöntem (t-test, linear regression'ın confidence interval'ları, bazı 
 
 Nasıl yapılır:
 1. Veriyi sırala: $x_{(1)} \le x_{(2)} \le \dots \le x_{(n)}$.
-2. Her $i$ sırası için, standart bir normal'in $n$ noktanın $i$.'sini nereye koyacağını hesapla: $z_i = \Phi^{-1}\!\left(\frac{i - 0.5}{n}\right)$.
+2. Her $i$ sırası için, standart bir normal'in $n$ noktanın $i$.'sini nereye koyacağını hesapla: $z_i = \Phi^{-1}\!\left(\frac{i - 0{,}5}{n}\right)$. $\Phi^{-1}$, "verinin bu kadarı hangi z değerinin altında kalır?" sorusunun cevabıdır. Örnek: 10 noktanın en küçüğü için $(1 - 0{,}5)/10 = 0{,}05$ ve $\Phi^{-1}(0{,}05) = -1{,}64$.
 3. $(z_i, x_{(i)})$ çiftlerini çiz.
 
 Veri normalse noktalar **düz bir çizgi** üzerine düşer (eğim SD'dir, kesişim mean). Çizgiden her sapmanın bir anlamı var:
@@ -114,9 +110,19 @@ Veri normalse noktalar **düz bir çizgi** üzerine düşer (eğim SD'dir, kesi�
 
 Küçük örneklemlerde en uçlardaki oynama normaldir (uç değerler gürültülüdür). 2-3 noktaya değil, **genel desene** bak.
 
-> **Gerçek hayatta:** Bir risk ekibi, normal'e dayalı bir Value-at-Risk modeli kullanmadan önce günlük getirilerin normal olup olmadığını kontrol ediyor. Histogram çan şeklinde görünüyor, ama QQ plot'ta sol alttaki noktalar çizginin çok altına dalıyor. Kötü günler normal'in tahmin ettiğinden daha kötü, yani model riski olduğundan düşük gösteriyor. Ekip Student t ya da historical simulation modeline geçiyor.
+> **Gerçek hayatta:** Bir risk ekibi, "kötü bir günde en fazla ne kadar kaybederiz?" sorusuna normal dağılımla cevap vermeden önce günlük getirilerin normal olup olmadığını kontrol ediyor. Histogram çan şeklinde görünüyor, ama QQ plot'ta sol alttaki noktalar çizginin çok altına dalıyor. Kötü günler normal'in tahmin ettiğinden daha kötü, yani model riski olduğundan düşük gösteriyor. Ekip, uç günlere daha çok yer veren bir dağılıma geçiyor.
 
 QQ plot sadece normal için değildir: herhangi bir dağılımla karşılaştırabilirsin (ör. bekleme süreleri için exponential), ya da iki örneklemi birbiriyle karşılaştırabilirsin (A grubunun quantile'ları B grubununkilere karşı).
+
+## Dene: aynı veri, dört bakış
+
+<!-- sim:distview -->
+
+Denemen gerekenler:
+- "Kafeye giriş saati", bin = 3: tek geniş bir hörgüç. Bin = 20: iki tepe. n = 30 ile bin = 80: rastgele dişler.
+- Bandwidth'i 0,2×'e, sonra 3×'e getir. Aynı veri, üç farklı hikâye.
+- "Günlük hisse getirisi": histogram oldukça normal bir çan gibi görünüyor, ama QQ plot'ta iki uç da çizgiden kaçıyor.
+- ECDF ve QQ plot'un yumuşatma düğmesi yok. O yüzden onlar "dürüst" bakışlar.
 
 ## Violin, strip ve swarm: grupları karşılaştırmak
 
@@ -149,6 +155,8 @@ Boxplot birçok grubu yan yana karşılaştırmak için harikadır, ama sadece 5
 | Çok az veri | Strip / swarm ya da ECDF |
 
 ## ML'de nerede çıkar?
+
+Bu tablo ileriki konulara köprü. Buradaki model adlarını henüz bilmiyorsan şimdilik atlayabilirsin.
 
 | Yer | Distribution'a neden bakılır |
 |---|---|
@@ -230,7 +238,7 @@ print(stats.ks_2samp(df.score[df.team == "A"], df.score[df.team == "B"]))
 
 - **Kütüphanenin varsayılan bin sayısına güvenmek.** Varsayılan (çoğu zaman 10 bin) bir tahmindir. Birkaç tane dene.
 - **Boyutları farklı grupların count histogramlarını karşılaştırmak.** 10.000 satırlık bir grup, 500 satırlık bir gruptan hep "daha yüksek" görünür. `density=True` kullan (seaborn'da `stat="density"`, `common_norm=False`).
-- **KDE'nin y değerini olasılık sanmak.** O bir density'dir: 1'den büyük olabilir (ör. 0 ile 0.1 arasındaki veri). Olasılık, eğrinin altındaki **alandır**.
+- **KDE'nin y değerini olasılık sanmak.** O bir density'dir: 1'den büyük olabilir (ör. 0 ile 0,1 arasındaki veri). Olasılık, eğrinin altındaki **alandır**.
 - **Histogram çana benziyor diye veriye "normal" demek.** Ağır kuyruklar histogramın kenarlarında saklanır. QQ plot'a bak.
 - **Küçük örneklemde QQ plot'un son 2-3 noktası için paniğe kapılmak.** Uçlar hep oynar. Genel desene göre karar ver.
 - **Grup başına 8 noktayla violin plot kullanmak.** KDE neredeyse hiçbir şeyden yumuşak bir şekil uydurur. Küçük n'de noktaları göster.
@@ -239,10 +247,10 @@ print(stats.ks_2samp(df.score[df.team == "A"], df.score[df.team == "B"]))
 
 <details><summary><b>1. 10 bin ile histogramın tek tepesi var. 40 bin ile iki net tepesi var. 200 bin ile (n = 500) tırtıklı. Hangisine inanırsın, nasıl kontrol edersin?</b></summary>
 
-200 binlik hâli gürültü (bin başına ≈ 2.5 nokta). Asıl soru 1 tepe mi 2 tepe mi. 10 bin oversmoothing yapıp iki tepeyi birleştiriyor olabilir. Bin'siz bir bakışla kontrol et: ECDF'te daha düz bir bölümle ayrılmış iki dik bölüm iki tepe demektir; QQ plot'ta ortadaki basamak da aynı anlama gelir. Varsayılan bandwidth'le bir KDE de dene. İki tepe 25, 40 ve 60 bin'de ve ECDF'te ayakta kalıyorsa gerçektir.
+200 binlik hâli gürültü (bin başına ≈ 2,5 nokta). Asıl soru 1 tepe mi 2 tepe mi. 10 bin oversmoothing yapıp iki tepeyi birleştiriyor olabilir. Bin'siz bir bakışla kontrol et: ECDF'te daha düz bir bölümle ayrılmış iki dik bölüm iki tepe demektir; QQ plot'ta ortadaki basamak da aynı anlama gelir. Varsayılan bandwidth'le bir KDE de dene. İki tepe 25, 40 ve 60 bin'de ve ECDF'te ayakta kalıyorsa gerçektir.
 </details>
 
-<details><summary><b>2. Teslimat sürelerinin ECDF'inde eğri 28. dakikada 0.5'e, 61. dakikada 0.95'e ulaşıyor. 45. dakikadaki noktanın y'si 0.8. Bunlar ne anlama gelir?</b></summary>
+<details><summary><b>2. Teslimat sürelerinin ECDF'inde eğri 28. dakikada 0,5'e, 61. dakikada 0,95'e ulaşıyor. 45. dakikadaki noktanın y'si 0,8. Bunlar ne anlama gelir?</b></summary>
 
 - Median teslimat süresi = 28 dakika (siparişlerin yarısı 28 dakika ya da daha kısa sürede geliyor).
 - P95 = 61 dakika (%95'i 61 dakika içinde geliyor; %5'i daha uzun sürüyor).

@@ -19,6 +19,8 @@ The ones with special names:
 
 The **percentile rank** is the reverse question: "this value is greater than what share of the data?" Someone who scores 80 and beats 90% of the class is at the 90th percentile.
 
+By hand: 10 students scored 45, 52, 60, 64, 66, 70, 72, 80, 85, 94. Seven are below the student with 80: 7/10 = 70%. Some programs count a tie as half: (7 + 0.5)/10 = 75%. The simulation and the code below use this second way.
+
 ### Worked example: finding the quartiles by hand
 
 Values (sorted, $n = 9$): 11, 12, 13, 16, 16, 17, 18, 21, 22.
@@ -27,7 +29,7 @@ Values (sorted, $n = 9$): 11, 12, 13, 16, 16, 17, 18, 21, 22.
 - **$Q_1$ (the $(n+1)$ method):** position $0.25 \times (9 + 1) = 2.5$, halfway between the 2nd and 3rd values: $(12 + 13)/2 = 12.5$.
 - **$Q_3$:** position $0.75 \times 10 = 7.5$: $(18 + 21)/2 = 19.5$.
 
-**Careful: there is no single "right" method.** The default in numpy and pandas (linear interpolation, position $p \times (n-1)$) gives $Q_1 = 13$ and $Q_3 = 18$ here. Excel, R and textbooks may use other methods. With large data the difference is negligible; with small data, write down which method you used.
+**Careful: there is no single "right" method.** The default in numpy and pandas (linear interpolation, position $p \times (n-1)$) gives $Q_1 = 13$ and $Q_3 = 18$ here. The steps: $0.25 \times 8 = 2$, so move 2 steps up from the smallest value and land on 13. $0.75 \times 8 = 6$, so move 6 steps and land on 18. Excel, R and textbooks may use other methods. With large data the difference is negligible; with small data, write down which method you used.
 
 > **In real life:** Web service speed is usually measured not with the mean but with percentiles: **p50, p95, p99 latency**. "Average response time 120 ms" looks good, but if p99 = 3 seconds, one user in 100 experiences a frozen page. SLAs (service level agreements) are often written as "99% of requests under 500 ms".
 
@@ -45,6 +47,8 @@ The **z-score** says how many standard deviations a value is from the mean:
 
 $$z = \frac{x - \bar{x}}{s}$$
 
+- $x$: the value you look at; $\bar{x}$: the mean; $s$: the standard deviation.
+
 - $z = 0$: exactly at the mean.
 - $z = +2$: 2 SD above the mean.
 - $z = -1.5$: 1.5 SD below the mean.
@@ -60,7 +64,7 @@ Two candidates come from different universities:
 
 The raw numbers can't be compared (3.4 vs 82). The z-scores can: Mehmet is relatively a bit stronger within his own school. (Of course, if the schools differ in difficulty this comparison is still incomplete: a z-score only gives position "relative to one's own group".)
 
-**Standardization:** turning every value of a column into a z-score is called standardization. Afterwards the column has mean 0 and SD 1. In ML this is **StandardScaler**, and it matters a lot for distance-based models (KNN, k-means, SVM), regularization and gradient descent: otherwise a feature with large units (e.g. salary in TL) crushes a small one (e.g. age).
+**Standardization:** turning every value of a column into a z-score is called standardization. Afterwards the column has mean 0 and SD 1. In ML this is **StandardScaler**, and it matters a lot for models that look at distances between values (you'll meet them later): otherwise a feature with large units (e.g. salary in TL) crushes a small one (e.g. age).
 
 **z-score and percentile:** if the data is roughly normal you can go from z-score to percentile: $z = 1$ ≈ 84th percentile, $z = 2$ ≈ 97.7th percentile. If the data is skewed, this conversion is wrong; compute the percentile directly.
 
@@ -102,6 +106,8 @@ Try this in the simulation:
 - Switch the bin width between 5, 10 and 20: same data, different table and histogram. At which bin width does the student who scored 18 (an outlier) stand out most clearly?
 
 ## Where is it in machine learning?
+
+This table is a bridge to later topics. If you don't know these model names yet, you can skip it for now.
 
 | Concept | Where it shows up in ML |
 |---|---|
@@ -146,7 +152,7 @@ print(s.describe())                                      # five-number summary +
 # Percentile rank
 from scipy import stats
 scores = np.array([45, 52, 60, 64, 66, 70, 72, 80, 85, 94])
-print(stats.percentileofscore(scores, 80, kind="mean"))  # 75.0
+print(stats.percentileofscore(scores, 80, kind="mean"))  # 75.0 (a tie counts as half)
 
 # z-score and standardization
 z = (scores - scores.mean()) / scores.std(ddof=1)

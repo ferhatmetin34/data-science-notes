@@ -14,11 +14,13 @@ Two datasets can have the same mean and standard deviation, yet one looks like a
 
 **Rule to remember:** the skew is named after the side the tail is on, and **the mean is always pulled toward the tail**. (The tail gives the name, not the peak: a right-skewed distribution has its peak on the left.)
 
-Formula (sample skewness, the third standardized moment):
+The formula cubes the z-score of each value and takes the average:
 
 $$g_1 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^3$$
 
-- $x_i$: the $i$-th value; $\bar{x}$: the mean; $s$: the standard deviation; $n$: the number of values. The bracket is how many standard deviations the value is from the mean (the z-score).
+- $x_i$: the $i$-th value; $\bar{x}$: the mean; $s$: the standard deviation (here computed by dividing by $n$, not $n - 1$); $n$: the number of values. The bracket is how many standard deviations the value is from the mean (the z-score).
+
+**By hand.** Values: 1, 2, 3, 4, 10. The mean is 4. The deviations are −3, −2, −1, 0, 6. The mean of their squares is 50/5 = 10, so $s = 3.16$. The mean of their cubes is (−27 − 8 − 1 + 0 + 216)/5 = 36. Skewness = 36 / 3.16³ ≈ 1.14: strongly right-skewed. The single value 10 causes it.
 
 Cubing keeps the sign: large deviations to the right of the mean contribute positively, those to the left negatively. A rough guide: |skewness| < 0.5 roughly symmetric, 0.5–1 moderate, > 1 strong skew.
 
@@ -31,6 +33,10 @@ Cubing keeps the sign: large deviations to the right of the mean contribute posi
 $$g_2 = \frac{1}{n}\sum \left(\frac{x_i - \bar{x}}{s}\right)^4 - 3$$
 
 - The symbols are the same as for skewness; here the z-scores are raised to the fourth power. Since this average is 3 for a normal distribution, 3 is subtracted so that the normal scores 0.
+
+**By hand.** 10 values: one −10, eight 0s, one 10. The mean is 0 and the variance 200/10 = 20. The mean of the fourth powers is 20,000/10 = 2,000. Excess kurtosis = 2,000/20² − 3 = **2**: most values sit in the middle, but the extremes are far away. With five −10s and five 10s it would be 1 − 3 = **−2**: no tails at all.
+
+The names in brackets are only labels, no need to memorize them:
 
 - **≈ 0 (mesokurtic):** like the normal distribution.
 - **> 0 (leptokurtic):** heavy tails. Extreme events are far more frequent than under a normal. Financial returns, insurance claims, network traffic.
@@ -52,7 +58,7 @@ A boxplot is a picture of the five-number summary, plus outliers:
 
 Data: 30, 34, 36, 38, 40, 41, 42, 43, 44, 45, 46, 48, 50, 52, 55, 88, 97.
 
-1. $Q_1 = 40$, median $= 44$, $Q_3 = 50$ (linear interpolation).
+1. $Q_1 = 40$, median $= 44$, $Q_3 = 50$. (The second method of the previous topic: $0.25 \times 16 = 4$, move 4 steps up from the smallest: 40. $0.75 \times 16 = 12$ steps: 50.)
 2. $\text{IQR} = 50 - 40 = 10$.
 3. Lower fence: $40 - 1.5 \times 10 = 25$. Upper fence: $50 + 1.5 \times 10 = 65$.
 4. The smallest value inside the fences is 30 and the largest 55: the whiskers reach 30 and 55.
@@ -94,11 +100,15 @@ Many methods (the residual assumptions of linear regression, the t-test, distanc
 | **Box-Cox** | $\frac{x^\lambda - 1}{\lambda}$ ($\log x$ when $\lambda = 0$) | Positive data only; the best $\lambda$ is chosen from the data |
 | **Yeo-Johnson** | A generalization of Box-Cox | Zero and negative values allowed |
 
+The $\lambda$ (lambda) in Box-Cox sets the strength of the transform. $\lambda = 1$ leaves the shape alone, $\lambda = 0.5$ acts like a square root, $\lambda = 0$ like a log. The program tries many values and picks the one that makes the data look most normal.
+
 <!-- fig:boxcox -->
 
 > **In real life:** In house price prediction it's very common to model the target as $\log(\text{price})$. A 50,000 TL error on a 100,000 TL house is not the same as a 50,000 TL error on a 10 million TL house. On the log scale errors become **percentages**, which is usually what the business cares about.
 
 ## Where is it in machine learning?
+
+This table is a bridge to later topics. If you don't know these model names yet, you can skip it for now.
 
 | Concept | Where it shows up in ML |
 |---|---|
@@ -125,7 +135,7 @@ Many methods (the residual assumptions of linear regression, the t-test, distanc
 
 **4. Forgetting to transform the prediction back.**
 - *Detect:* predictions from a model trained on $\log(y)$ are reported as-is (e.g. "predicted price 13.2").
-- *Fix:* transform back with `np.expm1` or use `TransformedTargetRegressor`; remember the smearing correction for the mean.
+- *Fix:* transform back with `np.expm1` or use `TransformedTargetRegressor`; a prediction turned back this way sits a little below the mean. If the mean matters, multiply the predictions by a correction factor computed from the training errors (this is called **smearing**).
 
 ## Python
 

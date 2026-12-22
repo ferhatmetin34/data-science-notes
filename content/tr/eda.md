@@ -2,9 +2,9 @@
 
 **Exploratory data analysis (EDA)**, bir veri setiyle yaptığın ilk sohbettir. Herhangi bir modelden önce tabloda gerçekte ne olduğuna bakarsın: ne kadar büyük, her sütun ne anlama geliyor, ne eksik, ne bozuk, ne şaşırtıcı, ve sütunlar tahmin etmek istediğin şeyle nasıl ilişkili.
 
-EDA'yı atlamak data science'taki en pahalı kestirmedir. Modeller tekrar eden satırlarla, imkânsız değerlerle, "bilinmiyor" anlamına gelen 999 gibi kodlarla ve cevabı gizlice içeren sütunlarla seve seve eğitilir. Harika validation skorları verirler, sonra production'da çuvallarlar. EDA, bu sorunları hâlâ ucuzken yakalamanın yoludur.
+EDA'yı atlamak data science'taki en pahalı kestirmedir. Modeller tekrar eden satırlarla, imkânsız değerlerle, "bilinmiyor" anlamına gelen 999 gibi kodlarla ve cevabı gizlice içeren sütunlarla seve seve eğitilir. Harika validation skorları verirler, sonra gerçek kullanımda (production) çuvallarlar. EDA, bu sorunları hâlâ ucuzken yakalamanın yoludur.
 
-> **Gerçek hayatta:** Bir ekip, hangi hastane hastalarının yoğun bakıma ihtiyaç duyacağını tahmin eden bir model kuruyor. Bir haftada %99 AUC'ye ulaşıyor. Geç yapılan bir EDA sırasında biri, "verilen ilaç sayısı" feature'ının yoğun bakımın **içinde** verilen ilaçları da kapsadığını fark ediyor. Model sonucu tahmin etmiyor, okuyormuş. Başta on dakikalık bir EDA iki ayı kurtarırdı.
+> **Gerçek hayatta:** Bir ekip, hangi hastane hastalarının yoğun bakıma ihtiyaç duyacağını tahmin eden bir model kuruyor. Bir haftada %99 AUC'ye ulaşıyor. (AUC, modelin iki grubu ne kadar iyi ayırdığını ölçer; %100 kusursuz demektir.) Geç yapılan bir EDA sırasında biri, "verilen ilaç sayısı" feature'ının yoğun bakımın **içinde** verilen ilaçları da kapsadığını fark ediyor. Model sonucu tahmin etmiyor, okuyormuş. Başta on dakikalık bir EDA iki ayı kurtarırdı.
 
 ## EDA kontrol listesi
 
@@ -20,7 +20,7 @@ Dışarıdan içeriye pratik bir sıra:
    - **Tutarsız kategoriler:** "İstanbul", "istanbul", "IST".
    - **Cardinality:** unique değer sayısı. 1 → sabit sütun. Satır sayısına eşit → bir ID.
 4. **Univariate analiz.** Her seferinde bir sütun: dağılım, merkez, yayılım, çarpıklık, outlier'lar (sayısal); frekanslar ve nadir seviyeler (categorical).
-5. **Target analizi.** Target'ın dağılımı (sınıf dengesi, çarpıklık). Her feature'ın target'a karşı durumu. **Leakage** ara.
+5. **Target analizi.** Target'ın dağılımı (sınıf dengesi, çarpıklık). Her feature'ın target'a karşı durumu. **Leakage** ara: tahmin anında elde olmayacak bilginin veriye sızması.
 6. **Bivariate ve multivariate analiz.** Feature'lar arası ilişkiler: correlation matrix, scatter plot'lar, crosstab'lar, groupby tabloları. Gereksiz feature'lar, etkileşimler, segmentler.
 7. **Soruları ve kararları yaz.** Her bulgu bir aksiyona dönüşür: çıkar, düzelt, dönüştür, veri sahibine sor ya da bir feature üret.
 
@@ -43,7 +43,7 @@ Missing value'ları saymak yetmez. Bir değerin **neden** eksik olduğu, onunla 
 | Tür | Anlamı | Örnek | Sonucu |
 |---|---|---|---|
 | **MCAR** (missing completely at random) | Eksiklik hiçbir değişkenle ilgili değil | Bir sensör ölçümlerin %2'sini rastgele kaçırıyor | Satırları silmek veri kaybettirir ama sonuçları yanlı yapmaz |
-| **MAR** (missing at random) | Eksiklik **gözlenen başka** değişkenlere bağlı | Genç müşteriler gelir sorusunu daha sık atlıyor | Satırları silmek veriyi yanlı yapar (daha az genç); diğer değişkenleri kullanarak impute et |
+| **MAR** (missing at random) | Eksiklik **gözlenen başka** değişkenlere bağlı | Genç müşteriler gelir sorusunu daha sık atlıyor | Satırları silmek veriyi yanlı yapar (daha az genç); boşlukları diğer değişkenlere bakarak tahmini değerlerle doldur (**impute** et) |
 | **MNAR** (missing not at random) | Eksiklik **eksik değerin kendisine** bağlı | Yüksek gelirliler gelirlerini söylemek istemiyor | Zor: hiçbir imputation tam düzeltmez; bir "eksikti" flag'i çoğu zaman yardımcı olur |
 
 Nasıl bakılır: bir **missingness matrix** (satır × sütun, boş hücreler renkli), gruba göre missing % (ör. yaş bandına göre, target'a göre), ve farklı sütunların "boş mu" göstergeleri arasındaki correlation.
@@ -52,12 +52,12 @@ Nasıl bakılır: bir **missingness matrix** (satır × sütun, boş hücreler r
 
 ## Target analizi ve leakage ipuçları
 
-Önce target'a bak: nasıl dağılmış? %95/%5'lik bir bölünme, accuracy'nin işe yaramayacağı ve split'lerin stratified olması gerektiği anlamına gelir. Çok çarpık sayısal bir target (fiyatlar, süreler) log dönüşümü isteyebilir.
+Önce target'a bak: nasıl dağılmış? %95/%5'lik bir bölünme, accuracy'nin işe yaramayacağı ve split'lerin stratified olması, yani train ve test'te aynı sınıf oranının korunması gerektiği anlamına gelir. Çok çarpık sayısal bir target (fiyatlar, süreler) log dönüşümü isteyebilir.
 
 Sonra her feature'a target'a **karşı** bak (kategori başına churn oranı, bin başına target ortalaması). Aranacak iki şey:
 - **Faydalı sinyal:** target oranı genel orandan net şekilde farklı olan, yeterli n'e sahip gruplar.
 - **Leakage:** tahmin anında var olmayacak bilgi. Uyarı işaretleri:
-  - Tek bir feature target'ı neredeyse mükemmel tahmin ediyor (AUC > 0.95, %0 ya da %100'lük bir kategori).
+  - Tek bir feature target'ı neredeyse mükemmel tahmin ediyor (AUC > 0,95, %0 ya da %100'lük bir kategori).
   - Sadece bir sınıf için dolu olan bir sütun (ör. "iptal nedeni", "iade tarihi").
   - Tahmin anından sonraki zaman damgaları (müşteri ayrıldıktan sonra güncellenen "son giriş").
   - Target'tan türetilmiş sütunlar (ör. "temerrüde düştü mü" tahmin edilirken "toplam ödenen").
@@ -65,6 +65,11 @@ Sonra her feature'a target'a **karşı** bak (kategori başına churn oranı, bi
 ## Dene: bir EDA turu
 
 <!-- sim:edatour -->
+
+Denemen gerekenler:
+- Adımları 1'den 5'e sırayla gez ve alttaki "Bulunan sorunlar" listesinin 8'e ulaşmasını izle.
+- 3. adımda önce `age`, sonra `city` sütununu seç: imkânsız yaşları ve aynı şehrin farklı yazımlarını bul.
+- 4. adımda `cancel_reason` sütununu seç: neden modele giremeyeceğini düşün.
 
 ## Baştan sona bir EDA
 
@@ -76,13 +81,13 @@ Simülasyondaki veri seti, yazılı bir EDA raporu olarak: 306 satır, her satı
 | İlk bakış | `customer_id` her satırda unique | Feature olarak çıkar (index olarak tut) |
 | İlk bakış | `country`'nin 1 unique değeri var | Çıkar |
 | İlk bakış | Churn oranı ≈ %22 | Stratified train/test split; precision, recall, PR-AUC ile değerlendir |
-| Missing | `income` %25 boş: 30 yaş altında %50, 30 ve üstünde %15 (MAR) | Satırları silme. `income_missing` ekle, yaş bandına göre impute et |
+| Missing | `income` %25 boş: 30 yaş altında %50, 30 ve üstünde %15 (MAR) | Satırlar silinmemeli. `income_missing` ekle, yaş bandına göre impute et |
 | Missing | `cancel_reason` tam olarak churn = 0 olduğunda boş | **Leakage**: feature'lardan çıkar |
 | Univariate | `age`'de 250, 999, −1 var | NaN yap; impute et; veri sahibine bildir |
 | Univariate | `city`'de "istanbul", "IST" var | "İstanbul"a eşle |
 | Univariate | `bill`, `income` sağa çarpık | Linear modeller için log dönüşümü; tree'lerin ihtiyacı yok |
 | Target | Aylık sözleşme, çok destek araması, kısa süre → yüksek churn | Güçlü aday feature'lar; `calls_per_month = calls / tenure` düşün |
-| Multivariate | Feature'lar arasında |r| > 0.8 yok | Multicollinearity için bir şey yapmaya gerek yok |
+| Multivariate | Feature'lar arasında \|r\| > 0,8 yok | Multicollinearity için bir şey yapmaya gerek yok |
 
 Bu tablonun her satırı, başka birinin kontrol edip itiraz edebileceği bir cümle. EDA'yı faydalı yapan budur: sadece grafiklerle değil, **kararlarla** biter.
 
@@ -123,7 +128,7 @@ Harika bir **başlangıçtır**, ve mekanik sorunları hızla yakalarlar (sabit 
 
 **4. Duplicate'ler değerlendirmeyi şişiriyor.**
 - *Nasıl anlarsın:* `df.duplicated().sum()`, ID sütununda duplicate'ler; aynı müşteri hem train'de hem test'te.
-- *Çözüm:* birebir duplicate'leri sil; varlığa göre split et (müşteriye göre `GroupKFold`), aynı müşteri asla iki tarafta birden olmasın.
+- *Çözüm:* birebir duplicate'leri sil; satırları değil müşterileri böl (`GroupKFold`), aynı müşteri asla iki tarafta birden olmasın.
 
 **5. Test dahil bütün veri üzerinde EDA.**
 - *Nasıl anlarsın:* outlier eşikleri, encoding'ler ya da feature seçimleri bütün veri setinin istatistiklerine göre yapıldı.
@@ -189,17 +194,17 @@ sns.pairplot(df[["age", "tenure", "calls", "bill", "churn"]], hue="churn", corne
 
 ## Kendini test et
 
-<details><summary><b>1. Bir kredi veri setinde "son 12 aydaki geç ödeme sayısı", temerrüdü tek başına 0.97 AUC ile tahmin ediyor. Neyi kontrol edersin?</b></summary>
+<details><summary><b>1. Bir kredi veri setinde "son 12 aydaki geç ödeme sayısı", temerrüdü tek başına 0,97 AUC ile tahmin ediyor. Neyi kontrol edersin?</b></summary>
 
 Tek bir feature'dan bu kadar yüksek skor bir **leakage uyarısıdır**. 12 ayın **ne zaman** sayıldığını kontrol et: kredi verildikten **sonraki** 12 aysa, feature temerrüdün kendisini içerir (temerrüt geç ödemelerle başlar). Başvuru anında karar veren bir model için sadece başvuru tarihinden **önceki** ödemeler kullanılabilir. Sütunun production'da nasıl hesaplandığını da kontrol et; karar anında aynı şekilde hesaplanamıyorsa feature olamaz.
 </details>
 
 <details><summary><b>2. "Son alışveriş tarihi" sütununun %30'u boş. Tam olarak bu müşterilerde churn oranı %60, geri kalanlarda %15. Bu muhtemelen ne tür bir eksiklik, ne yaparsın?</b></summary>
 
-Eksiklik target'la güçlü şekilde ilişkili, yani MCAR değil. Büyük olasılıkla bu müşteriler **hiç alışveriş yapmamış** (boş = "henüz alışveriş yok"), ve bu gerçek bir bilgi. Muhtemelen MNAR (değer, olacağı şey yüzünden eksik). Silme ve median bir tarihle doldurma. `has_purchased` (0/1) ve hiç alışveriş yapmamış grup için anlamlı bir değerle (ör. kayıttan bu yana gün) `days_since_last_purchase` gibi feature'lar üret, sonra flag'i modelin kullanmasına izin ver.
+Eksiklik target'la güçlü şekilde ilişkili, yani MCAR değil. Büyük olasılıkla bu müşteriler **hiç alışveriş yapmamış** (boş = "henüz alışveriş yok"), ve bu gerçek bir bilgi. Muhtemelen MNAR (değer, olacağı şey yüzünden eksik). Bu satırları silmek yanlış olur. Boş tarihleri median bir tarihle doldurmak da yanlış olur. `has_purchased` (0/1) ve hiç alışveriş yapmamış grup için anlamlı bir değerle (ör. kayıttan bu yana gün) `days_since_last_purchase` gibi feature'lar üret, sonra flag'i modelin kullanmasına izin ver.
 </details>
 
 <details><summary><b>3. Bir iş arkadaşın bütün veri seti üzerinde otomatik bir profiling raporu çalıştırıyor, bütün satırların 1.-99. percentile'larını kullanarak outlier'ları çıkarıyor, sonra train ve test'e bölüyor. Yanlış olan ne?</b></summary>
 
-Percentile eşikleri test satırları da kullanılarak hesaplandı, yani test set'ten gelen bilgi preprocessing'i etkiledi (hafif bir leakage), ve test set artık geleceğin görülmemiş verisine benzemiyor. Doğru sıra: önce split et (gerekirse zamana ya da varlığa göre), eşikleri ve diğer bütün istatistikleri sadece training set'te hesapla, ve aynı fit edilmiş dönüşümleri test set'e uygula, ideal olarak bir `Pipeline` içinde. Profiling raporunun kendisini ilk bakış için bütün veride çalıştırmak sorun değil, yeter ki test kısmına göre bir karar ayarlanmasın.
+Percentile eşikleri test satırları da kullanılarak hesaplandı, yani test set'ten gelen bilgi preprocessing'i etkiledi (hafif bir leakage), ve test set artık geleceğin görülmemiş verisine benzemiyor. Doğru sıra: önce split et (gerekirse zamana ya da müşteriye göre), eşikleri ve diğer bütün istatistikleri sadece training set'te hesapla, ve aynı fit edilmiş dönüşümleri test set'e uygula, ideal olarak bir `Pipeline` içinde. Profiling raporunun kendisini ilk bakış için bütün veride çalıştırmak sorun değil, yeter ki test kısmına göre bir karar ayarlanmasın.
 </details>

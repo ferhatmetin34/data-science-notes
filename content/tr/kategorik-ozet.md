@@ -4,7 +4,7 @@ Mean ve standard deviation **categorical** veride işe yaramaz. "Ortalama şehir
 
 Bu basit görünüyor, ama tek bir sayım tablosu **üç farklı şekilde** yüzdeye çevrilebilir ve her biri tamamen farklı bir soruya cevap verir. Bunları karıştırmak raporlarda ve dashboard'larda en sık yapılan hatalardan biridir.
 
-> **Gerçek hayatta:** Bir haber başlığı: "Kazaya karışan sürücülerin %70'i alkolsüzdü, demek ki ayık sürücüler daha tehlikeli!" Bu bir sütun yüzdesi (kazaların içinde sürücülerin ne kadarı ayıktı), ama satır yüzdesi gibi okunmuş (ayık sürücülerin ne kadarı kaza yapıyor). Yoldaki sürücülerin çoğu ayık olduğu için kazaların çoğunda doğal olarak ayık sürücü vardır. Asıl soru, her grubun kendi içindeki kaza **oranı**.
+> **Gerçek hayatta:** Bir haber başlığı: "Kazaya karışan sürücülerin %70'i alkolsüzdü, demek ki ayık sürücüler daha tehlikeli!" Haber "kaza yapanların ne kadarı ayıktı?" sorusunun cevabını vermiş, ama "ayık sürücülerin ne kadarı kaza yapıyor?" sorusunun cevabı gibi okumuş. Bunlar iki ayrı soru. Yoldaki sürücülerin çoğu ayık olduğu için kazaların çoğunda doğal olarak ayık sürücü vardır. Asıl soru, her grubun kendi içindeki kaza **oranı**.
 
 ## Frequency table ve bar chart: tek değişken
 
@@ -12,10 +12,10 @@ Tek bir categorical değişken için her kategoriyi say:
 
 | Ödeme yöntemi | Sayı | Pay |
 |---|---|---|
-| Kredi kartı | 412 | %51.5 |
-| Havale/EFT | 180 | %22.5 |
-| Kapıda ödeme | 128 | %16.0 |
-| Dijital cüzdan | 80 | %10.0 |
+| Kredi kartı | 412 | %51,5 |
+| Havale/EFT | 180 | %22,5 |
+| Kapıda ödeme | 128 | %16,0 |
+| Dijital cüzdan | 80 | %10,0 |
 | **Toplam** | **800** | **%100** |
 
 İyi çizmek için:
@@ -59,12 +59,17 @@ Göz **ortak bir başlangıç çizgisinden uzunlukları** çok hassas karşıla�
 
 | | Kaldı | Ayrıldı |
 |---|---|---|
-| Aylık | %52.5 | **%90** |
-| Yıllık | %47.5 | **%10** |
+| Aylık | %52,5 | **%90** |
+| Yıllık | %47,5 | **%10** |
 
 → Ayrılanların %90'ı aylık sözleşmeliydi. "Kaybettiğim müşteriler kim?" sorusu için faydalıdır (ör. bir elde tutma kampanyasını hedeflemek), ama tek başına aylık müşterilerin riskli olduğunu söylemez: aylık müşteri sayısına da bağlıdır.
 
 **Toplam %** (total %, bütün hücreler %100): *bütün müşterilerin ne kadarı her kombinasyonda?*
+
+| | Kaldı | Ayrıldı |
+|---|---|---|
+| Aylık | %42 | **%18** |
+| Yıllık | %38 | %2 |
 
 → Bütün müşterilerin %18'i "aylık ve ayrıldı". Bu, olasılık bölümündeki **joint probability** tablosudur.
 
@@ -78,9 +83,11 @@ Olasılık diliyle: satır % = $P(\text{churn} \mid \text{sözleşme})$, sütun 
 
 <!-- sim:crosstab -->
 
+Simülasyondaki 500 müşteri ayrı bir örnektir, bu yüzden yüzdeleri yukarıdaki 1.000 kişilik tablodan farklıdır.
+
 Denemen gerekenler:
 - Satırlar = Sözleşme, sütunlar = Churn. Satır % ile sütun % arasında geçiş yap: aynı hücrenin anlamı değişiyor.
-- Satırlar = Bölge, sütunlar = Paket: Cramér's V 0'a yakın. İkisi neredeyse bağımsız, o yüzden satır %'de bütün satırlar birbirine benziyor.
+- Satırlar = Bölge, sütunlar = Paket: Cramér's V 0'a yakın. Cramér's V, iki kategorinin ne kadar ilişkili olduğunu 0 (hiç) ile 1 (tam) arasında söyler; hesabı bir sonraki konuda. İkisi neredeyse bağımsız, o yüzden satır %'de bütün satırlar birbirine benziyor.
 - Grafik = mosaic plot: sütun genişlikleri grup boyutlarını, renk yükseklikleri satır %'yi gösteriyor. Bütün sütunlarda renk yükseklikleri aynıysa değişkenler bağımsızdır.
 
 ## Stacked bar ve mosaic plot
@@ -113,6 +120,8 @@ Pratikte nadiren sayımda kalırsın. **Grup başına bir sayı** istersin: pake
 
 ## ML'de nerede çıkar?
 
+Bu tablo ileriki konulara köprü. Buradaki model adlarını henüz bilmiyorsan şimdilik atlayabilirsin.
+
 | Yer | Ne yaparsın |
 |---|---|
 | EDA | Her categorical feature'ın frequency table'ı: nadir seviyeler, yazım hataları ("istanbul", "Istanbul", "İST"), kendi kategorisi olarak missing |
@@ -132,7 +141,7 @@ Pratikte nadiren sayımda kalırsın. **Grup başına bir sayı** istersin: pake
 **2. Çok küçük gruplardan çıkan oranlar.**
 - *Nasıl anlarsın:* küçük n'li bir kategoride %0 ya da %100 oran, ya da diğerlerinden çok uzak bir oran.
 - *Çözüm:* n'i ve bir confidence interval'ı (ör. Wilson) göster, nadir kategorileri birleştir, ya da oranı genel orana doğru çek (**smoothing**, Bayesian average'daki gibi).
-- *Örnek:* "X şubesinin conversion rate'i %100!" 3 ziyaretçisi var ve 3'ü de almış. Smoothing ile (genel oran %12'den 10 sahte ziyaretçi ekle): (3 + 1.2) / (3 + 10) = %32. Hâlâ yüksek, ama artık saçma değil.
+- *Örnek:* "X şubesinin conversion rate'i %100!" 3 ziyaretçisi var ve 3'ü de almış. Smoothing ile genel oranla davranan 10 hayali ziyaretçi eklenir. Genel oran %12 ise bunların 10 × 0,12 = 1,2'si almış sayılır. Yeni oran (3 + 1,2) / (3 + 10) = 4,2 / 13 = %32. Hâlâ yüksek, ama artık saçma değil.
 
 **3. Çok fazla kategori (high cardinality).**
 - *Nasıl anlarsın:* frequency table'da yüzlerce satır var, çoğunun sayısı 1-5.
@@ -192,7 +201,7 @@ ct.plot(kind="barh", stacked=True)                     # %100 stacked bar
 - **Birbirine yakın çok dilimli pie chart kullanmak.** Sıralı bar chart kullan.
 - **Sıralı (ordinal) kategorileri alfabetik dizmek.** "Düşük, Orta, Yüksek" doğal sırasını koru; alfabetik sıra anlamı bozar.
 - **"Missing"i yok saymak.** Frequency table'da missing'i kendi kategorisi yap; çoğu zaman bilgi taşır (ör. gelir sorusunu atlayanlar farklı davranır).
-- **Sayıları farklı diye iki değişkene ilişkili demek.** Ham sayılara değil, satır %'ye ve Cramér's V'ye ya da χ² test'e bak (sonraki konular).
+- **Sırf sayılar farklı diye iki değişkeni ilişkili sanmak.** Ham sayılara değil, satır %'ye ve Cramér's V'ye ya da χ² test'e bak (sonraki konular).
 
 ## Kendini test et
 

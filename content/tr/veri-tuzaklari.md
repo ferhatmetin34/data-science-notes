@@ -18,7 +18,7 @@ Bu tuzakların isimleri var. Onları bir kez öğrenince her yerde görmeye baş
 |---|---|---|
 | Hafif hastalar | 93 / 100 = **%93** | 261 / 300 = **%87** |
 | Ağır hastalar | 219 / 300 = **%73** | 69 / 100 = **%69** |
-| **Toplam** | 312 / 400 = **%78** | 330 / 400 = **%82.5** |
+| **Toplam** | 312 / 400 = **%78** | 330 / 400 = **%82,5** |
 
 A hafif hastalar için **de** ağır hastalar için **de** daha iyi, ama toplamda B daha iyi görünüyor. A'nın toplamı aşağı çekiliyor, çünkü hastalarının %75'i ağır; B'nin toplamı yukarı itiliyor, çünkü hastalarının %75'i hafif. Doğru cevap soruya bağlı: **belirli bir hasta için** (ağırlığını bildiğimiz), A daha iyi, yani ağırlık gruplarının içinde karşılaştır.
 
@@ -33,7 +33,7 @@ Gerçek vakalar: üniversitelerde cinsiyete göre kabul oranları (genelde bir c
 
 **Nasıl düzeltilir:**
 - Grupların içinde karşılaştır (**stratify**) ve stratify edilmiş sonucu raporla.
-- İki kol için **aynı** ağırlıklarla ağırlıklı ortalama kullan (standardization), ya da confounder'ı içeren bir regression.
+- A ve B'yi, ikisinde de hafif ve ağır hasta oranı **aynıymış** gibi yeniden hesapla. Yarı yarıya olsaydı A: (93 + 73)/2 = %83, B: (87 + 69)/2 = %78. Buna **standardization** denir (z-score'a çevirmekle aynı adı taşır, ama başka bir işlemdir), ya da confounder'ı içeren bir regression.
 - En iyisi: tasarımla ortadan kaldır, **randomization** (A/B test) ile confounder şans eseri dengelenir.
 - Hangi değişkenlere göre düzeltme yapılacağına bir causal diagram ile karar ver. (Her üçüncü değişkene göre düzeltme yapılmamalı; bu causal inference bölümünde.)
 
@@ -46,11 +46,11 @@ Sadece bir seçim sürecinden "sağ çıkan" vakalara bakıp **bütün** vakalar
 Gündelik hâlleri:
 - "Eski binalar sağlam yapılırmış": kötü yapılanlar çoktan yıkıldı.
 - "Bu 10 başarılı startup'ın kurucularının hepsi üniversiteyi bırakmış": üniversiteyi bırakmış kurucuların binlerce başarısız startup'ı makalede yok.
-- "Müşterilerimiz çok memnun (4.7/5)": mutsuz olanlar çoktan ayrıldı ve anketlere cevap vermiyor.
+- "Müşterilerimiz çok memnun (4,7/5)": mutsuz olanlar çoktan ayrıldı ve anketlere cevap vermiyor.
 - 10 yıllık harika performansı olan yatırım fonları: kötü giden fonlar kapatıldı ve veritabanından düştü.
 
 **ML'de:**
-- Sadece onaylanmış krediler üzerinde eğitilen **kredi modelleri** (açılış örneği). Çözümün bir adı var: **reject inference**.
+- Sadece onaylanmış krediler üzerinde eğitilen **kredi modelleri** (açılış örneği). Çözümün bir adı var: **reject inference**, yani reddedilenlerin ne yapacağını eldeki bilgiyle tahmin edip modele katmak.
 - Sadece snapshot tarihinde hâlâ aktif olan müşteriler üzerinde eğitilen **churn modelleri**.
 - Sadece hâlâ çalışan makinelerden gelen sensör verisiyle **predictive maintenance**.
 
@@ -64,6 +64,8 @@ Veride sadece **iki** değişkene dayanan bir filtreden geçen vakalar varsa, bu
 
 <!-- fig:berkson -->
 
+**Elle örnek.** 100 restoran var. Yemeğin iyi ya da kötü olması ile yerin iyi ya da kötü olması ilgisiz, yani her birleşimden 25 tane var. Hem yemeği hem yeri kötü olan 25'i kapanıyor. Kalanlarda yeri iyi olan 50 restoranın 25'inin yemeği iyi: %50. Yeri kötü olan 25 restoranın hepsinin yemeği iyi: %100. Kötü yer, iyi yemeğin işareti gibi görünüyor, oysa bunu kapanan restoranlar yarattı.
+
 Gündelik hâlleri:
 - "Yemeği en iyi restoranların yeri en kötü": kötü yer **ve** kötü yemek → kapandı. Hayatta kalanlarda kötü bir yer, iyi yemekle telafi edilmiş olmalı.
 - Hastane verisi: iki hastalık hastane hastaları arasında negatif ilişkili görünür, çünkü ikisinden biri tek başına yatış için yeterlidir.
@@ -73,7 +75,7 @@ Gündelik hâlleri:
 
 **Nasıl fark edilir:** veri seti değişkenlerin bir kombinasyonuna göre filtrelendiyse, o değişkenler arasındaki ilişkiye filtreden önce ve sonra bak (filtrelenmemiş verin varsa), ya da kâğıt üzerinde düşün.
 
-**Nasıl düzeltilir:** mümkünse filtrelenmemiş popülasyonu analiz et; değilse seçim adımını açıkça modelle ve seçim değişkenleri arasındaki ilişkileri nedensel yorumlama.
+**Nasıl düzeltilir:** mümkünse filtrelenmemiş popülasyonu analiz et; değilse seçim adımını açıkça modele kat. Seçimde kullanılan değişkenler arasındaki ilişki, neden-sonuç olarak yorumlanmamalı.
 
 ## Regression to the mean
 
@@ -117,9 +119,11 @@ Bir testi ya da tahmini yorumlarken bir şeyin ne kadar yaygın olduğunu (**bas
 
 <!-- fig:baserate -->
 
-$$P(\text{hasta} \mid +) = \frac{P(+ \mid \text{hasta})\,P(\text{hasta})}{P(+)} = \frac{0.90 \times 0.01}{0.90 \times 0.01 + 0.05 \times 0.99} = \frac{0.009}{0.0585} \approx \%15$$
+Aynı hesabın formülü. Hastalık %1 sıklıkta (0,01), test hastaların %90'ını yakalıyor (0,90) ve sağlıklıların (0,99) %5'ine yanlışlıkla pozitif diyor (0,05). $P(\text{hasta} \mid +)$, testi pozitif çıkan birinin gerçekten hasta olma olasılığıdır:
 
-**ML'de:** nadir sınıflarda **precision**'ın çökmesinin sebebi budur. %95 recall ve %2 false positive rate'i olan bir fraud modeli, %0.1'i fraud olan işlemlere uygulanınca her gerçek fraud için yaklaşık 21 meşru işlemi işaretler (precision ≈ %4.5). Model iyi; base rate düşük.
+$$P(\text{hasta} \mid +) = \frac{P(+ \mid \text{hasta})\,P(\text{hasta})}{P(+)} = \frac{0{,}90 \times 0{,}01}{0{,}90 \times 0{,}01 + 0{,}05 \times 0{,}99} = \frac{0{,}009}{0{,}0585} \approx \%15$$
+
+**ML'de:** nadir sınıflarda **precision**'ın çökmesinin sebebi budur. %95 recall ve %2 false positive rate'i olan bir fraud modeli, %0,1'i fraud olan işlemlere uygulanınca her gerçek fraud için yaklaşık 21 meşru işlemi işaretler (precision ≈ %4,5). Model iyi; base rate düşük.
 
 **Nasıl fark edilir:** biri bir testin "accuracy"sini ya da "sensitivity"sini base rate olmadan söylüyor; yeni bir popülasyonun yaygınlığı validation verisinden farklı.
 
@@ -132,7 +136,7 @@ $$P(\text{hasta} \mid +) = \frac{P(+ \mid \text{hasta})\,P(\text{hasta})}{P(+)} 
 | **Sampling / selection bias** | Örneklem popülasyonu temsil etmiyor | İnternet kullanımı hakkında online bir anket | Rastgele örnekleme, ağırlıklandırma, bilinen popülasyon istatistikleriyle karşılaştırma |
 | **Measurement bias** | Ölçüm süreci sistematik olarak kayık | Her zaman 1 kg fazla gösteren bir tartı; cevabı yönlendiren sorular | Kalibre et, altın standarda karşı doğrula |
 | **Label bias** | Target etiketleri gerçeği değil geçmiş kararları yansıtıyor | Yanlı geçmiş değerlendirmelerden gelen "iyi çalışan" etiketleri | Etiketleri denetle, daha objektif sonuçlar kullan |
-| **Look-ahead bias** | O anda mevcut olmayan bilgiyi kullanmak | Revize edilmiş ekonomik veriyle backtest | Point-in-time veri, zamana göre split |
+| **Look-ahead bias** | O anda mevcut olmayan bilgiyi kullanmak | Revize edilmiş ekonomik veriyle backtest | Her satırda yalnızca o tarihte bilinen değerleri kullan (point-in-time veri), zamana göre split et |
 | **Confirmation bias** | Sadece hipotezi doğrulayan sonuçları aramak ve tutmak | Beklenen etki görününce analizi durdurmak | Analiz planını önceden kaydet, başkalarına gözden geçirt |
 | **Omitted variable bias** | Eksik bir confounder, dahil edilen bir değişkenin etkisini çarpıtıyor | Dondurma boğulmaya "yol açıyor" | Confounder'ı dahil et ya da randomize et |
 

@@ -4,7 +4,7 @@
 
 Skipping EDA is the most expensive shortcut in data science. Models happily train on duplicated rows, impossible values, codes like 999 that mean "unknown", and columns that secretly contain the answer. They give great validation scores and then fail in production. EDA is how you catch those problems while they're still cheap.
 
-> **In real life:** A team builds a model to predict which hospital patients will need intensive care. It reaches 99% AUC in a week. During a late EDA, someone notices that one feature, "number of medications given", includes drugs given **inside** the ICU. The model was reading the outcome, not predicting it. Ten minutes of EDA at the start would have saved two months.
+> **In real life:** A team builds a model to predict which hospital patients will need intensive care. It reaches 99% AUC in a week. (AUC measures how well a model separates two groups; 100% is perfect.) During a late EDA, someone notices that one feature, "number of medications given", includes drugs given **inside** the ICU. The model was reading the outcome, not predicting it. Ten minutes of EDA at the start would have saved two months.
 
 ## The EDA checklist
 
@@ -20,7 +20,7 @@ A practical order, from the outside in:
    - **Inconsistent categories:** "İstanbul", "istanbul", "IST".
    - **Cardinality:** number of unique values. 1 → constant column. Equal to the number of rows → an ID.
 4. **Univariate analysis.** One column at a time: distribution, centre, spread, skew, outliers (numeric); frequencies and rare levels (categorical).
-5. **Target analysis.** Distribution of the target (class balance, skew). Every feature against the target. Look for **leakage**.
+5. **Target analysis.** Distribution of the target (class balance, skew). Every feature against the target. Look for **leakage**: information that won't exist at prediction time slipping into the data.
 6. **Bivariate and multivariate analysis.** Relationships between features: correlation matrix, scatter plots, crosstabs, groupby tables. Redundant features, interactions, segments.
 7. **Write down questions and decisions.** Each finding becomes an action: drop, fix, transform, ask the data owner, or create a feature.
 
@@ -52,7 +52,7 @@ How to look: a **missingness matrix** (rows × columns, missing cells coloured),
 
 ## Target analysis and leakage hints
 
-Look at the target first: how is it distributed? A 95%/5% split means accuracy is useless and splits must be stratified. A heavily skewed numeric target (prices, durations) may need a log transform.
+Look at the target first: how is it distributed? A 95%/5% split means accuracy is useless and splits must be stratified, meaning train and test keep the same class shares. A heavily skewed numeric target (prices, durations) may need a log transform.
 
 Then look at every feature **against** the target (churn rate per category, target mean per bin). Two things to look for:
 - **Useful signal:** groups whose target rate differs clearly from the overall rate, with enough n.
@@ -65,6 +65,11 @@ Then look at every feature **against** the target (churn rate per category, targ
 ## Try it: an EDA tour
 
 <!-- sim:edatour -->
+
+Things to try:
+- Go through steps 1 to 5 in order and watch the list of problems found reach 8.
+- In step 3 pick `age`, then `city`: find the impossible ages and the different spellings of one city.
+- In step 4 pick `cancel_reason`: think about why it can't go into the model.
 
 ## A full worked EDA
 
@@ -82,7 +87,7 @@ The dataset in the simulation, as a written EDA report: 306 rows, one row per cu
 | Univariate | `city` has "istanbul", "IST" | Map to "İstanbul" |
 | Univariate | `bill`, `income` right-skewed | Log transform for linear models; trees don't need it |
 | Target | Monthly contracts, many support calls, short tenure → higher churn | Strong candidate features; consider `calls_per_month = calls / tenure` |
-| Multivariate | No |r| > 0.8 between features | No multicollinearity action needed |
+| Multivariate | No \|r\| > 0.8 between features | No multicollinearity action needed |
 
 Every row of this table is a sentence someone else can check and challenge. That's what makes EDA useful: it ends in **decisions**, not just charts.
 
@@ -123,7 +128,7 @@ They're a great **start**, and they catch the mechanical problems fast (constant
 
 **4. Duplicates inflate the evaluation.**
 - *Detect:* `df.duplicated().sum()`, and duplicates on the ID column; the same customer in train and test.
-- *Fix:* drop exact duplicates; split by entity (`GroupKFold` by customer) so the same customer never appears on both sides.
+- *Fix:* drop exact duplicates; split customers, not rows (`GroupKFold`) so the same customer never appears on both sides.
 
 **5. EDA on the full data, including test.**
 - *Detect:* outlier thresholds, encodings or feature choices were based on statistics from the whole dataset.

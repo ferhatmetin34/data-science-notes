@@ -45,7 +45,7 @@ En sık görülen değer. Kategorik veride (en çok satan renk, en sık şikâye
 
 Simülasyonda dene:
 
-- **Milyarder içeri girdi**'ye bas: mean 35'ten 417'ye fırlıyor, SD 5'ten 1.377'ye; median 35'te kalıyor, IQR ve MAD neredeyse değişmiyor.
+- **Milyarder içeri girdi**'ye bas: mean 35'ten 417'ye fırlıyor, median ise 35'te kalıyor. Değerlerin ortalamadan tipik uzaklığı olan standard deviation (SD) da 5'ten 1.377'ye çıkıyor. IQR ve MAD de dağınıklığı ölçer, onları birazdan göreceğiz. Şimdilik yerlerinden pek oynamadıklarını gör.
 - **Yazım hatası**'na bas: tek bir hatalı kayıt (35 yerine 350) bile mean'i ve SD'yi bozuyor. Gerçek veri setlerinde bu tür hatalar çok sık.
 - Bir noktayı tutup yavaşça sağa sürükle: mean seninle birlikte gelir, median ise nokta ortayı geçene kadar hiç kıpırdamaz.
 
@@ -59,11 +59,11 @@ $$\bar{x}_w = \frac{\sum w_i x_i}{\sum w_i}$$
 
 - $x_i$: $i$'nci değer; $w_i$: onun ağırlığı (ör. dersin kredisi). Ağırlıklı toplam, ağırlıkların toplamına bölünür.
 
-> **Gerçek hayatta:** Not ortalaman: 3 kredilik dersten 90, 4 kredilikten 70, 3 kredilikten 50 aldın. Basit ortalama 70, ağırlıklı ortalama $(3 \cdot 90 + 4 \cdot 70 + 3 \cdot 50)/10 = 70$. Burada tesadüfen aynı; ama 4 kredilik dersten 90 alsaydın ağırlıklı ortalama 72 olurdu. Bir portföyün getirisi, bir enflasyon sepeti ve bir anketin ağırlıklandırılmış sonuçları hep weighted mean'dir.
+> **Gerçek hayatta:** Not ortalaman: 3 kredilik dersten 90, 4 kredilikten 70, 3 kredilikten 50 aldın. Basit ortalama 70, ağırlıklı ortalama $(3 \cdot 90 + 4 \cdot 70 + 3 \cdot 50)/10 = 70$. Burada tesadüfen aynı; ama 4 kredilik dersten 70 yerine 90 alsaydın basit ortalama 76,7, ağırlıklı ortalama ise 78 olurdu. Bir portföyün getirisi, bir enflasyon sepeti ve bir anketin ağırlıklandırılmış sonuçları hep weighted mean'dir.
 
 ### Trimmed mean
 
-En küçük ve en büyük değerlerin belli bir yüzdesini (ör. %10) atıp kalanların ortalamasını almak. Mean ile median arasında bir uzlaşma. Jimnastik ve artistik patinajda hakem puanlarının en yükseği ve en düşüğü bu yüzden atılır.
+En küçük ve en büyük değerlerin belli bir yüzdesini (ör. %10) atıp kalanların ortalamasını almak. Mean ile median arasında bir uzlaşma. Örnek: kafedeki 12 gelirin %10'u 1,2 eder, aşağı yuvarlanır ve her uçtan 1 değer atılır (28 ve 45). Kalan 10 değerin toplamı 352, trimmed mean 35,2. Jimnastik ve artistik patinajda hakem puanlarının en yükseği ve en düşüğü bu yüzden atılır.
 
 ### Geometric mean: büyüme oranları için
 
@@ -75,7 +75,7 @@ $$\bar{x}_g = \left(\prod x_i\right)^{1/n} = \sqrt{1{,}5 \times 0{,}5} = 0{,}866
 
 - $x_i$: her dönemin büyüme çarpanı (%50 artış 1,5; %50 düşüş 0,5); $\prod$: hepsini çarp; $1/n$ üssü: $n$'inci kök.
 
-Yani yıllık ortalama **−%13,4**. Büyüme oranları, faiz, nüfus artışı, model performansındaki yüzdesel iyileşmeler için geometric mean kullanılır.
+0,866 çarpanı, paranın her yıl ortalama %86,6'ya indiğini söyler: 0,866 − 1 = −0,134. Yani yıllık ortalama **−%13,4**. Büyüme oranları, faiz, nüfus artışı, model performansındaki yüzdesel iyileşmeler için geometric mean kullanılır.
 
 ### Harmonic mean: oranlar için
 
@@ -87,7 +87,7 @@ $$\bar{x}_h = \frac{n}{\sum 1/x_i} = \frac{2}{1/60 + 1/30} = 40$$
 
 - $x_i$: her bölümdeki hız; $n$: bölüm sayısı; $\sum 1/x_i$: hızların terslerinin toplamı.
 
-Yavaş giderken yolda daha uzun zaman geçirirsin; o yüzden yavaş hız daha çok "ağırlık" alır. ML'deki en ünlü harmonic mean: **F1 score** = precision ve recall'un harmonic mean'i. Biri çok düşükse F1 de düşük olur; aritmetik ortalama bunu gizlerdi.
+Yavaş giderken yolda daha uzun zaman geçirirsin; o yüzden yavaş hız daha çok "ağırlık" alır. ML'deki en ünlü harmonic mean: **F1 score** = precision ve recall'un harmonic mean'i. Precision, modelin "var" dediklerinin ne kadarının doğru olduğudur. Recall, gerçekten var olanların ne kadarının bulunduğudur. Biri çok düşükse F1 de düşük olur; aritmetik ortalama bunu gizlerdi.
 
 Her zaman: **harmonic ≤ geometric ≤ arithmetic** (bütün değerler eşitse üçü de eşittir).
 
@@ -112,7 +112,7 @@ $$\sigma^2 = \frac{1}{N}\sum (x_i - \mu)^2 \;\;(\text{population}) \qquad s^2 = 
 
 **Neden kare?** Farkların toplamı her zaman 0 çıkar (pozitif ve negatif sapmalar birbirini götürür). Kare almak hepsini pozitif yapar, büyük sapmaları vurgular ve fonksiyonu türevlenebilir tutar (optimization için önemli).
 
-**Neden $n - 1$?** (**Bessel's correction**) Sample'daki değerler, sample'ın **kendi** ortalamasına, population ortalamasından daha yakın durur (çünkü $\bar{x}$ tam o değerlerin ortasına yerleşir). $n$'e bölersek variance'ı sistematik olarak küçük tahmin ederiz. Ortalamayı hesaplarken bir **degree of freedom** "harcadık": $n$ değerin ortalaması biliniyorsa, sadece $n - 1$ tanesi serbesttir.
+**Neden $n - 1$?** (**Bessel's correction**) Sample'daki değerler, sample'ın **kendi** ortalamasına, population ortalamasından daha yakın durur (çünkü $\bar{x}$ tam o değerlerin ortasına yerleşir). $n$'e bölersek variance'ı sistematik olarak küçük tahmin ederiz. $n - 1$ sayısına **degree of freedom** denir: serbestçe seçilebilen değerlerin sayısı. Örnek: üç sayının ortalaması 5 olsun. İlk ikisini istediğin gibi seçebilirsin, diyelim 4 ve 8. Üçüncüsü artık 3 olmak zorundadır, çünkü toplam 15 etmeli. Üç değerden yalnızca ikisi serbesttir.
 
 ### Worked example: elle variance
 
@@ -126,7 +126,7 @@ Değerler: 2, 4, 4, 4, 5, 5, 7, 9.
 
 ### IQR (interquartile range)
 
-Ortadaki %50'nin genişliği: $\text{IQR} = Q_3 - Q_1$. Uçlardaki %25'leri tamamen görmezden gelir, bu yüzden **robust**'tır. Boxplot'un kutusudur (çarpıklık konusunda ayrıntılı göreceğiz).
+Ortadaki %50'nin genişliği: $\text{IQR} = Q_3 - Q_1$. Uçlardaki %25'leri tamamen görmezden gelir, bu yüzden **robust**'tır, yani uç değerlerden az etkilenir. Yukarıdaki 8 değerde (2, 4, 4, 4, 5, 5, 7, 9) $Q_1 = 4$ ve $Q_3 = 5{,}5$, yani IQR = 1,5. Çeyreklerin elle nasıl bulunduğunu bir sonraki konuda göreceğiz. Boxplot'un kutusudur (çarpıklık konusunda ayrıntılı göreceğiz).
 
 ### MAD (median absolute deviation)
 
@@ -134,7 +134,9 @@ Her değerin median'dan uzaklığının median'ı:
 
 $$\text{MAD} = \text{median}\big(|x_i - \text{median}(x)|\big)$$
 
-Standard deviation'ın robust karşılığıdır. Normal dağılımda $\sigma \approx 1{,}4826 \times \text{MAD}$. Outlier tespitinde **robust z-score** için kullanılır: $(x - \text{median}) / (1{,}4826 \cdot \text{MAD})$.
+Aynı 8 değerde median 4,5'tir. Median'dan uzaklıklar küçükten büyüğe 0,5, 0,5, 0,5, 0,5, 0,5, 2,5, 2,5, 4,5 olur. Bunların ortası 0,5, yani MAD = 0,5.
+
+MAD, standard deviation'ın robust karşılığıdır. Normal dağılımda $\sigma \approx 1{,}4826 \times \text{MAD}$. Outlier tespitinde **robust z-score** için kullanılır: $(x - \text{median}) / (1{,}4826 \cdot \text{MAD})$.
 
 ### Coefficient of variation (CV)
 
@@ -145,6 +147,8 @@ Farklı ölçekteki değişkenlerin dağınıklığını karşılaştırmak içi
 ## Robust ve sensitive: kafedeki milyarder
 
 Simülasyondaki iki durumun özeti:
+
+Değerler bin TL cinsindendir: 5.000, ayda 5 milyon TL demek.
 
 | Ölçü | 12 kişi | + milyarder (5.000) | Değişim |
 |---|---|---|---|
@@ -159,6 +163,8 @@ Bir istatistiğin kaç tane "bozuk" veriye dayanabildiğine **breakdown point** 
 
 ## Machine learning'de nerede?
 
+Bu tablo ileriki konulara köprü. Buradaki model adlarını henüz bilmiyorsan şimdilik atlayabilirsin.
+
 | Kavram | ML'deki yeri |
 |---|---|
 | Mean ve SD | StandardScaler (z-score), batch normalization, eksik değerleri mean ile doldurma |
@@ -169,7 +175,7 @@ Bir istatistiğin kaç tane "bozuk" veriye dayanabildiğine **breakdown point** 
 | Harmonic mean | F1 score, F-beta |
 | Geometric mean | Büyüme oranları, G-mean metriği (dengesiz veride sensitivity ve specificity'nin geometric mean'i) |
 | MAD | Robust z-score ile anomaly detection |
-| CV | Cross-validation skorlarının tutarlılığı, feature'ların göreceli değişkenliği |
+| Coefficient of variation | Feature'ların göreceli değişkenliği; bir modelin farklı veri parçalarındaki skorlarının ne kadar oynadığı |
 
 ## Sorunlar: nasıl fark edilir, nasıl çözülür?
 
