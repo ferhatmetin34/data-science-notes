@@ -47,6 +47,10 @@ Durağan olmayan bir seri $d$ kez fark alınınca durağan oluyorsa, fark alınm
 
 $$\phi(B)\,(1 - B)^d\,y_t = c + \theta(B)\,\varepsilon_t$$
 
+- $y_t$: serinin $t$ anındaki değeri; $\varepsilon_t$: o anki rastgele şok (beyaz gürültü); $c$: sabit terim.
+- $B$: backshift operatörü, $B\,y_t = y_{t-1}$; $(1 - B)^d$: seriden $d$ kez fark almak ($d = 1$ ise $y_t - y_{t-1}$).
+- $\phi(B)$: geçmiş değerlerin (AR) katsayılarını, $\theta(B)$: geçmiş hataların (MA) katsayılarını taşıyan polinomlar.
+
 - **p:** kaç geçmiş değer, **d:** kaç kez fark, **q:** kaç geçmiş hata.
 
 Buradaki "I" harfi **integrated** (bütünleşik) anlamına gelir: fark alınmış seri modellenir, sonra tahminler toplanarak (integre edilerek) orijinal ölçeğe geri döndürülür.
@@ -152,6 +156,9 @@ $$\phi(B)\,\Phi(B^m)\,(1-B)^d\,(1-B^m)^D\,y_t = \theta(B)\,\Theta(B^m)\,\varepsi
 En ünlü örnek, Box ve Jenkins'in havayolu yolcu verisine uydurduğu ve bu yüzden **havayolu modeli** denen SARIMA(0,1,1)(0,1,1)₁₂'dir. Polinomları açınca:
 
 $$(1-B)(1-B^{12})\,y_t = (1 + \theta B)(1 + \Theta B^{12})\,\varepsilon_t = \varepsilon_t + \theta\varepsilon_{t-1} + \Theta\varepsilon_{t-12} + \theta\Theta\,\varepsilon_{t-13}$$
+
+- $\theta$: geçen ayın şokunun bugüne etkisi (aylık MA katsayısı); $\Theta$: geçen yılın aynı ayındaki şokun etkisi (mevsimsel MA katsayısı).
+- $(1 - B^{12})$: geçen yılın aynı ayıyla fark almak.
 
 Sol taraf, serinin hem bir aylık hem on iki aylık farkının alınmasıdır. Sağ tarafta 1, 12 ve 13. gecikmelerde MA terimleri vardır; 13. gecikmenin katsayısı ayrı bir parametre değil, $\theta\Theta$ çarpımıdır. Yalnızca iki parametreyle on üç gecikmelik bir yapı kurulmuş olur. $\theta = -0{,}4$ ve $\Theta = -0{,}6$ için fark alınmış serinin ACF'si 1. gecikmede $\theta/(1 + \theta^2) = -0{,}345$, 12. gecikmede $\Theta/(1+\Theta^2) = -0{,}441$, 11. ve 13. gecikmelerde $0{,}152$ ve diğer bütün gecikmelerde sıfırdır. ACF'de bu desen, yani 1 ve 12'de negatif, 11 ve 13'te küçük pozitif çubuklar, havayolu modelinin parmak izidir.
 

@@ -47,6 +47,10 @@ If a non-stationary series becomes stationary after $d$ differences, we build an
 
 $$\phi(B)\,(1 - B)^d\,y_t = c + \theta(B)\,\varepsilon_t$$
 
+- $y_t$: the value of the series at time $t$; $\varepsilon_t$: the random shock at that time (white noise); $c$: the constant.
+- $B$: the backshift operator, $B\,y_t = y_{t-1}$; $(1 - B)^d$: differencing the series $d$ times ($d = 1$ gives $y_t - y_{t-1}$).
+- $\phi(B)$: the polynomial holding the coefficients of past values (AR), $\theta(B)$: the one holding the coefficients of past errors (MA).
+
 - **p:** how many past values, **d:** how many differences, **q:** how many past errors.
 
 The letter "I" stands for **integrated**: the differenced series is modelled, then the forecasts are added up (integrated) to return to the original scale.
@@ -152,6 +156,9 @@ $$\phi(B)\,\Phi(B^m)\,(1-B)^d\,(1-B^m)^D\,y_t = \theta(B)\,\Theta(B^m)\,\varepsi
 The most famous example is SARIMA(0,1,1)(0,1,1)₁₂, which Box and Jenkins fitted to airline passenger data and which is therefore called the **airline model**. Expanding the polynomials:
 
 $$(1-B)(1-B^{12})\,y_t = (1 + \theta B)(1 + \Theta B^{12})\,\varepsilon_t = \varepsilon_t + \theta\varepsilon_{t-1} + \Theta\varepsilon_{t-12} + \theta\Theta\,\varepsilon_{t-13}$$
+
+- $\theta$: the effect of last month's shock on today (the monthly MA coefficient); $\Theta$: the effect of the shock in the same month last year (the seasonal MA coefficient).
+- $(1 - B^{12})$: differencing against the same month last year.
 
 The left side takes both the one-month and the twelve-month difference of the series. On the right there are MA terms at lags 1, 12 and 13; the coefficient of lag 13 is not a separate parameter but the product $\theta\Theta$. With only two parameters a structure spanning thirteen lags is built. For $\theta = -0.4$ and $\Theta = -0.6$, the ACF of the differenced series is $\theta/(1 + \theta^2) = -0.345$ at lag 1, $\Theta/(1+\Theta^2) = -0.441$ at lag 12, $0.152$ at lags 11 and 13, and zero at all other lags. This pattern in the ACF, negative bars at 1 and 12 and small positive bars at 11 and 13, is the fingerprint of the airline model.
 
