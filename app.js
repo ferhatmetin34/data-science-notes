@@ -90,14 +90,10 @@ function home() {
   const L = LI(), u = U();
   $('crumb').textContent = '';
   $('bt').textContent = u.title;
-  $('bl').textContent = u.lede;
-  const c = { d: 0, n: 0, e: 0 }; ALL.forEach(t => c[status(t)]++);
-  const w = k => (100 * c[k] / ALL.length).toFixed(1) + '%';
-  chips.innerHTML = `<div style="width:100%"><b style="font:800 34px 'Red Hat Display',sans-serif">${ALL.length} ${u.topics}</b><span style="color:#c9d3ee"> · ${CURRICULUM.length} ${u.parts}</span>
-   <div class="prog"><i style="width:${w('d')};background:var(--acc)"></i><i style="width:${w('n')};background:#8ea2d6"></i></div>
-   <p style="margin:8px 0 0;font-size:14px">${u.cnt(c)}</p></div>`;
+  $('bl').textContent = ''; $('bl').hidden = true;
+  chips.innerHTML = `<div style="width:100%"><b style="font:800 34px 'Red Hat Display',sans-serif">${ALL.length} ${u.topics}</b><span style="color:#c9d3ee"> · ${CURRICULUM.length} ${u.parts}</span></div>`;
   doc.className = 'wide';
-  doc.innerHTML = `<div class="legend"><span><i class="dot d"></i>${u.lg.d}</span><span><i class="dot n"></i>${u.lg.n}</span><span><i class="dot"></i>${u.lg.e}</span></div>
+  doc.innerHTML = `
   <div class="parts">${CURRICULUM.map((p, pi) => `<section class="part"><h2><small>${pi + 1}</small>${esc(p.p[L])}</h2><p>${esc(p.d[L])}</p><ol>${p.topics.map(t => `<li><a href="#${t.id}"><i class="dot ${status(t) === 'e' ? '' : status(t)}"></i>${esc(t.t[L])}</a></li>`).join('')}</ol></section>`).join('')}</div>`;
   mark(-1, null);
 }
@@ -106,7 +102,7 @@ async function topic(t) {
   const L = LI(), u = U(), i = ALL.indexOf(t), prev = ALL[i - 1], next = ALL[i + 1];
   $('crumb').innerHTML = `<a href="#yol-haritasi">${u.road}</a> › ${t.pi + 1}. ${esc(t.part.p[L])}`;
   $('bt').textContent = t.t[L];
-  $('bl').textContent = u.st[status(t)];
+  $('bl').textContent = u.st[status(t)]; $('bl').hidden = false;
   chips.innerHTML = t.sim ? `<a href="#sim">${u.sim}</a>` : '';
   doc.className = '';
   let h = '';
