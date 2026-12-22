@@ -13,7 +13,7 @@ Think about what a data team needs: disks to store terabytes of data, 50 machine
 - **Pay-as-you-go:** pay per second, hour, GB or request.
 - **Regions and availability zones:** providers have data centres in different parts of the world. A **region** (say Frankfurt) is made of several independent **availability zones** (AZs): separate buildings, separate power and network. Spreading an application over two AZs protects against a data centre going down (see [System design](#system-design)).
 
-**By hand: why rent?** A model training job needs 40 GPU hours a month. Buying a GPU server costs $30,000 and it will be used for 3 years: about $833 a month, while it sits idle for about 680 hours of each month. If the same GPU costs $4 an hour in the cloud, that's 40 × 4 = **$160** a month. But if the GPU were used 600 hours a month, it would cost $2,400 in the cloud and buying would make more sense. The cloud's real advantage shows up **when usage is low or bursty**.
+**By hand: why rent?** A model training job needs 40 GPU hours a month. Buying a GPU server costs &#36;30,000 and it will be used for 3 years: about &#36;833 a month, while it sits idle for about 680 hours of each month. If the same GPU costs &#36;4 an hour in the cloud, that's 40 × 4 = **&#36;160** a month. But if the GPU were used 600 hours a month, it would cost &#36;2,400 in the cloud and buying would make more sense. The cloud's real advantage shows up **when usage is low or bursty**.
 
 ## 2. Service models: IaaS, PaaS, SaaS and serverless
 
@@ -98,7 +98,7 @@ The concepts are the same across all three; only the names differ. Learning one 
 | **spot / preemptible** | the provider's spare capacity; 60–90% off, but the provider can take the machine back at short notice | interruption-tolerant batch jobs, Spark workers, experimental training |
 | **serverless** | per request or resource used | low or bursty traffic |
 
-**Data egress fees:** moving data **into** the cloud is usually free, but data going **out** to the internet or to another region is charged per GB. A pipeline copying 50 TB to another cloud every month, at $0.09 per GB, runs up 50,000 × 0.09 = **$4,500** a month in egress. For cost optimisation, see [FinOps](#finops).
+**Data egress fees:** moving data **into** the cloud is usually free, but data going **out** to the internet or to another region is charged per GB. A pipeline copying 50 TB to another cloud every month, at &#36;0.09 per GB, runs up 50,000 × 0.09 = **&#36;4,500** a month in egress. For cost optimisation, see [FinOps](#finops).
 
 The simulation below compares a virtual machine with serverless for a prediction API. With the example prices and a peak 5 times the average, the two options cost the same at about **19 million** requests a month: below that serverless is cheaper, above it the VM is.
 
@@ -131,7 +131,7 @@ The simulation below compares a virtual machine with serverless for a prediction
 **3. Forgotten resources.**
 - *Detect:* the bill is higher than expected; VMs, disks and GPUs nobody knows about are running.
 - *Fix:* require an owner and project tag on every resource; set budget alerts; switch development environments off automatically at night.
-- *Example:* an 8-GPU machine started for an experiment sat idle for 3 weeks. At $25 an hour, 504 hours × 25 = $12,600. A budget alert and a rule to "shut down an idle GPU after 2 hours" were added.
+- *Example:* an 8-GPU machine started for an experiment sat idle for 3 weeks. At &#36;25 an hour, 504 hours × 25 = &#36;12,600. A budget alert and a rule to "shut down an idle GPU after 2 hours" were added.
 
 **4. A surprise egress bill.**
 - *Detect:* the "data transfer" line on the bill is large.
@@ -194,14 +194,14 @@ def handler(event, context):
 
 ## Test yourself
 
-<details><summary><b>1. A VM costs $0.40 an hour on-demand. The 1-year reserved price is 40% lower. If the VM runs 24/7, how much is saved per year? If it runs only 100 hours a month, does reserved make sense?</b></summary>
+<details><summary><b>1. A VM costs &#36;0.40 an hour on-demand. The 1-year reserved price is 40% lower. If the VM runs 24/7, how much is saved per year? If it runs only 100 hours a month, does reserved make sense?</b></summary>
 
-There are 8,760 hours in a year. On-demand: 8,760 × 0.40 = $3,504. Reserved: 3,504 × 0.60 = $2,102.40. Savings: **$1,401.60**. At 100 hours a month, 1,200 hours a year, on-demand costs 1,200 × 0.40 = $480, while reserved costs $2,102.40 whether used or not. **It doesn't make sense.**
+There are 8,760 hours in a year. On-demand: 8,760 × 0.40 = &#36;3,504. Reserved: 3,504 × 0.60 = &#36;2,102.40. Savings: **&#36;1,401.60**. At 100 hours a month, 1,200 hours a year, on-demand costs 1,200 × 0.40 = &#36;480, while reserved costs &#36;2,102.40 whether used or not. **It doesn't make sense.**
 </details>
 
-<details><summary><b>2. A serverless function runs for 0.5 seconds per request. A million requests cost $0.20, and every second of run time costs $0.0000083. What do 10 million requests a month cost?</b></summary>
+<details><summary><b>2. A serverless function runs for 0.5 seconds per request. A million requests cost &#36;0.20, and every second of run time costs &#36;0.0000083. What do 10 million requests a month cost?</b></summary>
 
-Request fee: 10 × 0.20 = $2. Run time: 10,000,000 × 0.5 = 5,000,000 seconds × 0.0000083 = $41.50. Total about **$43.50**.
+Request fee: 10 × 0.20 = &#36;2. Run time: 10,000,000 × 0.5 = 5,000,000 seconds × 0.0000083 = &#36;41.50. Total about **&#36;43.50**.
 </details>
 
 <details><summary><b>3. Which subnet should a database sit in? How does the application server read from it?</b></summary>

@@ -219,7 +219,7 @@ S = nx.to_scipy_sparse_array(G)                     # sparse matrix for big grap
 - **Forgetting that a self-loop adds 2 to the degree.**
 - **Using a dense matrix** for networks with more than a few tens of thousands of nodes.
 - **Concluding two graphs are isomorphic** because their degree sequences match.
-- **Ignoring weights**: one $10 transfer and one $1,000,000 transfer are not the same edge.
+- **Ignoring weights**: one &#36;10 transfer and one &#36;1,000,000 transfer are not the same edge.
 
 ## Test yourself
 

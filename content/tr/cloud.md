@@ -13,7 +13,7 @@ Bir veri ekibinin ihtiyaçlarını düşün: terabaytlarca veriyi saklayacak dis
 - **Kullandığın kadar öde (pay-as-you-go):** saniye, saat, GB ya da istek başına ödeme.
 - **Bölgeler (region) ve availability zone'lar:** sağlayıcının dünyanın farklı yerlerinde veri merkezleri vardır. Bir **region** (örneğin Frankfurt) birkaç bağımsız **availability zone**'dan (AZ) oluşur: ayrı binalar, ayrı elektrik ve ağ. Uygulamayı iki AZ'ye yaymak, bir veri merkezinin çökmesine karşı korur (bkz. [System design](#system-design)).
 
-**Elle hesap: neden kiralamak?** Bir model eğitimi ayda 40 saat GPU istiyor. Bir GPU sunucusunu satın almak 30.000 $ ve 3 yıl kullanılacak: ayda yaklaşık 833 $, üstelik ayın yaklaşık 680 saati boş bekliyor. Aynı GPU bulutta saati 4 $ ise ayda 40 × 4 = **160 $**. Ama GPU ayda 600 saat kullanılsaydı bulutta 2.400 $ tutardı ve satın almak daha mantıklı olurdu. Bulutun asıl avantajı, **kullanım düşük ya da dalgalı olduğunda** ortaya çıkar.
+**Elle hesap: neden kiralamak?** Bir model eğitimi ayda 40 saat GPU istiyor. Bir GPU sunucusunu satın almak 30.000 &#36; ve 3 yıl kullanılacak: ayda yaklaşık 833 &#36;, üstelik ayın yaklaşık 680 saati boş bekliyor. Aynı GPU bulutta saati 4 &#36; ise ayda 40 × 4 = **160 &#36;**. Ama GPU ayda 600 saat kullanılsaydı bulutta 2.400 &#36; tutardı ve satın almak daha mantıklı olurdu. Bulutun asıl avantajı, **kullanım düşük ya da dalgalı olduğunda** ortaya çıkar.
 
 ## 2. Servis modelleri: IaaS, PaaS, SaaS ve serverless
 
@@ -98,7 +98,7 @@ Kavramlar üç sağlayıcıda da aynıdır; isimler farklıdır. Birini iyi öğ
 | **spot / preemptible** | sağlayıcının boş kapasitesi; %60–90 indirim, ama sağlayıcı makineyi kısa bir uyarıyla geri alabilir | kesintiye dayanıklı batch işler, Spark worker'ları, deneme eğitimleri |
 | **serverless** | istek ya da kullanılan kaynak başına | düşük ya da dalgalı trafik |
 
-**Veri çıkış ücreti (egress):** buluta veri **girmek** genelde ücretsizdir, ama internete ya da başka bir region'a **çıkan** veri için GB başına ücret alınır. 50 TB'lık bir veriyi her ay başka bir buluta kopyalayan bir pipeline, GB başına 0,09 $ ile ayda 50.000 × 0,09 = **4.500 $** çıkış ücreti doğurur. Maliyet optimizasyonu için bkz. [FinOps](#finops).
+**Veri çıkış ücreti (egress):** buluta veri **girmek** genelde ücretsizdir, ama internete ya da başka bir region'a **çıkan** veri için GB başına ücret alınır. 50 TB'lık bir veriyi her ay başka bir buluta kopyalayan bir pipeline, GB başına 0,09 &#36; ile ayda 50.000 × 0,09 = **4.500 &#36;** çıkış ücreti doğurur. Maliyet optimizasyonu için bkz. [FinOps](#finops).
 
 Aşağıdaki simülasyon bir tahmin API'si için sanal makine ile serverless'ı karşılaştırıyor. Örnek fiyatlarla ve en yoğun an ortalamanın 5 katıyken, ayda yaklaşık **19 milyon** istek civarında iki seçeneğin maliyeti eşitleniyor: altında serverless, üstünde VM daha ucuz.
 
@@ -131,7 +131,7 @@ Aşağıdaki simülasyon bir tahmin API'si için sanal makine ile serverless'ı 
 **3. Unutulan kaynaklar.**
 - *Tespit:* fatura beklenenden yüksek; kimsenin bilmediği VM'ler, diskler, GPU'lar çalışıyor.
 - *Çözüm:* her kaynağa sahip ve proje etiketi (tag) zorunlu tut; bütçe alarmları kur; geliştirme ortamlarını gece otomatik kapat.
-- *Örnek:* bir deneme için açılan 8 GPU'lu makine 3 hafta boyunca boşta çalıştı. Saati 25 $ ile 504 saat × 25 = 12.600 $. Bütçe alarmı ve "çalışmayan GPU'yu 2 saat sonra kapat" kuralı eklendi.
+- *Örnek:* bir deneme için açılan 8 GPU'lu makine 3 hafta boyunca boşta çalıştı. Saati 25 &#36; ile 504 saat × 25 = 12.600 &#36;. Bütçe alarmı ve "çalışmayan GPU'yu 2 saat sonra kapat" kuralı eklendi.
 
 **4. Sürpriz veri çıkış ücreti.**
 - *Tespit:* faturada "data transfer" kalemi büyük.
@@ -194,14 +194,14 @@ def handler(event, context):
 
 ## Kendini test et
 
-<details><summary><b>1. Bir VM on-demand olarak saati 0,40 $. 1 yıllık reserved fiyat %40 indirimli. VM 7/24 çalışacaksa yılda ne kadar tasarruf edilir? Ayda sadece 100 saat çalışacaksa reserved mantıklı mı?</b></summary>
+<details><summary><b>1. Bir VM on-demand olarak saati 0,40 &#36;. 1 yıllık reserved fiyat %40 indirimli. VM 7/24 çalışacaksa yılda ne kadar tasarruf edilir? Ayda sadece 100 saat çalışacaksa reserved mantıklı mı?</b></summary>
 
-Yılda 8.760 saat. On-demand: 8.760 × 0,40 = 3.504 $. Reserved: 3.504 × 0,60 = 2.102,40 $. Tasarruf **1.401,60 $**. Ayda 100 saat, yılda 1.200 saat çalışacaksa on-demand 1.200 × 0,40 = 480 $ tutar; reserved ise kullanılsa da kullanılmasa da 2.102,40 $ tutar. **Mantıklı değil.**
+Yılda 8.760 saat. On-demand: 8.760 × 0,40 = 3.504 &#36;. Reserved: 3.504 × 0,60 = 2.102,40 &#36;. Tasarruf **1.401,60 &#36;**. Ayda 100 saat, yılda 1.200 saat çalışacaksa on-demand 1.200 × 0,40 = 480 &#36; tutar; reserved ise kullanılsa da kullanılmasa da 2.102,40 &#36; tutar. **Mantıklı değil.**
 </details>
 
-<details><summary><b>2. Bir serverless fonksiyon her istekte 0,5 saniye çalışıyor. Milyon istek 0,20 $ ve çalışılan her saniye 0,0000083 $. Ayda 10 milyon istek ne tutar?</b></summary>
+<details><summary><b>2. Bir serverless fonksiyon her istekte 0,5 saniye çalışıyor. Milyon istek 0,20 &#36; ve çalışılan her saniye 0,0000083 &#36;. Ayda 10 milyon istek ne tutar?</b></summary>
 
-İstek ücreti: 10 × 0,20 = 2 $. Çalışma süresi: 10.000.000 × 0,5 = 5.000.000 saniye × 0,0000083 = 41,5 $. Toplam yaklaşık **43,5 $**.
+İstek ücreti: 10 × 0,20 = 2 &#36;. Çalışma süresi: 10.000.000 × 0,5 = 5.000.000 saniye × 0,0000083 = 41,5 &#36;. Toplam yaklaşık **43,5 &#36;**.
 </details>
 
 <details><summary><b>3. Bir veritabanı hangi subnet'te durmalı? Uygulama sunucusu ondan nasıl veri okur?</b></summary>

@@ -9,7 +9,7 @@ On this page we will look at:
 - What sets a data warehouse apart from an ordinary database
 - The layers of a data warehouse (staging, core, data marts)
 - The architecture of cloud data warehouses: separating storage from compute
-- Partitioning, clustering and cost: why does one query cost $5 and another $0.01?
+- Partitioning, clustering and cost: why does one query cost &#36;5 and another &#36;0.01?
 
 Related topics live on other pages: row vs columnar storage on the [OLTP vs OLAP](#oltp-olap) page, star schemas and the details of the Kimball and Inmon approaches on the [Dimensional modeling](#boyutsal-model) page, and distributed query engines on the [Trino and MPP](#trino-mpp) page.
 
@@ -111,16 +111,16 @@ Inside each partition, data is kept **sorted** by one or more columns. The syste
 
 ### By hand: same question, different cost
 
-The orders table is 1 TB, 20 columns, 24 months. Example price: $5 per TB read. The question: "Get the date, amount and city of orders in Turkey in December." (3 columns, 1 month, 1 country)
+The orders table is 1 TB, 20 columns, 24 months. Example price: &#36;5 per TB read. The question: "Get the date, amount and city of orders in Turkey in December." (3 columns, 1 month, 1 country)
 
 | setup | data read | per query | 100 times a day, per month |
 |---|---|---|---|
-| `SELECT *`, no partitions | 1,000 GB | $5.00 | **$15,000** |
-| 3 columns, no partitions | 1,000 × 3/20 = 150 GB | $0.75 | $2,250 |
-| 3 columns, monthly partitions | 150 × 1/24 = 6.25 GB | $0.031 | $94 |
-| 3 columns, partitions + clustering by country (Turkey ≈ 12% of blocks) | 6.25 × 0.12 = 0.75 GB | $0.004 | **$11** |
+| `SELECT *`, no partitions | 1,000 GB | &#36;5.00 | **&#36;15,000** |
+| 3 columns, no partitions | 1,000 × 3/20 = 150 GB | &#36;0.75 | &#36;2,250 |
+| 3 columns, monthly partitions | 150 × 1/24 = 6.25 GB | &#36;0.031 | &#36;94 |
+| 3 columns, partitions + clustering by country (Turkey ≈ 12% of blocks) | 6.25 × 0.12 = 0.75 GB | &#36;0.004 | **&#36;11** |
 
-Same question, same answer: the monthly cost drops from $15,000 to $11. The difference comes entirely from how the table is organised and how the query is written. Try it yourself in the simulation below.
+Same question, same answer: the monthly cost drops from &#36;15,000 to &#36;11. The difference comes entirely from how the table is organised and how the query is written. Try it yourself in the simulation below.
 
 <!-- sim:scanlab -->
 
@@ -225,9 +225,9 @@ GROUP BY day, city;
 
 ## Test yourself
 
-<details><summary><b>1. A query on a 2 TB, 40-column, 10-year table (partitioned by month) uses 4 columns and the last 3 months. Roughly how many GB are read? What does it cost at $5 per TB?</b></summary>
+<details><summary><b>1. A query on a 2 TB, 40-column, 10-year table (partitioned by month) uses 4 columns and the last 3 months. Roughly how many GB are read? What does it cost at &#36;5 per TB?</b></summary>
 
-2,000 GB × 4/40 × 3/120 = 2,000 × 0.1 × 0.025 = **5 GB**. Cost: 5/1,000 × $5 = **$0.025**.
+2,000 GB × 4/40 × 3/120 = 2,000 × 0.1 × 0.025 = **5 GB**. Cost: 5/1,000 × &#36;5 = **&#36;0.025**.
 </details>
 
 <details><summary><b>2. The nightly ETL needs 32 machines for 2 hours; daytime reports need 4 machines for 12 hours. What is the daily machine-hour difference between an always-on 32-machine cluster and an elastic system?</b></summary>

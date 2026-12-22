@@ -9,7 +9,7 @@ Bu sayfada şunları göreceğiz:
 - Veri ambarını sıradan bir veritabanından ayıran özellikler
 - Veri ambarının katmanları (staging, core, data mart)
 - Bulut veri ambarlarının mimarisi: depolama ile hesaplamanın ayrılması
-- Partitioning, clustering ve maliyet: bir sorgu neden 5 $, başka bir sorgu neden 0,01 $ tutar?
+- Partitioning, clustering ve maliyet: bir sorgu neden 5 &#36;, başka bir sorgu neden 0,01 &#36; tutar?
 
 İlgili konular başka sayfalarda: satır ve sütun tabanlı depolama [OLTP vs OLAP](#oltp-olap) sayfasında, star schema ile Kimball ve Inmon yaklaşımlarının ayrıntısı [Dimensional modeling](#boyutsal-model) sayfasında, dağıtık sorgu motorları [Trino ve MPP](#trino-mpp) sayfasında.
 
@@ -111,16 +111,16 @@ Her partition'ın içinde veri bir ya da birkaç sütuna göre **sıralı** tutu
 
 ### Elle hesap: aynı soru, farklı maliyet
 
-Sipariş tablosu 1 TB, 20 sütun, 24 ay. Örnek fiyat: okunan TB başına 5 $. Soru: "Aralık ayında Türkiye'deki siparişlerin tarihini, tutarını ve şehrini getir." (3 sütun, 1 ay, 1 ülke)
+Sipariş tablosu 1 TB, 20 sütun, 24 ay. Örnek fiyat: okunan TB başına 5 &#36;. Soru: "Aralık ayında Türkiye'deki siparişlerin tarihini, tutarını ve şehrini getir." (3 sütun, 1 ay, 1 ülke)
 
 | durum | okunan veri | sorgu başına | günde 100 kez, ayda |
 |---|---|---|---|
-| `SELECT *`, partition yok | 1.000 GB | 5,00 $ | **15.000 $** |
-| 3 sütun, partition yok | 1.000 × 3/20 = 150 GB | 0,75 $ | 2.250 $ |
-| 3 sütun, aylık partition | 150 × 1/24 = 6,25 GB | 0,031 $ | 94 $ |
-| 3 sütun, partition + ülkeye göre clustering (Türkiye blokların ~%12'si) | 6,25 × 0,12 = 0,75 GB | 0,004 $ | **11 $** |
+| `SELECT *`, partition yok | 1.000 GB | 5,00 &#36; | **15.000 &#36;** |
+| 3 sütun, partition yok | 1.000 × 3/20 = 150 GB | 0,75 &#36; | 2.250 &#36; |
+| 3 sütun, aylık partition | 150 × 1/24 = 6,25 GB | 0,031 &#36; | 94 &#36; |
+| 3 sütun, partition + ülkeye göre clustering (Türkiye blokların ~%12'si) | 6,25 × 0,12 = 0,75 GB | 0,004 &#36; | **11 &#36;** |
 
-Aynı soru, aynı cevap: aylık maliyet 15.000 $'dan 11 $'a iniyor. Fark tamamen tablonun nasıl düzenlendiğinden ve sorgunun nasıl yazıldığından geliyor. Aşağıdaki simülasyonda bunu kendin dene.
+Aynı soru, aynı cevap: aylık maliyet 15.000 &#36;'dan 11 &#36;'a iniyor. Fark tamamen tablonun nasıl düzenlendiğinden ve sorgunun nasıl yazıldığından geliyor. Aşağıdaki simülasyonda bunu kendin dene.
 
 <!-- sim:scanlab -->
 
@@ -225,9 +225,9 @@ GROUP BY gun, sehir;
 
 ## Kendini test et
 
-<details><summary><b>1. 2 TB'lık, 40 sütunlu, 10 yıllık (aylık partition'lı) bir tabloda bir sorgu 4 sütun ve son 3 ayı kullanıyor. Yaklaşık kaç GB okunur? TB başına 5 $ ile maliyet nedir?</b></summary>
+<details><summary><b>1. 2 TB'lık, 40 sütunlu, 10 yıllık (aylık partition'lı) bir tabloda bir sorgu 4 sütun ve son 3 ayı kullanıyor. Yaklaşık kaç GB okunur? TB başına 5 &#36; ile maliyet nedir?</b></summary>
 
-2.000 GB × 4/40 × 3/120 = 2.000 × 0,1 × 0,025 = **5 GB**. Maliyet 5/1.000 × 5 $ = **0,025 $**.
+2.000 GB × 4/40 × 3/120 = 2.000 × 0,1 × 0,025 = **5 GB**. Maliyet 5/1.000 × 5 &#36; = **0,025 &#36;**.
 </details>
 
 <details><summary><b>2. Gece ETL'i 2 saat boyunca 32 makine, gündüz raporlar 12 saat boyunca 4 makine istiyor. Sürekli açık 32 makinelik bir küme ile esnek bir sistem arasında günlük makine-saat farkı nedir?</b></summary>
