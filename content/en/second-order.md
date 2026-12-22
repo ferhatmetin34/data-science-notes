@@ -14,6 +14,8 @@ The lowest point of this parabola is the $h$ that makes its derivative zero: $f'
 
 $$x \leftarrow x - \frac{f'(x)}{f''(x)}$$
 
+- $f'(x)$: the slope (first derivative); $f''(x)$: the curvature (second derivative). The step is the slope divided by the curvature.
+
 Where gradient descent had a fixed learning rate, there is now $\frac{1}{f''(x)}$: large curvature (a narrow pit) means a small step, small curvature (a wide pit) a big step. The function itself tells you the step size.
 
 ### With numbers: Newton and gradient descent side by side
@@ -49,6 +51,9 @@ Near the bottom, Newton shows **quadratic convergence**: the error roughly drops
 With more than one parameter, the second derivative is not a number but a matrix: the **Hessian** $H$. Each entry is a second partial derivative with respect to two parameters:
 
 $$H_{ij} = \frac{\partial^2 f}{\partial w_i \, \partial w_j} \qquad w \leftarrow w - H^{-1} \nabla f(w)$$
+
+- $w$: the parameter vector; $w_i, w_j$: its $i$-th and $j$-th elements.
+- $H_{ij}$: the Hessian entry in row $i$, column $j$; $H^{-1}$: the inverse of the Hessian; $\nabla f(w)$: the gradient.
 
 The Hessian measures curvature in every direction. Remember the squashed valley from the previous topic: one direction steep, one flat. Multiplying by $H^{-1}$ shortens the step in the steep direction and lengthens it in the flat one; it turns the squashed ellipse into a round bowl. That is why Newton does not care about feature scaling, and on a loss that is exactly a parabola (like the MSE of linear regression) it finds the answer **in one step**.
 

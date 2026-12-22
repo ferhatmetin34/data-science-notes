@@ -28,6 +28,9 @@ If $f$ takes $n$ inputs and gives $m$ outputs, the Jacobian arranges all partial
 
 $$J = \begin{bmatrix} \dfrac{\partial f_1}{\partial x_1} & \cdots & \dfrac{\partial f_1}{\partial x_n} \\ \vdots & & \vdots \\ \dfrac{\partial f_m}{\partial x_1} & \cdots & \dfrac{\partial f_m}{\partial x_n} \end{bmatrix}$$
 
+- $f_1, \dots, f_m$: the $m$ outputs of the function; $x_1, \dots, x_n$: its $n$ inputs.
+- $\dfrac{\partial f_i}{\partial x_j}$: how much $f_i$ changes when $x_j$ changes a little (partial derivative).
+
 Each **row** is the gradient of one output; each **column** is the effect of one input on all outputs.
 
 > **In real life:** In a bakery's cake recipe, the amounts of flour, sugar and eggs are the inputs; the taste score, cost and calories are the outputs. The Jacobian is a 3×3 "sensitivity table": "how much do 10 more grams of sugar change the taste, the cost, the calories?" The baker carries this table in their head every morning: sugar affects calories a lot and cost a little; butter affects both a lot.
@@ -35,6 +38,9 @@ Each **row** is the gradient of one output; each **column** is the effect of one
 **The key idea: up close, everything is linear.** Very near a point, a curved map behaves like a matrix. That matrix is the Jacobian:
 
 $$f(x + \Delta x) \approx f(x) + J\,\Delta x$$
+
+- $x$: the point we look at; $\Delta x$: a small step from that point.
+- $J$: the Jacobian at $x$. The new value is approximately the old value plus "Jacobian times step".
 
 The determinant of the Jacobian tells you how many times areas (volumes) grow near that point. Shrink the small square below: the curved shape will hug the parallelogram the Jacobian predicts.
 
@@ -73,6 +79,9 @@ These are exactly the **normal equations** we found with geometry (a right angle
 In one variable, $(g(f(x)))' = g'(f(x)) \cdot f'(x)$. With vectors the derivatives are Jacobians, so the product becomes a **matrix product**:
 
 $$J_{g \circ f}(x) = J_g(f(x)) \; J_f(x)$$
+
+- $g \circ f$: the composite function that applies $f$ first, then $g$.
+- $J_f(x)$: the Jacobian of $f$ at $x$; $J_g(f(x))$: the Jacobian of $g$ at the output of $f$. The composite's Jacobian is their product.
 
 A neural network is many functions applied one after another: $L = \ell(f_k(\dots f_2(f_1(x))))$. The derivative of the loss with respect to the first layer's weights is the product of all these Jacobians.
 

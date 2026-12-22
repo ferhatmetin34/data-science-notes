@@ -79,6 +79,8 @@ Every positive definite matrix can be written as a lower triangular matrix times
 
 $$A = L L^T$$
 
+- $L$: a lower-triangular matrix (zeros above the diagonal); $L^T$ is its transpose, the upper-triangular version.
+
 It is the matrix version of taking the square root of a positive number. For example 1:
 
 $$\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} = \begin{bmatrix} 1.414 & 0 \\ 0.707 & 1.225 \end{bmatrix} \begin{bmatrix} 1.414 & 0.707 \\ 0 & 1.225 \end{bmatrix}$$

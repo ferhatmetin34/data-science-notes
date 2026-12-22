@@ -24,6 +24,9 @@ Write the problem as "maximize f subject to $g(x, y) = c$". Define a new functio
 
 $$\mathcal{L}(x, y, \lambda) = f(x, y) - \lambda \, \big(g(x, y) - c\big)$$
 
+- $\mathcal{L}$: the Lagrangian, the new function with the constraint built in.
+- $f(x, y)$: what we want to maximize; $g(x, y) = c$: the constraint; $\lambda$: the Lagrange multiplier, a number measuring how tightly the constraint binds.
+
 Set all partial derivatives to zero:
 
 $$\frac{\partial \mathcal{L}}{\partial x} = 0, \quad \frac{\partial \mathcal{L}}{\partial y} = 0, \quad \frac{\partial \mathcal{L}}{\partial \lambda} = 0$$

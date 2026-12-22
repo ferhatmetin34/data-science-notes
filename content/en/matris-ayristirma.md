@@ -40,6 +40,9 @@ $A v = \lambda v$ means $(A - \lambda I) v = 0$. If a non-zero $v$ satisfies thi
 
 $$\det(A - \lambda I) = 0$$
 
+- $\lambda$: the eigenvalue we are looking for; $I$: the identity matrix.
+- $\det$: the determinant. It is zero when $A - \lambda I$ squashes one direction completely.
+
 **Example:** $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$
 
 $$\det \begin{bmatrix} 2-\lambda & 1 \\ 1 & 2-\lambda \end{bmatrix} = (2-\lambda)^2 - 1 = 0 \;\Rightarrow\; \lambda_1 = 3,\; \lambda_2 = 1$$
@@ -81,11 +84,17 @@ Eigendecomposition only works for square matrices, and not always even then (rem
 
 $$A = U \Sigma V^T$$
 
+- $A$: any matrix (e.g. customers × products).
+- $V^T$: the matrix doing the first rotation; $\Sigma$: the matrix with the singular values on its diagonal, stretching along the axes; $U$: the matrix doing the second rotation.
+
 Read it like a recipe again: **rotate** ($V^T$), **stretch** along the axes ($\Sigma$), **rotate** again ($U$). Applied to a circle, the result is an ellipse, and the lengths of the ellipse's axes are the **singular values** ($\sigma_1 \ge \sigma_2 \ge \dots \ge 0$).
 
 The same formula can also be written as a sum:
 
 $$A = \sigma_1 u_1 v_1^T + \sigma_2 u_2 v_2^T + \sigma_3 u_3 v_3^T + \dots$$
+
+- $\sigma_i$: the $i$-th singular value, the weight of that layer.
+- $u_i$: the $i$-th column of $U$; $v_i^T$: the $i$-th column of $V$ written as a row. The product $u_i v_i^T$ is a "layer" matrix of the same size as $A$.
 
 Each term is a "layer": a column vector times a row vector, weighted by a singular value. Layers with large singular values carry the main structure of the matrix; small ones carry fine detail and noise. Keeping the first $k$ layers and dropping the rest is called **low-rank approximation**, and it is the best possible rank-$k$ approximation.
 

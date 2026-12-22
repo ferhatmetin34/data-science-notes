@@ -28,6 +28,9 @@ $f$ fonksiyonu $n$ girdi alıp $m$ çıktı veriyorsa Jacobian, bütün kısmi t
 
 $$J = \begin{bmatrix} \dfrac{\partial f_1}{\partial x_1} & \cdots & \dfrac{\partial f_1}{\partial x_n} \\ \vdots & & \vdots \\ \dfrac{\partial f_m}{\partial x_1} & \cdots & \dfrac{\partial f_m}{\partial x_n} \end{bmatrix}$$
 
+- $f_1, \dots, f_m$: fonksiyonun $m$ çıktısı; $x_1, \dots, x_n$: $n$ girdisi.
+- $\dfrac{\partial f_i}{\partial x_j}$: $x_j$ biraz değişince $f_i$'nin ne kadar değiştiği (kısmi türev).
+
 Her **satır** bir çıktının gradient'i, her **sütun** bir girdinin bütün çıktılara etkisidir.
 
 > **Gerçek hayatta:** Bir pastanenin kek tarifinde un, şeker ve yumurta miktarı girdiler; lezzet puanı, maliyet ve kalori çıktılar. Jacobian 3×3'lük bir "duyarlılık tablosu"dur: "10 gram daha fazla şeker lezzeti ne kadar, maliyeti ne kadar, kaloriyi ne kadar değiştirir?" Pastacı her sabah bu tabloyu kafasında tutar: şeker kaloriyi çok, maliyeti az etkiler; tereyağı ikisini de çok.
@@ -35,6 +38,9 @@ Her **satır** bir çıktının gradient'i, her **sütun** bir girdinin bütün 
 **Asıl fikir: yakından bakınca her şey linear'dır.** Eğri bir dönüşüm, bir noktanın çok yakınında, bir matrix gibi davranır. O matrix Jacobian'dır:
 
 $$f(x + \Delta x) \approx f(x) + J\,\Delta x$$
+
+- $x$: bakılan nokta; $\Delta x$: o noktadan yapılan küçük adım.
+- $J$: $x$ noktasındaki Jacobian. Yeni değer, eski değer artı "Jacobian çarpı adım" ile yaklaşık bulunur.
 
 Jacobian'ın determinant'ı ise o noktanın yakınında alanların (hacimlerin) kaç katına çıktığını söyler. Aşağıda küçük kareyi küçült: eğri şekil, Jacobian'ın tahmin ettiği paralelkenara yapışacak.
 
@@ -73,6 +79,9 @@ Bu, Orthogonality konusunda geometriyle (dik açı) bulduğumuz **normal equatio
 Tek değişkende $(g(f(x)))' = g'(f(x)) \cdot f'(x)$. Vector'lerde türevler Jacobian olduğu için çarpım bir **matrix çarpımı** olur:
 
 $$J_{g \circ f}(x) = J_g(f(x)) \; J_f(x)$$
+
+- $g \circ f$: önce $f$'yi, sonra $g$'yi uygulayan bileşik fonksiyon.
+- $J_f(x)$: $f$'nin $x$'teki Jacobian'ı; $J_g(f(x))$: $g$'nin, $f$'nin çıktısındaki Jacobian'ı. Bileşik fonksiyonun Jacobian'ı bu ikisinin çarpımıdır.
 
 Bir neural network, art arda uygulanan birçok fonksiyondur: $L = \ell(f_k(\dots f_2(f_1(x))))$. Loss'un ilk layer'ın weight'lerine göre türevi, bütün bu Jacobian'ların çarpımıdır.
 

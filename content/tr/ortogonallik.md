@@ -14,6 +14,9 @@ Bu konunun üç kelimesi birbirine bağlı:
 
 $$a \cdot b = a_1 b_1 + a_2 b_2 + \dots + a_n b_n = \|a\| \, \|b\| \cos\theta$$
 
+- $a_i, b_i$: iki vector'ün $i$'nci bileşenleri; $n$ bileşen sayısı.
+- $\|a\|$: $a$'nın uzunluğu; $\theta$: iki vector arasındaki açı.
+
 - Aynı yöne bakıyorlarsa pozitif ve büyük.
 - Zıt yönlere bakıyorlarsa negatif.
 - **Tam dik iseler sıfır.** Buna **orthogonal** denir: $a \cdot b = 0$.
@@ -54,6 +57,10 @@ Aşağıda pembe $b$'yi sürükle. Sarı gölge $p$ ve gri kesikli hata $e$ her 
 
 $$A^T (b - A\hat{x}) = 0 \quad\Rightarrow\quad \boxed{A^T A\, \hat{x} = A^T b}$$
 
+- $A$: sütunları alt uzayı oluşturan matrix; $A^T$ onun transpose'u (satırlar ile sütunlar yer değiştirmiş hâli).
+- $b$: izdüşürmek istediğimiz vector; $\hat{x}$: en yakın noktayı veren katsayılar; $b - A\hat{x}$: hata (residual) vector'ü.
+- $A^T(b - A\hat{x}) = 0$: hata, $A$'nın bütün sütunlarına diktir.
+
 Bu denkleme **normal equations** denir. "Normal" burada "dik" anlamına gelir.
 
 ## Least squares: tam çözüm yoksa en yakın çözüm
@@ -63,6 +70,9 @@ $Ax = b$ sisteminde denklem sayısı bilinmeyen sayısından fazlaysa (10 gün, 
 Bu, hatanın kareleri toplamını (**SSE**, sum of squared errors) en küçük yapmakla aynı şeydir:
 
 $$\min_x \|Ax - b\|^2$$
+
+- $\|Ax - b\|^2$: tahmin $Ax$ ile gerçek $b$ arasındaki farkların kareleri toplamı.
+- $\min_x$: bu toplamı en küçük yapan $x$'i ara.
 
 Neden kareler? Çünkü uzunluğun karesi Pisagor'dan gelir ve en kısa uzaklık her zaman dik olanıdır. Geometri (dik açı) ile kalkülüs (türevi sıfırla) aynı cevabı verir.
 
@@ -93,6 +103,9 @@ Bu veride en iyi doğru yaklaşık $\text{dondurma} = -64{,}6 + 13{,}6 \times \t
 Eksenlerin birbirine dik ve her birinin uzunluğu 1 ise bu eksenlere **orthonormal** denir. Bunları bir $Q$ matrix'inin sütunlarına koyarsan:
 
 $$Q^T Q = I$$
+
+- $Q$: sütunları birbirine dik ve uzunluğu 1 olan matrix; $Q^T$ onun transpose'u.
+- $I$: identity matrix (köşegeni 1, geri kalanı 0). $Q^TQ = I$, "sütunların kendileriyle dot product'ı 1, birbirleriyle 0" demektir.
 
 Bunun pratik anlamı: orthonormal bir basis'te bir vector'ün koordinatlarını bulmak için denklem çözmen gerekmez, sadece dot product alırsın: $c_i = q_i \cdot b$. Normal equations da $\hat{x} = Q^T b$ olur; inverse almaya gerek kalmaz.
 

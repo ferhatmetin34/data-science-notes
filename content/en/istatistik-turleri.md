@@ -32,6 +32,12 @@ The same formulas are used with two different meanings:
 
 $$\underbrace{P(\theta \mid \text{data})}_{\text{posterior}} \propto \underbrace{P(\text{data} \mid \theta)}_{\text{likelihood}} \times \underbrace{P(\theta)}_{\text{prior}}$$
 
+- $\theta$: the unknown parameter, the number we want to learn (e.g. how common a disease is).
+- $P(\theta)$, the **prior**: our belief about $\theta$ before seeing the data.
+- $P(\text{data} \mid \theta)$, the **likelihood**: the probability of seeing our data if $\theta$ has a given value.
+- $P(\theta \mid \text{data})$, the **posterior**: our updated belief after seeing the data.
+- $\propto$: "is proportional to". The right side is computed, then scaled so that it adds up to 1.
+
 > **In real life:** A weather presenter says "70% chance of rain tomorrow". The frequentist reading: "on 70% of days like today, it rained the next day." The Bayesian reading: "given everything we know, we are 70% confident it will rain." In practice both can arrive at the same number; the difference is in **what the number means**.
 
 ## One coin, two lenses

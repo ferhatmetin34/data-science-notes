@@ -14,6 +14,9 @@ The dot product (inner product) of two vectors measures how much they "point the
 
 $$a \cdot b = a_1 b_1 + a_2 b_2 + \dots + a_n b_n = \|a\| \, \|b\| \cos\theta$$
 
+- $a_i, b_i$: the $i$-th components of the two vectors; $n$ is the number of components.
+- $\|a\|$: the length of $a$; $\theta$: the angle between the two vectors.
+
 - Pointing the same way: positive and large.
 - Pointing in opposite directions: negative.
 - **Exactly perpendicular: zero.** They are called **orthogonal**: $a \cdot b = 0$.
@@ -54,6 +57,10 @@ Often we project not onto a line but onto a plane or subspace spanned by several
 
 $$A^T (b - A\hat{x}) = 0 \quad\Rightarrow\quad \boxed{A^T A\, \hat{x} = A^T b}$$
 
+- $A$: the matrix whose columns span the subspace; $A^T$ is its transpose (rows and columns swapped).
+- $b$: the vector we want to project; $\hat{x}$: the coefficients that give the closest point; $b - A\hat{x}$: the error (residual) vector.
+- $A^T(b - A\hat{x}) = 0$: the error is perpendicular to every column of $A$.
+
 These are the **normal equations**. "Normal" here means "perpendicular".
 
 ## Least squares: the closest solution when there is no exact one
@@ -63,6 +70,9 @@ When $Ax = b$ has more equations than unknowns (10 days, 2 parameters) there is 
 This is the same as minimizing the sum of squared errors (**SSE**):
 
 $$\min_x \|Ax - b\|^2$$
+
+- $\|Ax - b\|^2$: the sum of squared differences between the prediction $Ax$ and the true $b$.
+- $\min_x$: look for the $x$ that makes this sum as small as possible.
 
 Why squares? Because squared length comes from Pythagoras, and the shortest distance is always the perpendicular one. Geometry (right angle) and calculus (set the derivative to zero) give the same answer.
 
@@ -93,6 +103,9 @@ For this data the best line is about $\text{ice creams} = -64.6 + 13.6 \times \t
 Axes that are mutually perpendicular and each of length 1 are **orthonormal**. Put them in the columns of a matrix $Q$:
 
 $$Q^T Q = I$$
+
+- $Q$: a matrix whose columns are perpendicular to each other and of length 1; $Q^T$ is its transpose.
+- $I$: the identity matrix (1 on the diagonal, 0 elsewhere). $Q^TQ = I$ says "each column has dot product 1 with itself and 0 with the others".
 
 In practice: to find a vector's coordinates in an orthonormal basis you solve nothing, you just take dot products: $c_i = q_i \cdot b$. The normal equations become $\hat{x} = Q^T b$, no inverse needed.
 

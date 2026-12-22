@@ -10,6 +10,9 @@ ML'de determinant'ı daha çok dolaylı olarak görürsün: multivariate normal 
 
 $$\det \begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$$
 
+- $a, b, c, d$: matrix'in sayıları; birinci ok (sütun) $(a, c)$, ikinci ok $(b, d)$.
+- $ad - bc$: iki okun oluşturduğu paralelkenarın alanı; eksi çıkarsa matrix şekli ters çevirmiştir.
+
 3×3 bir matrix'te üç sütun bir paralel yüzlü (eğik kutu) oluşturur; determinant onun hacmidir. Daha yüksek boyutta da aynı fikir: "birim küpün hacmi kaç katına çıktı?"
 
 <!-- sim:det2 -->

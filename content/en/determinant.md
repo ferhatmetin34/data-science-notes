@@ -10,6 +10,9 @@ Draw the two columns of a 2×2 matrix as two arrows. The area of the parallelogr
 
 $$\det \begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$$
 
+- $a, b, c, d$: the numbers of the matrix; the first arrow (column) is $(a, c)$, the second $(b, d)$.
+- $ad - bc$: the area of the parallelogram the two arrows span; a negative value means the matrix flips the shape.
+
 In a 3×3 matrix the three columns form a parallelepiped (a slanted box); the determinant is its volume. In higher dimensions it is the same idea: "by how much has the volume of the unit cube been multiplied?"
 
 <!-- sim:det2 -->

@@ -10,6 +10,9 @@ To check the salt in a soup you do not drink the whole pot; you taste a spoonful
 
 $$w \leftarrow w - \eta \, \frac{1}{B} \sum_{i \in \text{batch}} \nabla L_i(w)$$
 
+- $w$: the model parameters; $\eta$: the learning rate; $B$: the number of examples in the mini-batch.
+- $\nabla L_i(w)$: the gradient of the $i$-th example's loss; the sum and $\frac{1}{B}$ take the average of these gradients.
+
 | Type | Data per step | Character |
 |---|---|---|
 | Batch (full) gradient descent | All of it | Stable, but every step is expensive |
@@ -46,6 +49,8 @@ Plain gradient descent only looks at the current slope at each step; it does not
 
 $$v \leftarrow \beta v + \nabla L(w) \qquad w \leftarrow w - \eta v$$
 
+- $v$: the velocity, the accumulated past gradients; $\nabla L(w)$: this step's gradient; $\eta$: the learning rate.
+
 $\beta$ (usually 0.9) is the length of the memory. Gradients that keep pointing the same way add up and the speed grows; gradients that flip left and right cancel out. The result: acceleration along the valley and less bouncing between the walls.
 
 **With numbers:** $\beta = 0.9$, $v$ starts at zero. Think of two different directions:
@@ -70,9 +75,15 @@ We saw in the previous topic that when one direction is steep and another flat, 
 
 $$s \leftarrow \beta s + (1-\beta)\, g^2 \qquad w \leftarrow w - \eta \, \frac{g}{\sqrt{s} + \epsilon}$$
 
+- $g$: this step's gradient; $s$: the moving average of squared gradients (each parameter's typical gradient size).
+- $\beta$: the memory of the average (usually 0.9); $\epsilon$: a tiny number that prevents division by zero (e.g. $10^{-8}$).
+
 - **Adam** = momentum + RMSProp. It tracks both the average of the gradient ($m$, direction) and the average of its square ($s$, scale), and corrects their initial bias towards zero (bias correction):
 
 $$m \leftarrow \beta_1 m + (1-\beta_1) g \quad s \leftarrow \beta_2 s + (1-\beta_2) g^2 \quad w \leftarrow w - \eta \frac{\hat m}{\sqrt{\hat s} + \epsilon}$$
+
+- $m$: the moving average of the gradient (direction); $s$: the moving average of the squared gradient (scale).
+- $\beta_1, \beta_2$: the memories of these two averages; $\hat m, \hat s$: their versions corrected for the zero start.
 
 The default settings ($\eta = 0.001$, $\beta_1 = 0.9$, $\beta_2 = 0.999$) work well on most problems; this is deep learning's "try this first" optimizer.
 

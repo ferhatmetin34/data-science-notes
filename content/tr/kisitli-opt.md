@@ -24,6 +24,9 @@ Problemi "f'yi maksimize et, öyle ki $g(x, y) = c$" olarak yazalım. Yeni bir f
 
 $$\mathcal{L}(x, y, \lambda) = f(x, y) - \lambda \, \big(g(x, y) - c\big)$$
 
+- $\mathcal{L}$: Lagrangian, yani kısıtı içine katılmış yeni fonksiyon.
+- $f(x, y)$: büyütmek istediğimiz şey; $g(x, y) = c$: kısıt; $\lambda$: Lagrange multiplier, kısıtın ne kadar "bağladığını" ölçen sayı.
+
 Bütün partial derivative'leri sıfıra eşitle:
 
 $$\frac{\partial \mathcal{L}}{\partial x} = 0, \quad \frac{\partial \mathcal{L}}{\partial y} = 0, \quad \frac{\partial \mathcal{L}}{\partial \lambda} = 0$$

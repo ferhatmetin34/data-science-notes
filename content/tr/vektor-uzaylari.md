@@ -41,6 +41,10 @@ Diğer ikisi, row space ve left null space, bunların "transpose" karşılıklar
 
 $$\text{rank}(A) + \dim N(A) = n \;(\text{sütun sayısı})$$
 
+- $\text{rank}(A)$: $A$'nın gerçekten yeni yön katan (bağımsız) sütun sayısı.
+- $N(A)$: null space, yani $Ax = 0$ yapan bütün $x$ vector'lerinin kümesi; $\dim N(A)$ onun boyutu.
+- $n$: $A$'nın sütun sayısı, yani bilinmeyen sayısı.
+
 Her sütun ya yeni bir yön katar (rank'a sayılır) ya da gereksizdir (null space'e bir boyut ekler).
 
 > **Gerçek hayatta:** Bir ev fiyatı modelinde hem "m²" hem "ft²" sütunu varsa, m² coefficient'ini 10,76 artırıp ft² coefficient'ini 1 azaltmak tahminleri **hiç değiştirmez**. Bu değişim null space'tedir. Model "m²'nin etkisi 5.000 TL" de diyebilir, "−3.000 TL" de; ikisi de aynı tahminleri verir. Coefficient'lerin anlamsızlaşması (multicollinearity) tam olarak bu.

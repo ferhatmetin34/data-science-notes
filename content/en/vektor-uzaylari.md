@@ -41,6 +41,10 @@ The other two, the row space and the left null space, are their "transpose" coun
 
 $$\text{rank}(A) + \dim N(A) = n \;(\text{number of columns})$$
 
+- $\text{rank}(A)$: the number of columns of $A$ that really add a new direction (independent columns).
+- $N(A)$: the null space, the set of all vectors $x$ with $Ax = 0$; $\dim N(A)$ is its dimension.
+- $n$: the number of columns of $A$, i.e. the number of unknowns.
+
 Each column either adds a new direction (counted in the rank) or is redundant (adds a dimension to the null space).
 
 > **In real life:** If a house price model has both an "m²" column and an "ft²" column, raising the m² coefficient by 10.76 and lowering the ft² coefficient by 1 does **not change the predictions at all**. That change lives in the null space. The model could say "the effect of m² is 5,000 TL" or "−3,000 TL"; both give the same predictions. That is exactly how coefficients become meaningless (multicollinearity).

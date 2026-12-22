@@ -36,9 +36,15 @@ Gradient descent does not walk on an abstract mountain but on a real model's par
 
 $$L(b_0, b_1) = \frac{1}{n} \sum_{i=1}^{n} (b_0 + b_1 x_i - y_i)^2$$
 
+- $x_i$: the size of the $i$-th house; $y_i$: its true price; $n$: the number of houses.
+- $b_0$: the intercept, $b_1$: the slope; $b_0 + b_1 x_i$: the model's prediction.
+
 Work out the gradient with the chain rule:
 
 $$\frac{\partial L}{\partial b_0} = \frac{2}{n} \sum (\hat{y}_i - y_i) \qquad \frac{\partial L}{\partial b_1} = \frac{2}{n} \sum (\hat{y}_i - y_i)\, x_i$$
+
+- $\hat{y}_i$: the prediction for the $i$-th house; $\hat{y}_i - y_i$: the error on that house.
+- $\frac{\partial L}{\partial b_0}$: how fast the loss changes when $b_0$ increases a little (the same for $b_1$).
 
 It reads easily: if the predictions are too high on average ($\hat{y} > y$), lower $b_0$; if you over-predict on big homes, lower the slope ($b_1$).
 
@@ -102,6 +108,8 @@ We said "too big an η blows up"; where exactly is the limit? Start in one dimen
 
 $$w \leftarrow w - \eta a w = (1 - \eta a)\, w$$
 
+- $w$: the parameter; $\eta$: the learning rate (step size); $a$: the curvature; $\leftarrow$: "the new value is".
+
 Each step multiplies $w$ by $(1 - \eta a)$. If the absolute value of that factor is:
 - **below 1** ($0 < \eta < 2/a$), $w$ heads to zero: it converges.
 - With $\eta = 1/a$ the factor is 0: down **in one step**.
@@ -132,6 +140,9 @@ Model: $p = \sigma(w x + b) = \dfrac{1}{1 + e^{-(wx + b)}}$, the probability tha
 
 $$L(w, b) = -\frac{1}{n} \sum_{i=1}^{n} \Big[ y_i \log p_i + (1 - y_i) \log (1 - p_i) \Big]$$
 
+- $y_i$: the true class of the $i$-th example (0 or 1); $p_i$: the model's probability that it is 1; $n$: the number of examples.
+- Inside the brackets only $\log p_i$ remains when $y_i = 1$, and only $\log(1 - p_i)$ when $y_i = 0$.
+
 With the chain rule the gradient comes out surprisingly simple (terms cancel because $\sigma'(z) = \sigma(z)(1 - \sigma(z))$):
 
 $$\frac{\partial L}{\partial w} = \frac{1}{n} \sum_i (p_i - y_i)\, x_i \qquad \frac{\partial L}{\partial b} = \frac{1}{n} \sum_i (p_i - y_i)$$
@@ -158,6 +169,8 @@ The model has started giving higher probabilities to people who open the e-mail 
 When you derive a gradient by hand and code it, a sign or factor slip is very easy, and the model may still seem to "learn something". **Gradient checking** catches it: go back to the definition of the derivative and compute the gradient numerically.
 
 $$\frac{\partial L}{\partial w} \approx \frac{L(w + h) - L(w - h)}{2h} \qquad (h \approx 10^{-4} \text{ to } 10^{-6})$$
+
+- $h$: a very small number added to the parameter; $L(w + h)$ and $L(w - h)$: the loss after nudging the parameter up and down.
 
 This is the **central difference**; it's much more accurate than the one-sided $\frac{L(w+h) - L(w)}{h}$ (its error scales with $h^2$ instead of $h$).
 

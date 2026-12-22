@@ -14,6 +14,8 @@ Bu parabolün en alt noktası, derivative'i sıfır yapan $h$'dir: $f'(x) + f''(
 
 $$x \leftarrow x - \frac{f'(x)}{f''(x)}$$
 
+- $f'(x)$: eğim (birinci derivative); $f''(x)$: eğrilik (ikinci derivative). Adım, eğimin eğriliğe bölümüdür.
+
 Gradient descent'teki sabit learning rate'in yerinde artık $\frac{1}{f''(x)}$ var: eğrilik büyükse (dar çukur) küçük adım, eğrilik küçükse (geniş çukur) büyük adım. Adım boyunu fonksiyonun kendisi söylüyor.
 
 ### Sayılarla: Newton ve gradient descent yan yana
@@ -49,6 +51,9 @@ Newton, dibe yaklaştığında **quadratic convergence** gösterir: hata her ad�
 Birden fazla parametre olduğunda ikinci derivative bir sayı değil, bir matrix olur: **Hessian** $H$. Her elemanı, iki parametreye göre ikinci partial derivative'dir:
 
 $$H_{ij} = \frac{\partial^2 f}{\partial w_i \, \partial w_j} \qquad w \leftarrow w - H^{-1} \nabla f(w)$$
+
+- $w$: parametre vector'ü; $w_i, w_j$: onun $i$'nci ve $j$'nci elemanları.
+- $H_{ij}$: Hessian'ın $i$'nci satır, $j$'nci sütundaki elemanı; $H^{-1}$: Hessian'ın inverse'ü; $\nabla f(w)$: gradient.
 
 Hessian eğriliği her yönde ölçer. Önceki konudaki basık vadi problemini hatırla: bir yön dik, bir yön düzdü. $H^{-1}$ ile çarpmak, dik yöndeki adımı kısaltıp düz yöndekini uzatır; basık ellipse'i yuvarlak bir kaseye çevirir. Bu yüzden Newton feature scaling'e duyarsızdır ve tam parabol şeklindeki bir loss'ta (linear regression'ın MSE'si gibi) **tek adımda** cevabı bulur.
 

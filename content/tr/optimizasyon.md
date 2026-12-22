@@ -36,9 +36,15 @@ Gradient descent soyut bir dağda değil, gerçek bir modelin parametreleri üze
 
 $$L(b_0, b_1) = \frac{1}{n} \sum_{i=1}^{n} (b_0 + b_1 x_i - y_i)^2$$
 
+- $x_i$: $i$'nci evin metrekaresi; $y_i$: gerçek fiyatı; $n$: ev sayısı.
+- $b_0$: sabit (kesişim), $b_1$: eğim; $b_0 + b_1 x_i$: modelin tahmini.
+
 Gradient'i chain rule ile çıkar:
 
 $$\frac{\partial L}{\partial b_0} = \frac{2}{n} \sum (\hat{y}_i - y_i) \qquad \frac{\partial L}{\partial b_1} = \frac{2}{n} \sum (\hat{y}_i - y_i)\, x_i$$
+
+- $\hat{y}_i$: $i$'nci ev için tahmin; $\hat{y}_i - y_i$: o evdeki hata.
+- $\frac{\partial L}{\partial b_0}$: $b_0$ biraz artınca loss'un değişme hızı ($b_1$ için de aynı).
 
 Okuması kolay: tahminler ortalamada yüksekse ($\hat{y} > y$) $b_0$'ı azalt; büyük evlerde fazla tahmin ediyorsan eğimi ($b_1$) azalt.
 
@@ -102,6 +108,8 @@ Teknik adıyla bu basıklığın ölçüsü **condition number**: Hessian'ın en
 
 $$w \leftarrow w - \eta a w = (1 - \eta a)\, w$$
 
+- $w$: parametre; $\eta$: learning rate (adım boyu); $a$: eğrilik; $\leftarrow$: "yeni değeri şudur".
+
 Her adımda $w$, $(1 - \eta a)$ ile çarpılıyor. Bu çarpanın mutlak değeri:
 - **1'den küçükse** ($0 < \eta < 2/a$) $w$ sıfıra yaklaşır: yakınsar.
 - $\eta = 1/a$ ise çarpan 0: **tek adımda** dibe.
@@ -132,6 +140,9 @@ Model: $p = \sigma(w x + b) = \dfrac{1}{1 + e^{-(wx + b)}}$, yani $y = 1$ olma o
 
 $$L(w, b) = -\frac{1}{n} \sum_{i=1}^{n} \Big[ y_i \log p_i + (1 - y_i) \log (1 - p_i) \Big]$$
 
+- $y_i$: $i$'nci örneğin gerçek sınıfı (0 ya da 1); $p_i$: modelin o örnek için verdiği "1 olma" olasılığı; $n$: örnek sayısı.
+- Köşeli parantezin içinde $y_i = 1$ ise yalnızca $\log p_i$, $y_i = 0$ ise yalnızca $\log(1 - p_i)$ kalır.
+
 Chain rule ile gradient şaşırtıcı derecede sade çıkar ($\sigma'(z) = \sigma(z)(1 - \sigma(z))$ olduğu için terimler sadeleşir):
 
 $$\frac{\partial L}{\partial w} = \frac{1}{n} \sum_i (p_i - y_i)\, x_i \qquad \frac{\partial L}{\partial b} = \frac{1}{n} \sum_i (p_i - y_i)$$
@@ -158,6 +169,8 @@ Model, e-postayı daha çok açanlara daha yüksek olasılık vermeye başladı.
 Gradient'i elle türetip kodlarken bir işaret ya da bir çarpan hatası yapmak çok kolaydır ve model yine de "bir şeyler öğrenir" gibi görünür. **Gradient checking** bunu yakalar: türevin tanımına geri dön ve gradient'i sayısal olarak hesapla.
 
 $$\frac{\partial L}{\partial w} \approx \frac{L(w + h) - L(w - h)}{2h} \qquad (h \approx 10^{-4} \text{ ile } 10^{-6})$$
+
+- $h$: parametreye eklenen çok küçük sayı; $L(w + h)$ ve $L(w - h)$: parametreyi biraz artırıp azaltınca loss'un değerleri.
 
 Bu **central difference**; tek taraflı $\frac{L(w+h) - L(w)}{h}$ farkından çok daha doğrudur (hatası $h$ yerine $h^2$ ile orantılı).
 

@@ -10,6 +10,9 @@ Bir fonksiyonun bir noktadaki derivative'i, grafiğin o noktadaki **eğimidir**.
 
 $$f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}$$
 
+- $f(x)$: fonksiyonun $x$ noktasındaki değeri; $h$: $x$'ten yapılan küçük adım.
+- $\frac{f(x+h) - f(x)}{h}$: iki nokta arasındaki ortalama eğim; $\lim_{h \to 0}$: $h$ sıfıra yaklaşırken bu eğimin vardığı değer.
+
 <!-- sim:tangent -->
 
 > **Gerçek hayatta:** Ekonomide "marginal" kelimesi derivative demektir. Bir kafe günde 200 kahve satıyor. 201'inci kahvenin ek maliyeti (marginal cost) ve getirdiği ek gelir (marginal revenue) derivative'lerdir. İşletme, ek gelir ek maliyetten büyük olduğu sürece üretimi artırır. Simulation'daki "Reklam → gelir" fonksiyonu da azalan getiriyi gösteriyor: ilk reklam liraları çok getiri sağlar, sonrakiler giderek daha az.
@@ -69,6 +72,8 @@ Bir eğriye yeterince yakından bakarsan düz bir çizgi gibi görünür; Dünya
 
 $$f(x + h) \approx f(x) + f'(x)\, h + \tfrac{1}{2} f''(x)\, h^2$$
 
+- $h$: $x$'ten ne kadar uzaklaştığımız; $f'(x)$: eğim (birinci derivative); $f''(x)$: eğimin değişme hızı, yani eğrilik (ikinci derivative).
+
 İlk iki terim düz çizgi (linear approximation), üçüncü terim eğriliği ekler (quadratic approximation). Gradient descent ilk iki terimi, Newton method üçünü kullanır; bu yüzden Newton daha az adımda sonuca varır.
 
 **Örnek:** $e^{0{,}1}$'i hesaplayalım. $f(x) = e^x$'in $x = 0$'daki değeri ve bütün derivative'leri 1. $h = 0{,}1$ ile:
@@ -111,6 +116,9 @@ Partial derivative'ler sadece eksen yönlerindeki eğimi verir. Kuzeydoğuya yü
 
 $$D_u f = \nabla f \cdot u = \lVert \nabla f \rVert \cos\theta$$
 
+- $u$: yürümek istediğimiz yön (uzunluğu 1 olan vector); $D_u f$: o yöndeki eğim.
+- $\nabla f$: gradient; $\lVert \nabla f \rVert$: gradient'in uzunluğu; $\theta$: gradient ile $u$ arasındaki açı.
+
 **Örnek:** $f = x^2 + 3y^2$, (1, 1) noktasında $\nabla f = [2, 6]$.
 - Doğuya ($u = [1, 0]$): eğim 2.
 - Kuzeydoğuya ($u = [1, 1]/\sqrt{2}$): eğim $(2 + 6)/\sqrt 2 = 5{,}66$.
@@ -138,6 +146,8 @@ Bir hesap zincir gibi ilerliyorsa, $x \to u \to y$, toplam değişim hızı halk
 
 $$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$$
 
+- $u$: zincirin ortasındaki ara değer; $\frac{du}{dx}$: $x$ değişince $u$'nun değişme hızı; $\frac{dy}{du}$: $u$ değişince $y$'nin değişme hızı.
+
 <!-- fig:chain -->
 
 > **Gerçek hayatta:** Bisikletin pedalını bir tur çevirdiğinde ön dişli arka dişliyi 3 tur, arka dişli de tekerleği 1 tur döndürüyorsa, pedal başına tekerlek 3 × 1 = 3 tur döner. Döviz çevirmek de böyle: TL → USD kuru ve USD → EUR kuru biliniyorsa, TL → EUR kuru ikisinin çarpımıdır.
@@ -149,6 +159,10 @@ $$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$$
 Deep learning'in en küçük parçası: bir nöron ve loss'u.
 
 $$z = w x + b, \qquad a = \sigma(z), \qquad L = (a - y)^2$$
+
+- $x$: girdi; $w$: weight (ağırlık); $b$: bias (sabit terim); $z$: ağırlıklı toplam.
+- $\sigma$: sigmoid fonksiyonu, $z$'yi 0 ile 1 arasına sıkıştırır; $a$: nöronun çıktısı.
+- $y$: doğru cevap; $L$: loss, yani çıktının doğru cevaptan uzaklığının karesi.
 
 Değerler: $x = 2$, $y = 1$, $w = 0{,}5$, $b = -1$.
 

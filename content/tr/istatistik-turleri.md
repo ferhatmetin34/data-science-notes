@@ -32,6 +32,12 @@ Aynı formüller iki farklı anlamla kullanılır:
 
 $$\underbrace{P(\theta \mid \text{veri})}_{\text{posterior}} \propto \underbrace{P(\text{veri} \mid \theta)}_{\text{likelihood}} \times \underbrace{P(\theta)}_{\text{prior}}$$
 
+- $\theta$: bilinmeyen parametre, yani öğrenmek istediğimiz sayı (ör. bir hastalığın yaygınlığı).
+- $P(\theta)$, **prior**: veriyi görmeden önce $\theta$ hakkındaki inancımız.
+- $P(\text{veri} \mid \theta)$, **likelihood**: $\theta$ belli bir değerdeyse elimizdeki veriyi görme olasılığı.
+- $P(\theta \mid \text{veri})$, **posterior**: veriyi gördükten sonra güncellenmiş inancımız.
+- $\propto$: "orantılıdır". Sağ taraf hesaplanır, sonra toplamı 1 olacak şekilde ölçeklenir.
+
 > **Gerçek hayatta:** Bir hava durumu sunucusu "yarın %70 yağmur" diyor. Frequentist yorum: "bugüne benzeyen günlerin %70'inde ertesi gün yağmur yağdı." Bayesian yorum: "elimizdeki bütün bilgiye göre yağmura %70 güveniyoruz." Pratikte ikisi de aynı sayıya varabilir; fark, sayının **ne anlama geldiğindedir**.
 
 ## Aynı para, iki bakış

@@ -40,6 +40,9 @@ $A v = \lambda v$ demek $(A - \lambda I) v = 0$ demek. Sıfır olmayan bir $v$ b
 
 $$\det(A - \lambda I) = 0$$
 
+- $\lambda$: aradığımız eigenvalue; $I$: identity matrix.
+- $\det$: determinant. Sıfır olması, $A - \lambda I$'nın bir yönü tamamen ezdiği anlamına gelir.
+
 **Örnek:** $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$
 
 $$\det \begin{bmatrix} 2-\lambda & 1 \\ 1 & 2-\lambda \end{bmatrix} = (2-\lambda)^2 - 1 = 0 \;\Rightarrow\; \lambda_1 = 3,\; \lambda_2 = 1$$
@@ -81,11 +84,17 @@ Eigendecomposition sadece kare matrix'lerde ve her zaman çalışmaz (rotate ör
 
 $$A = U \Sigma V^T$$
 
+- $A$: herhangi bir matrix (ör. müşteri × ürün).
+- $V^T$: ilk dönüşü yapan matrix; $\Sigma$: köşegeninde singular value'ların olduğu, eksenler boyunca uzatan matrix; $U$: ikinci dönüşü yapan matrix.
+
 Okuması yine bir tarif gibi: **döndür** ($V^T$), eksenler boyunca **uzat** ($\Sigma$), tekrar **döndür** ($U$). Bir daireye uygulanınca sonuç bir ellipse olur; ellipse'in eksen uzunlukları **singular value**'lardır ($\sigma_1 \ge \sigma_2 \ge \dots \ge 0$).
 
 Aynı formülü bir toplam olarak da yazabiliriz:
 
 $$A = \sigma_1 u_1 v_1^T + \sigma_2 u_2 v_2^T + \sigma_3 u_3 v_3^T + \dots$$
+
+- $\sigma_i$: $i$'nci singular value, yani o katmanın ağırlığı.
+- $u_i$: $U$'nun $i$'nci sütunu; $v_i^T$: $V$'nin $i$'nci sütununun satır hâli. $u_i v_i^T$ çarpımı, $A$ ile aynı boyutta bir "katman" matrix'idir.
 
 Her terim bir "katman": bir sütun vector'ü çarpı bir satır vector'ü, ağırlığı da singular value. Büyük singular value'lu katmanlar matrix'in ana yapısını, küçükler ince detayı ve gürültüyü taşır. İlk $k$ katmanı tutup gerisini atmaya **low-rank approximation** denir ve bu, bilinen en iyi $k$-rank yaklaşımdır.
 

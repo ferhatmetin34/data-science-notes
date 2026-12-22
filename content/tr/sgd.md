@@ -10,6 +10,9 @@
 
 $$w \leftarrow w - \eta \, \frac{1}{B} \sum_{i \in \text{batch}} \nabla L_i(w)$$
 
+- $w$: model parametreleri; $\eta$: learning rate; $B$: mini-batch'teki örnek sayısı.
+- $\nabla L_i(w)$: $i$'nci örneğin loss'unun gradient'i; toplam ve $\frac{1}{B}$ bu gradient'lerin ortalamasını alır.
+
 | Tür | Adım başına data | Karakter |
 |---|---|---|
 | Batch (full) gradient descent | Hepsi | Kararlı, ama her adım pahalı |
@@ -46,6 +49,8 @@ Düz gradient descent her adımda sadece o anki eğime bakar; bir önceki adım�
 
 $$v \leftarrow \beta v + \nabla L(w) \qquad w \leftarrow w - \eta v$$
 
+- $v$: hız, yani geçmiş gradient'lerin birikimi; $\nabla L(w)$: bu adımın gradient'i; $\eta$: learning rate.
+
 $\beta$ (genelde 0,9) hafızanın uzunluğudur. Sürekli aynı yöne işaret eden gradient'ler birikir ve hız artar; sağa sola değişen gradient'ler birbirini sönümler. Sonuç: vadi boyunca hızlanma, duvarlar arasında daha az sekme.
 
 **Sayılarla:** $\beta = 0{,}9$, $v$ sıfırdan başlıyor. İki farklı yön düşün:
@@ -70,9 +75,15 @@ Tutarlı yönde hız birikiyor (uzun vadede $1 / (1 - 0{,}9) = 10$'a kadar), iş
 
 $$s \leftarrow \beta s + (1-\beta)\, g^2 \qquad w \leftarrow w - \eta \, \frac{g}{\sqrt{s} + \epsilon}$$
 
+- $g$: bu adımın gradient'i; $s$: gradient karelerinin hareketli ortalaması (her parametrenin tipik gradient büyüklüğü).
+- $\beta$: ortalamanın hafızası (genelde 0,9); $\epsilon$: sıfıra bölmeyi önleyen çok küçük sayı (ör. $10^{-8}$).
+
 - **Adam** = momentum + RMSProp. Hem gradient'in ortalamasını ($m$, yön) hem karesinin ortalamasını ($s$, ölçek) takip eder, başlangıçtaki sıfır yanlılığını düzeltir (bias correction):
 
 $$m \leftarrow \beta_1 m + (1-\beta_1) g \quad s \leftarrow \beta_2 s + (1-\beta_2) g^2 \quad w \leftarrow w - \eta \frac{\hat m}{\sqrt{\hat s} + \epsilon}$$
+
+- $m$: gradient'in hareketli ortalaması (yön); $s$: gradient karesinin hareketli ortalaması (ölçek).
+- $\beta_1, \beta_2$: bu iki ortalamanın hafızası; $\hat m, \hat s$: başlangıçtaki sıfır yanlılığı düzeltilmiş hâlleri.
 
 Varsayılan ayarlar ($\eta = 0{,}001$, $\beta_1 = 0{,}9$, $\beta_2 = 0{,}999$) çoğu problemde iyi çalışır; deep learning'in "önce bunu dene" optimizer'ı budur.
 

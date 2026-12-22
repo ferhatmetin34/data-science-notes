@@ -10,6 +10,9 @@ The derivative of a function at a point is the **slope** of its graph at that po
 
 $$f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}$$
 
+- $f(x)$: the function's value at $x$; $h$: a small step away from $x$.
+- $\frac{f(x+h) - f(x)}{h}$: the average slope between the two points; $\lim_{h \to 0}$: the value this slope approaches as $h$ shrinks to zero.
+
 <!-- sim:tangent -->
 
 > **In real life:** In economics, "marginal" means derivative. A café sells 200 coffees a day. The extra cost of the 201st coffee (marginal cost) and the extra revenue it brings (marginal revenue) are derivatives. A business keeps increasing output as long as marginal revenue exceeds marginal cost. The "Ads → revenue" function in the simulation shows diminishing returns: the first lira of advertising earns a lot, each later lira earns less.
@@ -69,6 +72,8 @@ Look closely enough at a curve and it looks like a straight line; the Earth look
 
 $$f(x + h) \approx f(x) + f'(x)\, h + \tfrac{1}{2} f''(x)\, h^2$$
 
+- $h$: how far we move from $x$; $f'(x)$: the slope (first derivative); $f''(x)$: how fast the slope changes, i.e. the curvature (second derivative).
+
 The first two terms are a straight line (linear approximation); the third adds curvature (quadratic approximation). Gradient descent uses the first two terms, Newton's method uses all three, which is why Newton reaches the answer in fewer steps.
 
 **Example:** let's compute $e^{0.1}$. At $x = 0$, $f(x) = e^x$ and all its derivatives equal 1. With $h = 0.1$:
@@ -111,6 +116,9 @@ Partial derivatives only give the slope along the axes. What if I walk north-eas
 
 $$D_u f = \nabla f \cdot u = \lVert \nabla f \rVert \cos\theta$$
 
+- $u$: the direction we want to walk in (a vector of length 1); $D_u f$: the slope in that direction.
+- $\nabla f$: the gradient; $\lVert \nabla f \rVert$: its length; $\theta$: the angle between the gradient and $u$.
+
 **Example:** $f = x^2 + 3y^2$ at (1, 1), where $\nabla f = [2, 6]$.
 - East ($u = [1, 0]$): slope 2.
 - North-east ($u = [1, 1]/\sqrt{2}$): slope $(2 + 6)/\sqrt 2 = 5.66$.
@@ -138,6 +146,8 @@ If a calculation runs like a chain, $x \to u \to y$, the overall rate of change 
 
 $$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$$
 
+- $u$: the intermediate value in the middle of the chain; $\frac{du}{dx}$: how fast $u$ changes as $x$ changes; $\frac{dy}{du}$: how fast $y$ changes as $u$ changes.
+
 <!-- fig:chain -->
 
 > **In real life:** If one turn of a bicycle's pedals turns the rear cog 3 times, and the rear cog turns the wheel once per turn, the wheel turns 3 × 1 = 3 times per pedal turn. Currency conversion works the same way: if you know the TL → USD rate and the USD → EUR rate, the TL → EUR rate is their product.
@@ -149,6 +159,10 @@ $$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$$
 The smallest piece of deep learning: one neuron and its loss.
 
 $$z = w x + b, \qquad a = \sigma(z), \qquad L = (a - y)^2$$
+
+- $x$: the input; $w$: the weight; $b$: the bias (constant term); $z$: the weighted sum.
+- $\sigma$: the sigmoid function, which squeezes $z$ between 0 and 1; $a$: the neuron's output.
+- $y$: the correct answer; $L$: the loss, the squared distance of the output from the correct answer.
 
 Values: $x = 2$, $y = 1$, $w = 0.5$, $b = -1$.
 

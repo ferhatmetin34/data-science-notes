@@ -26,6 +26,10 @@ Gerçek hayatta bir müşterinin 2 değil 200 feature'ı olur. 200 boyutlu uzay�
 
 $$a \cdot b = a_1 b_1 + a_2 b_2 = \lVert a \rVert\, \lVert b \rVert \cos\theta$$
 
+- $a, b$: iki vector; $a_1, a_2$ ve $b_1, b_2$ onların bileşenleri (koordinatları).
+- $\lVert a \rVert$: $a$'nın uzunluğu, $\sqrt{a_1^2 + a_2^2}$.
+- $\theta$: iki vector arasındaki açı.
+
 Bu sayı iki vector'ün **ne kadar aynı yöne baktığını** söyler. Aynı yöne bakıyorlarsa büyük ve pozitif, dikseler sıfır, zıtlarsa negatif olur.
 
 Kulağa soyut gelse de dot product'ı her gün kullanıyorsun:
@@ -48,6 +52,9 @@ Dot product'ı uzunluklara bölersek sadece açı kalır:
 
 $$\text{cosine similarity}(a, b) = \frac{a \cdot b}{\lVert a \rVert\, \lVert b \rVert} \in [-1, 1]$$
 
+- Pay $a \cdot b$ dot product, payda iki vector'ün uzunluklarının çarpımıdır. Sonuç $\cos\theta$'ya eşittir.
+- $\in [-1, 1]$: sonuç her zaman $-1$ ile $1$ arasındadır: 1 aynı yön, 0 dik, $-1$ tam zıt yön.
+
 İki kullanıcının film puanlarını vector olarak düşün. Biri her filme cömertçe puan veriyor (uzun vector), diğeri tutumlu (kısa vector) ama ikisi de aynı filmleri seviyor. Uzunlukları farklı, yönleri aynı: cosine similarity ≈ 1. Netflix ya da Spotify'ın "bunu sevenler şunu da sevdi" mantığının temelinde bu basit hesap var. Metinlerin benzerliği (**embedding**'ler) de aynı şekilde ölçülür.
 
 ## Matrix: vector'leri dönüştüren makine
@@ -59,6 +66,9 @@ Bir **matrix**, bir vector'ü alıp başka bir vector veren bir kuraldır. En ko
 Matematik olarak:
 
 $$\begin{bmatrix} a & b \\ c & d \end{bmatrix} \begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} ax + by \\ cx + dy \end{bmatrix}$$
+
+- $a, b, c, d$: matrix'in dört sayısı; $[a, c]$ birinci sütun, $[b, d]$ ikinci sütun.
+- $x, y$: dönüştürülen noktanın koordinatları; sağdaki vector o noktanın yeni yeridir.
 
 İşin sırrı şu: bir matrix'in ne yaptığını anlamak için sadece iki noktaya bakmak yeter. $i = [1, 0]$ birinci sütuna $[a, c]$, $j = [0, 1]$ ikinci sütuna $[b, d]$ gider. Geri kalan her nokta bu ikisinin kombinasyonu olduğu için, onlar da aynı şekilde taşınır. Matrix'in **sütunları, eksenlerin yeni yeridir.**
 

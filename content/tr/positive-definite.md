@@ -79,6 +79,8 @@ Positive definite her matrix, bir alt üçgen matrix ile onun transpose'unun ça
 
 $$A = L L^T$$
 
+- $L$: alt üçgen matrix (köşegenin üstü sıfır); $L^T$ onun transpose'u, yani üst üçgen hâli.
+
 Bu, bir pozitif sayının karekökünü almanın matrix versiyonudur. Örnek 1 için:
 
 $$\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} = \begin{bmatrix} 1{,}414 & 0 \\ 0{,}707 & 1{,}225 \end{bmatrix} \begin{bmatrix} 1{,}414 & 0{,}707 \\ 0 & 1{,}225 \end{bmatrix}$$

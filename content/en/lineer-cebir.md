@@ -26,6 +26,10 @@ A real customer has 200 features, not 2. We cannot picture 200-dimensional space
 
 $$a \cdot b = a_1 b_1 + a_2 b_2 = \lVert a \rVert\, \lVert b \rVert \cos\theta$$
 
+- $a, b$: two vectors; $a_1, a_2$ and $b_1, b_2$ are their components (coordinates).
+- $\lVert a \rVert$: the length of $a$, $\sqrt{a_1^2 + a_2^2}$.
+- $\theta$: the angle between the two vectors.
+
 This number says **how much the two vectors point the same way**. Large and positive if they point the same way, zero if perpendicular, negative if opposite.
 
 It sounds abstract, but you use a dot product every day:
@@ -48,6 +52,9 @@ Divide the dot product by the lengths and only the angle remains:
 
 $$\text{cosine similarity}(a, b) = \frac{a \cdot b}{\lVert a \rVert\, \lVert b \rVert} \in [-1, 1]$$
 
+- The numerator $a \cdot b$ is the dot product and the denominator is the product of the two lengths. The result equals $\cos\theta$.
+- $\in [-1, 1]$: the result always lies between $-1$ and $1$: 1 means the same direction, 0 perpendicular, $-1$ exactly opposite.
+
 Think of two users' movie ratings as vectors. One rates everything generously (a long vector), the other is stingy (a short vector), but both love the same films. Different lengths, same direction: cosine similarity ≈ 1. Netflix's or Spotify's "people who liked this also liked..." rests on this simple calculation. Similarity between texts (**embeddings**) is measured the same way.
 
 ## A matrix: a machine that transforms vectors
@@ -59,6 +66,9 @@ A **matrix** is a rule that takes a vector and returns another vector. The easie
 In math:
 
 $$\begin{bmatrix} a & b \\ c & d \end{bmatrix} \begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} ax + by \\ cx + dy \end{bmatrix}$$
+
+- $a, b, c, d$: the four numbers of the matrix; $[a, c]$ is the first column and $[b, d]$ the second.
+- $x, y$: the coordinates of the point being transformed; the vector on the right is where that point ends up.
 
 Here is the secret: to understand what a matrix does, you only need to watch two points. $i = [1, 0]$ goes to the first column $[a, c]$ and $j = [0, 1]$ goes to the second column $[b, d]$. Every other point is a combination of these two, so it moves the same way. **The columns of a matrix are the new positions of the axes.**
 
