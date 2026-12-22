@@ -300,17 +300,3 @@ Bu tek yıla bakarak söylenemez. Temerrütler ortak ekonomik faktör yüzünden
 
 PSI sadece puan dağılımının değişip değişmediğini ölçer. Müşteri kitlesi aynı kalırken ekonomi kötüleştiyse, puanlar aynı dağılımda kalır ama her puandaki temerrüt olasılığı artar. Bu bir kalibrasyon sorunudur ve PSI'yle değil, kalibrasyon testleriyle görülür.
 </details>
-
-## Kaynaklar
-
-- IASB (2014), *IFRS 9 Financial Instruments*, özellikle Bölüm 5.5 (Impairment) ve Ek B5.5.
-- Basel Committee on Banking Supervision (2005), *Studies on the Validation of Internal Rating Systems*, Working Paper No. 14.
-- Basel Committee on Banking Supervision (2015), *Guidance on credit risk and accounting for expected credit losses*.
-- Tasche, D. (2008), "Validation of internal rating systems and PD estimates", *The Analytics of Risk Model Validation* içinde, Academic Press.
-- Hosmer, D. W. ve Lemeshow, S. (1980), "Goodness of fit tests for the multiple logistic regression model", *Communications in Statistics*.
-- DeLong, E. R., DeLong, D. M. ve Clarke-Pearson, D. L. (1988), "Comparing the areas under two or more correlated receiver operating characteristic curves", *Biometrics*.
-- Engelmann, B., Hayden, E. ve Tasche, D. (2003), "Testing rating accuracy", *Risk* (CAP doğruluk oranı ile AUC ilişkisi).
-- Yurdakul, B. (2018), *Statistical Properties of Population Stability Index*, doktora tezi, Western Michigan University.
-- ECB (2019), *Instructions for reporting the validation results of internal models* (Jeffreys testi).
-- Bellini, T. (2019), *IFRS 9 and CECL Credit Risk Modelling and Validation*, Academic Press.
-- Baesens, B., Rösch, D. ve Scheule, H. (2016), *Credit Risk Analytics*, Wiley.

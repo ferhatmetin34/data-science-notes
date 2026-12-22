@@ -39,7 +39,7 @@ graph TD
   B -->|no| E["Leaf: No<br/>3 customers: 1 Yes, 2 No"]
 ```
 
-If a new customer arrives, say 25 years old with a monthly contract, they take the "yes" branch at the root and again the "yes" branch at the second question, reaching the "Yes, will leave" leaf. In fact the tree gives not only a class but also a **probability**: it looks at what proportion of the training examples in that leaf belong to each class. Let's write this in the course notation:
+If a new customer arrives, say 25 years old with a monthly contract, they take the "yes" branch at the root and again the "yes" branch at the second question, reaching the "Yes, will leave" leaf. In fact the tree gives not only a class but also a **probability**: it looks at what proportion of the training examples in that leaf belong to each class. Let's write this in the usual notation:
 
 $$\hat p_{m,k} = \frac{n_{m,k}}{n_m}, \qquad \text{prediction} = \arg\max_k \hat p_{m,k}$$
 
@@ -62,7 +62,7 @@ $$H(m) = -\sum_k \hat p_{m,k}\,\log_2 \hat p_{m,k} \qquad G(m) = 1-\sum_k \hat p
 
 **Terms:**
 - $H(m)$: the **entropy** of node $m$. It comes from information theory and can be thought of as the answer to "on average, how many yes/no questions does it take to learn the class of an example drawn at random from this group?". In a two-class problem it takes values between 0 and 1; with $k$ classes, between 0 and $\log_2 k$.
-- $\log_2$: the base-2 logarithm; $\log_2 \hat p$ is negative because $\hat p$ is less than 1, and the minus sign in front makes the result positive. The course notes and some libraries use the natural logarithm ($\ln$); that multiplies every value by the same constant and doesn't change which question gets chosen.
+- $\log_2$: the base-2 logarithm; $\log_2 \hat p$ is negative because $\hat p$ is less than 1, and the minus sign in front makes the result positive. Some texts and libraries use the natural logarithm ($\ln$); that multiplies every value by the same constant and doesn't change which question gets chosen.
 - $G(m)$: the **Gini impurity** of node $m$. Its meaning: if we drew an example at random from the group and stuck a random label on it, again following the proportions in the group, what is the probability of labelling it wrongly? With two classes it ranges from 0 to 0.5.
 - $\hat p_{m,k}$: as in the previous section, the proportion of class $k$ in node $m$.
 
@@ -87,7 +87,7 @@ $$\Delta I = I(m) - \left(\frac{n_L}{n_m}\,I(L) + \frac{n_R}{n_m}\,I(R)\right)$$
 - $n_L / n_m$ and $n_R / n_m$: what share of the parent's examples each child receives; the two add up to 1.
 - $\Delta I$: the decrease in impurity. When computed with entropy it is called **information gain**. The larger it is, the better the question; at each node the tree picks the question with the largest $\Delta I$ among all possible questions.
 
-The general notation in the notes says the same thing: $Gain = H(D) - \sum_i \frac{|D_i|}{|D|} H(D_i)$; here $D$ is the parent data and $D_i$ are the pieces after the question, and this form also allows questions that split into more than two pieces.
+The general notation says the same thing: $Gain = H(D) - \sum_i \frac{|D_i|}{|D|} H(D_i)$; here $D$ is the parent data and $D_i$ are the pieces after the question, and this form also allows questions that split into more than two pieces.
 
 **Let's choose the root in the churn example.** The tree has two candidate questions. First, try "is the contract monthly?". The monthly group has 6 customers, 4 of whom left; this group's entropy is $0.918$. The yearly group has 4 customers and none left; since it's pure, its entropy is 0. The weighted average is $\frac{6}{10}\cdot 0.918 + \frac{4}{10}\cdot 0 = 0.551$. The starting entropy was 0.971, so this question's gain is $0.971 - 0.551 = 0.420$.
 
@@ -134,7 +134,7 @@ $$\text{GainRatio} = \frac{Gain}{\text{SplitInfo}}, \qquad \text{SplitInfo} = -\
 
 For the customer ID, the gain ratio falls to $0.971 / 3.32 = 0.29$. The contract question splits the data 6 to 4, so its split info is $0.971$ and its gain ratio is $0.420 / 0.971 = 0.43$. Contract moves back into the lead. CART solves the problem a different way: it only ever splits into two, so a many-levelled variable can't shatter the data in one go.
 
-**Worked example: predicting clothing size.** In the classic example from the notes, the size of 15 people (8 medium, 4 small, 3 large) is predicted from sex, weight group and height group. Here the logarithm is base 10; as we said above, changing the base changes all values by the same factor and doesn't disturb the ranking.
+**Worked example: predicting clothing size.** In a classic example, the size of 15 people (8 medium, 4 small, 3 large) is predicted from sex, weight group and height group. Here the logarithm is base 10; as we said above, changing the base changes all values by the same factor and doesn't disturb the ranking.
 
 $$H(D) = \tfrac{4}{15}\log\tfrac{15}{4}+\tfrac{8}{15}\log\tfrac{15}{8}+\tfrac{3}{15}\log\tfrac{15}{3} = 0.4385$$
 

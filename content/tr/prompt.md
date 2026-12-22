@@ -204,8 +204,6 @@ Pratikte izlenecek yol şöyledir: açık bir zero-shot talimatla başlanır, bi
 
 **Kısaca:** kaynaklar örnek etiketlerinin, chain-of-thought'un ve rol vermenin ne kadar önemli olduğunda ve few-shot'ın zero-shot'a üstünlüğünde ayrışır; güvenli yol her tekniği kendi test setinizde ölçmektir.
 
-Kaynaklar: Brown ve ark., "Language Models are Few-Shot Learners" (2020); Xie ve ark., "An Explanation of In-context Learning as Implicit Bayesian Inference" (ICLR 2022); Zhao ve ark., "Calibrate Before Use" (ICML 2021); Lu ve ark., "Fantastically Ordered Prompts" (ACL 2022); Min ve ark., "Rethinking the Role of Demonstrations" (EMNLP 2022); Wei ve ark., "Chain-of-Thought Prompting" (NeurIPS 2022); Kojima ve ark., "Large Language Models are Zero-Shot Reasoners" (2022); Wang ve ark., "Self-Consistency" (ICLR 2023); Sclar ve ark., "Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design" (ICLR 2024); Anthropic ve OpenAI prompt engineering rehberleri; LiteLLM belgeleri.
-
 ## Simülasyon: self-consistency ne zaman işe yarar?
 
 Simülasyonda tek bir akıl yürütme yolunun doğruluğunu, yanlış cevapların kaç farklı değere dağıldığını, yollar arasındaki benzerliği ve örneklenen yol sayısını değiştirerek oylamanın doğruluğunu ve maliyetini görebilirsin.

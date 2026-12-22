@@ -189,7 +189,7 @@ Competitions give a clear picture of when deep learning helps for time series. I
 
 ## Where do the sources differ?
 
-| Topic | Hyndman and Athanasopoulos (FPP3) | Géron; Chollet (deep learning books) | Makridakis et al. (M4, M5 competitions) | Ben Taieb, Bontempi; Chevillon (multi-step strategy) |
+| Topic | Forecasting textbooks | Deep learning books | Forecasting competitions (M4, M5) | Multi-step strategy papers |
 |---|---|---|---|---|
 | View of ML | Cautious; statistical benchmark first, briefly covers neural networks as NNAR | Sees neural networks as the natural tool, recommends a naive benchmark | Reports pure ML behind statistics in M4 and LightGBM winning M5 | Independent of model type, focuses on strategy |
 | Multi-step forecasting | Uses recursive for NNAR | Sequence-to-sequence and an output layer that returns the whole horizon (MIMO) | Both appear in winning solutions | Compares recursive, direct, DirRec and MIMO theoretically and empirically |

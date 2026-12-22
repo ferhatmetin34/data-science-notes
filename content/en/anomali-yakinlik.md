@@ -67,7 +67,7 @@ Take nine points in one dimension: a dense group 0, 1, 2, 3; a sparse group 20, 
 
 The only parameter of LOF and kNN distance is k, and it strongly affects the result. Breunig and colleagues suggest two bounds. The **lower bound** is around 10 at least: with a very small k, the local density rests on a few points and statistical fluctuation grows; even points inside a cluster can have a LOF clearly away from 1. The **upper bound** relates to "the size of the largest group we want counted as outlying". If k is smaller than the number of points in an outlying micro-cluster, all neighbours of every micro-cluster point are again in the micro-cluster; their densities are equal and their LOF comes out near 1. The group masks itself.
 
-So the suggested route is not to pick one k but to compute LOF for every k in a range (for example 10 to 50) and take each point's largest score. Combining the scores of several detectors is a simple form of the **ensemble** idea that Aggarwal (2017) emphasises.
+So the suggested route is not to pick one k but to compute LOF for every k in a range (for example 10 to 50) and take each point's largest score. Combining the scores of several detectors is a simple form of the **ensemble** idea.
 
 scikit-learn's `LocalOutlierFactor` is used in two ways. In the default mode, `fit_predict` scores the training data itself and the score is stored with a minus sign in the `negative_outlier_factor_` attribute. With `novelty=True`, the model is trained on clean data only and scores new observations with `score_samples` or `predict`; this is novelty detection, like [one-class SVM](#anomali-dogrusal). The `contamination` parameter only sets the threshold used to produce labels and does not change the scores.
 

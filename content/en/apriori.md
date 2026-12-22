@@ -52,7 +52,7 @@ $$\text{conviction}(X \to Y) = \frac{P(X)\,P(\neg Y)}{P(X \cup \neg Y)} = \frac{
 
 The second form follows by dividing the numerator and denominator of the first by $P(X)$: $P(X \cup \neg Y)/P(X) = 1 - P(Y \mid X)$.
 
-Lift, leverage and conviction share a weakness: they depend on the number of **null transactions**, those containing neither X nor Y. This number changes arbitrarily with how the data set is defined: adding every till record from every branch to the same shop's data raises lift although the relation between the two products is unchanged. Tan, Kumar and Srivastava (2004) and the textbook by Han and colleagues therefore recommend **null-invariant** measures. These look only at transactions containing X or Y:
+Lift, leverage and conviction share a weakness: they depend on the number of **null transactions**, those containing neither X nor Y. This number changes arbitrarily with how the data set is defined: adding every till record from every branch to the same shop's data raises lift although the relation between the two products is unchanged. Data mining texts therefore recommend **null-invariant** measures. These look only at transactions containing X or Y:
 
 | Measure | Formula | Meaning |
 |---|---|---|
@@ -65,7 +65,7 @@ On a streaming platform, suppose that of 200 active users 150 watched series A, 
 
 ### Worked example
 
-Take the five baskets from the course notes:
+Take a small example of five baskets:
 
 | No | Basket |
 |---|---|
@@ -117,7 +117,7 @@ The algorithm of Agrawal and Srikant (1994) searches itemsets level by level acc
 
 The algorithm scans the data one more time than the size of the longest frequent itemset. Hash trees or per-item transaction lists are used to count candidate supports quickly.
 
-### Tracing the example from the notes
+### Tracing the example step by step
 
 Minimum support is 60%, that is, at least three of the five baskets.
 
@@ -191,7 +191,7 @@ When reading rules, watch out for the following:
 
 | Topic | Difference | What to do |
 |---|---|---|
-| Support of a rule | Most sources use $P(X \cup Y)$; some older texts and tools give the antecedent's support $P(X)$ as the rule's support (the "coverage" in the notes) | Check which definition a tool's `support` column uses |
+| Support of a rule | Most sources use $P(X \cup Y)$; some older texts and tools give the antecedent's support $P(X)$ as the rule's support (also called "coverage") | Check which definition a tool's `support` column uses |
 | The $X \cup Y$ notation | Data mining books say "union of the items"; in probability this is the event "X and Y together", written with an intersection ($X \cap Y$) | Read the notation in context; in both it means "transactions containing both" |
 | Name of lift | Some sources call it "interest" or the "observed/expected ratio" | Look at the formula: $P(X,Y)/(P(X)P(Y))$ |
 | Interpreting conviction | Brin and colleagues (1997) define it as "expected error / observed error"; some explanations present it as a transformation of confidence | Both lead to the same formula; 1 means independence, infinity a rule that never fails |
@@ -219,7 +219,7 @@ A few things worth trying:
 
 ## In Python
 
-We ran five experiments: frequent itemsets and all rule measures on the five baskets from the notes; the number of candidates Apriori counts at each level in a synthetic shop with 20 000 baskets, with a check that FP-growth finds the same result; a comparison of the top rules by support and by lift; a significance test of "interesting-looking" rules in data with no real relation; and the effect of the number of null transactions on lift and Kulczynski. The code uses the `mlxtend` package.
+We ran five experiments: frequent itemsets and all rule measures on the five hand-worked baskets; the number of candidates Apriori counts at each level in a synthetic shop with 20 000 baskets, with a check that FP-growth finds the same result; a comparison of the top rules by support and by lift; a significance test of "interesting-looking" rules in data with no real relation; and the effect of the number of null transactions on lift and Kulczynski. The code uses the `mlxtend` package.
 
 ```python
 import numpy as np, pandas as pd, warnings, time
@@ -234,7 +234,7 @@ def table(baskets):
     te = TransactionEncoder()
     return pd.DataFrame(te.fit(baskets).transform(baskets), columns=te.columns_)
 
-# 1) The 5 baskets from the course notes, minimum support 60%
+# 1) The 5 hand-worked baskets, minimum support 60%
 baskets = [["bread", "milk"], ["bread", "tea", "coffee", "eggs"],
            ["milk", "tea", "coffee", "cola"], ["bread", "milk", "tea", "coffee"],
            ["bread", "milk", "tea", "cola"]]
@@ -379,7 +379,7 @@ rules with lift >= 1.5: 368 | largest lift: 3.07 | p < 0.05: 116 | Bonferroni (p
 
 What the results show:
 
-- **The example from the notes:** the frequent itemsets and rules match what we found by hand. Six of the eight rules have confidence 0.75 yet lift 0.94; only the rules between tea and coffee (lift 1.25) show a genuinely positive relation. The rule coffee → tea has infinite conviction, because it is never wrong in this data.
+- **The hand-worked example:** the frequent itemsets and rules match what we found by hand. Six of the eight rules have confidence 0.75 yet lift 0.94; only the rules between tea and coffee (lift 1.25) show a genuinely positive relation. The rule coffee → tea has infinite conviction, because it is never wrong in this data.
 - **Apriori levels:** instead of the roughly $2^{47}$ possible itemsets of 47 products, the support of 1162 candidates in total was counted and 109 frequent itemsets were found. At the pair level 1081 candidates were counted but only 50 were frequent; at the triple level pruning meant only 33 candidates were counted. FP-growth found the same 109 itemsets without generating candidates.
 - **Sorting by support versus lift:** the rules with the highest support link the most popular products (u00, u01) and have lift close to 1 (0.96–0.99); they show popularity, not a relation. Of the 72 rules with confidence above 0.5, 36 have lift between 0.9 and 1.1. Sorted by lift, the first five rules belong to two of the planted associations: nappies with wet wipes (lift 33) and the crisps, cola, nuts trio (lift 17.7). The third real association, pasta with tomato paste, is also near the top of the list with lift 6.9. Long rules that repeat the same lift (such as {crisps, u00} → {cola, nuts}) are examples of redundant rules.
 - **Chance rules:** among 60 completely independent products, 368 rules gave lift ≥ 1.5, the largest lift was 3.07, and 116 rules looked significant on their own at p < 0.05. With the Bonferroni correction for 3540 comparisons, none remained significant.

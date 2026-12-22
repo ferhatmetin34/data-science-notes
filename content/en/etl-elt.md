@@ -184,12 +184,10 @@ These tools are usually not rivals but complements. In a modern ELT stack Airbyt
 |---|---|---|
 | Is ETL dead? | Modern data stack articles say ELT has replaced ETL; the Kimball tradition and practice in regulated industries stress that transformation should come first so that sensitive data never reaches the target raw. | Use ELT by default, with masking before load for sensitive fields. |
 | Batch or streaming? | Kreps (2014, the Kappa architecture) argues everything can be processed as a stream; Marz (the Lambda architecture) recommends batch and streaming branches together; many practitioners say streaming adds needless complexity for most jobs. | Derive the freshness need from the decision; build streaming only when it is truly needed. |
-| Exactly-once | Kafka and Flink documentation offer exactly-once processing guarantees; sources such as Kleppmann stress that end-to-end exactly-once is real only when writes to the target are also idempotent or transactional. | Design target writes to be idempotent rather than relying on the guarantee. |
+| Exactly-once | Kafka and Flink documentation offer exactly-once processing guarantees; Data systems books stress that end-to-end exactly-once is real only when writes to the target are also idempotent or transactional. | Design target writes to be idempotent rather than relying on the guarantee. |
 | When is a full load enough? | Some guides always recommend incremental loads; others argue full loads cause fewer errors on small tables. | If the table is small and loading is cheap, prefer the simplicity of a full load. |
 
 **In short:** sources disagree on whether ETL is still needed, how widely streaming should be used, how far exactly-once guarantees can be trusted and when a full load is enough.
-
-Sources: Kleppmann, *Designing Data-Intensive Applications* (2017), chapters 10 and 11; Reis and Housley, *Fundamentals of Data Engineering* (O'Reilly, 2022); Kimball and Caserta, *The Data Warehouse ETL Toolkit* (2004); Akidau, Chernyak and Lax, *Streaming Systems* (O'Reilly, 2018); Kreps, "Questioning the Lambda Architecture" (2014); Marz and Warren, *Big Data* (2015); Apache Airflow, dbt and Debezium documentation.
 
 ## Simulation: three pipeline decisions
 

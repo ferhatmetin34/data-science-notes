@@ -10,7 +10,7 @@ This question should be asked in every model comparison, because a test set is a
 
 ## The McNemar test
 
-The definition from the notes: the McNemar test looks only at the examples in the same test set that **just one** model gets right. We write each example's result for the two models in a 2×2 table:
+The definition: the McNemar test looks only at the examples in the same test set that **just one** model gets right. We write each example's result for the two models in a 2×2 table:
 
 | | B right | B wrong |
 |---|---|---|
@@ -27,7 +27,7 @@ $$\chi^2 = \frac{(|b-c|-1)^2}{b+c}$$
 - $-1$: the continuity correction (Edwards), so that the continuous chi-square distribution fits discrete counts better when numbers are small. The uncorrected version is $(b-c)^2/(b+c)$.
 - $\chi^2$: under $H_0$ it is approximately chi-square distributed with 1 degree of freedom; values above 3.84 are significant at the 5% level.
 
-**The exact version.** When $b + c$ is small (roughly below 25), a binomial test is used instead of the chi-square approximation: under $H_0$, $b$ follows a binomial distribution with $n = b + c$ trials and success probability 0.5. This asks: "if they were flipping a coin on the examples where they disagree, how likely is a split this lopsided?" Sources differ here: the notes give the continuity-corrected formula, while many recent sources recommend the exact binomial test in every case, since a computer calculates it easily.
+**The exact version.** When $b + c$ is small (roughly below 25), a binomial test is used instead of the chi-square approximation: under $H_0$, $b$ follows a binomial distribution with $n = b + c$ trials and success probability 0.5. This asks: "if they were flipping a coin on the examples where they disagree, how likely is a split this lopsided?" Sources differ here: some give the continuity-corrected formula, while many recent sources recommend the exact binomial test in every case, since a computer calculates it easily.
 
 **Hand example.** On 200 leaf photos: both right 150, only A right 25, only B right 10, both wrong 15. A's accuracy is $175/200 = 0.875$, B's is $160/200 = 0.80$.
 

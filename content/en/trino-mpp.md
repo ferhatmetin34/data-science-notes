@@ -318,15 +318,13 @@ In short, Trino suits interactive SQL analysis over a data lake and different so
 | Topic | Difference | What to do |
 |---|---|---|
 | The limit of parallelism | Amdahl (1967) says that with a fixed job size the speedup is capped at $1/s$; Gustafson (1988) argues that when the job grows with the number of machines, the parallel share grows and the speedup stays nearly linear. | Think Amdahl if you want the same query faster, Gustafson if you want to process more data in the same time. |
-| Fault tolerance | The Presto paper (Sethi et al., 2019) and Kleppmann (2017) describe MPP engines as choosing low latency over fault tolerance; since 2022 Trino offers optional fault-tolerant execution. | Use the default mode for short queries and `retry-policy=TASK` for long ETL jobs. |
+| Fault tolerance | Presto's original paper and data systems books describe MPP engines as choosing low latency over fault tolerance; since 2022 Trino offers optional fault-tolerant execution. | Use the default mode for short queries and `retry-policy=TASK` for long ETL jobs. |
 | Broadcast cost | Some sources give the traffic as $B \cdot N$, others as $B \cdot (N-1)$; the difference is whether the small table's share on its own worker is counted. | The difference matters with few workers; on large clusters the two formulas give the same result. |
 | Partial aggregation | Older texts treat partial aggregation as always beneficial; current Trino documentation describes an adaptive mechanism that switches it off when there are many groups. | Measure the gain on many-group aggregations with `EXPLAIN ANALYZE`. |
 | Is Trino a database? | Trino's documentation stresses that it is not a database, only a query engine; some vendors market Trino-based products as "lakehouse platforms". | Design the data and table format as a separate layer and see Trino as the engine on top of it. |
 | The names Presto and Trino | Articles from before 2020 describe them as one product; now PrestoDB and Trino are separate projects whose configuration names and features have diverged. | When reading an article, check which project and version it describes. |
 
 **In short:** sources disagree on how to view the limit of parallelism, on the fault tolerance of MPP engines, on how broadcast cost is counted, on whether partial aggregation always pays off and on whether Trino counts as a database.
-
-Sources: Sethi et al., "Presto: SQL on Everything" (ICDE 2019); Fuller, Moser and Traverso, *Trino: The Definitive Guide*, 2nd edition (O'Reilly, 2022); Trino documentation (Concepts, Cost-based optimizer, Dynamic filtering, Fault-tolerant execution); DeWitt and Gray, "Parallel Database Systems" (Communications of the ACM, 1992); Amdahl (1967) and Gustafson (1988); Kleppmann, *Designing Data-Intensive Applications* (2017), chapter 10; Flajolet et al., "HyperLogLog" (2007); Apache Parquet and Apache Iceberg documentation.
 
 ## Simulation: broadcast and partitioned joins, memory and skew
 

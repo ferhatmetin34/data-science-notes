@@ -364,15 +364,3 @@ Daha önceki ve daha ince çözünürlüklü bir katmanı hedef al ya da Layer-C
 
 Yöntem modelin öğrendiği şeyi değil, görüntünün kendi yapısını (kenarlar, parlak bölgeler) gösteriyordur; bu durumda harita modeli açıklamak için kullanılamaz. Grad-CAM bu testten geçer: deneyde sıra korelasyonu 0,97'den 0,02'ye düştü.
 </details>
-
-## Kaynaklar
-
-- Zhou, B., Khosla, A., Lapedriza, A., Oliva, A., Torralba, A. (2016). *Learning Deep Features for Discriminative Localization.* CVPR.
-- Selvaraju, R. R. ve ark. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization.* ICCV.
-- Chattopadhay, A. ve ark. (2018). *Grad-CAM++: Generalized Gradient-Based Visual Explanations for Deep Convolutional Networks.* WACV.
-- Wang, H. ve ark. (2020). *Score-CAM: Score-Weighted Visual Explanations for Convolutional Neural Networks.* CVPR Workshops.
-- Adebayo, J. ve ark. (2018). *Sanity Checks for Saliency Maps.* NeurIPS.
-- Petsiuk, V., Das, A., Saenko, K. (2018). *RISE: Randomized Input Sampling for Explanation of Black-box Models.* BMVC.
-- Zech, J. R. ve ark. (2018). *Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs.* PLOS Medicine.
-- Geirhos, R. ve ark. (2020). *Shortcut learning in deep neural networks.* Nature Machine Intelligence.
-- Molnar, C. *Interpretable Machine Learning*, "Pixel Attribution (Saliency Maps)" bölümü.

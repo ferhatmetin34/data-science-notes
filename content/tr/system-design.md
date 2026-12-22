@@ -196,7 +196,7 @@ Bu dört kavram birbirinden bağımsız değildir. Throughput'u artırmak için 
 | Konu | Bir görüş | Diğer görüş | Bu sayfada |
 |---|---|---|---|
 | Hangi doluluk güvenli? | Bazı kapasite kılavuzları %70–80'i hedef gösterir | Kuyruk teorisi ve SRE kaynakları gecikmeye duyarlı servislerde %50–60'ı önerir | %60–70; gecikmeye duyarlılığa göre seçilmeli |
-| Ortalama mı yüzdelik mi? | Eski izleme pratikleri ortalama gecikmeyi izler | Dean ve Barroso ("The Tail at Scale") ve SRE kitabı p99 ve üstünü vurgular | Yüzdelikler esas alındı |
+| Ortalama mı yüzdelik mi? | Eski izleme pratikleri ortalama gecikmeyi izler | Büyük ölçekli sistem pratikleri p99 ve üstünü vurgular | Yüzdelikler esas alındı |
 | M/M/1 modelinin geçerliliği | Ders kitapları M/M/1'i temel model olarak kullanır | Uygulamacılar gerçek trafiğin daha dalgalı olduğunu, gerçek eğrinin daha erken bükülebileceğini belirtir | Model yön göstermek için kullanıldı, gerçek ölçümle doğrulanmalı |
 | Gecikme tabloları | Klasik "her programcının bilmesi gereken sayılar" listesi 2010'ların donanımına göredir | Güncel donanımda SSD ve ağ çok daha hızlıdır; büyüklük sıraları yine de geçerlidir | Yaklaşık büyüklük sıraları verildi |
 | Availability hesabı | Formüller bağımsız arızalar varsayar | Gerçek kesintilerin çoğu ortak nedenlerden (yazılım sürümü, yapılandırma, bölge kesintisi) gelir | Formül ve bu sınırlılığı birlikte anlatıldı |
@@ -345,12 +345,3 @@ Little yasasıyla L = λW = 1.200 × 0,025 = 30. Aynı anda ortalama 30 sorgu ç
 
 Günde 2 × 10⁶ × 2 MB = 4 TB; yılda yaklaşık 1,46 PB, üç kopya ile 4,4 PB civarı. Ortalama yükleme hızı 4 TB / 86.400 sn ≈ 46 MB/sn, tepe saatlerde bunun birkaç katı. Bu büyüklük, fotoğrafların veritabanında değil object storage'da (S3 gibi) tutulmasını ve sık erişilenlerin CDN ile sunulmasını gerektirir.
 </details>
-
-## Kaynaklar
-
-- M. Kleppmann, *Designing Data-Intensive Applications*, Bölüm 1 (reliability, scalability, maintainability; yüzdelikler ve tail latency).
-- B. Beyer ve ark. (Google), *Site Reliability Engineering*, SLI/SLO/SLA ve error budget bölümleri.
-- J. Dean, L. A. Barroso, "The Tail at Scale", Communications of the ACM, 2013.
-- M. Harchol-Balter, *Performance Modeling and Design of Computer Systems* (M/M/1 kuyruğu, Little yasası).
-- A. Xu, *System Design Interview*, kapasite tahmini ve ölçekleme bölümleri.
-- N. J. Gunther, *Guerrilla Capacity Planning* (Universal Scalability Law).

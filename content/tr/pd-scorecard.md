@@ -51,7 +51,7 @@ Kutulamanın yöntemleri, monotonluk kısıtı ve kutu sayısının teorisi [Dis
 | | 25–45 | 5.400 | 550 | 0,60 | 0,55 | 0,087 |
 | | 45 ve üstü | 2.700 | 250 | 0,30 | 0,25 | 0,182 |
 
-Gecikmenin IV'si $(0{,}80 - 0{,}45)(0{,}575) + (0{,}15 - 0{,}30)(-0{,}693) + (0{,}05 - 0{,}25)(-1{,}609) = 0{,}201 + 0{,}104 + 0{,}322 = 0{,}627$'dir. Aynı hesapla limit kullanımının IV'si 0,604, yaşınki 0,083 çıkar. Siddiqi'nin (2017) yaygın kullanılan eşiklerine göre 0,02'nin altı işe yaramaz, 0,02–0,1 zayıf, 0,1–0,3 orta, 0,3'ün üstü güçlüdür; 0,5'in üstü ise "fazla iyi" sayılır ve hedefle iç içe geçmiş bir değişkene (sızıntıya) işaret edebilir. Gecikme ve kullanım burada gerçekten çok güçlü değişkenlerdir, ama böyle bir IV görüldüğünde değişkenin gözlem noktasından önce ölçüldüğü mutlaka kontrol edilmelidir.
+Gecikmenin IV'si $(0{,}80 - 0{,}45)(0{,}575) + (0{,}15 - 0{,}30)(-0{,}693) + (0{,}05 - 0{,}25)(-1{,}609) = 0{,}201 + 0{,}104 + 0{,}322 = 0{,}627$'dir. Aynı hesapla limit kullanımının IV'si 0,604, yaşınki 0,083 çıkar. Yaygın kullanılan eşiklere göre 0,02'nin altı işe yaramaz, 0,02–0,1 zayıf, 0,1–0,3 orta, 0,3'ün üstü güçlüdür; 0,5'in üstü ise "fazla iyi" sayılır ve hedefle iç içe geçmiş bir değişkene (sızıntıya) işaret edebilir. Gecikme ve kullanım burada gerçekten çok güçlü değişkenlerdir, ama böyle bir IV görüldüğünde değişkenin gözlem noktasından önce ölçüldüğü mutlaka kontrol edilmelidir.
 
 ## WoE ile lojistik regresyon: teorik bağ
 
@@ -84,7 +84,7 @@ Negatif bir katsayı ise bir uyarıdır: değişkenin model içindeki etkisi ken
 
 WoE kodlamasının üç avantajı vardır: değişkenle log-odds arasındaki doğrusal olmayan ilişkiyi kutular yoluyla yakalar, aykırı değerleri ve eksik değerleri kendi kutusunda zararsız hale getirir ve her değişken için tek bir parametre tahmin eder. Aynı kutulama kukla (dummy) değişkenlerle de kodlanabilir; o zaman her kutu kendi katsayısını alır. WoE kodlaması, kukla modelin "kutu katsayıları WoE değerleriyle orantılı olsun" kısıtıyla sınırlanmış halidir: daha az parametre, daha az varyans, ama biraz daha az esneklik. Bedeli de vardır: kutu içindeki bilgi kaybolur ve WoE'ler hedefle hesaplandığı için kutulama modelin bir parçasıdır; serbestlik derecesi saklanmış olur ve standart hatalar iyimser çıkar.
 
-Kaynaklar bu tercihte ayrışır. Siddiqi (2017) WoE'yi yorumlanabilirlik ve kararlılık için önerir; Thomas, Edelman ve Crook (2017) kukla kodlamayı da eşit derecede meşru sayar; birçok karşılaştırma iki yaklaşımın tahmin gücünün çok yakın olduğunu bulur. Python bölümündeki zaman dışı örneklemde WoE modeli 5 parametreyle 0,682, kukla model 22 parametreyle 0,684 Gini verir. Gerçek ilişki düzgün (kutusuz) olduğu için ham değişkenlerle kurulan model 0,692 ile biraz daha iyidir: kutulama burada yaklaşık bir Gini puanı kaybettirir. Bu kayıp, yorumlanabilirlik ve kararlılık için ödenen bilinçli bir bedeldir; ilişkiler karmaşıklaştıkça artar.
+Kaynaklar bu tercihte ayrışır. Bazı uygulayıcılar WoE'yi yorumlanabilirlik ve kararlılık için önerir; diğerleri kukla kodlamayı da eşit derecede meşru sayar; birçok karşılaştırma iki yaklaşımın tahmin gücünün çok yakın olduğunu bulur. Python bölümündeki zaman dışı örneklemde WoE modeli 5 parametreyle 0,682, kukla model 22 parametreyle 0,684 Gini verir. Gerçek ilişki düzgün (kutusuz) olduğu için ham değişkenlerle kurulan model 0,692 ile biraz daha iyidir: kutulama burada yaklaşık bir Gini puanı kaybettirir. Bu kayıp, yorumlanabilirlik ve kararlılık için ödenen bilinçli bir bedeldir; ilişkiler karmaşıklaştıkça artar.
 
 **Kısaca:** WoE, Bayes kuralında log-odds'a eklenen kanıttır. Tek değişkende katsayı tam 1 olur; çok değişkende ilişkili değişkenlerin katsayıları 1'in altına iner, bağımsız değişkenlerinki daraltılamazlık yüzünden 1'in üstüne çıkabilir. Negatif katsayı bir sorun işaretidir.
 
@@ -194,7 +194,7 @@ Pratikte çoğu banka modeli melezdir: başvuru scorecard'ları çoğu zaman gü
 
 ## Kaynaklar nerede ayrışıyor?
 
-Dört nokta öne çıkar. Birincisi WoE'nin işaretidir: Siddiqi ve bu site $\ln(\%\text{iyi}/\%\text{kötü})$ kullanır; bazı kütüphaneler ve makaleler tersini kullanır. O zaman WoE'lerin ve katsayıların işareti değişir, IV aynı kalır. İkincisi WoE ile kukla kodlama tercihidir (yukarıda). Üçüncüsü ret çıkarımının değeridir: uygulama kitapları (Siddiqi 2017) parselleme ve artırma gibi yöntemleri standart adımlar olarak anlatır; akademik çalışmalar (Hand ve Henley 1993; Crook ve Banasik 2004; Banasik ve Crook 2007) bu yöntemlerin çoğunun ancak güçlü varsayımlar altında fayda sağladığını, bazılarının ise hiçbir bilgi eklemediğini gösterir. Dördüncüsü TTC ile PIT'in tanımıdır: bazı kaynaklar bunları derecelendirme sisteminin, bazıları PD tahmininin özelliği olarak tanımlar; Basel dokümanları "uzun dönem ortalaması PD" ifadesini kullanır ve TTC kelimesini tanımlamaz.
+Dört nokta öne çıkar. Birincisi WoE'nin işaretidir: Kredi skorlama kitaplarının çoğu ve bu site $\ln(\%\text{iyi}/\%\text{kötü})$ kullanır; bazı kütüphaneler ve makaleler tersini kullanır. O zaman WoE'lerin ve katsayıların işareti değişir, IV aynı kalır. İkincisi WoE ile kukla kodlama tercihidir (yukarıda). Üçüncüsü ret çıkarımının değeridir: uygulama kitapları parselleme ve artırma gibi yöntemleri standart adımlar olarak anlatır; akademik çalışmalar bu yöntemlerin çoğunun ancak güçlü varsayımlar altında fayda sağladığını, bazılarının ise hiçbir bilgi eklemediğini gösterir. Dördüncüsü TTC ile PIT'in tanımıdır: bazı kaynaklar bunları derecelendirme sisteminin, bazıları PD tahmininin özelliği olarak tanımlar; Basel dokümanları "uzun dönem ortalaması PD" ifadesini kullanır ve TTC kelimesini tanımlamaz.
 
 ## Simülasyon
 
@@ -460,16 +460,3 @@ Bu MNAR durumudur: aynı gözlenen özelliklere sahip kabul edilenler reddedilen
 
 Mutlaka değil. TTC sistemde derecelerin gerçekleşen temerrüt oranı döngüyle dalgalanır; Vasicek formülüne göre $\rho = 0{,}12$ ve kötü bir yılda ($z \approx -1{,}7$) %2'lik TTC PD yaklaşık %6'lık bir PIT temerrüt oranına karşılık gelir. Değerlendirme uzun dönem ortalamasıyla ve döngü boyunca yapılmalıdır.
 </details>
-
-## Kaynaklar
-
-- Siddiqi, N. (2017), *Intelligent Credit Scoring*, 2. baskı, Wiley.
-- Thomas, L. C., Crook, J. N. ve Edelman, D. B. (2017), *Credit Scoring and Its Applications*, 2. baskı, SIAM.
-- Anderson, R. (2007), *The Credit Scoring Toolkit*, Oxford University Press.
-- Baesens, B., Rösch, D. ve Scheule, H. (2016), *Credit Risk Analytics*, Wiley.
-- Hand, D. J. ve Henley, W. E. (1993), "Can reject inference ever work?", *IMA Journal of Mathematics Applied in Business and Industry*.
-- Crook, J. ve Banasik, J. (2004), "Does reject inference really improve the performance of application scoring models?", *Journal of Banking & Finance*.
-- Banasik, J. ve Crook, J. (2007), "Reject inference, augmentation, and sample selection", *European Journal of Operational Research*.
-- Gail, M. H., Wieand, S. ve Piantadosi, S. (1984), "Biased estimates of treatment effect in randomized experiments with nonlinear regressions and omitted covariates", *Biometrika* (lojistik regresyonda daraltılamazlık).
-- Basel Committee on Banking Supervision, Basel Framework CRE36 (IRB minimum gereklilikleri: derece sayısı, PD tahmini).
-- Aguais, S. ve diğerleri (2004), "Point-in-time versus through-the-cycle ratings", *The Basel Handbook*, Risk Books.

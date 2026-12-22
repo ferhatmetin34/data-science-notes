@@ -155,7 +155,7 @@ Today this split is not as sharp as it was. PostgreSQL can store and index JSON 
 
 ## Where do the sources differ?
 
-| Topic | Codd and Date (relational theory) | Garcia-Molina, Ullman and Widom (Database Systems) | Kleppmann (Designing Data-Intensive Applications) | Product documentation (Oracle, PostgreSQL, Trino) |
+| Topic | Relational theory | Database textbooks | Books on data-intensive systems | Product documentation (Oracle, PostgreSQL, Trino) |
 |---|---|---|---|---|
 | What is a table? | A set; no row order, no duplicate rows | Theory and practice together; stresses that SQL allows duplicate rows (bags) | One data model option among others | A physical object: pages, segments |
 | NULL | Date criticises NULL and three-valued logic | Explains three-valued logic with its rules | Briefly | Product-specific behaviour (empty strings in Oracle) |

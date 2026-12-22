@@ -8,7 +8,7 @@ Makine öğrenmesinde de aynı fikir kullanılır: farklı modellerin tahminleri
 - **Stacking (yığma):** hangi modele ne kadar güveneceğine ikinci bir model, yani bir **meta-model** karar verir; bu meta-model, temel modellerin görmedikleri verideki tahminleri üzerinde eğitilir.
 - **Blending (harmanlama):** stacking'in daha basit bir türü; meta-model, eğitim verisinden ayrılmış tek bir parça (holdout) üzerinde eğitilir.
 
-Chollet'nin *Deep Learning with Python* kitabı bu fikri körlerin ve filin hikâyesiyle anlatır ve aynı noktayı vurgular: topluluğu güçlü yapan şey en iyi modelin ne kadar iyi olduğu değil, modellerin ne kadar **farklı** olduğudur. Kitap, Kaggle yarışmasında çok daha zayıf skorlu ama çok farklı bir modelin topluluğa küçük bir ağırlıkla girip sonucu belirgin biçimde iyileştirdiğini anlatır.
+Bu fikir körlerin ve filin hikâyesine benzer: topluluğu güçlü yapan şey en iyi modelin ne kadar iyi olduğu değil, modellerin ne kadar **farklı** olduğudur. Kaggle yarışmalarında çok daha zayıf skorlu ama çok farklı bir model, topluluğa küçük bir ağırlıkla girip sonucu belirgin biçimde iyileştirebilir.
 
 > **Gerçek hayatta:** bir kredi kartı dolandırıcılık ekibi üç model kullanıyor: işlem tutarı ve saat gibi sayısal özelliklere bakan bir gradient boosting modeli, kart sahibinin geçmiş harcama alışkanlığından sapmaları ölçen bir mesafe tabanlı model ve kural tabanlı uyarıları içeren bir lojistik regresyon. Her işlemin dolandırıcılık skoru, bu üç modelin olasılıklarını birleştiren küçük bir lojistik regresyon (meta-model) tarafından üretiliyor. Meta-modelin ağırlıkları her ay, modellerin o ay görmediği veriler üzerinde yeniden öğreniliyor.
 
@@ -42,7 +42,7 @@ $$\hat y_{\text{hard}} = \mathbb{1}\Big[\sum_{m=1}^{M} \mathbb{1}\big[p_m(x) \ge
 
 **Ağırlıklı soft voting:** lojistik regresyona 2, diğerlerine 1 ağırlık verelim. Olasılıklar 0,43; 0,5625; 0,55; 0,2875 olur ve dört e-postanın üçü doğru bilinir: ikinci e-postada lojistiğin yanlış ve emin tahmini (0,80) iki kat sayıldığı için sonuç 0,5'in üstüne çıktı. Ağırlık vermek, ağırlık verilen model o gözlemde yanılıyorsa zarar verebilir; ağırlıkları gözle değil, veriyle seçmek gerekir. Bunu yapan yöntem stacking'dir.
 
-Akbank kurs notlarındaki k-en yakın komşu bölümü aynı ayrımı komşular için yapar: çoğunluk oyu "her oyun eşit olduğu demokrasi" gibidir, mesafeye göre ağırlıklı oy ise "hissesi kadar oy veren ortaklar" gibidir. Topluluklarda da eşit oy ile ağırlıklı oy arasındaki seçim aynı mantığa dayanır.
+Aynı ayrım [k-en yakın komşu](#knn) yönteminde komşular için de yapılır: çoğunluk oyu "her oyun eşit olduğu demokrasi" gibidir, mesafeye göre ağırlıklı oy ise "hissesi kadar oy veren ortaklar" gibidir. Topluluklarda da eşit oy ile ağırlıklı oy arasındaki seçim aynı mantığa dayanır.
 
 **Hard voting ne zaman işe yarar?** [Bagging sayfasındaki](#bagging) hesap, doğruluğu 0,7 olan **bağımsız** modellerin çoğunluk oyunun 3 modelle 0,784'e, 11 modelle 0,922'ye çıktığını gösterir (Condorcet'nin jüri teoremi). Ama bu "bağımsız" varsayımına bağlıdır; modeller aynı gözlemlerde yanılıyorsa kazanç hızla kaybolur. Bir sonraki bölüm bunu sayılarla gösterir.
 
@@ -67,9 +67,9 @@ $$\text{MSE}(w) = w^2\sigma_A^2 + (1 - w)^2\sigma_B^2 + 2w(1 - w)\rho\,\sigma_A\
 
 **El örneği.** $\sigma_A = 2$, $\sigma_B = 3$ olsun. Hatalar bağımsızsa ($\rho = 0$), eşit ortalamanın MSE'si $0{,}25 \times 4 + 0{,}25 \times 9 = 3{,}25$'tir: tek başına daha iyi olan A'nın 4'lük MSE'sinden bile düşüktür. En iyi ağırlık $w^{*} = 9/13 \approx 0{,}692$ ve MSE $36/13 \approx 2{,}77$ olur. Daha zayıf olan B'yi eklemek bile hatayı %31 azalttı. Korelasyon $\rho = 0{,}5$ olunca eşit ortalamanın MSE'si $3{,}25 + 2 \times 0{,}25 \times 0{,}5 \times 6 = 4{,}75$'e çıkar ve A'nın tek başına verdiği 4'ten **kötü** olur; ama en iyi ağırlık $w^{*} = 6/7 \approx 0{,}857$ ile MSE 3,86'ya iner. Korelasyon 0,9 olunca formül $w^{*} = 1{,}64$ verir, yani B'ye negatif ağırlık ister: iki model neredeyse aynı yerde yanıldığı için B yeni bir bilgi getirmez. Ağırlıklar 0 ile 1 arasında tutulursa en iyisi sadece A'yı kullanmaktır.
 
-Bu formül, VM 532 ders notlarındaki bagging formülünün iki modelli ve ağırlıklı hâlidir: aynı varyansa ve aralarında $\rho$ korelasyonuna sahip $B$ modelin ortalamasının varyansı $\rho\sigma^2 + (1 - \rho)\sigma^2/B$'dir. Model sayısı artınca ikinci terim küçülür, ama ilk terim, yani ortak hata, hiç küçülmez.
+Bu formül, [bagging](#bagging) formülünün iki modelli ve ağırlıklı hâlidir: aynı varyansa ve aralarında $\rho$ korelasyonuna sahip $B$ modelin ortalamasının varyansı $\rho\sigma^2 + (1 - \rho)\sigma^2/B$'dir. Model sayısı artınca ikinci terim küçülür, ama ilk terim, yani ortak hata, hiç küçülmez.
 
-Üç ders çıkıyor. Birincisi, birbirinden farklı hata yapan modelleri birleştirmek, zayıf bir modeli bile değerli kılabilir. İkincisi, iyi ve kötü modeli eşit ağırlıkla birleştirmek, iyi modelden daha kötü sonuç verebilir. Chollet de aynı uyarıyı yapar: basit ortalama, modeller aşağı yukarı eşit iyiyse işe yarar. Üçüncüsü, ağırlıklar veriden öğrenilmelidir; bu da stacking'in işidir.
+Üç ders çıkıyor. Birincisi, birbirinden farklı hata yapan modelleri birleştirmek, zayıf bir modeli bile değerli kılabilir. İkincisi, iyi ve kötü modeli eşit ağırlıkla birleştirmek, iyi modelden daha kötü sonuç verebilir. Basit ortalama, modeller aşağı yukarı eşit iyiyse işe yarar. Üçüncüsü, ağırlıklar veriden öğrenilmelidir; bu da stacking'in işidir.
 
 **Kısaca:** ortalamanın kazancı hataların korelasyonuna bağlıdır; korelasyon düşükse zayıf bir model bile topluluğu iyileştirir, yüksekse kazanç kaybolur ve kötü ağırlıklar topluluğu en iyi tek modelden kötü yapabilir.
 
@@ -85,9 +85,9 @@ Varsayılan ayarlarda ($\sigma_A = 2$, $\sigma_B = 3$, $\rho = 0{,}5$) eşit ort
 
 Ağırlıkları elle seçmek yerine veriden öğrenebiliriz: temel modellerin tahminlerini yeni bir veri tablosunun sütunları yapıp hedefi bu sütunlardan tahmin eden bir model eğitiriz. Bu ikinci modele **meta-model** denir; yönteme **stacking** ya da **stacked generalization** (Wolpert, 1992) adı verilir.
 
-Ama burada bir tuzak vardır. Murphy'nin kitabı bunu açıkça yazar: ağırlıkları temel modellerin **eğitim verisindeki** tahminleriyle öğrenirsek, en karmaşık model en büyük ağırlığı alır, çünkü eğitim verisini en iyi o ezberlemiştir. Örneğin 1-en yakın komşu modeli, eğitim verisindeki her gözlemin en yakın komşusu kendisi olduğu için eğitimde hiç hata yapmaz. Meta-model bunu görünce bütün ağırlığı ona verir; yeni veride ise o model en kötüsüdür.
+Ama burada bir tuzak vardır. Ağırlıkları temel modellerin **eğitim verisindeki** tahminleriyle öğrenirsek, en karmaşık model en büyük ağırlığı alır, çünkü eğitim verisini en iyi o ezberlemiştir. Örneğin 1-en yakın komşu modeli, eğitim verisindeki her gözlemin en yakın komşusu kendisi olduğu için eğitimde hiç hata yapmaz. Meta-model bunu görünce bütün ağırlığı ona verir; yeni veride ise o model en kötüsüdür.
 
-Çözüm, meta-modeli temel modellerin **görmedikleri** veride yaptıkları tahminlerle eğitmektir. Murphy bunu birini-dışarıda-bırak (LOOCV) tahminleriyle yazar; pratikte k katlı çapraz doğrulama kullanılır ve bu tahminlere **out-of-fold** (katlama dışı, OOF) tahminler denir:
+Çözüm, meta-modeli temel modellerin **görmedikleri** veride yaptıkları tahminlerle eğitmektir. Teoride bunun için birini-dışarıda-bırak (LOOCV) tahminleri kullanılır; pratikte k katlı çapraz doğrulama kullanılır ve bu tahminlere **out-of-fold** (katlama dışı, OOF) tahminler denir:
 
 1. Eğitim verisini k parçaya böl (örneğin 5).
 2. Her parça için temel modelleri diğer 4 parçada eğit ve bu parçayı tahmin et. Sonunda her eğitim gözleminin, onu görmemiş bir modelden gelen bir tahmini olur.
@@ -113,10 +113,10 @@ $$\hat w = \arg\min_{w} \sum_{i=1}^{N} L\Big(y_i,\; \sum_{m=1}^{M} w_m\, \hat f_
 **Terimler:**
 - $N$: eğitim gözlemi sayısı; $y_i$: gözlem $i$'nin gerçek değeri.
 - $L$: kayıp fonksiyonu; regresyonda karesel hata, sınıflandırmada log loss.
-- $\hat f_m^{(-k(i))}(x_i)$: model $m$'nin, gözlem $i$'nin bulunduğu kat ($k(i)$) **dışarıda bırakılarak** eğitilmiş versiyonunun $x_i$ için tahmini. Üstteki $-k(i)$ işareti, "bu tahmini yapan model $i$'yi görmedi" demektir. Murphy'deki LOOCV versiyonunda her kat tek bir gözlemdir.
+- $\hat f_m^{(-k(i))}(x_i)$: model $m$'nin, gözlem $i$'nin bulunduğu kat ($k(i)$) **dışarıda bırakılarak** eğitilmiş versiyonunun $x_i$ için tahmini. Üstteki $-k(i)$ işareti, "bu tahmini yapan model $i$'yi görmedi" demektir. LOOCV versiyonunda her kat tek bir gözlemdir.
 - $w_m$: model $m$'nin meta-modeldeki ağırlığı. Meta-model doğrusal bir model olduğunda bu ağırlıklar doğrudan okunabilir; bir sabit terim de eklenebilir.
 
-**Meta-model nasıl seçilir?** Genellikle basit tutulur: regresyonda Ridge ya da negatif olmayan ağırlıklı doğrusal regresyon, sınıflandırmada lojistik regresyon. Breiman (1996), ağırlıkları negatif olmayacak biçimde kısıtlamanın stacking'i daha kararlı yaptığını gösterdi; az önceki $\rho = 0{,}9$ örneğindeki negatif ağırlık isteği, kısıtsız bir meta-modelin nasıl kararsız hâle gelebileceğini gösteriyor. Karmaşık bir meta-model (örneğin derin bir boosting modeli) birkaç sütunluk OOF tablosuna kolayca aşırı uyar. Murphy ayrıca stacking'in, doğru model aday modeller arasında bulunmadığında Bayesçi model ortalamasından (BMA) daha sağlam çalıştığını ve Netflix yarışmasında "The Ensemble" takımının bu yöntemle kazanan takımla aynı skoru elde ettiğini not eder.
+**Meta-model nasıl seçilir?** Genellikle basit tutulur: regresyonda Ridge ya da negatif olmayan ağırlıklı doğrusal regresyon, sınıflandırmada lojistik regresyon. Breiman (1996), ağırlıkları negatif olmayacak biçimde kısıtlamanın stacking'i daha kararlı yaptığını gösterdi; az önceki $\rho = 0{,}9$ örneğindeki negatif ağırlık isteği, kısıtsız bir meta-modelin nasıl kararsız hâle gelebileceğini gösteriyor. Karmaşık bir meta-model (örneğin derin bir boosting modeli) birkaç sütunluk OOF tablosuna kolayca aşırı uyar. Ayrıca stacking, doğru model aday modeller arasında bulunmadığında Bayesçi model ortalamasından (BMA) daha sağlam çalışır; Netflix yarışmasında "The Ensemble" takımı bu yöntemle kazanan takımla aynı skoru elde etmiştir.
 
 **Sızıntı deneyi.** Diyabet verisinde (hastalığın bir yıllık ilerleme skoru, 442 hasta) üç temel model kurdum: Ridge, random forest ve 1-en yakın komşu. Meta-model, negatif olmayan ağırlıklı bir doğrusal regresyon. Meta-model temel modellerin **eğitim verisindeki** tahminleriyle eğitilince ağırlıklar [0; 0; 1] çıktı: bütün ağırlık eğitimde hiç hata yapmayan 1-NN'e gitti ve test RMSE'si 73,12 oldu. Aynı meta-model **OOF** tahminlerle eğitilince ağırlıklar [0,88; 0,48; 0] çıktı: 1-NN'in yeni veride işe yaramadığı anlaşıldı ve sıfır ağırlık aldı; test RMSE'si 56,60'a indi.
 
@@ -126,7 +126,7 @@ $$\hat w = \arg\min_{w} \sum_{i=1}^{N} L\Big(y_i,\; \sum_{m=1}^{M} w_m\, \hat f_
 
 **Blending**, Netflix yarışması ve Kaggle çevresinde yaygınlaşmış bir terimdir. Eğitim verisinin bir kısmı (örneğin %30) ayrılır; temel modeller kalan %70'te eğitilir, ayrılan %30'u tahmin eder ve meta-model bu tahminlerle eğitilir. Out-of-fold tahminlere göre çok daha basittir: her temel model bir kez eğitilir ve sızıntı riski yoktur, çünkü ayrılan parça temel modellerin eğitimine hiç karışmaz. Bedeli şudur: temel modeller verinin sadece %70'ini görür ve meta-model sadece %30'luk bir parçayla eğitilir.
 
-Kaynaklar bu iki terimi her zaman aynı anlamda kullanmaz. Bazı yazılar ve kütüphaneler "blending" kelimesini, ağırlıkları doğrulama verisinde elle ya da basit bir optimizasyonla seçilen ağırlıklı ortalama için kullanır; Chollet'nin kitabındaki "ağırlıkları doğrulama verisinde rastgele arama ya da Nelder-Mead ile bul" önerisi bu anlama yakındır. Bu sayfada blending, meta-modelin tek bir holdout parçasında eğitildiği stacking anlamında kullanılıyor.
+Kaynaklar bu iki terimi her zaman aynı anlamda kullanmaz. Bazı yazılar ve kütüphaneler "blending" kelimesini, ağırlıkları doğrulama verisinde elle ya da basit bir optimizasyonla seçilen ağırlıklı ortalama için kullanır; "Ağırlıkları doğrulama verisinde rastgele arama ya da Nelder-Mead ile bul" önerisi bu anlama yakındır. Bu sayfada blending, meta-modelin tek bir holdout parçasında eğitildiği stacking anlamında kullanılıyor.
 
 Deneyde, diyabet verisinde blending'in RMSE'si 56,21 oldu: stacking (55,29) ve hatta basit ortalamadan (55,92) kötü. 442 hastalık küçük bir veride, verinin %30'unu temel modellerden esirgemek ve meta-modeli 100 kadar gözlemle eğitmek pahalıya patladı. Meme kanseri sınıflandırmasında da blending'in doğruluğu %96,90, log loss'u 0,1091 oldu; stacking'de bu sayılar %97,60 ve 0,0799'du. Blending büyük verilerde (yüz binlerce satır), temel modellerin eğitiminin çok pahalı olduğu ve k katlı tekrarın göze alınamadığı durumlarda mantıklıdır.
 
@@ -294,7 +294,7 @@ Kodun önemli noktaları şunlardır. Ölçeklemeye duyarlı modeller (lojistik,
 
 **Meta-modelin sızıntıyla eğitilmesi.** Temel modellerin eğitim verisindeki tahminleri meta-modele verilirse ezberleyen model bütün ağırlığı alır. Deneyde test RMSE'si 56,60'tan 73,12'ye çıktı. *Çözüm:* meta-modeli out-of-fold tahminlerle ya da ayrı bir holdout parçasıyla eğitmek; scikit-learn'ün stacking sınıflarını `cv` parametresiyle kullanmak.
 
-**Benzer modelleri birleştirmek.** Aynı algoritmanın farklı tohumlarla eğitilmiş kopyaları, ya da hataları 0,9 korelasyonlu modeller, topluluğa neredeyse hiçbir şey katmaz; Chollet de aynı ağın farklı başlangıçlarla eğitilmiş kopyalarını birleştirmenin değmeyeceğini söyler. *Çözüm:* OOF hatalarının korelasyon matrisine bakmak ve farklı türden modeller (doğrusal, ağaç tabanlı, mesafe tabanlı, sinir ağı) seçmek; farklı özellik kümeleriyle eğitilmiş modeller de çeşitlilik sağlar.
+**Benzer modelleri birleştirmek.** Aynı algoritmanın farklı tohumlarla eğitilmiş kopyaları, ya da hataları 0,9 korelasyonlu modeller, topluluğa neredeyse hiçbir şey katmaz; Aynı ağın farklı başlangıçlarla eğitilmiş kopyalarını birleştirmek de genellikle değmez. *Çözüm:* OOF hatalarının korelasyon matrisine bakmak ve farklı türden modeller (doğrusal, ağaç tabanlı, mesafe tabanlı, sinir ağı) seçmek; farklı özellik kümeleriyle eğitilmiş modeller de çeşitlilik sağlar.
 
 **Kötü bir modelin eşit ağırlıkla topluluğu bozması.** Deneydeki eşit soft voting, Naive Bayes yüzünden en iyi tek modelin altında kaldı. *Çözüm:* ağırlıkları stacking ile öğrenmek, zayıf modeli çıkarmak ya da olasılıklarını önce kalibre etmek.
 

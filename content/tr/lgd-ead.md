@@ -317,21 +317,3 @@ CCF $= (51.000 - 49.500)/(50.000 - 49.500) = 3{,}0$. Boş limit çok küçük ol
 
 Kayıp oranı ile temerrüt oranı aynı ekonomik faktöre bağlıdır ve $k$ sabiti ELGD küçüldükçe büyür. Düşük LGD'li portföylerde (teminatlı, iyileşmesi yüksek) kötü yıl hem iyileşmeyi azaltır hem teminat değerini düşürür; düşük bir başlangıç seviyesinden göreli artış büyük olur. Örnekte ELGD %30 iken çarpan 1,45, %60 iken 1,18'dir.
 </details>
-
-## Kaynaklar
-
-- Basel Committee on Banking Supervision, Basel Framework CRE32 (IRB risk bileşenleri: LGD ve EAD) ve CRE36 (LGD ve EAD tahmini için gereklilikler).
-- EBA (2019), *Guidelines for the estimation of LGD appropriate for an economic downturn* (EBA/GL/2019/03).
-- Frye, J. ve Jacobs, M. (2012), "Credit loss and systematic loss given default", *Journal of Credit Risk*.
-- Frye, J. (2000), "Depressing recoveries", *Risk*.
-- Papke, L. E. ve Wooldridge, J. M. (1996), "Econometric methods for fractional response variables with an application to 401(k) plan participation rates", *Journal of Applied Econometrics*.
-- Ferrari, S. ve Cribari-Neto, F. (2004), "Beta regression for modelling rates and proportions", *Journal of Applied Statistics*.
-- Smithson, M. ve Verkuilen, J. (2006), "A better lemon squeezer? Maximum-likelihood regression with beta-distributed dependent variables", *Psychological Methods*.
-- Bellotti, T. ve Crook, J. (2012), "Loss given default models incorporating macroeconomic variables for credit cards", *International Journal of Forecasting*.
-- Loterman, G., Brown, I., Martens, D., Mues, C. ve Baesens, B. (2012), "Benchmarking regression algorithms for loss given default modeling", *International Journal of Forecasting*.
-- Jacobs, M. (2010), "An empirical study of exposure at default", *Journal of Advanced Studies in Finance*.
-- Tong, E. N. C., Mues, C., Brown, I. ve Thomas, L. C. (2016), "Exposure at default models with and without the credit conversion factor", *European Journal of Operational Research*.
-- Schuermann, T. (2004), "What do we know about loss given default?", Wharton Financial Institutions Center.
-- Altman, E., Resti, A. ve Sironi, A. (2005), *Recovery Risk*, Risk Books.
-- Maclachlan, I. (2005), "Choosing the discount factor for estimating economic LGD", *Recovery Risk* içinde, Risk Books.
-- Baesens, B., Rösch, D. ve Scheule, H. (2016), *Credit Risk Analytics*, Wiley.

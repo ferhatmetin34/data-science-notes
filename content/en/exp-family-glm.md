@@ -160,7 +160,7 @@ The coefficients are almost identical, so Poisson estimates the mean correctly. 
 | Topic | One view | Another view |
 |---|---|---|
 | Is the canonical link required? | McCullagh and Nelder stress the statistical advantages of the canonical link (sufficient statistics, concave likelihood). | In practice non-canonical links, such as log for gamma or probit for binomial, are often preferred for interpretability; the choice should follow the fit to the data. |
-| Logit or probit? | Econometrics textbooks (Greene, Wooldridge) often use probit for its latent variable reading. | Biostatistics and ML take logit as the default for its odds ratio reading and easy computation; Agresti notes that the difference rarely matters in practice. |
+| Logit or probit? | Econometrics textbooks often use probit for its latent variable reading. | Biostatistics and ML take logit as the default for its odds ratio reading and easy computation; Agresti notes that the difference rarely matters in practice. |
 | Fixing overdispersion | Quasi-likelihood (quasi-Poisson) only corrects SEs and is the simplest fix. | The negative binomial gives a full probability model, so AIC and prediction intervals can be used; Ver Hoef and Boveng show the two weight observations differently. |
 | Marginal effects or coefficients | Econometrics treats reporting marginal effects as standard. | Epidemiology reports odds ratios and rate ratios directly, since they do not depend on covariate values. |
 

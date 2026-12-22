@@ -45,7 +45,7 @@ $$w_j^{*} = -\frac{G_j}{H_j + \lambda}, \qquad \text{Gain} = \frac12\left[\frac{
 
 **Leaf by leaf (leaf-wise, best-first):** at each step, the leaf that lowers the loss **the most** among all current leaves is split. With the same number of leaves, the tree goes deep in hard regions and stays shallow in easy ones; with the same leaf budget the loss falls further. This is LightGBM's approach; scikit-learn's histogram classes and XGBoost's `grow_policy="lossguide"` option also grow this way.
 
-From the LightGBM section of the notes:
+LightGBM's key ideas:
 
 - It grows **leaf-wise**: it splits the leaf that brings the most gain. It converges fast but is prone to overfitting. XGBoost grows depth-wise by default.
 - Use it with care below roughly 10,000 rows.
@@ -64,7 +64,7 @@ LightGBM uses [histogram-based split search](#hist-boosting) and the histogram s
 
 **EFB (Exclusive Feature Bundling).** In sparse data, many columns are never non-zero at the same time: of the one-hot "payment type" columns (card, cash, transfer), only one is 1 in any row. LightGBM merges such mutually exclusive columns into a single column by shifting their value ranges (say card 1, cash 2, transfer 3). The number of histograms falls and the search speeds up.
 
-**A difference between sources.** In the notes, GOSS appears as a boosting type alongside gbdt and dart:
+**A difference between sources.** In some write-ups, GOSS appears as a boosting type alongside gbdt and dart:
 
 - **gbdt:** classic. **dart:** applies dropout to trees. **goss:** keeps observations with large gradients, samples the small ones.
 
@@ -200,7 +200,7 @@ Searching all parameters at once is both expensive and makes the result hard to 
 
 **In short:** the most important parameters are the number of trees with the learning rate (via early stopping), tree size and minimum data per leaf; sampling and regularisation come next. Searching step by step, on a log scale, with a fixed validation scheme, and preferring random or Bayesian search, is good practice.
 
-The LightGBM settings table from the notes:
+The LightGBM settings table:
 
 | Parameter | Default | Effect |
 |---|---|---|

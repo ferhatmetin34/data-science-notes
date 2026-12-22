@@ -217,14 +217,3 @@ Genellikle hayır. Bu büyüklükte bir örneklemde normallik testi çok küçü
 
 Welch t-test. Levene'nin anlamsız çıkması varyansların eşit olduğunu kanıtlamaz; Welch eşit varyansta neredeyse hiç güç kaybettirmez, farklı varyansta ise hata oranını korur.
 </details>
-
-## Kaynaklar
-
-- Hodges, J. L. ve Lehmann, E. L. (1956), "The efficiency of some nonparametric competitors of the t-test", *Annals of Mathematical Statistics*.
-- Ruxton, G. D. (2006), "The unequal variance t-test is an underused alternative to Student's t-test and the Mann–Whitney U test", *Behavioral Ecology*.
-- Delacre, M., Lakens, D. ve Leys, C. (2017), "Why psychologists should by default use Welch's t-test instead of Student's t-test", *International Review of Social Psychology*.
-- Zimmerman, D. W. (2004), "A note on preliminary tests of equality of variances", *British Journal of Mathematical and Statistical Psychology*.
-- Rochon, J., Gondan, M. ve Kieser, M. (2012), "To test or not to test: Preliminary assessment of normality when comparing two independent samples", *BMC Medical Research Methodology*.
-- Fay, M. P. ve Proschan, M. A. (2010), "Wilcoxon-Mann-Whitney or t-test? On assumptions for hypothesis tests and multiple interpretations of decision rules", *Statistics Surveys*.
-- Agresti, A. (2013), *Categorical Data Analysis*, 3. baskı, Wiley.
-- Hollander, M., Wolfe, D. A. ve Chicken, E. (2014), *Nonparametric Statistical Methods*, 3. baskı, Wiley.

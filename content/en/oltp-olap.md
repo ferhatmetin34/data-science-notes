@@ -149,8 +149,6 @@ As a rule, running analytical queries on the live OLTP database both slows the r
 
 **In short:** sources disagree on whether one system can carry both workloads, whether OLAP cubes are needed, schema design and how practical updates are in column stores.
 
-Sources: Kleppmann, *Designing Data-Intensive Applications* (2017), chapter 3; Abadi, Boncz and Harizopoulos, "The Design and Implementation of Modern Column-Oriented Database Systems" (Foundations and Trends in Databases, 2013); Stonebraker and Çetintemel, "One Size Fits All: An Idea Whose Time Has Come and Gone" (ICDE 2005); Stonebraker et al., "C-Store: A Column-oriented DBMS" (VLDB 2005); Comer, "The Ubiquitous B-Tree" (ACM Computing Surveys, 1979); Kimball and Ross, *The Data Warehouse Toolkit*, 3rd edition (2013); Özcan et al., "Hybrid Transactional/Analytical Processing: A Survey" (SIGMOD 2017); Apache Parquet, DuckDB and ClickHouse documentation.
-
 ## Simulation: how much data does a query read?
 
 In the simulation you can change the query type (single record or aggregation over all rows), the number of columns in the table and in the query, the number of rows and the columnar compression ratio, and see how much data each layout reads. The grids at the top show which cells are read, and the bars below show the amount read over the whole table.

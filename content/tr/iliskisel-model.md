@@ -207,7 +207,7 @@ Relational veritabanları transaction'lara dört garanti verir; baş harfleri **
 
 **Write-ahead log (WAL)** atomicity ile durability'nin ortak temelidir. Veritabanı bir sayfayı değiştirmeden önce "şu satırı şu değere çevireceğim" kaydını sıralı bir log dosyasına yazar. Çökme sonrası açılışta log okunur: commit kaydı olan transaction'lar yeniden uygulanır (redo), commit kaydı olmayanlar geri alınır (undo). Sıralı yazmak rastgele sayfa güncellemekten çok daha hızlı olduğu için WAL performansa da yardım eder. Replication'ın çoğu da bu log'un başka sunuculara gönderilmesiyle çalışır.
 
-Consistency harfi diğerlerinden farklıdır. Atomicity, isolation ve durability veritabanının kendi garantileridir; consistency ise kısmen uygulamaya aittir. Veritabanı `stok >= 0` kuralını denetleyebilir, ama "nöbette en az bir veteriner kalmalı" gibi birden çok satıra yayılan bir iş kuralını tanımlamak çoğu zaman uygulamanın işidir. Martin Kleppmann bu yüzden C harfinin ACID'e "kısaltma tamamlansın diye" girdiğini söyler. Aşağıda isolation zayıf seçilince bu kuralın nasıl bozulabileceğini göreceğiz.
+Consistency harfi diğerlerinden farklıdır. Atomicity, isolation ve durability veritabanının kendi garantileridir; consistency ise kısmen uygulamaya aittir. Veritabanı `stok >= 0` kuralını denetleyebilir, ama "nöbette en az bir veteriner kalmalı" gibi birden çok satıra yayılan bir iş kuralını tanımlamak çoğu zaman uygulamanın işidir. Bu yüzden bazı uzmanlar C harfinin ACID'e "kısaltma tamamlansın diye" girdiğini söyler. Aşağıda isolation zayıf seçilince bu kuralın nasıl bozulabileceğini göreceğiz.
 
 **Kısaca:** Transaction birlikte olması gereken işleri tek bir bütün yapar. Atomicity ve durability WAL ile, consistency constraint'lerle, isolation kilitler ya da MVCC ile sağlanır.
 
@@ -351,8 +351,8 @@ Bu seçim çoğu zaman "ya o ya bu" değildir. Bugünkü relational veritabanlar
 |---|---|---|---|
 | Repeatable read ne garanti eder? | ANSI SQL standardı repeatable read'de phantom'a izin verir | PostgreSQL'in repeatable read'i snapshot isolation'dır ve phantom'ı da engeller; MySQL InnoDB snapshot okumalarında phantom görmez, ama okurken kilitleyen sorgularda farklı davranır | PostgreSQL davranışı esas alındı, farklar belirtildi |
 | Lost update hangi seviyede engellenir? | PostgreSQL repeatable read ikinci yazanı iptal eder | MySQL InnoDB repeatable read'de güncelleme en son commit edilmiş değer üzerinden yapılır ve "oku, hesapla, yaz" örüntüsünde lost update oluşabilir | Simülasyon PostgreSQL'i izler; MySQL'de atomik güncelleme ya da kilit önerilir |
-| Oracle'ın "serializable" seviyesi | Oracle belgeleri bu seviyeyi serializable olarak adlandırır | Akademik literatür (Berenson ve arkadaşları, 1995; Kleppmann) bunun snapshot isolation olduğunu ve write skew'a izin verdiğini belirtir | Seviye adına değil, izin verdiği anomaliye bakılmalı |
-| ACID'deki C | Ders kitapları (Silberschatz, Elmasri–Navathe) consistency'yi veritabanı garantisi olarak sayar | Kleppmann, tutarlılığın büyük ölçüde uygulamanın iş kuralı olduğunu, veritabanının yalnızca tanımlanan constraint'leri koruyabileceğini söyler | İkisi birlikte: constraint'ler veritabanında, çok satırlı kurallar isolation ve uygulama ile korunur |
+| Oracle'ın "serializable" seviyesi | Oracle belgeleri bu seviyeyi serializable olarak adlandırır | Akademik literatür bunun snapshot isolation olduğunu ve write skew'a izin verdiğini belirtir | Seviye adına değil, izin verdiği anomaliye bakılmalı |
+| ACID'deki C | Ders kitapları (Silberschatz, Elmasri–Navathe) consistency'yi veritabanı garantisi olarak sayar | Veri sistemleri kitapları, tutarlılığın büyük ölçüde uygulamanın iş kuralı olduğunu, veritabanının yalnızca tanımlanan constraint'leri koruyabileceğini söyler | İkisi birlikte: constraint'ler veritabanında, çok satırlı kurallar isolation ve uygulama ile korunur |
 | Hedef normal form | Klasik metinler (Date, Elmasri–Navathe) BCNF'i ideal hedef olarak sunar | Uygulama odaklı kaynaklar 3NF'te durmayı, bağımlılık korumasını kaybettiren BCNF ayrıştırmasından kaçınmayı önerir | 3NF varsayılan hedef, BCNF farkı örnekle gösterildi |
 | Surrogate mı natural key mi? | Bir kesim surrogate key'i her tabloda varsayılan yapar | Diğer kesim anlamlı ve değişmeyen bir natural key varsa onu PK yapmayı, fazladan sütundan kaçınmayı savunur | Surrogate PK + natural key için unique constraint önerildi |
 
@@ -592,14 +592,3 @@ Siparişler ve ödemeler para ve tutarlılık içerdiği için relational bir ve
 
 Hayır, eğer faturadaki değer "satış anındaki fiyat" anlamına geliyorsa. Bu, ilaç tablosundaki "güncel fiyat"tan farklı bir bilgidir ve fiyat değişince değişmemesi gerekir; ikisi aynı functional dependency'yi paylaşmaz. Aynı görünen iki sütunun farklı anlamlar taşıyabileceğini fark etmek, iyi modellemenin önemli bir parçasıdır.
 </details>
-
-## Kaynaklar
-
-- E. F. Codd, "A Relational Model of Data for Large Shared Data Banks", Communications of the ACM, 1970.
-- P. P. Chen, "The Entity-Relationship Model: Toward a Unified View of Data", ACM TODS, 1976.
-- R. Elmasri, S. B. Navathe, *Fundamentals of Database Systems*, normalization ve ER modeli bölümleri.
-- A. Silberschatz, H. F. Korth, S. Sudarshan, *Database System Concepts*, transaction ve concurrency control bölümleri.
-- C. J. Date, *An Introduction to Database Systems*.
-- H. Berenson ve ark., "A Critique of ANSI SQL Isolation Levels", SIGMOD 1995.
-- M. Kleppmann, *Designing Data-Intensive Applications*, Bölüm 7 (Transactions).
-- PostgreSQL belgeleri, "Transaction Isolation"; MySQL belgeleri, "InnoDB Transaction Isolation Levels".

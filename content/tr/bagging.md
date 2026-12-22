@@ -53,7 +53,7 @@ Beş gözlemde bu olasılık $0{,}8^5 = 0{,}328$'dir, 100 gözlemde 0,366, 1.000
 2. Her örneklemde bir model (genellikle budanmamış, derin bir karar ağacı) eğit.
 3. Tahminleri birleştir: regresyonda ortalama, sınıflandırmada oylama ya da olasılıkların ortalaması.
 
-Sınıflandırmada, ders notasyonuyla, $b$. ağacın $k$ sınıfı için verdiği olasılık $\hat p_k^{(b)}(x)$ ise topluluğun olasılığı ve tahmini şöyledir:
+Sınıflandırmada, yaygın notasyonla, $b$. ağacın $k$ sınıfı için verdiği olasılık $\hat p_k^{(b)}(x)$ ise topluluğun olasılığı ve tahmini şöyledir:
 
 $$\hat p_k(x) = \frac{1}{B}\sum_{b=1}^{B} \hat p_k^{(b)}(x), \qquad \hat y(x) = \arg\max_k \hat p_k(x)$$
 

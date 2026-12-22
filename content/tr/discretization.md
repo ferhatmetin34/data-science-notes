@@ -187,7 +187,7 @@ $$\text{WoE}_i = \ln\frac{g_i / G}{b_i / B}, \qquad \text{IV} = \sum_i \left(\fr
 - $\text{WoE}_i$: kutunun riskinin log ölçeğinde ortalamadan sapması; pozitifse kutu ortalamadan güvenli, negatifse risklidir.
 - IV (Information Value): değişkenin iyileri kötülerden ne kadar ayırdığının özet ölçüsü.
 
-Kaynaklar burada işarette ayrışır: Siddiqi'nin kitabı ve bu site $\ln(\%\text{iyi}/\%\text{kötü})$ kullanır; bazı kütüphaneler tersini kullanır ve o zaman bütün WoE'lerin işareti değişir. IV her iki tanımda da aynı çıkar.
+Kaynaklar burada işarette ayrışır: Kredi skorlama kitaplarının çoğu ve bu site $\ln(\%\text{iyi}/\%\text{kötü})$ kullanır; bazı kütüphaneler tersini kullanır ve o zaman bütün WoE'lerin işareti değişir. IV her iki tanımda da aynı çıkar.
 
 ### WoE neden logit ölçeğindedir?
 
@@ -227,7 +227,7 @@ Monotonluk her zaman doğru kısıt değildir. Sürücü yaşı gibi gerçekten 
 
 ## Kaynaklar nerede ayrışıyor?
 
-İstatistik literatürü ile kredi skorlama pratiği kutulamaya çok farklı bakar. Royston, Altman ve Sauerbrei (2006) ve Harrell (*Regression Modeling Strategies*) sürekli değişkenleri kutulamanın istatistiksel güç kaybettirdiğini, kutu sınırlarında gerçek dışı sıçramalar yarattığını ve veriye bakarak seçilen sınırların p-değerlerini iyimser yaptığını vurgular; bunun yerine spline ya da kesirli polinom önerirler. Siddiqi (*Intelligent Credit Scoring*) ve Thomas, Edelman ve Crook (*Credit Scoring and Its Applications*) ise kutulamayı yorumlanabilirlik, aykırı değerlere dayanıklılık, eksik değerlerin doğal kodlanması ve düzenleyicilere açıklanabilirlik için savunur. İki taraf da kendi amacı açısından haklıdır: amaç en yüksek doğruluksa spline ya da boosting genellikle kutulamadan iyidir (aşağıdaki deneyde gerçek riske en yakın log-loss'u spline verir); amaç herkesin okuyup denetleyebileceği bir puan tablosuysa kutulama bilinçli bir tercihtir.
+İstatistik literatürü ile kredi skorlama pratiği kutulamaya çok farklı bakar. İstatistikçiler sürekli değişkenleri kutulamanın istatistiksel güç kaybettirdiğini, kutu sınırlarında gerçek dışı sıçramalar yarattığını ve veriye bakarak seçilen sınırların p-değerlerini iyimser yaptığını vurgular; bunun yerine spline ya da kesirli polinom önerirler. Kredi skorlama uygulayıcıları ise kutulamayı yorumlanabilirlik, aykırı değerlere dayanıklılık, eksik değerlerin doğal kodlanması ve düzenleyicilere açıklanabilirlik için savunur. İki taraf da kendi amacı açısından haklıdır: amaç en yüksek doğruluksa spline ya da boosting genellikle kutulamadan iyidir (aşağıdaki deneyde gerçek riske en yakın log-loss'u spline verir); amaç herkesin okuyup denetleyebileceği bir puan tablosuysa kutulama bilinçli bir tercihtir.
 
 İkinci ayrışma uygulamadadır. scikit-learn'deki `KBinsDiscretizer` sadece denetimsiz yöntemleri (uniform, quantile, kmeans) sunar; MDLP ve ChiMerge için ayrı paketler ya da kendi kodun gerekir. Navas-Palencia'nın `optbinning` paketi kutulamayı monotonluk ve en az kutu büyüklüğü gibi kısıtlarla bir optimizasyon problemi (karma tamsayılı programlama) olarak çözer; PAV gibi sezgisel birleştirmeden farklı olarak kısıtlar altındaki en iyi kutulamayı bulmayı garanti eder.
 

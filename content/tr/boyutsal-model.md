@@ -240,7 +240,7 @@ OBT'nin avantajı basitliktir: join yoktur, sorgu hızlıdır, bir BI aracını 
 | Star mı snowflake mı? | Kimball star schema'yı açıkça önerir | Bazı kaynaklar ve araçlar depolama ve tutarlılık için snowflake'i savunur | Star varsayılan, snowflake özel durumlarda |
 | One Big Table | Bulut veri ambarı topluluğundan yazarlar OBT'nin join maliyetini kaldırdığını ve yeterince hızlı olduğunu savunur | Kimball geleneği OBT'yi star schema'nın yerine değil, üzerine kurulan bir sunum tablosu olarak görür | OBT star schema'dan üretilen bir katman olarak önerildi |
 | Data Vault'un yeri | Savunucuları onu kurumsal veri ambarının ana modeli olarak sunar | Eleştirenler küçük ve orta ekipler için fazla karmaşık bulur | Çok kaynaklı, denetim gerektiren ortamlarda ham katman olarak |
-| SCD türlerinin numaralandırılması | Kimball Group Type 0'dan 7'ye kadar türler tanımlar | Birçok ders kitabı ve araç yalnızca Type 1, 2, 3'ü anlatır; Type 4 ve 6 farklı kaynaklarda farklı tanımlanabilir | En yaygın altı tür, kısa tanımlarla verildi |
+| SCD türlerinin numaralandırılması | Kimball yaklaşımı Type 0'dan 7'ye kadar türler tanımlar | Birçok ders kitabı ve araç yalnızca Type 1, 2, 3'ü anlatır; Type 4 ve 6 farklı kaynaklarda farklı tanımlanabilir | En yaygın altı tür, kısa tanımlarla verildi |
 
 <!-- sim -->
 
@@ -395,12 +395,3 @@ Bilet fact tablosu yalnızca olan satışları içerir; hiç satılmayan bir gö
 
 Tür bilgisi her bilet satırına kopyalandığı için OBT'nin ilgili satırlarının yeniden üretilmesi gerekir; yeniden üretilene kadar rapor eski türü gösterir ve aynı bilgiyi taşıyan başka OBT'ler varsa birbirleriyle tutarsız olabilir. En sağlam yol, asıl modeli star schema olarak tutup OBT'leri ondan otomatik ve düzenli olarak üretmektir.
 </details>
-
-## Kaynaklar
-
-- R. Kimball, M. Ross, *The Data Warehouse Toolkit*, 3. baskı (grain, fact türleri, SCD, bus matrix).
-- W. H. Inmon, *Building the Data Warehouse*.
-- D. Linstedt, M. Olschimke, *Building a Scalable Data Warehouse with Data Vault 2.0*.
-- J. Reis, M. Housley, *Fundamentals of Data Engineering*, veri modelleme bölümü (Kimball, Inmon, Data Vault ve geniş tablolar karşılaştırması).
-- Kimball Group, "Dimensional Modeling Techniques" (SCD Type 0–7 tanımları).
-- dbt belgeleri, "Snapshots" (Type 2 geçmişinin otomatik üretilmesi).

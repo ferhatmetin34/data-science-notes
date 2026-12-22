@@ -189,7 +189,7 @@ Zaman serisinde deep learning modellerinin ne zaman işe yaradığı konusunda y
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Hyndman ve Athanasopoulos (FPP3) | Géron; Chollet (deep learning kitapları) | Makridakis ve ark. (M4, M5 yarışmaları) | Ben Taieb, Bontempi; Chevillon (çok adımlı strateji) |
+| Konu | Tahmin ders kitapları | Deep learning kitapları | Tahmin yarışmaları (M4, M5) | Çok adımlı strateji çalışmaları |
 |---|---|---|---|---|
 | ML'e bakış | Dikkatli; önce istatistiksel kıyas, sinir ağını NNAR olarak kısaca anlatır | Sinir ağlarını doğal araç olarak görür, kıyas için naive modeli önerir | M4'te saf ML'in istatistiğin gerisinde kaldığını, M5'te LightGBM'in kazandığını raporlar | Model türünden bağımsız, stratejiye odaklanır |
 | Çok adımlı tahmin | NNAR için recursive kullanır | Sequence-to-sequence ve tüm ufku birden veren çıktı katmanı (MIMO) | Kazanan çözümlerde her ikisi de var | Recursive, direct, DirRec ve MIMO'yu teorik ve deneysel olarak karşılaştırır |

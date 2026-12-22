@@ -193,8 +193,6 @@ Pratikte iki yaklaşım çoğu zaman birlikte kullanılır. Aramada BM25 ya da T
 
 **Kısaca:** kaynaklar stop word çıkarmanın ve Türkçede kök bulmanın faydasında, TF-IDF formülünde, sayıma ve tahmine dayalı yöntemlerin farkında ve embedding'lerin her zaman daha iyi olup olmadığında ayrışır.
 
-Kaynaklar: Jurafsky ve Martin, *Speech and Language Processing*, 3. baskı taslağı (6. bölüm: vektör semantiği); Manning, Raghavan ve Schütze, *Introduction to Information Retrieval* (2008); Mikolov ve ark., "Distributed Representations of Words and Phrases" (NeurIPS 2013); Levy ve Goldberg, "Neural Word Embedding as Implicit Matrix Factorization" (NeurIPS 2014); Levy, Goldberg ve Dagan, "Improving Distributional Similarity with Lessons Learned from Word Embeddings" (TACL 2015); Baroni, Dinu ve Kruszewski, "Don't count, predict!" (ACL 2014); Bojanowski ve ark., "Enriching Word Vectors with Subword Information" (TACL 2017); Reimers ve Gurevych, "Sentence-BERT" (EMNLP 2019); Thakur ve ark., "BEIR" (NeurIPS 2021); Can ve ark., Türkçe bilgi erişiminde kök bulma (JASIST, 2008); scikit-learn belgeleri.
-
 ## Simülasyon: TF-IDF ile arama
 
 Simülasyonda aynı beş otel yorumunda bir sorgu seçip kök bulmayı, stop word çıkarmayı ve idf ağırlığını açıp kapatarak her yorumun sorguya benzerliğinin ve terim ağırlıklarının nasıl değiştiğini görebilirsin.

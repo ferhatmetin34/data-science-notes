@@ -147,7 +147,7 @@ The number of states $N$ must also be chosen from the data. The likelihood alway
 
 ## Where do the sources differ?
 
-| Topic | Rabiner (1989) | Murphy | Hamilton (1989) and the finance literature | Speech and bioinformatics applications |
+| Topic | Speech recognition classics | Machine learning books | Finance literature (regime models) | Speech and bioinformatics applications |
 |---|---|---|---|---|
 | Framework | Three basic problems: probability computation, decoding, learning | A graphical model; presents the HMM in the same chapter as state space models, as the discrete and continuous-state counterparts | Markov-switching regression; states are economic regimes | States are phonemes or gene regions; the structure is usually fixed by domain knowledge |
 | Decoding | Defines Viterbi and individually most likely states as separate criteria | Stresses that Viterbi gives the MAP path while smoothing maximizes daily accuracy | Reports filtered and smoothed regime probabilities | Mostly Viterbi, because a consistent sequence is needed |

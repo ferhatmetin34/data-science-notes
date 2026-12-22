@@ -204,8 +204,6 @@ The path to follow in practice is: start with a clear zero-shot instruction, mea
 
 **In short:** sources disagree on how much example labels, chain-of-thought and role prompting matter and whether few-shot beats zero-shot; the safe route is to measure every technique on your own test set.
 
-Sources: Brown et al., "Language Models are Few-Shot Learners" (2020); Xie et al., "An Explanation of In-context Learning as Implicit Bayesian Inference" (ICLR 2022); Zhao et al., "Calibrate Before Use" (ICML 2021); Lu et al., "Fantastically Ordered Prompts" (ACL 2022); Min et al., "Rethinking the Role of Demonstrations" (EMNLP 2022); Wei et al., "Chain-of-Thought Prompting" (NeurIPS 2022); Kojima et al., "Large Language Models are Zero-Shot Reasoners" (2022); Wang et al., "Self-Consistency" (ICLR 2023); Sclar et al., "Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design" (ICLR 2024); Anthropic and OpenAI prompt engineering guides; LiteLLM documentation.
-
 ## Simulation: when does self-consistency help?
 
 In the simulation you can change the accuracy of a single reasoning path, how many distinct values the wrong answers spread over, the similarity between paths and the number of sampled paths, and see the accuracy and cost of the vote.

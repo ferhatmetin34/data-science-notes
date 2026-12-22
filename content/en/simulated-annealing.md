@@ -19,7 +19,7 @@ $$P(\text{accept}) = \begin{cases} 1 & \Delta \le 0 \\ e^{-\Delta / T} & \Delta 
 - $T$: the temperature, measured in the same unit as $\Delta$ (km here). When large, bad moves are accepted often; when small, rarely.
 - $e^{-\Delta/T}$: the probability of accepting a bad move. In practice a random number $u$ between 0 and 1 is drawn, and the move is accepted if $u < e^{-\Delta/T}$.
 
-This is the rule Metropolis and colleagues proposed in 1953 for physics simulations, and it is also the basis of [MCMC](#bayesian-ml) methods. Murphy (Machine Learning: A Probabilistic Perspective, section 24.6.1) makes the link like this: SA is really a Metropolis-Hastings algorithm sampling from the Boltzmann distribution $p(x) \propto e^{-f(x)/T}$; as $T$ approaches zero, this distribution piles all its probability on the lowest value of $f$.
+This is the rule Metropolis and colleagues proposed in 1953 for physics simulations, and it is also the basis of [MCMC](#bayesian-ml) methods. The link is this: SA is really a Metropolis-Hastings algorithm sampling from the Boltzmann distribution $p(x) \propto e^{-f(x)/T}$; as $T$ approaches zero, this distribution piles all its probability on the lowest value of $f$.
 
 **With numbers.** With what probability is a move that lengthens the route accepted at different temperatures?
 
@@ -41,7 +41,7 @@ The second component of the algorithm is how the temperature falls:
 - **Linear cooling:** $T_k = T_0 (1 - k/K)$; it reaches zero within a given move budget.
 - **Logarithmic cooling:** $T_k = c / \ln(1 + k)$. Geman and Geman (1984) proved that with cooling this slow, the probability that SA finds the best solution goes to 1. But this cooling is so slow that it can't be used in practice.
 
-A difference between sources is worth noting here. Some texts introducing SA say "SA finds the global optimum", relying on this logarithmic cooling theorem. Murphy, on the other hand, stresses that choosing the cooling schedule is hard and that this is SA's main weakness; in section 11.3.2 he also reminds us that such "global optimum" claims only hold under unrealistic assumptions like cooling infinitely slowly. Practice is closer to the second view: SA finds good solutions but gives no guarantee.
+A difference between sources is worth noting here. Some texts introducing SA say "SA finds the global optimum", relying on this logarithmic cooling theorem. More careful texts, on the other hand, stress that choosing the cooling schedule is hard and that this is SA's main weakness; such "global optimum" claims only hold under unrealistic assumptions like cooling infinitely slowly. Practice is closer to the second view: SA finds good solutions but gives no guarantee.
 
 **How do we choose the starting temperature?** A common rule is to choose the temperature at which about 80% of bad moves are accepted at the start: $T_0 = -\bar\Delta_+ / \ln(0.8)$, where $\bar\Delta_+$ is the average size of randomly proposed bad moves. In the bakery example, bad 2-opt moves on a random route average 5.9 km, and this rule gives $T_0 \approx 26$. But with our budget of 30,000 moves, starting at $T_0 = 20$ made the result worse (median 102.9 km over 30 seeds), because most moves were spent shuffling the route at random. With $T_0 = 4$ the median was 98.0 km. The "melt it completely" rule fits when the budget is generous; when the budget is limited, a lower start and slower cooling can do better.
 

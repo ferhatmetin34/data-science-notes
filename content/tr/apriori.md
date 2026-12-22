@@ -52,7 +52,7 @@ $$\text{conviction}(X \to Y) = \frac{P(X)\,P(\neg Y)}{P(X \cup \neg Y)} = \frac{
 
 İkinci yazılış birincinin paydasını $P(X)$'e bölmekle elde edilir: $P(X \cup \neg Y)/P(X) = 1 - P(Y \mid X)$.
 
-Lift, leverage ve conviction'ın ortak bir zayıflığı vardır: X'i de Y'yi de içermeyen **boş işlemlerin (null transactions)** sayısına bağlıdırlar. Bu sayı veri kümesinin nasıl tanımlandığına göre keyfi olarak değişir: aynı mağazanın verisine bütün şubelerin bütün kasa kayıtlarını eklemek, iki ürün arasındaki ilişkiyi değiştirmediği hâlde lift'i büyütür. Tan, Kumar ve Srivastava (2004) ile Han ve arkadaşlarının ders kitabı bu yüzden **null-invariant** ölçütleri önerir. Bunlar yalnızca X'i ya da Y'yi içeren işlemlere bakar:
+Lift, leverage ve conviction'ın ortak bir zayıflığı vardır: X'i de Y'yi de içermeyen **boş işlemlerin (null transactions)** sayısına bağlıdırlar. Bu sayı veri kümesinin nasıl tanımlandığına göre keyfi olarak değişir: aynı mağazanın verisine bütün şubelerin bütün kasa kayıtlarını eklemek, iki ürün arasındaki ilişkiyi değiştirmediği hâlde lift'i büyütür. Veri madenciliği kaynakları bu yüzden **null-invariant** ölçütleri önerir. Bunlar yalnızca X'i ya da Y'yi içeren işlemlere bakar:
 
 | Ölçüt | Formül | Anlamı |
 |---|---|---|
@@ -65,7 +65,7 @@ Bir dizi platformunda 200 aktif kullanıcıdan 150'si A dizisini, 120'si B dizis
 
 ### Çözümlü örnek
 
-Ders notlarındaki beş sepeti kullanalım:
+Beş sepetlik küçük bir örneği kullanalım:
 
 | No | Sepet |
 |---|---|
@@ -117,7 +117,7 @@ Agrawal ve Srikant'ın (1994) algoritması kümeleri boyutlarına göre düzey d
 
 Algoritma en uzun sık kümenin boyutundan bir fazla kez veriyi tarar. Adayların desteğini hızlı saymak için hash ağaçları ya da öğe başına işlem listeleri kullanılır.
 
-### Notlardaki örneğin izlenmesi
+### Örneğin adım adım izlenmesi
 
 Minimum destek %60, yani beş sepetin en az üçüdür.
 
@@ -191,7 +191,7 @@ Kuralları okurken şunlara dikkat edilmelidir:
 
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
-| Kuralın desteği | Çoğu kaynak $P(X \cup Y)$ kullanır; bazı eski metinler ve araçlar kuralın desteği olarak öncülün desteğini, $P(X)$'i verir (notlardaki "coverage") | Bir aracın çıktısında `support` sütununun hangi tanımı kullandığına bak |
+| Kuralın desteği | Çoğu kaynak $P(X \cup Y)$ kullanır; bazı eski metinler ve araçlar kuralın desteği olarak öncülün desteğini, $P(X)$'i verir ("coverage" adıyla) | Bir aracın çıktısında `support` sütununun hangi tanımı kullandığına bak |
 | $X \cup Y$ gösterimi | Veri madenciliği kitapları "öğelerin birleşimi" der; olasılıkta bu "X ve Y birlikte" olayıdır ve kesişim ($X \cap Y$) ile yazılır | Gösterimi bağlamına göre oku; anlam her ikisinde de "ikisini birden içeren işlemler"dir |
 | Lift'in adı | Bazı kaynaklar "interest" ya da "observed/expected ratio" der | Formüle bak: $P(X,Y)/(P(X)P(Y))$ |
 | Conviction'ın yorumu | Brin ve arkadaşları (1997) "beklenen hata / gözlenen hata" diye tanımlar; bazı anlatımlar onu güvenin bir dönüşümü olarak verir | İkisi aynı formüle çıkar; 1 bağımsızlık, sonsuz kesin kural demektir |
@@ -219,7 +219,7 @@ Denemeye değer birkaç şey:
 
 ## Python ile
 
-Beş deney yaptık: notlardaki beş sepette sık kümeler ve kuralların bütün ölçütleri, 20 000 sepetlik sentetik bir markette Apriori'nin her düzeyde saydığı aday sayısı ile FP-growth'un aynı sonucu bulduğunun kontrolü, desteğe ve lift'e göre ilk kuralların karşılaştırılması, hiçbir gerçek ilişkinin olmadığı veride "ilginç" görünen kuralların anlamlılık testi ve boş işlem sayısının lift ile Kulczynski'ye etkisi. Kod `mlxtend` paketini kullanır.
+Beş deney yaptık: elle çözülen beş sepette sık kümeler ve kuralların bütün ölçütleri, 20 000 sepetlik sentetik bir markette Apriori'nin her düzeyde saydığı aday sayısı ile FP-growth'un aynı sonucu bulduğunun kontrolü, desteğe ve lift'e göre ilk kuralların karşılaştırılması, hiçbir gerçek ilişkinin olmadığı veride "ilginç" görünen kuralların anlamlılık testi ve boş işlem sayısının lift ile Kulczynski'ye etkisi. Kod `mlxtend` paketini kullanır.
 
 ```python
 import numpy as np, pandas as pd, warnings, time
@@ -234,7 +234,7 @@ def tablo(sepetler):
     te = TransactionEncoder()
     return pd.DataFrame(te.fit(sepetler).transform(sepetler), columns=te.columns_)
 
-# 1) Ders notlarındaki 5 sepet, minimum destek %60
+# 1) Elle çözülen 5 sepet, minimum destek %60
 sepetler = [["ekmek", "süt"], ["ekmek", "çay", "kahve", "yumurta"],
             ["süt", "çay", "kahve", "kola"], ["ekmek", "süt", "çay", "kahve"],
             ["ekmek", "süt", "çay", "kola"]]
@@ -379,7 +379,7 @@ lift ≥ 1,5 olan kural: 368 | en büyük lift: 3.07 | p < 0,05: 116 | Bonferron
 
 Sonuçlardan çıkanlar:
 
-- **Notlardaki örnek:** sık kümeler ve kurallar elle bulduklarımızla aynıdır. Sekiz kuraldan altısının güveni 0,75 olduğu hâlde lift'i 0,94'tür; yalnızca çay ile kahve arasındaki kurallar (lift 1,25) gerçekten pozitif bir ilişki gösterir. Kahve → çay kuralının conviction değeri sonsuzdur, çünkü bu veride hiç yanılmaz.
+- **Elle çözülen örnek:** sık kümeler ve kurallar elle bulduklarımızla aynıdır. Sekiz kuraldan altısının güveni 0,75 olduğu hâlde lift'i 0,94'tür; yalnızca çay ile kahve arasındaki kurallar (lift 1,25) gerçekten pozitif bir ilişki gösterir. Kahve → çay kuralının conviction değeri sonsuzdur, çünkü bu veride hiç yanılmaz.
 - **Apriori düzeyleri:** 47 ürünün $2^{47}$ civarındaki olası kümesi yerine toplam 1162 adayın desteği sayıldı ve 109 sık küme bulundu. İkililer düzeyinde 1081 aday sayıldı ama yalnızca 50'si sıktı; üçlüler düzeyinde budama sayesinde yalnızca 33 aday sayıldı. FP-growth aynı 109 kümeyi aday üretmeden buldu.
 - **Desteğe göre ve lift'e göre sıralama:** desteği en yüksek kurallar en popüler ürünleri (u00, u01) birbirine bağlar ve lift'leri 1'e yakındır (0,96–0,99); bunlar ilişki değil, yalnızca popülerlik gösterir. Güveni 0,5'in üzerindeki 72 kuralın 36'sının lift'i 0,9 ile 1,1 arasındadır. Lift'e göre sıralayınca ilk beş kural veriye gömülen iki birlikteliğe aittir: bebek bezi ile ıslak mendil (lift 33) ve cips, kola, kuruyemiş üçlüsü (lift 17,7). Üçüncü gerçek birliktelik olan makarna ile salça da lift 6,9 ile listenin üst kısmındadır. Aynı lift'i tekrarlayan uzun kurallar ({kola, kuruyemiş} → {cips, u00} gibi) gereksiz kural örnekleridir.
 - **Rastlantısal kurallar:** birbirinden tamamen bağımsız 60 üründe 368 kural lift ≥ 1,5 verdi, en büyük lift 3,07 oldu ve 116 kural tek başına p < 0,05 düzeyinde anlamlı göründü. 3540 karşılaştırma için Bonferroni düzeltmesi uygulanınca hiçbiri anlamlı kalmadı.

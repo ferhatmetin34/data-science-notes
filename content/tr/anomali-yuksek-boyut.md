@@ -16,7 +16,7 @@ $$\lim_{d \to \infty} \frac{D_{\max} - D_{\min}}{D_{\min}} = 0$$
 
 Sezgisi şudur: Öklid uzaklığının karesi her boyuttaki farkların karelerinin toplamıdır. Boyut sayısı arttıkça bu toplam büyür, ama büyük sayılar yasası gereği göreli dalgalanması küçülür; bütün noktalar sorgu noktasından aşağı yukarı aynı uzaklıkta görünür. Aşağıdaki deneyde 500 rastgele noktada bu oran 2 boyutta 40,7 iken 1000 boyutta 0,11'e düşüyor.
 
-Anomali tespiti için ikinci ve daha önemli sorun, **ilgisiz değişkenlerin** etkisidir. Bir makinenin arızası yalnızca iki sensörün birlikte hareketini bozuyorsa, diğer 50 sensörün sıradan gürültüsü uzaklığa eklenir ve iki sensördeki sapmayı boğar. Aggarwal (2017) bunu "aykırılık alt uzaylarda saklıdır" diye özetler: bir nokta bütün değişkenlere birlikte bakınca sıradan, ama doğru iki ya da üç değişkene bakınca açıkça aykırı olabilir. Farklı aykırı noktalar farklı alt uzaylarda görünebilir; bu yüzden tek bir boyut indirgeme (örneğin PCA) her zaman yeterli değildir.
+Anomali tespiti için ikinci ve daha önemli sorun, **ilgisiz değişkenlerin** etkisidir. Bir makinenin arızası yalnızca iki sensörün birlikte hareketini bozuyorsa, diğer 50 sensörün sıradan gürültüsü uzaklığa eklenir ve iki sensördeki sapmayı boğar. Bu durum kısaca "aykırılık alt uzaylarda saklıdır" diye özetlenir: bir nokta bütün değişkenlere birlikte bakınca sıradan, ama doğru iki ya da üç değişkene bakınca açıkça aykırı olabilir. Farklı aykırı noktalar farklı alt uzaylarda görünebilir; bu yüzden tek bir boyut indirgeme (örneğin PCA) her zaman yeterli değildir.
 
 **Kısaca:** boyut arttıkça uzaklıklar birbirine yaklaşır ve ilgisiz değişkenler aykırılığı gizler; aykırılık çoğunlukla değişkenlerin küçük bir alt kümesinde görünür.
 

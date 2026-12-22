@@ -39,7 +39,7 @@ Whatever method we use, every hyperparameter search has the same four parts.
 
 **Random search** draws every hyperparameter at random from its range (or distribution) in each trial. Bergstra and Bengio (2012) explained why this works: in most problems only a few hyperparameters really matter, but we don't know in advance which ones. In a 9-trial 3 × 3 grid, the important parameter sees only 3 distinct values, because the same 3 values are repeated for each value of the other parameter. In 9 random trials, the important parameter sees 9 distinct values. Even if the values tried for the unimportant parameter are wasted, three times as much information is gathered about the important one.
 
-The comparison table in the course notes sums up the three methods, Bayesian search included:
+The comparison table below sums up the three methods, Bayesian search included:
 
 | | Grid | Random | Bayesian |
 |---|---|---|---|
@@ -50,7 +50,7 @@ The comparison table in the course notes sums up the three methods, Bayesian sea
 
 Parallelization is "partial" for Bayesian search because each new trial is chosen based on the results of earlier ones: if we start 8 trials at once, all 8 are chosen without knowing how the unfinished ones will turn out. Optuna partly solves this by temporarily counting unfinished trials as if they had turned out badly (constant liar).
 
-Chollet's *Deep Learning with Python* paints the same picture from the deep learning side: the hyperparameter space is mostly made of discrete decisions (how many layers, which activation) and isn't differentiable, so it is searched with gradient-free methods rather than gradients; and in practice random search, the most naive method, is surprisingly often good enough. The book also notes that the tool it found reliably better than random search is the Hyperopt library, which uses TPE; Optuna uses the same method by default.
+The deep learning side paints the same picture: the hyperparameter space is mostly made of discrete decisions (how many layers, which activation) and isn't differentiable, so it is searched with gradient-free methods rather than gradients; and in practice random search, the most naive method, is surprisingly often good enough. The book also notes that the tool it found reliably better than random search is the Hyperopt library, which uses TPE; Optuna uses the same method by default.
 
 **In short:** grid search is fine for small searches, but as dimensions grow it both explodes and tries few values of the important parameter; random search tries many more distinct values of the important parameter on the same budget and is usually better with four or more parameters.
 
@@ -58,7 +58,7 @@ Chollet's *Deep Learning with Python* paints the same picture from the deep lear
 
 Random search picks each trial independently of the earlier ones; at trial 30 it is as "blind" as at trial 1. Yet the first trials have told us something: if a learning rate above 0.25 always did badly, looking there again makes little sense. **Bayesian optimization** builds a model from earlier results and chooses the next trial according to it. Think of an oil exploration team: they drill their first few wells spread across the map, then drill more near the wells that struck oil and fewer near the dry ones; but now and then they still drill in a region nobody has looked at.
 
-The definition in the course notes puts this in the language of probability: a **prior** belief about the objective function is formed, it is updated with Bayes' rule as each trial result arrives, and the next point is chosen as the most promising place under the updated belief. The sources describe two different routes here. The classic method in the literature (Bayesian optimization with a **Gaussian process**; Snoek et al., 2012; Shahriari et al., 2016) models the question "what will the error be at this setting?", that is $p(y \mid x)$, and picks the next point with an **acquisition function** (for example expected improvement). **TPE** (Tree-structured Parzen Estimator, Bergstra et al., 2011), Optuna's default, turns the question around: "at which settings did the good trials gather, and at which the bad ones?", that is, it models $p(x \mid y)$. A Gaussian process works very well with a few dozen continuous parameters but slows down as trials pile up and struggles with categorical or conditional parameters; TPE stays fast in such mixed search spaces.
+A short definition puts this in the language of probability: a **prior** belief about the objective function is formed, it is updated with Bayes' rule as each trial result arrives, and the next point is chosen as the most promising place under the updated belief. The sources describe two different routes here. The classic method in the literature (Bayesian optimization with a **Gaussian process**; Snoek et al., 2012; Shahriari et al., 2016) models the question "what will the error be at this setting?", that is $p(y \mid x)$, and picks the next point with an **acquisition function** (for example expected improvement). **TPE** (Tree-structured Parzen Estimator, Bergstra et al., 2011), Optuna's default, turns the question around: "at which settings did the good trials gather, and at which the bad ones?", that is, it models $p(x \mid y)$. A Gaussian process works very well with a few dozen continuous parameters but slows down as trials pile up and struggles with categorical or conditional parameters; TPE stays fast in such mixed search spaces.
 
 Each TPE step works like this:
 
@@ -124,11 +124,11 @@ The fixes from this lesson are: keep the learning rate fixed during the search (
 
 ## Overfitting the validation set and nested CV
 
-The course notes sum this up in one sentence: the set on which you picked the best score is no longer unbiased; final performance needs an untouched test set. An exam analogy shows why. Suppose 20 students in a class know exactly the same amount, each able to answer 80% of the questions on a 200-question test. What is the top student's score? Not 80. By luck some get a few more questions right and some a few fewer; the top score reflects someone's luckiest day.
+This can be summed up in one sentence: the set on which you picked the best score is no longer unbiased; final performance needs an untouched test set. An exam analogy shows why. Suppose 20 students in a class know exactly the same amount, each able to answer 80% of the questions on a 200-question test. What is the top student's score? Not 80. By luck some get a few more questions right and some a few fewer; the top score reflects someone's luckiest day.
 
 I simulated this 20,000 times. On 200 questions a student's score averages 80% with a standard deviation of about 2.8 points. A single student's average score is 80.0%; the best of 5 students averages 83.2%; the best of 20, 85.1%; the best of 100, 86.8%. The best of 100 equal students scores above 85% almost always (98.7%). Replace students with hyperparameter settings and the exam with the validation set: when we run 100 trials and pick the best, its validation score is optimistic about its true performance, and the optimism grows with the number of trials.
 
-Chollet makes the same warning: because we update hyperparameters based on a signal computed on validation data, we are in effect "training" them on the validation data, and at scale they quickly overfit to it.
+The same warning applies in deep learning: because we update hyperparameters based on a signal computed on validation data, we are in effect "training" them on the validation data, and at scale they quickly overfit to it.
 
 The effect shows in the experiment too. In the 40-trial searches TPE found the best validation RMSE (1.0535; random search 1.0561), but on the untouched test set the setting chosen by random search was better (1.0472 versus 1.0492). The differences are at noise level; "best on validation" isn't the same as "best on test".
 

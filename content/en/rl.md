@@ -132,7 +132,7 @@ This small difference answers two different questions. To explore, the agent som
 
 Q-learning stays optimistic, "I will do my best in the next state", and raises $Q$. SARSA takes into account "in the next state I sometimes choose a bad action" and lowers $Q$. Near a dangerous region this difference decides the behaviour.
 
-**Cliff walking.** In Sutton and Barto's classic example the agent goes from the bottom left to the bottom right of a 4 × 12 grid; falling off the cliff in the bottom row gives $-100$ and sends it back to the start.
+**Cliff walking.** In a classic example the agent goes from the bottom left to the bottom right of a 4 × 12 grid; falling off the cliff in the bottom row gives $-100$ and sends it back to the start.
 
 <svg viewBox="0 0 492 196" width="100%" style="max-width:600px" role="img" aria-label="The cliff walking grid: Q-learning goes along the cliff edge, SARSA along the top row">
 <g stroke="currentColor" stroke-opacity=".3" fill="none">
@@ -155,7 +155,7 @@ In the 30-repetition experiment in the Python section ($\varepsilon = 0.1$, $\al
 
 The methods above keep a table cell for every state-action pair. In chess, or with a video game's screen image, the number of states is astronomical and a table is impossible. The fix is to represent $Q(s, a)$ approximately with a parameterised function, for example a neural network, as $Q(s, a; \theta)$ (**function approximation**). This allows generalisation across similar states.
 
-**DQN** (deep Q-network; Mnih et al., 2015) made this approach famous by learning Atari games from screen pixels. Combining Q-learning directly with a neural network is unstable, because consecutive experiences are very similar and the target itself depends on the network being learned. DQN introduced two fixes: **experience replay** (transitions are stored in a memory and learned from in random order) and a **target network** (the TD target is computed with a separate, slowly updated copy of the network). Sutton and Barto show that when function approximation, bootstrapping and off-policy learning come together, the convergence guarantee is lost, and they call this the **deadly triad**.
+**DQN** (deep Q-network; Mnih et al., 2015) made this approach famous by learning Atari games from screen pixels. Combining Q-learning directly with a neural network is unstable, because consecutive experiences are very similar and the target itself depends on the network being learned. DQN introduced two fixes: **experience replay** (transitions are stored in a memory and learned from in random order) and a **target network** (the TD target is computed with a separate, slowly updated copy of the network). When function approximation, bootstrapping and off-policy learning come together, the convergence guarantee is lost; this trio is called the **deadly triad**.
 
 Another route is to parameterise the policy directly instead of a value function. **Policy gradient** methods increase the expected return $J(\theta)$ of the policy $\pi_\theta(a \mid s)$ by gradient ascent. The **policy gradient theorem** gives this gradient in a form that can be computed without a model of the environment:
 
@@ -198,7 +198,7 @@ On the other hand, if decisions do not affect each other, that is, if each decis
 
 ## Where do the sources differ?
 
-| Topic | Sutton and Barto (Reinforcement Learning: An Introduction) | Bertsekas (dynamic programming and optimal control) | Mnih et al. (DQN), Schulman et al. (PPO) | Russell and Norvig (AIMA) |
+| Topic | RL textbooks | Dynamic programming and optimal control | Deep RL papers (DQN, PPO) | AI textbooks |
 |---|---|---|---|---|
 | Viewpoint | Learning; TD learning at the centre | Control theory and optimisation | Scalable deep RL engineering | The agent concept in AI |
 | Reward and cost | Reward is maximised | Cost is minimised; the same apart from the sign | Reward, often clipped | Utility |

@@ -300,17 +300,3 @@ This cannot be said from one year. Defaults are correlated through the common ec
 
 PSI measures only whether the score distribution has changed. If the economy deteriorated while the customer population stayed the same, scores keep the same distribution but the default probability at each score rises. This is a calibration problem, seen through calibration tests, not PSI.
 </details>
-
-## References
-
-- IASB (2014), *IFRS 9 Financial Instruments*, especially Section 5.5 (Impairment) and Appendix B5.5.
-- Basel Committee on Banking Supervision (2005), *Studies on the Validation of Internal Rating Systems*, Working Paper No. 14.
-- Basel Committee on Banking Supervision (2015), *Guidance on credit risk and accounting for expected credit losses*.
-- Tasche, D. (2008), "Validation of internal rating systems and PD estimates", in *The Analytics of Risk Model Validation*, Academic Press.
-- Hosmer, D. W. and Lemeshow, S. (1980), "Goodness of fit tests for the multiple logistic regression model", *Communications in Statistics*.
-- DeLong, E. R., DeLong, D. M. and Clarke-Pearson, D. L. (1988), "Comparing the areas under two or more correlated receiver operating characteristic curves", *Biometrics*.
-- Engelmann, B., Hayden, E. and Tasche, D. (2003), "Testing rating accuracy", *Risk* (the link between the CAP accuracy ratio and AUC).
-- Yurdakul, B. (2018), *Statistical Properties of Population Stability Index*, doctoral dissertation, Western Michigan University.
-- ECB (2019), *Instructions for reporting the validation results of internal models* (Jeffreys test).
-- Bellini, T. (2019), *IFRS 9 and CECL Credit Risk Modelling and Validation*, Academic Press.
-- Baesens, B., Rösch, D. and Scheule, H. (2016), *Credit Risk Analytics*, Wiley.

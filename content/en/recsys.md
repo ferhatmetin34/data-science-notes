@@ -175,7 +175,7 @@ Being good at rating prediction does not mean giving a good list. In the Python 
 
 ## Where do the sources differ?
 
-| Topic | Koren, Bell and Volinsky (2009); the Netflix Prize tradition | Aggarwal (Recommender Systems: The Textbook) | Hu, Koren and Volinsky (2008); Rendle et al. (2009) | Industry papers (YouTube 2016, two-tower models) |
+| Topic | The Netflix Prize tradition (matrix factorization) | Recommender system textbooks | Implicit feedback and ranking papers | Industry papers (YouTube 2016, two-tower models) |
 |---|---|---|---|---|
 | Main task | Rating prediction, RMSE | Rating prediction and ranking together | Ranking, implicit data | Ranking and business metrics |
 | Core model | Bias terms plus MF, temporal effects | Classifies all families systematically | Confidence-weighted MF, pairwise BPR | Deep networks for retrieval and ranking |

@@ -77,7 +77,7 @@ $H_0$: artıklar normal; 2 serbestlik dereceli ki-kare.
 | Durbin-Watson | 0-4 arası, 2 = otokorelasyon yok |
 | Cond. No. | Yüksekse çoklu bağlantı şüphesi |
 
-**Notlardaki çıktı:** $\text{satış} = 7{,}03 + 0{,}0475 \cdot TV$, $R^2 = 0{,}612$. Prob(JB) = 1,44e-33 olduğu için artıkların normal olduğu hipotezi **reddedilir**.
+**Örnek çıktı:** $\text{satış} = 7{,}03 + 0{,}0475 \cdot TV$, $R^2 = 0{,}612$. Prob(JB) = 1,44e-33 olduğu için artıkların normal olduğu hipotezi **reddedilir**.
 
 **Çözümlü okuma: reklam-satış örneği** ([Doğrusal regresyon](#dogrusal-regresyon), 7 yıl):
 

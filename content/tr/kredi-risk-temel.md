@@ -525,19 +525,3 @@ Hayır. Başabaş faiz $1{,}40/(1 - 0{,}04 \times 0{,}60) - 1 = \%43{,}4$'tür. 
 
 Uzun vadeli bir kredide bir yıl içinde temerrüt olmasa bile borçlunun notu düşebilir ve kredinin değeri azalır; vade uzadıkça bu risk büyür. Düşük PD'li bir kredinin riskinin çoğu bu not düşmesinden gelir, çünkü bir yıl içinde temerrüt olasılığı çok küçüktür; yüksek PD'li bir kredinin riski ise büyük ölçüde zaten ilk yıl temerrüt olarak gerçekleşir. Bu yüzden $b$ PD arttıkça küçülür.
 </details>
-
-## Kaynaklar
-
-- Basel Committee on Banking Supervision (2005), *An Explanatory Note on the Basel II IRB Risk Weight Functions*; Basel Framework CRE31 (risk ağırlığı fonksiyonları) ve CRE99 (örnek risk ağırlıkları).
-- Basel Committee on Banking Supervision (2017), *Basel III: Finalising post-crisis reforms*.
-- Vasicek, O. (2002), "The distribution of loan portfolio value", *Risk*, 15(12).
-- Merton, R. C. (1974), "On the pricing of corporate debt: the risk structure of interest rates", *Journal of Finance*.
-- Gordy, M. B. (2003), "A risk-factor model foundation for ratings-based bank capital rules", *Journal of Financial Intermediation*.
-- Gordy, M. B. ve Lütkebohmert, E. (2013), "Granularity adjustment for regulatory capital assessment", *International Journal of Central Banking*.
-- Lopez, J. A. (2004), "The empirical relationship between average asset correlation, firm probability of default, and asset size", *Journal of Financial Intermediation*.
-- Schuermann, T. (2004), "What do we know about loss given default?", Wharton Financial Institutions Center.
-- Altman, E., Resti, A. ve Sironi, A. (2005), *Recovery Risk*, Risk Books.
-- Bluhm, C., Overbeck, L. ve Wagner, C. (2010), *Introduction to Credit Risk Modeling*, 2. baskı, CRC Press.
-- Baesens, B., Rösch, D. ve Scheule, H. (2016), *Credit Risk Analytics*, Wiley.
-- Ong, M. K. (1999), *Internal Credit Risk Models*, Risk Books.
-- EBA (2016), *Guidelines on the application of the definition of default* (EBA/GL/2016/07).

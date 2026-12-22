@@ -525,19 +525,3 @@ No. The break-even rate is $1.40/(1 - 0.04 \times 0.60) - 1 = 43.4\%$. A rate of
 
 In a long-term loan, even without default within a year, the borrower can be downgraded and the loan loses value; this risk grows with maturity. For a low-PD loan most of the risk comes from such downgrades, because the probability of default within a year is very small; for a high-PD loan most of the risk already materialises as default in the first year. This is why $b$ shrinks as PD rises.
 </details>
-
-## References
-
-- Basel Committee on Banking Supervision (2005), *An Explanatory Note on the Basel II IRB Risk Weight Functions*; Basel Framework CRE31 (risk weight functions) and CRE99 (illustrative risk weights).
-- Basel Committee on Banking Supervision (2017), *Basel III: Finalising post-crisis reforms*.
-- Vasicek, O. (2002), "The distribution of loan portfolio value", *Risk*, 15(12).
-- Merton, R. C. (1974), "On the pricing of corporate debt: the risk structure of interest rates", *Journal of Finance*.
-- Gordy, M. B. (2003), "A risk-factor model foundation for ratings-based bank capital rules", *Journal of Financial Intermediation*.
-- Gordy, M. B. and Lütkebohmert, E. (2013), "Granularity adjustment for regulatory capital assessment", *International Journal of Central Banking*.
-- Lopez, J. A. (2004), "The empirical relationship between average asset correlation, firm probability of default, and asset size", *Journal of Financial Intermediation*.
-- Schuermann, T. (2004), "What do we know about loss given default?", Wharton Financial Institutions Center.
-- Altman, E., Resti, A. and Sironi, A. (2005), *Recovery Risk*, Risk Books.
-- Bluhm, C., Overbeck, L. and Wagner, C. (2010), *Introduction to Credit Risk Modeling*, 2nd edition, CRC Press.
-- Baesens, B., Rösch, D. and Scheule, H. (2016), *Credit Risk Analytics*, Wiley.
-- Ong, M. K. (1999), *Internal Credit Risk Models*, Risk Books.
-- EBA (2016), *Guidelines on the application of the definition of default* (EBA/GL/2016/07).

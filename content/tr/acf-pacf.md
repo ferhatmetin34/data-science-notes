@@ -160,7 +160,7 @@ Ljung-Box testinin güçlü yanı, tek tek küçük ama birlikte anlamlı olan k
 
 ## Sınırlamalar ve nasıl çözülür?
 
-**Karışık ARMA modellerinde ACF ve PACF yetersiz kalır.** İki fonksiyon da söndüğünde mertebe gözle belirlenemez. Çözüm: birkaç aday modeli AIC ya da BIC ile karşılaştırmak, Cryer ve Chan'ın önerdiği **genişletilmiş otokorelasyon fonksiyonunu (EACF)** kullanmak (EACF bir tablo üzerinde sıfırlardan oluşan bir üçgenin köşesine bakarak $p$ ve $q$'yu birlikte önerir) ya da `pmdarima.auto_arima` gibi otomatik arama yapmak. Seçilen modelin artıkları yine Ljung-Box ile kontrol edilmelidir.
+**Karışık ARMA modellerinde ACF ve PACF yetersiz kalır.** İki fonksiyon da söndüğünde mertebe gözle belirlenemez. Çözüm: birkaç aday modeli AIC ya da BIC ile karşılaştırmak, **genişletilmiş otokorelasyon fonksiyonunu (EACF)** kullanmak (EACF bir tablo üzerinde sıfırlardan oluşan bir üçgenin köşesine bakarak $p$ ve $q$'yu birlikte önerir) ya da `pmdarima.auto_arima` gibi otomatik arama yapmak. Seçilen modelin artıkları yine Ljung-Box ile kontrol edilmelidir.
 
 **Trend ve mevsim yapay otokorelasyon üretir.** Trendli bir serinin ACF'si büyük ve yavaş sönen değerler gösterir; bu, gerçek bir dinamikten değil, trendden gelir. Çözüm: ACF'yi incelemeden önce seriyi [durağanlaştır](#duraganlik): fark al, mevsimsel fark al ya da trendi ve mevsimi ayıklanmış artıklara bak.
 
@@ -178,9 +178,9 @@ Ljung-Box testinin güçlü yanı, tek tek küçük ama birlikte anlamlı olan k
 |---|---|---|
 | Güven bandı | R'nin `acf` grafiği ve birçok ders kitabı sabit $\pm 1{,}96/\sqrt n$ bandını çizer; statsmodels'ın `plot_acf` fonksiyonu varsayılan olarak Bartlett formülüyle her gecikmede genişleyen bir bant çizer | Beyaz gürültüyü test ederken sabit bant, MA mertebesini belirlerken Bartlett bandı uygundur; hangi bandın çizildiğine dikkat et |
 | Paydadaki bölen | Çoğu kaynak ve yazılım $n$ ile böler; bazı ders notları ve `pandas.Series.autocorr` her gecikme için ayrı ayrı Pearson korelasyonu hesaplar | Büyük gecikmelerde iki yöntem farklı sonuç verir; model belirlemede $n$ ile bölünen tanımı kullan |
-| PACF tahmini | statsmodels'ta Yule-Walker, OLS ve Levinson-Durbin gibi birçok yöntem vardır ve kısa serilerde sonuçlar farklılaşır; Cryer ve Chan Durbin-Levinson'ı temel alır | Kısa serilerde yöntemler arasındaki farkı kontrol et; tutarlı olmak için hep aynı yöntemi kullan |
-| Box-Pierce ve Ljung-Box | Box ve Jenkins'in ilk baskıları $Q^*$'ı kullanır; Cryer ve Chan ile modern yazılımlar Ljung-Box'ı önerir | Küçük örneklemde Ljung-Box'ı kullan; model artıklarında serbestlik derecesini $p + q$ kadar düşürmeyi unutma |
-| Model belirlemenin rolü | Box-Jenkins geleneği ACF ve PACF ile elle belirlemeyi merkeze koyar; Hyndman ve Athanasopoulos gibi modern kaynaklar bilgi kriterleriyle otomatik aramayı önerir ve ACF'yi daha çok kontrol aracı olarak görür | ACF ve PACF ile aday aralığını daralt, bilgi kriterleriyle seç, artıkları ACF ve Ljung-Box ile doğrula |
+| PACF tahmini | statsmodels'ta Yule-Walker, OLS ve Levinson-Durbin gibi birçok yöntem vardır ve kısa serilerde sonuçlar farklılaşır; klasik kitaplar Durbin-Levinson'ı temel alır | Kısa serilerde yöntemler arasındaki farkı kontrol et; tutarlı olmak için hep aynı yöntemi kullan |
+| Box-Pierce ve Ljung-Box | Box ve Jenkins'in ilk baskıları $Q^*$'ı kullanır; Güncel kitaplar ve modern yazılımlar Ljung-Box'ı önerir | Küçük örneklemde Ljung-Box'ı kullan; model artıklarında serbestlik derecesini $p + q$ kadar düşürmeyi unutma |
+| Model belirlemenin rolü | Box-Jenkins geleneği ACF ve PACF ile elle belirlemeyi merkeze koyar; Modern tahmin kaynakları bilgi kriterleriyle otomatik aramayı önerir ve ACF'yi daha çok kontrol aracı olarak görür | ACF ve PACF ile aday aralığını daralt, bilgi kriterleriyle seç, artıkları ACF ve Ljung-Box ile doğrula |
 
 **Kısaca:** kaynaklar güven bandının nasıl çizileceğinde, PACF'nin hangi yöntemle tahmin edileceğinde ve ACF ile PACF'nin model belirlemede ana araç mı kontrol aracı mı olduğunda ayrışıyor.
 

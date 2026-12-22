@@ -88,7 +88,7 @@ This approach's biggest strength is its clarity: the marketing team immediately 
 
 ## From RFM to clustering
 
-Another way to split customers into groups of similar R, F and M values, instead of score bands, is [k-means](#kmeans) clustering. Here we don't set the boundaries; the data shows its own natural groups. In the course notation, k-means treats each customer as a vector $x^{(i)}$ and, over cluster centres $\mu_1, \dots, \mu_K$ and assignments $c_i$, minimises:
+Another way to split customers into groups of similar R, F and M values, instead of score bands, is [k-means](#kmeans) clustering. Here we don't set the boundaries; the data shows its own natural groups. In the usual notation, k-means treats each customer as a vector $x^{(i)}$ and, over cluster centres $\mu_1, \dots, \mu_K$ and assignments $c_i$, minimises:
 
 $$\min_{\{c_i\},\{\mu_k\}} \sum_{i=1}^{N} \left\lVert x^{(i)} - \mu_{c_i} \right\rVert^2$$
 

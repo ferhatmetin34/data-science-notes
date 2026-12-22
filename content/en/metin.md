@@ -193,8 +193,6 @@ In practice the two approaches are often used together. In search, BM25 or TF-ID
 
 **In short:** sources disagree on the benefit of stop word removal and of stemming in Turkish, on the TF-IDF formula, on the gap between count- and prediction-based methods and on whether embeddings are always better.
 
-Sources: Jurafsky and Martin, *Speech and Language Processing*, 3rd edition draft (chapter 6: vector semantics); Manning, Raghavan and Schütze, *Introduction to Information Retrieval* (2008); Mikolov et al., "Distributed Representations of Words and Phrases" (NeurIPS 2013); Levy and Goldberg, "Neural Word Embedding as Implicit Matrix Factorization" (NeurIPS 2014); Levy, Goldberg and Dagan, "Improving Distributional Similarity with Lessons Learned from Word Embeddings" (TACL 2015); Baroni, Dinu and Kruszewski, "Don't count, predict!" (ACL 2014); Bojanowski et al., "Enriching Word Vectors with Subword Information" (TACL 2017); Reimers and Gurevych, "Sentence-BERT" (EMNLP 2019); Thakur et al., "BEIR" (NeurIPS 2021); Can et al., stemming in Turkish information retrieval (JASIST, 2008); scikit-learn documentation.
-
 ## Simulation: search with TF-IDF
 
 In the simulation you can pick a query over the same five hotel reviews and switch stemming, stop word removal and idf weighting on and off, to see how each review's similarity to the query and the term weights change.

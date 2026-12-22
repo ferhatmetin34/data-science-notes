@@ -409,12 +409,3 @@ int'ten long'a geçişte yeni şemalı okuyucu eski int değerlerini long olarak
 
 Mesajlar çok daha küçüktür (alan adları tekrar etmez, değerler ikili yazılır); şema merkezi olarak yönetilir ve her yeni sürüm yayımlanmadan önce uyumluluk kurallarına göre denetlenir, böylece bozucu değişiklikler üretime çıkmadan yakalanır; tüketiciler türleri ve alanları kesin olarak bilir, tarih ve sayı türleri tahmine kalmaz.
 </details>
-
-## Kaynaklar
-
-- Apache Parquet belgeleri, "File Format" (row group, column chunk, page, encodings, istatistikler).
-- Apache Avro belgeleri, "Specification" (şema, schema resolution kuralları, logical types).
-- M. Kleppmann, *Designing Data-Intensive Applications*, Bölüm 4 (encoding ve evolution) ve Bölüm 3 (sütun tabanlı depolama).
-- J. Reis, M. Housley, *Fundamentals of Data Engineering*, serialization ve depolama formatları bölümleri.
-- Confluent belgeleri, "Schema Evolution and Compatibility" (backward, forward, full modları).
-- RFC 4180 (CSV) ve ISO 8601 (tarih ve saat gösterimi).

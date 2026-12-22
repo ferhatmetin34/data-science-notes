@@ -57,7 +57,7 @@ Pek çok bilinen model bu kalıba uyar:
 - **Yerel düzey modeli:** $x_t = x_{t-1} + w_t$, $y_t = x_t + v_t$. Düzey rastgele yürüyüşle değişir ve gürültülü ölçülür. Tek boyutludur: $F = H = 1$.
 - **Sabit hızla hareket:** durum $(\text{konum}, \text{hız})$, $F = \begin{pmatrix} 1 & \Delta t \\ 0 & 1 \end{pmatrix}$, $H = (1 \;\; 0)$. Yalnızca konum ölçülür; hız hiç gözlenmez ama filtre onu da tahmin eder.
 - **Yerel doğrusal trend:** durum (düzey, eğim); Holt yönteminin olasılıksal karşılığıdır.
-- **ARMA modelleri:** Cryer ve Chan'ın gösterdiği gibi, her ARMA(p, q) süreci, durumu gelecek tahminlerinden oluşan $\max(p, q+1)$ boyutlu bir durum uzayı modeli olarak yazılabilir (Akaike'nin Markov gösterimi).
+- **ARMA modelleri:** Her ARMA(p, q) süreci, durumu gelecek tahminlerinden oluşan $\max(p, q+1)$ boyutlu bir durum uzayı modeli olarak yazılabilir (Akaike'nin Markov gösterimi).
 
 **Kısaca:** Durum uzayı modeli, gözlenemeyen durumun nasıl değiştiğini (geçiş denklemi) ve ölçümlerin durumla nasıl ilişkili olduğunu (ölçüm denklemi) ayrı ayrı yazar; yerel düzey, hareket takibi ve ARMA bu kalıbın özel halleridir.
 
@@ -195,14 +195,14 @@ Durum ya da ölçüm denklemi doğrusal değilse (örneğin radar açı ve mesaf
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Kalman (1960) ve mühendislik geleneği | Murphy | Cryer ve Chan | Durbin ve Koopman; Hyndman ve diğ. |
+| Konu | Mühendislik geleneği | Makine öğrenmesi kitapları | Klasik zaman serisi kitapları | Durum uzayı ve tahmin kitapları |
 |---|---|---|---|---|
 | Filtrenin gerekçesi | Ortalama kare hatayı en küçükleyen doğrusal tahmin edici (BLUE); normal dağılım varsayımı gerekmez | Bayesçi çıkarım: normal önsel ve olabilirlikle sonsal dağılımın tam hesabı | ARMA olabilirliğini hesaplamak için bir araç | İstatistiksel model sınıfı; tahmin, olabilirlik ve düzleştirme bir arada |
 | Durumun anlamı | Fiziksel büyüklükler (konum, hız) | Gizli değişken; HMM'nin sürekli karşılığı | Gelecek tahminlerinden oluşan yapay bir vektör (Akaike gösterimi) | Yorumlanabilir bileşenler: düzey, eğim, mevsim |
-| Gürültü kaynakları | Süreç ve ölçüm gürültüsü ayrı | Ayrı | ARMA'da tek şok, ölçüm hatası isteğe bağlı | Durbin-Koopman çok kaynaklı yapısal modeller kullanır; Hyndman ve diğerleri üstel düzeltmeyi tek hata kaynaklı "yenilik" durum uzayı modeli olarak kurar |
+| Gürültü kaynakları | Süreç ve ölçüm gürültüsü ayrı | Ayrı | ARMA'da tek şok, ölçüm hatası isteğe bağlı | Durum uzayı kitapları çok kaynaklı yapısal modeller kullanır; Tahmin ders kitapları üstel düzeltmeyi tek hata kaynaklı "yenilik" durum uzayı modeli olarak kurar |
 | Doğrusal olmama | EKF | EKF, UKF ve parçacık filtresini ayrıntılı ele alır | Ele almaz | Yaklaşık filtreler ve benzetime dayalı yöntemler |
 
-Tek hata kaynaklı (Hyndman) ve çok hata kaynaklı (Durbin-Koopman) yaklaşımlar arasındaki fark, yerel düzey örneğinde görülür: çok kaynaklı modelde $q = Q/R$ iki ayrı varyanstan gelir ve SES'in $\alpha$'sı $K^*$ olarak türetilir; tek kaynaklı modelde ise $\alpha$ doğrudan bir parametredir. Durağan durumda iki model aynı tahminleri üretir.
+Tek hata kaynaklı ve çok hata kaynaklı yaklaşımlar arasındaki fark, yerel düzey örneğinde görülür: çok kaynaklı modelde $q = Q/R$ iki ayrı varyanstan gelir ve SES'in $\alpha$'sı $K^*$ olarak türetilir; tek kaynaklı modelde ise $\alpha$ doğrudan bir parametredir. Durağan durumda iki model aynı tahminleri üretir.
 
 ## Simülasyon: yerel düzey modeli
 

@@ -39,7 +39,7 @@ Hangi yöntemi kullanırsak kullanalım, her hiperparametre aramasında aynı d�
 
 **Rastgele arama** (random search) ise her denemede her hiperparametreyi kendi aralığından (ya da dağılımından) rastgele çeker. Bergstra ve Bengio (2012) bunun neden işe yaradığını şöyle açıkladı: çoğu problemde hiperparametrelerin sadece birkaçı gerçekten önemlidir, ama hangileri olduğunu baştan bilmeyiz. 9 denemelik bir 3 × 3 grid'de önemli parametre sadece 3 farklı değer görür, çünkü diğer parametrenin her değeri için aynı 3 değer tekrarlanır. 9 rastgele denemede ise önemli parametre 9 farklı değer görür. Önemsiz parametre için denenen değerler boşa gitse bile önemli olan için üç kat fazla bilgi toplanmış olur.
 
-Kurs notlarındaki karşılaştırma tablosu, Bayesçi aramayla birlikte üç yöntemi özetliyor:
+Aşağıdaki karşılaştırma tablosu, Bayesçi aramayla birlikte üç yöntemi özetliyor:
 
 | | Grid | Random | Bayesian |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Kurs notlarındaki karşılaştırma tablosu, Bayesçi aramayla birlikte üç y�
 
 Bayesçi aramada paralelleştirmenin "kısmen" olmasının nedeni, her yeni denemenin önceki denemelerin sonucuna göre seçilmesidir: aynı anda 8 deneme başlatırsak, 8'i de henüz bitmemiş denemelerden habersiz seçilir. Optuna bunu, bitmemiş denemeleri geçici olarak kötü sonuçlanmış gibi sayarak (constant liar) kısmen çözer.
 
-Chollet'nin *Deep Learning with Python* kitabı derin öğrenme tarafından aynı tabloyu çizer: hiperparametre uzayı çoğunlukla kesikli kararlardan oluşur (kaç katman, hangi aktivasyon), türevi alınamaz, bu yüzden gradyanla değil, gradyansız arama yöntemleriyle aranır; ve pratikte en saf yöntem olan rastgele arama şaşırtıcı biçimde çoğu zaman yeterlidir. Kitap, rastgele aramadan güvenilir biçimde daha iyi bulduğu aracın TPE kullanan Hyperopt kütüphanesi olduğunu da not eder; Optuna aynı yöntemi varsayılan olarak kullanır.
+Derin öğrenme tarafında da tablo aynıdır: hiperparametre uzayı çoğunlukla kesikli kararlardan oluşur (kaç katman, hangi aktivasyon), türevi alınamaz, bu yüzden gradyanla değil, gradyansız arama yöntemleriyle aranır; ve pratikte en saf yöntem olan rastgele arama şaşırtıcı biçimde çoğu zaman yeterlidir. Kitap, rastgele aramadan güvenilir biçimde daha iyi bulduğu aracın TPE kullanan Hyperopt kütüphanesi olduğunu da not eder; Optuna aynı yöntemi varsayılan olarak kullanır.
 
 **Kısaca:** grid search küçük aramalarda yeterlidir ama boyut arttıkça hem patlar hem de önemli parametreye az değer dener; rastgele arama aynı bütçeyle önemli parametreye çok daha fazla farklı değer dener ve dört ve daha fazla parametrede genellikle daha iyidir.
 
@@ -58,7 +58,7 @@ Chollet'nin *Deep Learning with Python* kitabı derin öğrenme tarafından ayn�
 
 Rastgele arama her denemeyi öncekilerden bağımsız seçer; 30. denemede de 1. denemedeki kadar "kör"dür. Oysa ilk denemeler bize bir şey söylemiştir: learning rate 0,25'in üstünde hep kötü sonuç aldıysak, oraya tekrar bakmanın anlamı azdır. **Bayesçi optimizasyon**, önceki sonuçlardan bir model kurup bir sonraki denemeyi bu modele göre seçer. Bunu bir petrol arama ekibine benzetebiliriz: ilk birkaç sondajı haritaya dağınık açarlar, sonra petrol bulunan sondajların yakınına daha çok, kuru çıkanların yakınına daha az sondaj yaparlar; ama arada hiç bakılmamış bölgelere de ara sıra bir sondaj açarlar.
 
-Kurs notlarındaki tanım bu fikri olasılık diliyle anlatır: hedef fonksiyon hakkında bir **önsel** (prior) inanç kurulur, her deneme sonucu geldikçe bu inanç Bayes kuralıyla güncellenir ve bir sonraki nokta, güncellenmiş inanca göre en umut verici yer olarak seçilir. Kaynaklar burada iki farklı yol tarif eder. Literatürdeki klasik yöntem (**Gaussian process** ile Bayesçi optimizasyon; Snoek ve arkadaşları, 2012; Shahriari ve arkadaşları, 2016), "bu ayarda hata ne olur?" sorusunu, yani $p(y \mid x)$'i modeller ve bir **edinim fonksiyonuyla** (acquisition function, örneğin beklenen iyileşme) bir sonraki noktayı seçer. Optuna'nın varsayılanı olan **TPE** (Tree-structured Parzen Estimator, Bergstra ve arkadaşları, 2011) ise soruyu tersine çevirir: "iyi sonuç veren denemeler hangi ayarlarda toplanmış, kötüler hangilerinde?" diye sorar, yani $p(x \mid y)$'yi modeller. Gaussian process birkaç düzine sürekli parametrede çok iyi çalışır ama deneme sayısı arttıkça yavaşlar ve kategorik ya da koşullu parametrelerde zorlanır; TPE ise bu tür karışık arama uzaylarında da hızlıdır.
+Kısa bir tanım bu fikri olasılık diliyle anlatır: hedef fonksiyon hakkında bir **önsel** (prior) inanç kurulur, her deneme sonucu geldikçe bu inanç Bayes kuralıyla güncellenir ve bir sonraki nokta, güncellenmiş inanca göre en umut verici yer olarak seçilir. Kaynaklar burada iki farklı yol tarif eder. Literatürdeki klasik yöntem (**Gaussian process** ile Bayesçi optimizasyon; Snoek ve arkadaşları, 2012; Shahriari ve arkadaşları, 2016), "bu ayarda hata ne olur?" sorusunu, yani $p(y \mid x)$'i modeller ve bir **edinim fonksiyonuyla** (acquisition function, örneğin beklenen iyileşme) bir sonraki noktayı seçer. Optuna'nın varsayılanı olan **TPE** (Tree-structured Parzen Estimator, Bergstra ve arkadaşları, 2011) ise soruyu tersine çevirir: "iyi sonuç veren denemeler hangi ayarlarda toplanmış, kötüler hangilerinde?" diye sorar, yani $p(x \mid y)$'yi modeller. Gaussian process birkaç düzine sürekli parametrede çok iyi çalışır ama deneme sayısı arttıkça yavaşlar ve kategorik ya da koşullu parametrelerde zorlanır; TPE ise bu tür karışık arama uzaylarında da hızlıdır.
 
 TPE'nin her adımı şöyle işler:
 
@@ -124,11 +124,11 @@ Bu dersin çözümü şunlardır: learning rate'i arama sırasında sabit tutmak
 
 ## Doğrulama setine aşırı uyum ve nested CV
 
-Kurs notları bu konuyu tek cümleyle özetliyor: en iyi skoru seçtiğin set artık yansız değildir; son performans için dokunulmamış bir test seti gerekir. Bunun nedenini bir sınav benzetmesiyle görebiliriz. Bir sınıfta 20 öğrencinin bilgisi tamamen aynı düzeyde olsun ve her biri 200 soruluk bir testin sorularının %80'ini bilsin. Test sonunda en yüksek notu alan öğrencinin notu kaç olur? 80 değil. Şans yüzünden bazıları birkaç soru fazla, bazıları birkaç soru eksik yapar; en yüksek not, birinin en şanslı gününü gösterir.
+Bu konu tek cümleyle özetlenebilir: en iyi skoru seçtiğin set artık yansız değildir; son performans için dokunulmamış bir test seti gerekir. Bunun nedenini bir sınav benzetmesiyle görebiliriz. Bir sınıfta 20 öğrencinin bilgisi tamamen aynı düzeyde olsun ve her biri 200 soruluk bir testin sorularının %80'ini bilsin. Test sonunda en yüksek notu alan öğrencinin notu kaç olur? 80 değil. Şans yüzünden bazıları birkaç soru fazla, bazıları birkaç soru eksik yapar; en yüksek not, birinin en şanslı gününü gösterir.
 
 Bunu 20.000 kez simüle ettim. 200 soruda bir öğrencinin notu ortalama %80 olsa da standart sapması yaklaşık 2,8 puandır. Tek bir öğrencinin ortalama notu %80,0; 5 öğrenciden en iyisinin ortalama notu %83,2; 20 öğrenciden en iyisinin %85,1; 100 öğrenciden en iyisinin %86,8'dir. 100 eşit öğrencinin en iyisi neredeyse her zaman (%98,7) %85'in üstünde not alır. Öğrencilerin yerine hiperparametre ayarlarını, sınavın yerine doğrulama kümesini koyarsak: 100 deneme yapıp en iyisini seçtiğimizde, onun doğrulama skoru gerçek başarısından iyimserdir ve deneme sayısı arttıkça bu iyimserlik büyür.
 
-Chollet de aynı uyarıyı yapar: hiperparametreleri doğrulama verisindeki sinyale göre güncellediğimiz için, aslında onları doğrulama verisi üzerinde "eğitmiş" oluruz ve arama ölçeği büyüdükçe doğrulama kümesine hızla aşırı uyarlar.
+Derin öğrenmede de aynı uyarı geçerlidir: hiperparametreleri doğrulama verisindeki sinyale göre güncellediğimiz için, aslında onları doğrulama verisi üzerinde "eğitmiş" oluruz ve arama ölçeği büyüdükçe doğrulama kümesine hızla aşırı uyarlar.
 
 Bu etki deneyde de görünüyor. 40 denemelik aramalarda TPE en iyi doğrulama RMSE'sini buldu (1,0535; rastgele arama 1,0561), ama dokunulmamış test kümesinde rastgele aramanın seçtiği ayar daha iyiydi (1,0472'ye karşı 1,0492). Aradaki farklar gürültü düzeyinde; yani "doğrulamada en iyi" ile "testte en iyi" aynı şey değildir.
 

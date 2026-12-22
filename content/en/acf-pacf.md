@@ -160,7 +160,7 @@ The strength of the Ljung-Box test is that it catches correlations that are indi
 
 ## Limitations and how to fix them
 
-**For mixed ARMA models the ACF and PACF are not enough.** When both functions decay, the order cannot be identified by eye. Fix: compare a few candidate models with AIC or BIC, use the **extended autocorrelation function (EACF)** recommended by Cryer and Chan (the EACF suggests $p$ and $q$ together by looking at the corner of a triangle of zeros in a table), or run an automatic search such as `pmdarima.auto_arima`. The residuals of the chosen model should again be checked with Ljung-Box.
+**For mixed ARMA models the ACF and PACF are not enough.** When both functions decay, the order cannot be identified by eye. Fix: compare a few candidate models with AIC or BIC, use the **extended autocorrelation function (EACF)** (the EACF suggests $p$ and $q$ together by looking at the corner of a triangle of zeros in a table), or run an automatic search such as `pmdarima.auto_arima`. The residuals of the chosen model should again be checked with Ljung-Box.
 
 **Trend and season produce artificial autocorrelation.** The ACF of a trending series shows large, slowly decaying values; these come from the trend, not from real dynamics. Fix: make the series [stationary](#duraganlik) before examining the ACF: difference, seasonally difference, or look at the residuals with trend and season removed.
 
@@ -178,9 +178,9 @@ The strength of the Ljung-Box test is that it catches correlations that are indi
 |---|---|---|
 | Confidence band | R's `acf` plot and many textbooks draw the fixed $\pm 1.96/\sqrt n$ band; statsmodels' `plot_acf` by default draws a band that widens at each lag according to Bartlett's formula | The fixed band suits testing for white noise, the Bartlett band suits identifying an MA order; check which band is drawn |
 | Divisor in the denominator | Most sources and software divide by $n$; some course notes and `pandas.Series.autocorr` compute a separate Pearson correlation for each lag | The two methods give different results at large lags; use the definition that divides by $n$ for model identification |
-| Estimating the PACF | statsmodels offers several methods such as Yule-Walker, OLS and Levinson-Durbin, and results differ in short series; Cryer and Chan build on Durbin-Levinson | In short series check the difference between methods; for consistency always use the same method |
-| Box-Pierce and Ljung-Box | Early editions of Box and Jenkins use $Q^*$; Cryer and Chan and modern software recommend Ljung-Box | Use Ljung-Box in small samples; do not forget to reduce the degrees of freedom by $p + q$ for model residuals |
-| The role of identification | The Box-Jenkins tradition puts identification by eye with the ACF and PACF at the centre; modern sources such as Hyndman and Athanasopoulos recommend automatic search with information criteria and see the ACF more as a checking tool | Narrow the candidate range with the ACF and PACF, choose with information criteria, and verify the residuals with the ACF and Ljung-Box |
+| Estimating the PACF | statsmodels offers several methods such as Yule-Walker, OLS and Levinson-Durbin, and results differ in short series; classical books build on Durbin-Levinson | In short series check the difference between methods; for consistency always use the same method |
+| Box-Pierce and Ljung-Box | Early editions of Box and Jenkins use $Q^*$; Later books and modern software recommend Ljung-Box | Use Ljung-Box in small samples; do not forget to reduce the degrees of freedom by $p + q$ for model residuals |
+| The role of identification | The Box-Jenkins tradition puts identification by eye with the ACF and PACF at the centre; modern forecasting sources recommend automatic search with information criteria and see the ACF more as a checking tool | Narrow the candidate range with the ACF and PACF, choose with information criteria, and verify the residuals with the ACF and Ljung-Box |
 
 **In short:** the sources differ on how to draw the confidence band, on which method estimates the PACF, and on whether the ACF and PACF are the main identification tool or a checking tool.
 

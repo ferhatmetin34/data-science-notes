@@ -37,7 +37,7 @@ Joining these points in order gives a staircase: each positive is a step up, eac
 
 ## AUC: reading it as a probability
 
-The area under the ROC curve is called the **AUC** (area under the curve). The definition in the notes is its most intuitive reading: **the probability that a randomly chosen positive scores higher than a randomly chosen negative**.
+The area under the ROC curve is called the **AUC** (area under the curve). This definition is its most intuitive reading: **the probability that a randomly chosen positive scores higher than a randomly chosen negative**.
 
 $$\text{AUC} = P\big(s(x^{+}) > s(x^{-})\big) = \frac{1}{n_+ \, n_-}\sum_{i \in +}\sum_{j \in -}\Big(\mathbb{1}[s_i > s_j] + \tfrac12\,\mathbb{1}[s_i = s_j]\Big)$$
 
@@ -78,11 +78,11 @@ $$\text{AP} = \sum_{n} (R_n - R_{n-1})\, P_n$$
 
 ## Why look at PR on imbalanced data?
 
-The example in the notes shows this with two numbers: with 10 positives and 100,000 negatives, model A flags 900 people and model B 90; both catch 9 positives. TPR is 0.9 for both. FPR is $891/100{,}000 = 0.0089$ for A and $81/100{,}000 = 0.0008$ for B: both very close to zero, and on the ROC chart they appear at almost the same point. But precision is $9/900 = 0.01$ for A and $9/90 = 0.10$ for B: B is ten times better. FPR's denominator is the 100,000 negatives, and that large number makes hundreds of false alarms look like "a small rate"; precision compares false alarms directly with what the model flagged.
+An example shows this with two numbers: with 10 positives and 100,000 negatives, model A flags 900 people and model B 90; both catch 9 positives. TPR is 0.9 for both. FPR is $891/100{,}000 = 0.0089$ for A and $81/100{,}000 = 0.0008$ for B: both very close to zero, and on the ROC chart they appear at almost the same point. But precision is $9/900 = 0.01$ for A and $9/90 = 0.10$ for B: B is ten times better. FPR's denominator is the 100,000 negatives, and that large number makes hundreds of false alarms look like "a small rate"; precision compares false alarms directly with what the model flagged.
 
 The experiment in the Python section shows the same effect within one model. I randomly removed negatives from a boosting model's test set to change the positive share. At 5% positives, ROC-AUC 0.895 and AP 0.683; at 20%, ROC-AUC 0.896 and AP 0.823; at 50%, ROC-AUC 0.888 and AP 0.914. The model never changed; ROC-AUC stayed put, while AP rose from 0.68 to 0.91 with the base rate.
 
-This doesn't make one metric better than the other; they answer different questions. ROC-AUC measures ranking quality independently of the base rate, so it suits comparing models across datasets or periods. AP answers "at this base rate, how much can I trust my alarms?" and is more informative in work where we hunt for rare events (fraud, failures, rare diseases). Saito and Rehmsmeier (2015) show that the PR plot is more informative than ROC on imbalanced data; the notes give the same advice.
+This doesn't make one metric better than the other; they answer different questions. ROC-AUC measures ranking quality independently of the base rate, so it suits comparing models across datasets or periods. AP answers "at this base rate, how much can I trust my alarms?" and is more informative in work where we hunt for rare events (fraud, failures, rare diseases). Saito and Rehmsmeier (2015) show that the PR plot is more informative than ROC on imbalanced data.
 
 **In short:** ROC-AUC doesn't depend on the base rate and suits comparing models; precision and AP do depend on it and show the real value of alarms for rare events; on imbalanced data report both.
 
@@ -106,7 +106,7 @@ A curve evaluates a model; a threshold sets a decision. There are four common wa
 
 **4. Threshold by cost:** if the costs of a false alarm and of a missed failure are known, pick the threshold that minimizes expected cost; with calibrated probabilities this threshold is $C_{FP}/(C_{FP}+C_{FN})$. Details are on the [cost-sensitive learning](#cost-sensitive) page.
 
-Murphy's book gives a fifth summary too: the **equal error rate** (EER), the point where the FPR equals the FNR ($1 - \text{TPR}$); a common way to report results in biometric verification (fingerprints, face recognition).
+There is a fifth summary too: the **equal error rate** (EER), the point where the FPR equals the FNR ($1 - \text{TPR}$); a common way to report results in biometric verification (fingerprints, face recognition).
 
 Which one is right isn't a statistical question. Youden's J raises too many alarms for rare events; F1 doesn't know the costs; top-k fits capacity but doesn't see missed cases. Choose the method that best reflects the business decision, and set the threshold on **validation** data and measure it on test data.
 

@@ -196,7 +196,7 @@ These four concepts are not independent. Running servers at higher utilization t
 | Topic | One view | The other view | On this page |
 |---|---|---|---|
 | What utilization is safe? | Some capacity guides target 70–80% | Queueing theory and SRE sources recommend 50–60% for latency-sensitive services | 60–70%; choose by latency sensitivity |
-| Average or percentile? | Older monitoring practice tracks average latency | Dean and Barroso ("The Tail at Scale") and the SRE book stress p99 and above | Percentiles taken as the basis |
+| Average or percentile? | Older monitoring practice tracks average latency | Large-scale systems practice stress p99 and above | Percentiles taken as the basis |
 | Validity of the M/M/1 model | Textbooks use M/M/1 as the basic model | Practitioners note real traffic is burstier and the real curve can bend earlier | The model used for direction; verify with real measurements |
 | Latency tables | The classic "numbers every programmer should know" list reflects 2010s hardware | On current hardware SSDs and networks are much faster; the orders of magnitude still hold | Approximate orders of magnitude given |
 | Availability calculation | Formulas assume independent failures | Most real outages come from shared causes (software releases, configuration, region outages) | Formula and this limitation described together |
@@ -345,12 +345,3 @@ In a 30-day month, (1 − 0.9995) × 43,200 minutes ≈ 21.6 minutes. The 20-min
 
 2 × 10⁶ × 2 MB = 4 TB a day; about 1.46 PB a year, around 4.4 PB with three copies. The average upload rate is 4 TB / 86,400 s ≈ 46 MB/s, several times that at peak hours. This scale calls for keeping photos not in a database but in object storage (such as S3) and serving frequently accessed ones through a CDN.
 </details>
-
-## Sources
-
-- M. Kleppmann, *Designing Data-Intensive Applications*, Chapter 1 (reliability, scalability, maintainability; percentiles and tail latency).
-- B. Beyer et al. (Google), *Site Reliability Engineering*, chapters on SLI/SLO/SLA and error budgets.
-- J. Dean, L. A. Barroso, "The Tail at Scale", Communications of the ACM, 2013.
-- M. Harchol-Balter, *Performance Modeling and Design of Computer Systems* (the M/M/1 queue, Little's law).
-- A. Xu, *System Design Interview*, chapters on capacity estimation and scaling.
-- N. J. Gunther, *Guerrilla Capacity Planning* (Universal Scalability Law).

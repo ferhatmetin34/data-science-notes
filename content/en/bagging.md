@@ -53,7 +53,7 @@ With five observations this probability is $0.8^5 = 0.328$, with 100 it's 0.366,
 2. Train a model (usually an unpruned, deep decision tree) on each sample.
 3. Combine the predictions: the average for regression, a vote or the average of probabilities for classification.
 
-For classification, in the course notation, if the probability the $b$-th tree gives for class $k$ is $\hat p_k^{(b)}(x)$, the ensemble's probability and prediction are:
+For classification, in the usual notation, if the probability the $b$-th tree gives for class $k$ is $\hat p_k^{(b)}(x)$, the ensemble's probability and prediction are:
 
 $$\hat p_k(x) = \frac{1}{B}\sum_{b=1}^{B} \hat p_k^{(b)}(x), \qquad \hat y(x) = \arg\max_k \hat p_k(x)$$
 

@@ -175,7 +175,7 @@ Puan tahmininde iyi olmak, iyi bir liste vermek anlamına gelmez. Python bölüm
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Koren, Bell ve Volinsky (2009); Netflix Prize geleneği | Aggarwal (Recommender Systems: The Textbook) | Hu, Koren ve Volinsky (2008); Rendle ve ark. (2009) | Endüstri yazıları (YouTube 2016, two-tower modeller) |
+| Konu | Netflix Prize geleneği (matrix factorization) | Recommender system ders kitapları | Implicit feedback ve ranking çalışmaları | Endüstri yazıları (YouTube 2016, two-tower modeller) |
 |---|---|---|---|---|
 | Ana görev | Puan tahmini, RMSE | Puan tahmini ve sıralama birlikte | Sıralama, implicit veri | Sıralama ve iş metrikleri |
 | Temel model | Bias terimleri artı MF, zaman etkileri | Bütün aileleri sistematik sınıflandırır | Güven ağırlıklı MF, pairwise BPR | Retrieval ve ranking için derin ağlar |

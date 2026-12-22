@@ -19,7 +19,7 @@ Bir sınıflandırma modeli "evet" ya da "hayır" der: bu e-posta spam mi, bu i�
 - **TN** (true negative): model "negatif" dedi ve haklıydı. Sağlam olana "sağlam" dendi.
 - **FN** (false negative): model "negatif" dedi ve yanıldı. Hasta olana "sağlam" dendi. **Kaçırılan vaka**, istatistikte **Tip II hata**.
 
-Kurs notlarındaki örnek tablo şöyle:
+Örnek bir tablo şöyle:
 
 | | Tahmin: Var | Tahmin: Yok |
 |---|---|---|
@@ -28,13 +28,13 @@ Kurs notlarındaki örnek tablo şöyle:
 
 Satır toplamları gerçek sayıları verir: gerçekte 210 "var", 120 "yok"; toplam 330. Sütun toplamları modelin söylediklerini verir: model 220 kez "var", 110 kez "yok" dedi.
 
-**Kaynaklar tabloyu farklı yönde çizer.** Yukarıdaki tabloda ve scikit-learn'de satırlar gerçeği, sütunlar tahmini gösterir. Murphy'nin kitabında ise tersidir: satırlar tahmin, sütunlar gerçektir. Üstelik scikit-learn'ün `confusion_matrix` fonksiyonu etiketleri küçükten büyüğe sıraladığı için, 0 ve 1 etiketlerinde sol üst köşe TN, sağ alt köşe TP olur; yani pozitif sınıf ikinci satırdadır. Bir confusion matrix'e bakarken ilk iş, satırların ve sütunların neyi gösterdiğini okumaktır. Python örneğinde `labels=[1, 0]` vererek pozitif sınıfı ilk satıra aldım.
+**Kaynaklar tabloyu farklı yönde çizer.** Yukarıdaki tabloda ve scikit-learn'de satırlar gerçeği, sütunlar tahmini gösterir. Bazı ders kitaplarında ise tersidir: satırlar tahmin, sütunlar gerçektir. Üstelik scikit-learn'ün `confusion_matrix` fonksiyonu etiketleri küçükten büyüğe sıraladığı için, 0 ve 1 etiketlerinde sol üst köşe TN, sağ alt köşe TP olur; yani pozitif sınıf ikinci satırdadır. Bir confusion matrix'e bakarken ilk iş, satırların ve sütunların neyi gösterdiğini okumaktır. Python örneğinde `labels=[1, 0]` vererek pozitif sınıfı ilk satıra aldım.
 
 **Kısaca:** TP ve TN doğru tahminler, FP yanlış alarm (Tip I), FN kaçırılan vaka (Tip II); kısaltmanın ikinci harfi tahmini, ilk harfi tahminin doğru olup olmadığını söyler; tablonun yönü kaynaktan kaynağa değişir.
 
 ## Metrikler: her biri hangi soruyu cevaplar?
 
-Notlardaki tablo, örnekteki değerlerle birlikte:
+Tablo, örnekteki değerlerle birlikte:
 
 | Metrik | Formül | Örnek | Sorusu |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Neden aritmetik değil de harmonik ortalama? Çünkü harmonik ortalama küçük
 
 ## Hangi hata daha pahalı? Altı senaryo
 
-Bir metriği seçmek, aslında hangi hatanın daha pahalı olduğuna karar vermektir. Kurs notlarındaki iki örnek (kanser taraması ve spam filtresi) burada dört yeni senaryoyla birlikte.
+Bir metriği seçmek, aslında hangi hatanın daha pahalı olduğuna karar vermektir. İki klasik örnek (kanser taraması ve spam filtresi) burada dört yeni senaryoyla birlikte.
 
 | Senaryo | Pozitif | FP ne demek? | FN ne demek? | Daha pahalı hata | İzlenecek metrik |
 |---|---|---|---|---|---|
@@ -97,7 +97,7 @@ Varsayılan ayarlarda (eşik 50, pozitif oranı %10, ayırma gücü 2) recall 0,
 
 ## Accuracy paradoksu
 
-Notlardaki örnek: 1.300 e-postanın 150'si spam. Hepsine "spam değil" diyen bir model %88,5 doğru olur, ama hiçbir işe yaramaz. Akbank kurs slaytları aynı örneği bir adım ileri taşır: 100 spam'i ve 1.000 normal e-postayı doğru bilen bir model %84,6 doğruluk alır ve tembel modelden "kötü" görünür. Oysa bu model 150 spam'in 100'ünü yakalıyor (recall 0,667), tembel model hiçbirini.
+Örnek: 1.300 e-postanın 150'si spam. Hepsine "spam değil" diyen bir model %88,5 doğru olur, ama hiçbir işe yaramaz. Aynı örneği bir adım ileri taşıyalım: 100 spam'i ve 1.000 normal e-postayı doğru bilen bir model %84,6 doğruluk alır ve tembel modelden "kötü" görünür. Oysa bu model 150 spam'in 100'ünü yakalıyor (recall 0,667), tembel model hiçbirini.
 
 Python bölümündeki kart dolandırıcılığı örneğinde aynı paradoks daha da keskindir: test kümesinde işlemlerin sadece %1,1'i dolandırıcılık. "Hepsi temiz" diyen kural 0,989 accuracy alıyor; gerçek bir lojistik regresyon modeli 0,5 eşiğinde 0,992 alıyor. Aradaki fark üçüncü basamakta, ama ikinci model 113 dolandırıcılığın 32'sini yakalıyor ve alarm verdiği 34 işlemin 32'si gerçekten dolandırıcılık.
 
@@ -107,7 +107,7 @@ Python bölümündeki kart dolandırıcılığı örneğinde aynı paradoks daha
 
 ## Precision taban orana bağlıdır
 
-Recall ve specificity bir modelin özelliğidir: pozitiflerin ve negatiflerin içinde ne kadar başarılı olduğunu ölçerler ve pozitiflerin oranına bağlı değildirler. Precision ise **taban orana** (prevalence) çok bağlıdır. *Probability and Statistics for Computer Science* kitabı bunu nadir bir hastalığın kan testiyle anlatır: hastalık çok nadirse, pozitif çıkan bir testin bile çoğunlukla yanlış alarm olduğu sonucuna varır.
+Recall ve specificity bir modelin özelliğidir: pozitiflerin ve negatiflerin içinde ne kadar başarılı olduğunu ölçerler ve pozitiflerin oranına bağlı değildirler. Precision ise **taban orana** (prevalence) çok bağlıdır. Nadir bir hastalığın kan testi bunu iyi gösterir: hastalık çok nadirse, pozitif çıkan bir test bile çoğunlukla yanlış alarmdır.
 
 Kendi sayılarımla: 100.000 kişinin 100'ünde (binde 1) bir hastalık var. Test hastaların %99'unu yakalıyor (recall 0,99) ve sağlamların sadece %2'sine yanlışlıkla pozitif diyor (specificity 0,98). Sonuçlar: TP 99, FN 1, FP 1.998, TN 97.902. Testi pozitif çıkan 2.097 kişiden sadece 99'u hasta: precision 0,047. Yani testi pozitif çıkan birinin gerçekten hasta olma olasılığı %5'in altında. Accuracy ise 0,98 görünüyor. Bu, [Bayes teoreminin](#olasilik-bayes) doğrudan bir sonucudur: önsel olasılık çok küçükken iyi bir test bile sonsal olasılığı ancak biraz yukarı taşır.
 
@@ -125,7 +125,7 @@ $$MCC = \frac{TP \cdot TN - FP \cdot FN}{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}$$
 - $TP \cdot TN$: doğru tahminlerin çarpımı; $FP \cdot FN$: hataların çarpımı. Pay, "doğrular hatalardan ne kadar baskın?" sorusunu sorar.
 - Paydadaki dört çarpan: modelin pozitif dedikleri ($TP+FP$), gerçek pozitifler ($TP+FN$), gerçek negatifler ($TN+FP$), modelin negatif dedikleri ($TN+FN$). Payı ölçekleyip sonucu −1 ile 1 arasına getirirler.
 - Sonuç: 1 kusursuz tahmin, 0 yazı turadan farksız tahmin, −1 her şeyi ters bilen tahmindir. Paydadaki çarpanlardan biri sıfırsa (örneğin model hiç pozitif demiyorsa) MCC tanımsızdır ve 0 kabul edilir.
-- Notlardaki örnekte: $(200 \times 100 - 20 \times 10) / \sqrt{220 \times 210 \times 120 \times 110} = 19.800 / 24.695 = 0{,}802$.
+- Örnekte: $(200 \times 100 - 20 \times 10) / \sqrt{220 \times 210 \times 120 \times 110} = 19.800 / 24.695 = 0{,}802$.
 
 **MCC aslında bir korelasyondur.** Gerçek etiketleri ve tahminleri 0 ve 1'lerden oluşan iki sütun olarak yazıp aralarındaki Pearson korelasyonunu hesaplarsak MCC'yi buluruz. İki ikili değişken arasındaki bu korelasyona istatistikte **phi katsayısı** ($\phi$) denir; [kategorik değişkenlerin ilişkisi](#kategorik-ozet) bağlamında da karşımıza çıkar. Python bölümünde bunu sayısal olarak da kontrol ettim: aşağıdaki örnekte ikisi de 0,1352.
 
@@ -151,7 +151,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (confusion_matrix, accuracy_score, precision_score, recall_score,
                              f1_score, fbeta_score, matthews_corrcoef, balanced_accuracy_score)
 
-# 1) Notlardaki örnek: dört hücreden etiket vektörleri kurup sklearn'e saydırmak
+# 1) Örnek: dört hücreden etiket vektörleri kurup sklearn'e saydırmak
 TP, FN, FP, TN = 200, 10, 20, 100
 y_true = np.r_[np.ones(TP + FN), np.zeros(FP + TN)].astype(int)
 y_pred = np.r_[np.ones(TP), np.zeros(FN), np.ones(FP), np.zeros(TN)].astype(int)

@@ -131,9 +131,9 @@ Okuma sırası olarak önce [linear programming](#linear-programming) önerilir:
 
 | Konu | Bir görüş | Diğer görüş |
 |---|---|---|
-| "Nonlinear programming" kapsamı | Boyd ve Vandenberghe convex/nonconvex ayrımını asıl ayrım sayar; linear programming convex optimization'ın özel hâlidir. | Klasik OR kitapları (Hillier ve Lieberman, Taha) linear ve nonlinear programming'i ayrı ana başlıklar olarak anlatır. |
-| Integer programming'in yeri | Wolsey ve Hillier-Lieberman onu linear programming'in uzantısı olarak verir. | Bazı kaynaklar onu nonconvex (combinatorial) optimization altında anlatır, çünkü feasible set convex değildir. |
-| Dynamic programming | Bertsekas onu ayrı bir optimizasyon paradigması olarak görür. | Algoritma kitapları (Cormen ve ark.) onu bir algoritma tasarım tekniği olarak anlatır. |
+| "Nonlinear programming" kapsamı | Konveks optimizasyon kitapları convex/nonconvex ayrımını asıl ayrım sayar; linear programming convex optimization'ın özel hâlidir. | Klasik OR kitapları linear ve nonlinear programming'i ayrı ana başlıklar olarak anlatır. |
+| Integer programming'in yeri | Integer programming ve OR kitapları onu linear programming'in uzantısı olarak verir. | Bazı kaynaklar onu nonconvex (combinatorial) optimization altında anlatır, çünkü feasible set convex değildir. |
+| Dynamic programming | Dinamik programlama kitapları onu ayrı bir optimizasyon paradigması olarak görür. | Algoritma kitapları (Cormen ve ark.) onu bir algoritma tasarım tekniği olarak anlatır. |
 
 Bu site klasik OR düzenini izler (linear / nonlinear) ama her sayfada convexity'nin rolünü ayrıca belirtir.
 

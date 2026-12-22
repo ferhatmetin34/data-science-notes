@@ -409,12 +409,3 @@ When going from int to long, a reader with the new schema can read old int value
 
 Messages are much smaller (field names do not repeat, values are written in binary); schemas are managed centrally and each new version is checked against compatibility rules before release, so breaking changes are caught before production; consumers know types and fields exactly, so date and number types are not left to guesswork.
 </details>
-
-## Sources
-
-- Apache Parquet documentation, "File Format" (row group, column chunk, page, encodings, statistics).
-- Apache Avro documentation, "Specification" (schema, schema resolution rules, logical types).
-- M. Kleppmann, *Designing Data-Intensive Applications*, Chapter 4 (encoding and evolution) and Chapter 3 (column-oriented storage).
-- J. Reis, M. Housley, *Fundamentals of Data Engineering*, chapters on serialization and storage formats.
-- Confluent documentation, "Schema Evolution and Compatibility" (backward, forward, full modes).
-- RFC 4180 (CSV) and ISO 8601 (date and time representation).

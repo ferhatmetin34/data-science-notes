@@ -68,7 +68,7 @@ The tabu list above is **short-term memory**. Advanced tabu search implementatio
 - **Intensification:** record attributes that appear often in good solutions (for example "job J is always first") and bring the search back to that region.
 - **Diversification:** penalise very frequent moves and reward attributes never tried, pushing the search into new regions; this uses a **frequency memory** that counts how often each attribute is used.
 
-Glover and Laguna's *Tabu Search* (1997) stresses that the method's real strength is this adaptive memory. Simpler introductions describe tabu search only as "hill climbing with a tabu list". In practice the difference between the two is usually small on medium-sized problems and large on very big, hard ones.
+The method's founders stress that its real strength is this adaptive memory. Simpler introductions describe tabu search only as "hill climbing with a tabu list". In practice the difference between the two is usually small on medium-sized problems and large on very big, hard ones.
 
 **In short:** short-term memory stops going back; long-term memory lets the search return to good regions (intensification) or go to new ones (diversification).
 

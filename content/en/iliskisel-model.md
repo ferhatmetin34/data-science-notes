@@ -207,7 +207,7 @@ Relational databases give transactions four guarantees, with the initials **ACID
 
 The **write-ahead log (WAL)** is the common basis of atomicity and durability. Before the database changes a page, it writes a record such as "I will turn this row into this value" to a sequential log file. On restart after a crash the log is read: transactions with a commit record are reapplied (redo), those without are undone (undo). Because sequential writing is much faster than updating random pages, WAL also helps performance. Most replication also works by shipping this log to other servers.
 
-The consistency letter differs from the others. Atomicity, isolation and durability are the database's own guarantees; consistency belongs partly to the application. The database can check `stock >= 0`, but defining a business rule spread over several rows, such as "at least one vet must stay on call", is usually the application's job. Martin Kleppmann therefore says the C was put into ACID "to make the acronym work". Below we will see how this rule can break when isolation is set too loosely.
+The consistency letter differs from the others. Atomicity, isolation and durability are the database's own guarantees; consistency belongs partly to the application. The database can check `stock >= 0`, but defining a business rule spread over several rows, such as "at least one vet must stay on call", is usually the application's job. Some experts therefore say the C was put into ACID "to make the acronym work". Below we will see how this rule can break when isolation is set too loosely.
 
 **In short:** A transaction makes work that must happen together into one whole. Atomicity and durability come from the WAL, consistency from constraints, isolation from locks or MVCC.
 
@@ -351,8 +351,8 @@ This choice is often not "one or the other". Today's relational databases also s
 |---|---|---|---|
 | What does repeatable read guarantee? | The ANSI SQL standard allows phantoms at repeatable read | PostgreSQL's repeatable read is snapshot isolation and prevents phantoms too; MySQL InnoDB does not see phantoms in snapshot reads but behaves differently in locking reads | PostgreSQL behaviour taken as the basis, differences noted |
 | At which level is lost update prevented? | PostgreSQL repeatable read aborts the second writer | In MySQL InnoDB repeatable read the update works on the latest committed value, and a "read, compute, write" pattern can lose updates | The simulation follows PostgreSQL; on MySQL an atomic update or a lock is recommended |
-| Oracle's "serializable" level | Oracle's documentation calls this level serializable | Academic literature (Berenson et al., 1995; Kleppmann) points out that it is snapshot isolation and allows write skew | Look at the anomalies a level allows, not its name |
-| The C in ACID | Textbooks (Silberschatz, Elmasri–Navathe) count consistency as a database guarantee | Kleppmann says consistency is largely an application business rule and the database can only protect the constraints defined | Both: constraints in the database, multi-row rules protected by isolation and the application |
+| Oracle's "serializable" level | Oracle's documentation calls this level serializable | Academic literature points out that it is snapshot isolation and allows write skew | Look at the anomalies a level allows, not its name |
+| The C in ACID | Textbooks (Silberschatz, Elmasri–Navathe) count consistency as a database guarantee | Data systems books say consistency is largely an application business rule and the database can only protect the constraints defined | Both: constraints in the database, multi-row rules protected by isolation and the application |
 | Target normal form | Classic texts (Date, Elmasri–Navathe) present BCNF as the ideal target | Practice-oriented sources recommend stopping at 3NF and avoiding BCNF decompositions that lose dependency preservation | 3NF as the default target, the BCNF difference shown with an example |
 | Surrogate or natural key? | One camp makes a surrogate key the default in every table | The other camp argues for making a meaningful, unchanging natural key the PK when one exists, avoiding the extra column | Surrogate PK + unique constraint for the natural key recommended |
 
@@ -592,14 +592,3 @@ Orders and payments involve money and consistency, so a relational database fits
 
 No, if the value on the invoice means "the price at the time of sale". That is a different fact from the "current price" in the medication table and must not change when the price changes; the two do not share the same functional dependency. Noticing that two columns that look the same can carry different meanings is an important part of good modeling.
 </details>
-
-## Sources
-
-- E. F. Codd, "A Relational Model of Data for Large Shared Data Banks", Communications of the ACM, 1970.
-- P. P. Chen, "The Entity-Relationship Model: Toward a Unified View of Data", ACM TODS, 1976.
-- R. Elmasri, S. B. Navathe, *Fundamentals of Database Systems*, chapters on normalization and the ER model.
-- A. Silberschatz, H. F. Korth, S. Sudarshan, *Database System Concepts*, chapters on transactions and concurrency control.
-- C. J. Date, *An Introduction to Database Systems*.
-- H. Berenson et al., "A Critique of ANSI SQL Isolation Levels", SIGMOD 1995.
-- M. Kleppmann, *Designing Data-Intensive Applications*, Chapter 7 (Transactions).
-- PostgreSQL documentation, "Transaction Isolation"; MySQL documentation, "InnoDB Transaction Isolation Levels".

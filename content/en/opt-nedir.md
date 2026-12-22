@@ -131,9 +131,9 @@ A good reading order starts with [linear programming](#linear-programming): corn
 
 | Topic | One view | Another view |
 |---|---|---|
-| Scope of "nonlinear programming" | Boyd and Vandenberghe treat convex versus nonconvex as the real divide; linear programming is a special case of convex optimization. | Classic OR textbooks (Hillier and Lieberman, Taha) present linear and nonlinear programming as separate main topics. |
-| Where integer programming belongs | Wolsey and Hillier-Lieberman present it as an extension of linear programming. | Some sources put it under nonconvex (combinatorial) optimization, since its feasible set is not convex. |
-| Dynamic programming | Bertsekas sees it as an optimization paradigm of its own. | Algorithms textbooks (Cormen et al.) present it as an algorithm design technique. |
+| Scope of "nonlinear programming" | Convex optimization books treat convex versus nonconvex as the real divide; linear programming is a special case of convex optimization. | Classic OR textbooks present linear and nonlinear programming as separate main topics. |
+| Where integer programming belongs | Integer programming and OR books present it as an extension of linear programming. | Some sources put it under nonconvex (combinatorial) optimization, since its feasible set is not convex. |
+| Dynamic programming | Dynamic programming books see it as an optimization paradigm of its own. | Algorithms textbooks (Cormen et al.) present it as an algorithm design technique. |
 
 This site follows the classic OR layout (linear / nonlinear) but points out the role of convexity on every page.
 

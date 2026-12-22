@@ -65,7 +65,7 @@ Bütün noktaların ortalama silhouette değeri, kümelemenin genel kalitesini �
 
 Aynı veriyi kötü bir biçimde, {2, 3} ve {4, 9, 10, 12} olarak bölelim. 4 bin adımlık kişi için $a = (5 + 6 + 8)/3 = 6{,}33$ ve $b = (2 + 1)/2 = 1{,}5$'tir; $s = (1{,}5 - 6{,}33)/6{,}33 = -0{,}76$. Negatif değer bu kişinin yanlış kümede olduğunu açıkça gösterir. Ortalama silhouette 0,77'den 0,43'e düşer.
 
-Ders notlarındaki örnekte de aynı hesap yapılır: A = {1, 2, 3} ve B = {4, 5, 6} kümelerinde 1. kayıt için $a = (15{,}1 + 7{,}8)/2 = 11{,}45$, $b = (96{,}4 + 88{,}9 + 84{,}1)/3 = 89{,}8$ ve $s = (89{,}8 - 11{,}45)/89{,}8 = 0{,}872$'dir; kayıt kümesine iyi yerleşmiştir.
+Aşağıdaki örnekte de aynı hesap yapılır: A = {1, 2, 3} ve B = {4, 5, 6} kümelerinde 1. kayıt için $a = (15{,}1 + 7{,}8)/2 = 11{,}45$, $b = (96{,}4 + 88{,}9 + 84{,}1)/3 = 89{,}8$ ve $s = (89{,}8 - 11{,}45)/89{,}8 = 0{,}872$'dir; kayıt kümesine iyi yerleşmiştir.
 
 **Silhouette grafiği**, her noktanın $s(i)$ değerini yatay bir çubuk olarak çizen ve çubukları kümelere göre gruplayıp sıralayan grafiktir. Bir kümenin çubukları kısa, dengesiz ya da sıfırın soluna taşıyorsa o küme ya gereksizdir ya da başka bir kümeyle karışmıştır.
 

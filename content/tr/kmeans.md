@@ -52,7 +52,7 @@ Durduğu nokta ise **yerel minimumdur**: hiçbir tek atama ya da merkez değişi
 
 Bir zincirin beş mağazasını iki özelliğe göre gruplamak istiyoruz: $x$ günlük ziyaretçi sayısı (yüz kişi), $y$ ortalama sepet tutarı (yüz TL). Mağazalar x1(4, 2), x2(6, 4), x3(5, 1), x4(10, 6) ve x5(11, 8). İki özellik benzer aralıkta olduğu için burada ölçeklemeye gerek yok.
 
-Başlangıç olarak mağazaları rastgele iki kümeye bölüyoruz: C1 = {x1, x2, x4}, C2 = {x3, x5}. Bu, bazı ders kitaplarının (örneğin ISLR) kullandığı "rastgele bölme" başlangıcıdır.
+Başlangıç olarak mağazaları rastgele iki kümeye bölüyoruz: C1 = {x1, x2, x4}, C2 = {x3, x5}. Bu, bazı ders kitaplarının kullandığı "rastgele bölme" başlangıcıdır.
 
 **1. tur, merkezleri hesapla.** C1'in merkezi $M_1 = \big((4+6+10)/3,\;(2+4+6)/3\big) = (6{,}67;\,4)$, C2'nin merkezi $M_2 = \big((5+11)/2,\;(1+8)/2\big) = (8;\,4{,}5)$. Bu başlangıç gruplamasının hatası $E = 26{,}67 + 42{,}5 = 69{,}17$.
 
@@ -80,7 +80,7 @@ x3 C2'den C1'e, x4 C1'den C2'ye geçti.
 
 Algoritma durur. Sonuç iki segmenttir: az ziyaretçili ve küçük sepetli üç mağaza, çok ziyaretçili ve büyük sepetli iki mağaza. Beş noktayı iki kümeye ayırmanın 15 yolunun hepsini denediğimizde en küçük $E$'nin gerçekten 9,17 olduğunu görüyoruz; bu küçük örnekte yerel minimum aynı zamanda en iyi çözüm.
 
-Bir not: ders notlarındaki bu örnekte 2. turun hatası $9{,}33 + 2{,}5 = 11{,}83$ olarak yazılmıştı. C1 = {(4, 2), (6, 4), (5, 1)} için merkez (5; 2,33) ve kare uzaklıklar $1{,}78 + 3{,}78 + 1{,}11 = 6{,}67$ olduğundan doğru değer 9,17'dir.
+Kontrol: C1 = {(4, 2), (6, 4), (5, 1)} için merkez (5; 2,33) ve kare uzaklıklar $1{,}78 + 3{,}78 + 1{,}11 = 6{,}67$; C2'nin payı 2,5 olduğundan 2. turun hatası $6{,}67 + 2{,}5 = 9{,}17$'dir. Elle çözerken bir merkezi yanlış yuvarlamak bu toplamı kolayca bozar, bu yüzden her turda merkezi yeniden hesaplamak gerekir.
 
 **Kısaca:** iki turda x3 ve x4 yer değiştirdi, $E$ 69,17'den 9,17'ye indi ve atamalar sabitlenince algoritma durdu.
 
@@ -114,7 +114,7 @@ k-means++ en iyi çözümü garanti etmez, ama yazarlar beklenen $E$'nin en iyi 
 
 | Konu | Seçenekler | Nerede kullanılıyor |
 |---|---|---|
-| Başlangıç | Rastgele bölme: her örneğe rastgele bir küme numarası verilir | ISLR ders kitabı, bu sayfadaki çözümlü örnek |
+| Başlangıç | Rastgele bölme: her örneğe rastgele bir küme numarası verilir | Giriş ders kitapları, bu sayfadaki çözümlü örnek |
 | | Forgy: rastgele $k$ örnek merkez olur | scikit-learn `init="random"`, R `kmeans` |
 | | k-means++ | scikit-learn varsayılanı |
 | Güncelleme | Lloyd: tüm atamalar yapılır, sonra merkezler güncellenir | scikit-learn `algorithm="lloyd"` |

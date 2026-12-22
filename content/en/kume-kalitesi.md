@@ -65,7 +65,7 @@ The mean silhouette over all points summarises the overall quality of the cluste
 
 Let us split the same data badly, as {2, 3} and {4, 9, 10, 12}. For the person with 4 thousand steps $a = (5 + 6 + 8)/3 = 6.33$ and $b = (2 + 1)/2 = 1.5$; $s = (1.5 - 6.33)/6.33 = -0.76$. The negative value clearly shows that this person is in the wrong cluster. The mean silhouette falls from 0.77 to 0.43.
 
-The example in the course notes does the same calculation: with clusters A = {1, 2, 3} and B = {4, 5, 6}, for record 1 $a = (15.1 + 7.8)/2 = 11.45$, $b = (96.4 + 88.9 + 84.1)/3 = 89.8$ and $s = (89.8 - 11.45)/89.8 = 0.872$; the record sits well in its cluster.
+The example below does the same calculation: with clusters A = {1, 2, 3} and B = {4, 5, 6}, for record 1 $a = (15.1 + 7.8)/2 = 11.45$, $b = (96.4 + 88.9 + 84.1)/3 = 89.8$ and $s = (89.8 - 11.45)/89.8 = 0.872$; the record sits well in its cluster.
 
 A **silhouette plot** draws each point's $s(i)$ value as a horizontal bar, grouping the bars by cluster and sorting them. If a cluster's bars are short, uneven or cross to the left of zero, that cluster is either unnecessary or mixed with another cluster.
 

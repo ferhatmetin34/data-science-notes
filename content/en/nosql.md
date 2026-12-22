@@ -302,8 +302,8 @@ A good default in practice: with no clear reason otherwise, start with a relatio
 | Topic | One view | The other view | On this page |
 |---|---|---|---|
 | What does "NoSQL" mean? | Some sources define it as databases that do not use SQL | Most current sources read it as "not only SQL" and take the non-relational model as the defining trait; many NoSQL tools now offer SQL-like languages | The non-relational data model taken as the basis |
-| Is NoSQL needed for scale? | Early writing presents NoSQL as the only path to large scale | Kleppmann and the rise of distributed SQL show that scale is independent of the model and relational systems can scale horizontally too | Choose by data model and access pattern |
-| How useful is CAP? | Textbooks classify systems as CP or AP | Kleppmann and Abadi say CAP only talks about network partitions and that the latency–consistency trade-off in normal times (PACELC) matters more | Both given, with weight on PACELC |
+| Is NoSQL needed for scale? | Early writing presents NoSQL as the only path to large scale | The rise of distributed SQL show that scale is independent of the model and relational systems can scale horizontally too | Choose by data model and access pattern |
+| How useful is CAP? | Textbooks classify systems as CP or AP | Data systems experts say CAP only talks about network partitions and that the latency–consistency trade-off in normal times (PACELC) matters more | Both given, with weight on PACELC |
 | The name wide-column | Some sources call Cassandra "columnar" | Others stress it must not be confused with columnar analytical stores, since Cassandra is a partition-based row store | The distinction made explicitly |
 | When to choose MongoDB? | Community sources count the flexible schema as a strong reason for new projects | Relational advocates say most data is actually relational and JSONB offers the flexibility inside a relational database | Relational suggested first unless the variable structure is clear |
 | Single-table design | DynamoDB experts recommend one table as the best route for performance | Others argue for a table per entity for readability and openness to change | Both sides described, with the trade-off |
@@ -487,12 +487,3 @@ Look first at the access patterns and the consistency needs. For data where cons
 
 The number of orders grows without limit; with the example's assumptions, a customer placing 500 orders a year passes 400 KB within the first year. Even before the limit, every new order means rewriting a large record and reads get costlier. Orders should be kept as separate records in a layout that uses the customer id as the partition key and the order time as the sort key.
 </details>
-
-## Sources
-
-- F. Chang et al., "Bigtable: A Distributed Storage System for Structured Data", OSDI 2006.
-- G. DeCandia et al., "Dynamo: Amazon's Highly Available Key-value Store", SOSP 2007.
-- M. Kleppmann, *Designing Data-Intensive Applications*, Chapters 2 (data models), 3 (storage), 5 (replication) and 6 (partitioning).
-- P. J. Sadalage, M. Fowler, *NoSQL Distilled*.
-- E. Brewer, "CAP Twelve Years Later: How the Rules Have Changed", IEEE Computer, 2012; D. Abadi, "Consistency Tradeoffs in Modern Distributed Database System Design", IEEE Computer, 2012.
-- Apache Cassandra, MongoDB, Amazon DynamoDB, Redis and Neo4j documentation (data models, consistency levels, size limits).

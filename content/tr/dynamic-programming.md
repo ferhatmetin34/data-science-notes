@@ -145,7 +145,7 @@ Bu durumda **yaklaşık dynamic programming** kullanılır: değer fonksiyonu bi
 
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
-| Maliyet mi ödül mü? | Yöneylem araştırması kitapları (Bertsekas, Puterman) çoğunlukla maliyeti en küçükler ve $\min$ yazar; pekiştirmeli öğrenme kitapları (Sutton ve Barto) ödülü en büyükler ve $\max$ yazar | İkisi aynı teoridir; işaretleri değiştirerek birinden ötekine geçilir, formülleri karıştırmadan önce hangisinin kullanıldığına bak |
+| Maliyet mi ödül mü? | Yöneylem araştırması kitapları çoğunlukla maliyeti en küçükler ve $\min$ yazar; pekiştirmeli öğrenme kitapları ödülü en büyükler ve $\max$ yazar | İkisi aynı teoridir; işaretleri değiştirerek birinden ötekine geçilir, formülleri karıştırmadan önce hangisinin kullanıldığına bak |
 | Aşama numaralandırması | Bazı kaynaklar geriye doğru "kalan aşama sayısı" ile ($V_n$, $n$ gün kaldı), bazıları ileriye doğru takvimle ($V_t$) numaralandırır | Sınır koşulunun ($V = 0$) hangi uçta olduğuna bakarak okumayı düzelt |
 | Memoization ile tabulation | Algoritma kitapları (Cormen ve arkadaşları) ikisini eşdeğer DP biçimleri olarak sunar; bazı kaynaklar yalnızca tabloyu "gerçek" DP sayar | İkisi de aynı alt problemleri saklar; özyineleme derinliği ve gereksiz alt problemler açısından probleme göre seç |
 | Politika iterasyonunun adım sayısı | Giriş kaynakları politika iterasyonunun "birkaç adımda" bittiğini söyler; teorik çalışmalar en kötü durumda adım sayısının büyük olabileceğini (ama sabit γ için güçlü polinom olduğunu) gösterir | Pratikte az adım beklenir; büyük durum uzaylarında her adımın doğrusal sistem maliyetini de hesaba kat |

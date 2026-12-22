@@ -141,7 +141,7 @@ $$\ell(\theta^{\text{yeni}}) \;\ge\; \mathcal{B}(\gamma, \theta^{\text{yeni}}) \
 
 ### 6. En çok olabilirliğin bir tuzağı: tek noktaya çöken bileşen
 
-GMM'de en çok olabilirlik probleminin aslında sonlu bir en büyük değeri yoktur. Bir bileşenin ortalaması tam bir veri noktasının üzerine gelir ve varyansı sıfıra giderse, o noktadaki yoğunluk $1/(\sigma\sqrt{2\pi})$ sonsuza gider ve log-olabilirlik de sınırsız büyür (Bishop, 2006, bölüm 9.2.1). Bu tür bir çözüm veriyi açıklamaz, sadece tek bir noktayı ezberler. Pratikte bu durum, kovaryansın köşegenine küçük bir değer eklenerek (scikit-learn'de `reg_covar`) ya da parametrelere önsel dağılım koyan Bayesian yaklaşımla engellenir.
+GMM'de en çok olabilirlik probleminin aslında sonlu bir en büyük değeri yoktur. Bir bileşenin ortalaması tam bir veri noktasının üzerine gelir ve varyansı sıfıra giderse, o noktadaki yoğunluk $1/(\sigma\sqrt{2\pi})$ sonsuza gider ve log-olabilirlik de sınırsız büyür. Bu tür bir çözüm veriyi açıklamaz, sadece tek bir noktayı ezberler. Pratikte bu durum, kovaryansın köşegenine küçük bir değer eklenerek (scikit-learn'de `reg_covar`) ya da parametrelere önsel dağılım koyan Bayesian yaklaşımla engellenir.
 
 Bir diğer teorik ayrıntı **etiket değişimidir (label switching)**: bileşenlerin numaraları yer değiştirse de model aynıdır. Bu yüzden aynı veride iki farklı çalıştırmanın "1. bileşen"i farklı gruplar olabilir; bileşenleri numarayla değil, ortalamalarıyla eşleştirmek gerekir.
 
@@ -187,7 +187,7 @@ Aynı hesapla $\mu_2 = 44{,}14$, $\sigma_1 = 4{,}75$ ve $\sigma_2 = 10{,}28$ ç�
 
 `full` en esnek seçenektir ama boyut arttıkça parametre sayısı boyutun karesiyle büyür; 50 boyutlu veride tek bir bileşen için 1275 kovaryans değeri tahmin etmek gerekir ve az veriyle bu tahmin güvenilmez olur. Böyle durumlarda `diag` ya da önce [PCA](#pca) ile boyut indirgemek daha sağlamdır. `tied`, kümelerin aynı şekle sahip olduğu ama farklı yerlerde durduğu durumlarda hem esnek hem tasarrufludur.
 
-**GMM ve K-Means'in ilişkisi.** Bütün bileşenlerin aynı ve küçük bir varyansla `spherical` olduğu, ağırlıklarının da eşit olduğu bir GMM düşünelim. Varyans sıfıra yaklaştıkça bir noktanın en yakın merkeze ait olma olasılığı 1'e, diğerlerine ait olma olasılığı 0'a gider; sorumluluklar kesin atamalara dönüşür ve EM, K-Means'in ta kendisi olur (Bishop, 2006, bölüm 9.3.2). Bu yüzden K-Means, GMM'in en kısıtlı ve "sert" bir sınır durumu olarak görülebilir.
+**GMM ve K-Means'in ilişkisi.** Bütün bileşenlerin aynı ve küçük bir varyansla `spherical` olduğu, ağırlıklarının da eşit olduğu bir GMM düşünelim. Varyans sıfıra yaklaştıkça bir noktanın en yakın merkeze ait olma olasılığı 1'e, diğerlerine ait olma olasılığı 0'a gider; sorumluluklar kesin atamalara dönüşür ve EM, K-Means'in ta kendisi olur. Bu yüzden K-Means, GMM'in en kısıtlı ve "sert" bir sınır durumu olarak görülebilir.
 
 **Kısaca:** kovaryans türü bileşenlerin şeklini belirler; `full` en esnek ama en çok parametreli, `spherical` en kısıtlı seçenektir. Eşit ve sıfıra yaklaşan varyanslı `spherical` bir GMM, K-Means'e dönüşür.
 

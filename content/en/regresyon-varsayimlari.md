@@ -77,7 +77,7 @@ $H_0$: the residuals are normal; chi-square with 2 degrees of freedom.
 | Durbin-Watson | Between 0 and 4; 2 = no autocorrelation |
 | Cond. No. | If high, suspect multicollinearity |
 
-**The output from the notes:** $\text{sales} = 7.03 + 0.0475 \cdot TV$, $R^2 = 0.612$. Because Prob(JB) = 1.44e-33, the hypothesis that the residuals are normal is **rejected**.
+**Example output:** $\text{sales} = 7.03 + 0.0475 \cdot TV$, $R^2 = 0.612$. Because Prob(JB) = 1.44e-33, the hypothesis that the residuals are normal is **rejected**.
 
 **Worked reading: the advertising-sales example** ([Linear regression](#dogrusal-regresyon), 7 years):
 

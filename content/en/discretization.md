@@ -187,7 +187,7 @@ $$\text{WoE}_i = \ln\frac{g_i / G}{b_i / B}, \qquad \text{IV} = \sum_i \left(\fr
 - $\text{WoE}_i$: the deviation of the bin's risk from the average on the log scale; positive means the bin is safer than average, negative means riskier.
 - IV (Information Value): a summary measure of how well the variable separates goods from bads.
 
-Sources differ in the sign here: Siddiqi's book and this site use $\ln(\%\text{good}/\%\text{bad})$; some libraries use the reverse, and then every WoE changes sign. IV comes out the same under both definitions.
+Sources differ in the sign here: most credit scoring books and this site use $\ln(\%\text{good}/\%\text{bad})$; some libraries use the reverse, and then every WoE changes sign. IV comes out the same under both definitions.
 
 ### Why is WoE on the logit scale?
 
@@ -227,7 +227,7 @@ Monotonicity is not always the right constraint. For a truly U-shaped risk such 
 
 ## Where do the sources disagree?
 
-The statistical literature and credit-scoring practice look at binning very differently. Royston, Altman and Sauerbrei (2006) and Harrell (*Regression Modeling Strategies*) stress that binning continuous variables costs statistical power, creates unrealistic jumps at the bin edges, and that edges chosen by looking at the data make p-values optimistic; they recommend splines or fractional polynomials instead. Siddiqi (*Intelligent Credit Scoring*) and Thomas, Edelman and Crook (*Credit Scoring and Its Applications*) defend binning for interpretability, robustness to outliers, natural coding of missing values and explainability to regulators. Both sides are right for their own goal: if the goal is the highest accuracy, splines or boosting are usually better than binning (in the experiment below the spline gives the log-loss closest to the true risk); if the goal is a points table that everyone can read and audit, binning is a deliberate choice.
+The statistical literature and credit-scoring practice look at binning very differently. Royston, Altman and Sauerbrei (2006) and Harrell (*Regression Modeling Strategies*) stress that binning continuous variables costs statistical power, creates unrealistic jumps at the bin edges, and that edges chosen by looking at the data make p-values optimistic; they recommend splines or fractional polynomials instead. Credit scoring practitioners defend binning for interpretability, robustness to outliers, natural coding of missing values and explainability to regulators. Both sides are right for their own goal: if the goal is the highest accuracy, splines or boosting are usually better than binning (in the experiment below the spline gives the log-loss closest to the true risk); if the goal is a points table that everyone can read and audit, binning is a deliberate choice.
 
 The second disagreement is in the tooling. scikit-learn's `KBinsDiscretizer` offers only unsupervised methods (uniform, quantile, kmeans); MDLP and ChiMerge need separate packages or your own code. Navas-Palencia's `optbinning` package solves binning as an optimisation problem (mixed-integer programming) with constraints such as monotonicity and a minimum bin size; unlike heuristic merging such as PAV, it guarantees the best binning under the constraints.
 

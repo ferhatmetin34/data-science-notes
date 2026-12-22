@@ -118,7 +118,7 @@ Granger nedenselliği gerçek nedensellik değildir. Testin "x → y" demesi şu
 
 ### Çapraz korelasyon ve ön beyazlatma
 
-Granger testine daha basit bir yoldan da yaklaşılabilir: iki seri arasındaki **çapraz korelasyona** $r_k(X, Y)$ bakmak, yani $X_t$ ile $Y_{t+k}$ arasındaki korelasyonu farklı $k$ değerleri için hesaplamak. Cryer ve Chan, bu yaklaşımın tuzağını açıkça gösterir. $X$ ve $Y$ birbirinden bağımsız ama her biri kendi içinde otokorelasyonlu ise çapraz korelasyonun varyansı yaklaşık olarak
+Granger testine daha basit bir yoldan da yaklaşılabilir: iki seri arasındaki **çapraz korelasyona** $r_k(X, Y)$ bakmak, yani $X_t$ ile $Y_{t+k}$ arasındaki korelasyonu farklı $k$ değerleri için hesaplamak. Bu yaklaşımın bir tuzağı vardır. $X$ ve $Y$ birbirinden bağımsız ama her biri kendi içinde otokorelasyonlu ise çapraz korelasyonun varyansı yaklaşık olarak
 
 $$\operatorname{Var}\bigl[r_k(X, Y)\bigr] \approx \frac{1}{n}\left(1 + 2\sum_{j=1}^{\infty}\rho_j(X)\,\rho_j(Y)\right)$$
 
@@ -201,7 +201,7 @@ Eşbütünleşme iki yaygın yöntemle sınanır:
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Sims (1980), Lütkepohl (2005) | Hyndman ve Athanasopoulos (FPP) | Cryer ve Chan | Engle-Granger (1987), Johansen (1991), Toda-Yamamoto (1995) |
+| Konu | Ekonometri (VAR) literatürü | Tahmin ders kitapları | Klasik zaman serisi kitapları | Eşbütünleşme testleri (Engle-Granger, Johansen, Toda-Yamamoto) |
 |---|---|---|---|---|
 | VAR'ın amacı | Az varsayımla sistem dinamiği ve politika analizi; etki-tepki merkezde | Esas olarak tahmin aracı; birkaç değişken için önerilir | Çok değişkenli modellere sınırlı yer verir; iki seri arasındaki ilişkiyi regresyon ve çapraz korelasyonla inceler | Uzun vadeli denge ilişkilerine odaklanır |
 | Durağan olmayan seriler | Sims, Stock ve Watson (1990): düzeyde tahmin tutarlıdır, ama bazı testlerin dağılımı standart değildir | Seriler durağan değilse fark alınmasını, eşbütünleşikse VECM kullanılmasını önerir | Fark almayı ve ön beyazlatmayı önerir | Eşbütünleşikse fark almak bilgi kaybettirir; Toda-Yamamoto, eşbütünleşmeyi bilmeden düzeyde Granger testini mümkün kılar |

@@ -168,7 +168,7 @@ KL'nin yönü önemlidir. $\mathrm{KL}(q \,\|\, p)$, $p$'nin küçük olduğu ye
 | Prior seçimi | Gelman ve ark. zayıf bilgilendirici (weakly informative) prior'ları önerir; prior bir modelleme kararıdır. | Objective Bayes okulu (Jeffreys, reference priors) prior'un veriden bağımsız ve olabildiğince "bilgisiz" olmasını savunur. |
 | VI'ya güven | Blei ve ark. VI'yı büyük ölçek için pratik ve yeterli görür. | Yao ve ark. (2018) VI'nın varyansı sistematik olarak küçümsediğini, sonuçların PSIS gibi tanılarla kontrol edilmesi gerektiğini gösterir. |
 | Sinir ağlarında Bayes | Wilson ve Izmailov Bayesian deep learning'in kalibrasyon ve genellemeyi iyileştirdiğini savunur. | Lakshminarayanan ve ark. basit deep ensembles'ın çoğu Bayesian yaklaşımdan daha iyi kalibre olduğunu gösterir. |
-| MAP ve tam posterior | Murphy, MAP'i Bayesian çerçevenin pratik bir kısayolu olarak sunar. | Bishop, MAP'in parametre dönüşümüne bağlı olduğunu ve belirsizliği tamamen attığını vurgular. |
+| MAP ve tam posterior | Bazı ML kitapları MAP'i Bayesian çerçevenin pratik bir kısayolu olarak sunar. | Diğerleri MAP'in parametre dönüşümüne bağlı olduğunu ve belirsizliği tamamen attığını vurgular. |
 
 ## Python ile
 

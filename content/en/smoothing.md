@@ -197,11 +197,11 @@ The 95% forecast interval is $\hat y_{T+h} \pm 1.96\,\sigma\sqrt{1 + (h-1)\alpha
 
 | Topic | Difference | What to do |
 |---|---|---|
-| Holt-Winters seasonal update | The formula in the course notes and in Hyndman and Athanasopoulos uses $\gamma(y_t - \ell_{t-1} - b_{t-1})$; Winters' original paper and some textbooks use $\gamma(y_t - \ell_t)$ | The two forms correspond to different $\gamma$ values (via $\gamma^* = \gamma/(1-\alpha)$); check which form the software uses |
-| The sign linking SES and ARIMA(0,1,1) | Cryer and Chan write the MA term with a minus sign ($e_t - \theta e_{t-1}$) and get $\alpha = 1 - \theta$; statsmodels and Hyndman write it with a plus sign ($e_t + \theta e_{t-1}$) and get $\alpha = 1 + \theta$ | It is the same relation; check the source's MA sign convention before applying the formula |
-| "Holt-Winters" versus "ETS" | Some sources treat them as the same; Hyndman and colleagues separate Holt-Winters as a method that produces only point forecasts and ETS as a probability model | In statsmodels `ExponentialSmoothing` gives no intervals while `ETSModel` does; use ETS if you need intervals |
+| Holt-Winters seasonal update | The formula in common forecasting books uses $\gamma(y_t - \ell_{t-1} - b_{t-1})$; Winters' original paper and some textbooks use $\gamma(y_t - \ell_t)$ | The two forms correspond to different $\gamma$ values (via $\gamma^* = \gamma/(1-\alpha)$); check which form the software uses |
+| The sign linking SES and ARIMA(0,1,1) | Classical time series books write the MA term with a minus sign ($e_t - \theta e_{t-1}$) and get $\alpha = 1 - \theta$; statsmodels and forecasting textbooks write it with a plus sign ($e_t + \theta e_{t-1}$) and get $\alpha = 1 + \theta$ | It is the same relation; check the source's MA sign convention before applying the formula |
+| "Holt-Winters" versus "ETS" | Some sources treat them as the same; forecasting textbooks separate Holt-Winters as a method that produces only point forecasts and ETS as a probability model | In statsmodels `ExponentialSmoothing` gives no intervals while `ETSModel` does; use ETS if you need intervals |
 | Initial values | Older sources suggest rules of thumb such as the average of the first year; modern software estimates initial values by likelihood | In short series the two approaches can give different forecasts; prefer estimated initial values |
-| Range of the damping parameter | Gardner and McKenzie say $0 < \phi < 1$; Hyndman and Athanasopoulos recommend restricting it to $0.8 \le \phi \le 0.98$ in practice | Bound the optimisation to this range; a very small $\phi$ removes the trend almost at once |
+| Range of the damping parameter | The original definition of the damped trend says $0 < \phi < 1$; forecasting textbooks recommend restricting it to $0.8 \le \phi \le 0.98$ in practice | Bound the optimisation to this range; a very small $\phi$ removes the trend almost at once |
 
 **In short:** the sources differ on Holt-Winters' seasonal update, the MA sign convention, whether Holt-Winters and ETS are the same thing, and how to choose initial values.
 
@@ -377,7 +377,7 @@ The variance factor is $1 + 4 \cdot 0.25 = 2$. The half-width is $1.96 \cdot 10 
 Multiplicative. The seasonal effect is constant as a percentage, so as an amount it grows with the level. The additive model assumes a wave of constant size and underestimates the summer peak in later years. Alternatively, an additive model after a log transformation can be used.
 </details>
 
-<details><summary>7. In the equivalence of SES and ARIMA(0,1,1), if $\alpha = 0.3$, what is the MA coefficient under statsmodels' sign convention? Under Cryer and Chan's?</summary>
+<details><summary>7. In the equivalence of SES and ARIMA(0,1,1), if $\alpha = 0.3$, what is the MA coefficient under statsmodels' sign convention? Under the minus-sign convention ($e_t - \theta e_{t-1}$)?</summary>
 
-statsmodels ($e_t + \theta e_{t-1}$): $\theta = \alpha - 1 = -0.7$. Cryer and Chan ($e_t - \theta e_{t-1}$): $\theta = 1 - \alpha = 0.7$. Both describe the same model.
+statsmodels ($e_t + \theta e_{t-1}$): $\theta = \alpha - 1 = -0.7$. Minus-sign convention ($e_t - \theta e_{t-1}$): $\theta = 1 - \alpha = 0.7$. Both describe the same model.
 </details>

@@ -302,8 +302,8 @@ Pratikte iyi bir varsayılan şudur: belirgin bir neden yoksa relational bir ver
 | Konu | Bir görüş | Diğer görüş | Bu sayfada |
 |---|---|---|---|
 | "NoSQL" ne demek? | Bazı kaynaklar SQL kullanmayan veritabanları olarak tanımlar | Çoğu güncel kaynak "not only SQL" olarak okur ve modelin relational olmamasını esas alır; bugün birçok NoSQL aracı SQL benzeri dil sunar | Relational olmayan veri modeli esas alındı |
-| NoSQL ölçek için gerekli mi? | Erken dönem yazıları NoSQL'i büyük ölçeğin tek yolu olarak sunar | Kleppmann ve distributed SQL'in yükselişi, ölçeğin modelden bağımsız olduğunu, relational sistemlerin de yatay ölçeklenebildiğini gösterir | Seçim veri modeli ve erişim örüntüsüne göre yapılmalı |
-| CAP'in kullanışlılığı | Ders kitapları sistemleri CP ya da AP diye sınıflar | Kleppmann ve Abadi, CAP'in yalnızca ağ bölünmesini konuştuğunu, normal zamandaki gecikme–tutarlılık takasının (PACELC) daha önemli olduğunu söyler | İkisi birlikte verildi, PACELC'e ağırlık verildi |
+| NoSQL ölçek için gerekli mi? | Erken dönem yazıları NoSQL'i büyük ölçeğin tek yolu olarak sunar | Distributed SQL'in yükselişi, ölçeğin modelden bağımsız olduğunu, relational sistemlerin de yatay ölçeklenebildiğini gösterir | Seçim veri modeli ve erişim örüntüsüne göre yapılmalı |
+| CAP'in kullanışlılığı | Ders kitapları sistemleri CP ya da AP diye sınıflar | Veri sistemleri uzmanları, CAP'in yalnızca ağ bölünmesini konuştuğunu, normal zamandaki gecikme–tutarlılık takasının (PACELC) daha önemli olduğunu söyler | İkisi birlikte verildi, PACELC'e ağırlık verildi |
 | Wide-column adı | Bazı kaynaklar Cassandra'yı "columnar" olarak anar | Columnar analitik depolarla karıştırılmaması gerektiği, Cassandra'nın partition tabanlı satır deposu olduğu vurgulanır | Ayrım açıkça yapıldı |
 | MongoDB'yi ne zaman seçmeli? | Topluluk kaynakları esnek şemayı yeni projeler için güçlü bir neden sayar | Relational savunucuları çoğu verinin aslında ilişkisel olduğunu, JSONB'nin esnekliği relational içinde sunduğunu söyler | Değişken yapı belirgin değilse önce relational önerildi |
 | Single-table design | DynamoDB uzmanları tek tabloyu performans için en iyi yol olarak önerir | Diğerleri okunabilirlik ve değişime açıklık için varlık başına tabloyu savunur | İki taraf da anlatıldı, takas belirtildi |
@@ -487,12 +487,3 @@ Her adım bağlantı tablosunun kendisiyle bir join'idir ve ulaşılan hesap say
 
 Sipariş sayısı sınırsız büyür; örnekteki varsayımlarla yılda 500 sipariş veren bir müşterinin kaydı ilk yıl içinde 400 KB'ı aşar. Sınıra gelmeden önce de her yeni sipariş büyük bir kaydın yeniden yazılması demektir ve okuma maliyeti artar. Siparişler ayrı kayıtlar olarak, müşteri kimliğini partition key ve sipariş zamanını sıralama anahtarı olarak kullanan bir düzende tutulmalıdır.
 </details>
-
-## Kaynaklar
-
-- F. Chang ve ark., "Bigtable: A Distributed Storage System for Structured Data", OSDI 2006.
-- G. DeCandia ve ark., "Dynamo: Amazon's Highly Available Key-value Store", SOSP 2007.
-- M. Kleppmann, *Designing Data-Intensive Applications*, Bölüm 2 (veri modelleri), 3 (depolama), 5 (replication) ve 6 (partitioning).
-- P. J. Sadalage, M. Fowler, *NoSQL Distilled*.
-- E. Brewer, "CAP Twelve Years Later: How the Rules Have Changed", IEEE Computer, 2012; D. Abadi, "Consistency Tradeoffs in Modern Distributed Database System Design", IEEE Computer, 2012.
-- Apache Cassandra, MongoDB, Amazon DynamoDB, Redis ve Neo4j belgeleri (veri modeli, tutarlılık seviyeleri, boyut sınırları).

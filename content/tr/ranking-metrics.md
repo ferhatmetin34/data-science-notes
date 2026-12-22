@@ -66,7 +66,7 @@ $$\text{AP} = \frac{1}{\text{toplam ilgili}}\sum_{i=1}^{n} \text{P@}i \cdot \tex
 - $\text{P@}i$: o sıraya kadarki precision.
 - Toplam ilgili: katalogdaki bütün ilgili öğeler (örnekte 5). Bazı kaynaklar ve kütüphaneler burada sadece listede bulunan ilgilileri sayar; o zaman listede görünmeyen ilgili tarif cezalandırılmaz.
 
-**Örnekte** ilgili sonuçlar 1., 3., 5. ve 8. sıralarda. Bu sıralardaki precision değerleri $1/1 = 1$, $2/3 = 0{,}667$, $3/5 = 0{,}60$ ve $4/8 = 0{,}50$. Toplamları 2,767; 5 ilgili olduğu için AP $= 0{,}553$. Listede bulunmayan ilgili tarif paydada kaldığı için AP'yi düşürür: bulunamayan bir ilgili, sonsuz uzaklıkta bulunmuş gibi sayılır. Murphy'nin kitabındaki küçük örnekte (ilgililik 1, 0, 1, 0, 1) AP $(1 + 2/3 + 3/5)/3 \approx 0{,}76$'dır; yapı aynıdır.
+**Örnekte** ilgili sonuçlar 1., 3., 5. ve 8. sıralarda. Bu sıralardaki precision değerleri $1/1 = 1$, $2/3 = 0{,}667$, $3/5 = 0{,}60$ ve $4/8 = 0{,}50$. Toplamları 2,767; 5 ilgili olduğu için AP $= 0{,}553$. Listede bulunmayan ilgili tarif paydada kaldığı için AP'yi düşürür: bulunamayan bir ilgili, sonsuz uzaklıkta bulunmuş gibi sayılır. Küçük bir örnekte (ilgililik 1, 0, 1, 0, 1) AP $(1 + 2/3 + 3/5)/3 \approx 0{,}76$'dır; yapı aynıdır.
 
 Üç arama için: tarif araması 0,553; glutensiz kahvaltı (2 ilgili, 3. ve 6. sıralarda) $(1/3 + 2/6)/2 = 0{,}333$; akşam yemeği (2 ilgili, 1. ve 2. sıralarda) 1. MAP $= (0{,}553 + 0{,}333 + 1)/3 = 0{,}629$.
 
@@ -89,7 +89,7 @@ $$\text{DCG@}k = \sum_{i=1}^{k} \frac{\text{rel}_i}{\log_2(i + 1)}, \qquad \text
 **Kaynaklar NDCG'yi farklı tanımlar ve sonuçlar değişir.** Üç fark yaygındır:
 
 1. **Kazanç:** yukarıdaki tanım derecenin kendisini kullanır (doğrusal kazanç; scikit-learn'ün `ndcg_score` fonksiyonu da böyledir). Burges ve arkadaşlarının (2005) arama motoru çalışmalarından yayılan tanım ise $2^{\text{rel}_i} - 1$ kullanır; bu, yüksek dereceleri çok daha fazla ödüllendirir (derece 3 = 7 puan, derece 1 = 1 puan). Örnekte bu tanımla NDCG@3 0,818, NDCG@8 0,877 olur.
-2. **İndirim:** Murphy'nin kitabındaki tanım ilk sonucu indirimsiz alır ve sonrakileri $\log_2 i$ ile böler; 2. sıra burada hiç indirim almaz. Bu tanımla örnekteki NDCG@8 0,745 olur.
+2. **İndirim:** Bazı kaynaklardaki tanım ilk sonucu indirimsiz alır ve sonrakileri $\log_2 i$ ile böler; 2. sıra burada hiç indirim almaz. Bu tanımla örnekteki NDCG@8 0,745 olur.
 3. **İdeal liste:** IDCG katalogdaki bütün ilgili öğelerle mi, yoksa sadece gösterilen listedeki öğelerle mi hesaplanıyor? scikit-learn'ün `ndcg_score` fonksiyonu sadece verilen listeyi bilir; listede olmayan ilgili tarifi göremediği için örnekte NDCG@8'i 0,825 yerine 0,881 verir.
 
 Aynı sistemin NDCG'si bu üç seçime göre 0,745 ile 0,881 arasında değişebilir. İki sistemi karşılaştırırken aynı tanımı kullanmak ve raporda hangisinin kullanıldığını yazmak şarttır.
@@ -120,7 +120,7 @@ Tablo nasıl okunur: ilk altı sütun ranking metrikleridir, yüksek değer iyid
 
 **Çevrimdışı skorların sınırları.** Kaminskas ve Bridge (2016) ve öneri sistemleri literatürü üç uyarıyı tekrarlar. Birincisi, geçmiş veri mevcut sistemin önerdikleriyle şekillenmiştir: kullanıcılar sadece gösterilenleri dinleyebilmiştir; yeni bir modelin önerdiği ama kimsenin görmediği iyi bir program "ilgisiz" sayılır. İkincisi, popülerlik yanlılığı: popüler öğeler testte de çok görüldüğü için popülerliğe yaslanan modeller çevrimdışı ölçümde olduğundan iyi görünür. Üçüncüsü, kullanıcının asıl tepkisi (ne kadar dinledi, geri geldi mi) çevrimdışı ölçülemez. Bu yüzden çevrimdışı metrikler aday modelleri elemek için kullanılır, son karar [A/B testiyle](#ab-testi) verilir.
 
-**Ranking metrikleri neden doğrudan optimize edilmez?** Murphy'nin belirttiği gibi, bu metrikler sıralamaya bağlı olduğu için modelin parametrelerine göre türevlenemez: bir skoru biraz değiştirmek ya sıralamayı hiç değiştirmez ya da sıçramalı biçimde değiştirir. Bu yüzden modeller türevlenebilir **vekil kayıplarla** eğitilir: tek tek öğelerin ilgililiğini tahmin eden noktasal (pointwise), iki öğeden hangisinin üstte olması gerektiğini öğrenen ikili (pairwise, örneğin RankNet) ya da bütün listeyi dikkate alan listesel (listwise) kayıplar. LambdaMART gibi yöntemler, ikili kayıpların gradyanlarını her çift değiştirildiğinde NDCG'nin ne kadar değişeceğiyle ağırlıklandırır. LightGBM ve XGBoost'un `lambdarank` amaç fonksiyonu bu yaklaşımı kullanır.
+**Ranking metrikleri neden doğrudan optimize edilmez?** Bu metrikler sıralamaya bağlı olduğu için modelin parametrelerine göre türevlenemez: bir skoru biraz değiştirmek ya sıralamayı hiç değiştirmez ya da sıçramalı biçimde değiştirir. Bu yüzden modeller türevlenebilir **vekil kayıplarla** eğitilir: tek tek öğelerin ilgililiğini tahmin eden noktasal (pointwise), iki öğeden hangisinin üstte olması gerektiğini öğrenen ikili (pairwise, örneğin RankNet) ya da bütün listeyi dikkate alan listesel (listwise) kayıplar. LambdaMART gibi yöntemler, ikili kayıpların gradyanlarını her çift değiştirildiğinde NDCG'nin ne kadar değişeceğiyle ağırlıklandırır. LightGBM ve XGBoost'un `lambdarank` amaç fonksiyonu bu yaklaşımı kullanır.
 
 **Kısaca:** öneri sistemlerinde ranking metrikleri saklanan gelecek etkileşimlerle hesaplanır, kapsama ve yenilikle birlikte okunur; çevrimdışı skorlar mevcut sistemin ve popülerliğin yanlılığını taşır, son karar A/B testiyle verilir.
 

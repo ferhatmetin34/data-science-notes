@@ -13,7 +13,7 @@ Bir benzetme: yeni bir şehrin haritasında sadece iki mahallenin adı yazıyor,
 
 ## Yarı gözetimli öğrenmenin varsayımları
 
-Etiketsiz örnekler sınıflar hakkında doğrudan bilgi taşımaz. Bir işe yaramaları için veri ile sınıflar arasında bir ilişki varsaymamız gerekir. Chapelle, Schölkopf ve Zien'in (2006) kitabı bu varsayımları üç başlıkta toplar:
+Etiketsiz örnekler sınıflar hakkında doğrudan bilgi taşımaz. Bir işe yaramaları için veri ile sınıflar arasında bir ilişki varsaymamız gerekir. Bu varsayımlar genellikle üç başlıkta toplanır:
 
 - **Pürüzsüzlük (smoothness):** birbirine çok yakın iki örnek muhtemelen aynı sınıftandır. Şekeri ve asidi neredeyse aynı olan iki parti büyük olasılıkla aynı tür üründür.
 - **Küme varsayımı (cluster assumption):** örnekler kümeler oluşturuyorsa, aynı kümedeki örnekler aynı sınıftandır. Buna denk bir söyleyişle, sınıflar arasındaki sınır örneklerin seyrek olduğu, **düşük yoğunluklu** bölgelerden geçer.
@@ -140,7 +140,7 @@ Aktif öğrenmenin dört bilinen sorunu vardır:
 
 Aktif öğrenme ile yarı gözetimli öğrenme birbirini tamamlar. Aktif öğrenme modelin **en emin olmadığı** örnekleri uzmana gönderir; yarı gözetimli öğrenme ise modelin **en emin olduğu** örneklere etiketi kendisi yayar. İkisi aynı döngüde kullanılabilir: her turda en belirsiz örnekler etiketletilir, ardından etiket yayılımı bu yeni etiketleri graf boyunca dağıtır. Böylece uzmanın zamanı sadece gerçekten zor örneklere harcanır.
 
-Yöntemleri seçerken kaynakların farklı vurgularını akılda tutmak gerekir. Klasik yarı gözetimli literatür (Chapelle ve arkadaşları, Zhu) graf ve küme yöntemlerine odaklanır ve küçük, tablo verilerde iyi çalışır. Derin öğrenme literatürü (FixMatch gibi) veri artırmaya dayanan tutarlılık yöntemlerini öne çıkarır, ama bunlar görüntü ve metin gibi anlamlı artırma yapılabilen verilerde güçlüdür. Oliver ve arkadaşlarının (2018) uyarısı ise ikisinden de önce gelir: büyük bir hazır modelden [transfer öğrenme](#transfer) çoğu zaman yarı gözetimli bir yöntemden daha ucuz ve güçlü bir başlangıçtır, bu yüzden karşılaştırmaya mutlaka dahil edilmelidir.
+Yöntemleri seçerken kaynakların farklı vurgularını akılda tutmak gerekir. Klasik yarı gözetimli literatür graf ve küme yöntemlerine odaklanır ve küçük, tablo verilerde iyi çalışır. Derin öğrenme literatürü (FixMatch gibi) veri artırmaya dayanan tutarlılık yöntemlerini öne çıkarır, ama bunlar görüntü ve metin gibi anlamlı artırma yapılabilen verilerde güçlüdür. Oliver ve arkadaşlarının (2018) uyarısı ise ikisinden de önce gelir: büyük bir hazır modelden [transfer öğrenme](#transfer) çoğu zaman yarı gözetimli bir yöntemden daha ucuz ve güçlü bir başlangıçtır, bu yüzden karşılaştırmaya mutlaka dahil edilmelidir.
 
 **Kısaca:** zor örnekleri uzmana, kolay örnekleri etiket yayılımına bırakmak etiket bütçesini en verimli kullanmanın yoludur; ama yarı gözetimli bir yöntemi her zaman iyi ayarlanmış bir gözetimli model ve transfer öğrenmeyle karşılaştırmak gerekir.
 

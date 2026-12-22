@@ -2,7 +2,7 @@
 
 A weather app says "70% chance of rain tomorrow". For that statement to mean something, if we look at all the days the app said "70%", it should have rained on about 70% of them. If it rained on 40%, the app is overconfident; if on 95%, it is timid. Either way the number "70%" misleads, however well the app tells rainy days from dry ones.
 
-The definition in the notes says it in one sentence: when a **calibrated** model says "70%", 70% of that group really turn out positive. The AUC we saw on the [ROC page](#roc-pr) is a **ranking** measure and doesn't see this at all: even if we halved every probability, AUC would stay the same. If the probabilities are used only for ranking, that doesn't matter. But if a probability is to be multiplied by money, by a capacity or by another probability, the probability itself has to be right.
+The definition takes one sentence: when a **calibrated** model says "70%", 70% of that group really turn out positive. The AUC we saw on the [ROC page](#roc-pr) is a **ranking** measure and doesn't see this at all: even if we halved every probability, AUC would stay the same. If the probabilities are used only for ranking, that doesn't matter. But if a probability is to be multiplied by money, by a capacity or by another probability, the probability itself has to be right.
 
 > **In real life:** an insurer predicts each policy's probability of a claim next year and sets the premium as "probability × expected claim amount + costs". The model ranks very well (AUC 0.82) but systematically exaggerates the probabilities of high-risk customers. The result: these customers are offered premiums that are too high and leave for competitors. When the team calibrates the probabilities on separate data, the ranking doesn't change but the premiums move closer to the real risk.
 
@@ -16,7 +16,7 @@ The easiest way to see calibration is the **reliability diagram** (calibration c
 - In an **underconfident** (timid) model it is the other way round: the curve is below the diagonal at low probabilities and above it at high ones. The model squeezes probabilities towards the middle, 0.5.
 - A curve lying entirely on one side of the diagonal is a systematic **shift**: the model always states probabilities too high or too low.
 
-The figure in the notes shows a model's reliability diagram:
+The figure below shows a model's reliability diagram:
 
 ![Calibration](gorseller/17_kalibrasyon.png)
 
@@ -26,7 +26,7 @@ The figure in the notes shows a model's reliability diagram:
 
 ## The Brier score, ECE and MCE
 
-The formulas from the notes:
+The formulas:
 
 $$\text{Brier} = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)^2 \qquad \text{ECE} = \sum_{m=1}^{M}\frac{|B_m|}{n}\,\big|\text{acc}(B_m) - \text{conf}(B_m)\big|$$
 
@@ -36,7 +36,7 @@ $$\text{Brier} = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)^2 \qquad \text{ECE} = \sum
 - $n$: the number of observations.
 - Brier score: the mean squared difference between the predicted probability and the outcome; between 0 and 1, lower is better. It is a "mean squared error" for probabilities.
 - $M$: the number of bins; $B_m$: the observations in bin $m$, $|B_m|$ their number.
-- $\text{conf}(B_m)$: the average predicted probability in the bin (the model's "confidence"); $\text{acc}(B_m)$: the observed share of positives in the bin. The notes name these "confidence" and "accuracy" in classification language; in a two-class problem the second is the share of positives in the bin.
+- $\text{conf}(B_m)$: the average predicted probability in the bin (the model's "confidence"); $\text{acc}(B_m)$: the observed share of positives in the bin. Some texts name these "confidence" and "accuracy" in classification language; in a two-class problem the second is the share of positives in the bin.
 - ECE (expected calibration error): the average of the bins' gaps, weighted by bin size. **MCE** (maximum calibration error) takes the largest gap; it shows the worst region.
 
 **Hand example: late orders.** A food delivery app predicts a "probability of arriving late" for each of 10 orders. The model uses only three values: 0.8 for 4 orders, 0.5 for 2 orders, 0.2 for 4 orders. In reality, 3 of the 4 orders given 0.8, 1 of the 2 given 0.5 and 1 of the 4 given 0.2 were late.
@@ -69,7 +69,7 @@ With the defaults (overconfidence 2), when the model says "90%" the observed fre
 
 ## How are probabilities corrected?
 
-The two methods in the notes:
+Two common methods:
 
 | Method | Property |
 |---|---|
@@ -82,13 +82,13 @@ The two methods in the notes:
 
 **What the two have in common:** both are monotone, so they don't change the ranking; AUC stays the same (tiny differences can arise when the average of several cross-validation copies is taken). Other options include **temperature scaling** (dividing a neural network's logits by a single number; a one-parameter version of Platt), **beta calibration** and **histogram binning**.
 
-**Where is calibration done?** The notes warn about this explicitly: don't calibrate on the data the model was trained on. The model is overconfident on its training data (it gives very high probabilities to the observations it memorized), so a correction learned there is wrong. A separate calibration set or cross-validation is used, and performance is measured on a **third** set. scikit-learn's `CalibratedClassifierCV` does this automatically with folds: in each fold it trains the model on the other folds and calibrates it on this one.
+**Where is calibration done?** An explicit warning: don't calibrate on the data the model was trained on. The model is overconfident on its training data (it gives very high probabilities to the observations it memorized), so a correction learned there is wrong. A separate calibration set or cross-validation is used, and performance is measured on a **third** set. scikit-learn's `CalibratedClassifierCV` does this automatically with folds: in each fold it trains the model on the other folds and calibrates it on this one.
 
 **In short:** Platt scaling is a two-parameter sigmoid correction and is good with little data; isotonic regression is flexible and monotone and needs more data; both preserve the ranking and must be learned on data the model hasn't seen.
 
 ## When does calibration matter?
 
-The last sentence of the notes sums it up: in work where you multiply a probability by money (expected loss, expected revenue), calibration matters as much as AUC. Concrete cases:
+One sentence sums it up: in work where you multiply a probability by money (expected loss, expected revenue), calibration matters as much as AUC. Concrete cases:
 
 - **Expected value calculations:** insurance premiums, credit loss provisions (probability × loan amount × loss rate), a campaign's expected return.
 - **Choosing a threshold by cost:** the formula $t^* = C_{FP}/(C_{FP}+C_{FN})$ on the [cost-sensitive learning](#cost-sensitive) page holds if the probabilities are calibrated.

@@ -220,7 +220,7 @@ Bu ölçüler pratikte çok sayıda seriyle çalışırken işe yarar. Bir perak
 
 Buraya kadar trendi "yumuşatılınca kalan şey" olarak tanımladık. Zaman serisi teorisinde trendin iki farklı anlamı vardır ve hangisinin geçerli olduğu, hangi modelin seçileceğini belirler.
 
-**Deterministik trend**, zamanın sabit bir fonksiyonu olan trenddir: $y_t = \beta_0 + \beta_1 t + \varepsilon_t$ gibi. Seri bu doğrunun çevresinde oynar ve sapmalar kalıcı değildir; bir şok bir süre sonra söner ve seri doğruya geri döner. Cryer ve Chan'ın kitabı bu bakışla mevsimselliği de deterministik modellerle ifade eder: her ay için ayrı bir sabit (mevsimsel ortalamalar modeli) ya da sinüs ve kosinüs terimleri (kosinüs trendi) bir regresyonla tahmin edilir. Bu yaklaşımda ayrıştırma, aslında bir regresyonun katsayılarını tahmin etmektir.
+**Deterministik trend**, zamanın sabit bir fonksiyonu olan trenddir: $y_t = \beta_0 + \beta_1 t + \varepsilon_t$ gibi. Seri bu doğrunun çevresinde oynar ve sapmalar kalıcı değildir; bir şok bir süre sonra söner ve seri doğruya geri döner. Bu bakış açısı mevsimselliği de deterministik modellerle ifade eder: her ay için ayrı bir sabit (mevsimsel ortalamalar modeli) ya da sinüs ve kosinüs terimleri (kosinüs trendi) bir regresyonla tahmin edilir. Bu yaklaşımda ayrıştırma, aslında bir regresyonun katsayılarını tahmin etmektir.
 
 **Stokastik trend**, rastgele şokların birikmesiyle oluşan trenddir. En basit örneği **rastgele yürüyüştür (random walk)**: $y_t = y_{t-1} + \varepsilon_t$. Burada her şok seriye kalıcı olarak eklenir ve seri geri dönecek bir doğruya sahip değildir. Borsa endeksleri ve birçok makroekonomik seri bu tür davranış gösterir. Stokastik trendli bir seriye düz bir doğru uydurmak yanıltıcıdır; doğru seri bir doğrunun etrafında değil, kendi geçmişinin etrafında dolaşır.
 
@@ -232,9 +232,9 @@ Buraya kadar trendi "yumuşatılınca kalan şey" olarak tanımladık. Zaman ser
 
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
-| Mevsimselliğin modellenmesi | Cryer ve Chan mevsimselliği deterministik regresyon terimleriyle (aylık sabitler, kosinüsler) ya da mevsimsel ARIMA ile ele alır ve ayrıştırmayı bir ön analiz aracı sayar; Hyndman ve Athanasopoulos (FPP) ayrıştırmayı STL ve mevsim gücü ölçüleriyle ayrıntılı işler | Ayrıştırmayı seriyi anlamak ve mevsimden arındırmak için kullan; tahmin için mevsimselliği modelin içine (SARIMA, ETS, Fourier terimleri) koy |
+| Mevsimselliğin modellenmesi | Klasik zaman serisi kitapları mevsimselliği deterministik regresyon terimleriyle (aylık sabitler, kosinüsler) ya da mevsimsel ARIMA ile ele alır ve ayrıştırmayı bir ön analiz aracı sayar; Tahmin ders kitapları ayrıştırmayı STL ve mevsim gücü ölçüleriyle ayrıntılı işler | Ayrıştırmayı seriyi anlamak ve mevsimden arındırmak için kullan; tahmin için mevsimselliği modelin içine (SARIMA, ETS, Fourier terimleri) koy |
 | Döngü bileşeni | Bazı ders kitapları dört bileşen (trend, döngü, mevsim, düzensiz) sayar; STL ve çoğu yazılım döngüyü trendin içinde bırakır | Periyodu sabit olmayan dalgaları ayrı bir bileşen olarak arama; trend-döngü olarak yorumla |
-| Klasik ayrıştırmanın yeri | FPP klasik yöntemi artık önerilmeyen tarihî bir yöntem olarak sunar; ders notlarının ve birçok eğitimin çoğu hâlâ onu temel alır | Mantığını öğrenmek için klasik yöntemi, gerçek analiz için STL ya da X-13ARIMA-SEATS'i kullan |
+| Klasik ayrıştırmanın yeri | Modern tahmin kitapları klasik yöntemi artık önerilmeyen tarihî bir yöntem olarak sunar; birçok eğitimin çoğu hâlâ onu temel alır | Mantığını öğrenmek için klasik yöntemi, gerçek analiz için STL ya da X-13ARIMA-SEATS'i kullan |
 | Çarpımsal modelde artık | Bazı kaynaklar çarpımsal artığı $y/(T\cdot S)$ olarak, bazı yazılımlar log ölçeğinde fark olarak verir | Karşılaştırma yaparken hangi ölçeğin kullanıldığına bak; log ölçeğinde $0{,}05$'lik artık yaklaşık %5 sapmadır |
 | Mevsimsel indekslerin normalleştirilmesi | Toplamsal modelde toplam sıfır, çarpımsalda ortalama 1 yaygındır; bazı eski kaynaklar çarpımsalda toplamın $m$ olmasını yazar | Bu ikisi aynı şeydir ($\sum S_j = m \Leftrightarrow$ ortalama 1); farklı görünen formüllere takılma |
 

@@ -129,7 +129,7 @@ flowchart LR
 - Pratik kurallar: en az 50, tercihen 100 gözlem; $p+q \le 3$ ile başla; adayları AIC ile kıyasla.
 - Artıklarda otokorelasyon kalmamalı (Ljung-Box testi).
 
-Tanı kontrolünde artıklardan üç şey beklenir. Birincisi, artıkların [ACF'sinde](#acf-pacf) anlamlı bir çubuk kalmamalı ve Ljung-Box testi beyaz gürültü hipotezini reddetmemelidir; reddederse modelde yakalanmamış bir dinamik var demektir. İkincisi, artıkların varyansı zamanla sabit olmalıdır; değilse log dönüşümü ya da oynaklık modeli gerekir. Üçüncüsü, artıklar yaklaşık normal dağılmalıdır; değilse tahmin aralıkları güvenilmez olur. Bunlara ek olarak Cryer ve Chan **fazla uydurma (overfitting)** kontrolünü önerir: seçilen modele bir AR ve bir MA terimi ekleyip yeni katsayıların anlamsız çıktığını ve eski katsayıların değişmediğini görmek, modelin yeterliliğini doğrular.
+Tanı kontrolünde artıklardan üç şey beklenir. Birincisi, artıkların [ACF'sinde](#acf-pacf) anlamlı bir çubuk kalmamalı ve Ljung-Box testi beyaz gürültü hipotezini reddetmemelidir; reddederse modelde yakalanmamış bir dinamik var demektir. İkincisi, artıkların varyansı zamanla sabit olmalıdır; değilse log dönüşümü ya da oynaklık modeli gerekir. Üçüncüsü, artıklar yaklaşık normal dağılmalıdır; değilse tahmin aralıkları güvenilmez olur. Bunlara ek olarak bir **fazla uydurma (overfitting)** kontrolü önerilir: seçilen modele bir AR ve bir MA terimi ekleyip yeni katsayıların anlamsız çıktığını ve eski katsayıların değişmediğini görmek, modelin yeterliliğini doğrular.
 
 **Kısaca:** Box-Jenkins yöntemi durağanlaştırma, ACF ve PACF ile belirleme, tahmin ve artık kontrolü adımlarını tutumluluk ilkesiyle döngü hâlinde uygular.
 
@@ -172,7 +172,7 @@ $$y_t = c + \beta x_t + u_t, \qquad \phi(B)\,(1-B)^d\,u_t = \theta(B)\,\varepsil
 - $u_t$: regresyonun hatası; otokorelasyonlu olabilir ve ARIMA ile modellenir.
 - $\varepsilon_t$: ARIMA'nın beyaz gürültü şoku.
 
-statsmodels'ın `SARIMAX` sınıfı, dışsal değişken verildiğinde varsayılan olarak bu ikinci modeli kurar. Hyndman ve Athanasopoulos da bu biçimi önerir, çünkü $\beta$'nın anlamı açıktır. ARMAX'ın katsayıları ise $y$'nin kendi gecikmeleriyle birlikte yorumlanmak zorundadır.
+statsmodels'ın `SARIMAX` sınıfı, dışsal değişken verildiğinde varsayılan olarak bu ikinci modeli kurar. Pratik tahmin kaynakları da bu biçimi önerir, çünkü $\beta$'nın anlamı açıktır. ARMAX'ın katsayıları ise $y$'nin kendi gecikmeleriyle birlikte yorumlanmak zorundadır.
 
 Neden sıradan regresyon yetmez? Hatalar otokorelasyonluyken en küçük kareler katsayıyı yansız tahmin edebilir, ama **standart hatayı çok küçük** bulur; çünkü ardışık hataların birbirine benzediğini bilmez ve her gözlemi bağımsız bilgi sayar. Python bölümündeki deneyde elektrik tüketimini sıcaklığa regres ettik; hatalar $\phi = 0{,}8$ olan bir AR(1) süreciydi. Sıradan regresyonun %95 güven aralığı gerçek katsayıyı 200 serinin yalnızca **%53'ünde** kapsadı; ARIMA hatalı regresyonun aralığı **%94'ünde** kapsadı. Bu, [durağanlık](#duraganlik) sayfasındaki sahte regresyonun daha hafif bir biçimidir.
 
@@ -182,7 +182,7 @@ Dışsal değişken kullanmanın pratik bir bedeli vardır: **tahmin yaparken $x
 
 ## Sınırlamalar ve nasıl çözülür?
 
-**Doğrusallık varsayımı.** ARIMA şokların etkisinin büyüklüğünden ve yönünden bağımsız olduğunu varsayar. Ekonomide durgunluklar genişlemelerden farklı davranır; böyle asimetriler ARIMA ile yakalanmaz. Çözüm: Cryer ve Chan'ın 15. bölümde anlattığı eşik (threshold) AR modelleri, rejim değiştiren modeller ya da [ML tabanlı yöntemler](#ts-ml).
+**Doğrusallık varsayımı.** ARIMA şokların etkisinin büyüklüğünden ve yönünden bağımsız olduğunu varsayar. Ekonomide durgunluklar genişlemelerden farklı davranır; böyle asimetriler ARIMA ile yakalanmaz. Çözüm: eşik (threshold) AR modelleri, rejim değiştiren modeller ya da [ML tabanlı yöntemler](#ts-ml).
 
 **Sabit varyans varsayımı.** Finansal getirilerde oynaklık kümelenir: sakin ve fırtınalı dönemler birbirini izler. ARIMA bunu modellemez ve tahmin aralıkları fırtınalı dönemde fazla dar, sakin dönemde fazla geniş olur. Çözüm: ARIMA'nın artıklarına GARCH modeli kurmak ya da log dönüşümü.
 
@@ -198,11 +198,11 @@ Dışsal değişken kullanmanın pratik bir bedeli vardır: **tahmin yaparken $x
 
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
-| MA teriminin işareti | Cryer ve Chan ile Box ve Jenkins MA polinomunu $1 - \theta_1 B - \dots$ diye yazar; statsmodels, R'nin `arima` fonksiyonu ve Hyndman $1 + \theta_1 B + \dots$ yazar | Katsayıları karşılaştırırken işaret kuralına bak; aynı model iki kaynakta zıt işaretli $\theta$ ile görünebilir |
+| MA teriminin işareti | Klasik zaman serisi kitapları MA polinomunu $1 - \theta_1 B - \dots$ diye yazar; statsmodels, R'nin `arima` fonksiyonu ve tahmin kitapları $1 + \theta_1 B + \dots$ yazar | Katsayıları karşılaştırırken işaret kuralına bak; aynı model iki kaynakta zıt işaretli $\theta$ ile görünebilir |
 | Sabit mi ortalama mı? | Ders kitapları denklemdeki $c$'yi yazar; statsmodels'ın `ARIMA` sınıfı `trend="c"` ile ortalama $\mu$'yü tahmin eder ve buna `const` der | Python deneyinde `const` 10,02 çıktı, yani ortalama; denklemdeki sabit $c = \mu(1-\phi) \approx 1{,}39$'dur |
-| Dışsal değişken modeli | Bazı kaynaklar ARIMAX'ı ARMAX denklemi olarak tanımlar; statsmodels SARIMAX ve Hyndman ARIMA hatalı regresyonu kullanır | Katsayıyı yorumlamadan önce hangi modelin kurulduğunu kontrol et |
+| Dışsal değişken modeli | Bazı kaynaklar ARIMAX'ı ARMAX denklemi olarak tanımlar; statsmodels SARIMAX ve tahmin kitapları ARIMA hatalı regresyonu kullanır | Katsayıyı yorumlamadan önce hangi modelin kurulduğunu kontrol et |
 | $d$'nin seçimi | Box-Jenkins geleneği grafik ve ACF ile karar verir; `auto.arima` KPSS kullanır; birçok eğitim ADF önerir | KPSS ve ADF'yi birlikte oku; şüphede kalırsan iki modeli backtesting ile karşılaştır |
-| Elle belirleme mi otomatik arama mı? | Cryer ve Chan elle belirleme, EACF ve fazla uydurma kontrolünü vurgular; modern pratik otomatik aramayı öne çıkarır | Otomatik aramayı başlangıç noktası say, sonucu artık kontrolü ve alan bilgisiyle doğrula |
+| Elle belirleme mi otomatik arama mı? | Klasik zaman serisi kitapları elle belirleme, EACF ve fazla uydurma kontrolünü vurgular; modern pratik otomatik aramayı öne çıkarır | Otomatik aramayı başlangıç noktası say, sonucu artık kontrolü ve alan bilgisiyle doğrula |
 
 **Kısaca:** kaynaklar MA işaret kuralında, sabitin mi ortalamanın mı tahmin edildiğinde, dışsal değişkenin hangi biçimde eklendiğinde ve $d$'nin hangi testle seçildiğinde ayrışıyor.
 
@@ -218,7 +218,7 @@ Denemeye değer birkaç şey:
 - **$d$'yi 1 yap:** ψ ağırlıkları artık sönmez, $(1+\theta)/(1-\phi) = 3{,}25$ değerine yakınsar. Aralığın yarı genişliği 12. ayda 19,4'e, 36. ayda 36,8'e çıkar; belirsizlik ufukla sınırsız büyür.
 - **$d = 1$ iken sabit $c$'yi 0,3 yap:** tahmin bir doğru boyunca yukarı sürüklenir. Sabit, fark alınmış modelde bir trend demektir.
 - **$d = 2$:** ψ ağırlıkları doğrusal büyür ve 36 ay ileri aralığın yarı genişliği 750'yi geçer. İki kez fark alınmış modellerin uzun vadede neden kullanışsız olduğu açıkça görünür.
-- **$\phi = 0{,}9$, $\theta = 0{,}5$, $c = 1$, $d = 0$:** notlardaki örneğin modeli. Tahmin 10'a yaklaşır ve %95 aralığın yarı genişliği $1{,}96\sqrt{11{,}3} = 6{,}6$'ya oturur.
+- **$\phi = 0{,}9$, $\theta = 0{,}5$, $c = 1$, $d = 0$:** elle çözülen örneğin modeli. Tahmin 10'a yaklaşır ve %95 aralığın yarı genişliği $1{,}96\sqrt{11{,}3} = 6{,}6$'ya oturur.
 - **Mevsimsel kısım "(0,1,1)₁₂":** ψ ağırlıklarında 12. adımda belirgin bir sıçrama görünür ve tahmin son yılın desenini tekrarlar. "(1,0,0)₁₂" seçilince yıllık dalga tahminde yıldan yıla söner.
 - **Gri yollara bak:** 20 olası gelecekten 19 ya da 20'si 36. ayda %95 aralığının içinde kalır. Kırmızı çizgi düzgündür ama hiçbir gerçek gelecek onun kadar düzgün olmayacaktır.
 
@@ -226,7 +226,7 @@ Denemeye değer birkaç şey:
 
 ## Python ile
 
-Dört deney yaptık: notlardaki ARMA(1,1) tahmin örneğinin ve ψ ağırlıklarının doğrulanması, statsmodels'ın sabit terimi nasıl raporladığının gösterilmesi, Mauna Loa CO₂ serisinde havayolu modelinin ETS ile karşılaştırılması ve otokorelasyonlu hatalarla elektrik tüketimi ile sıcaklık arasındaki ilişkinin sıradan regresyon, ARIMA hatalı regresyon ve ARMAX biçimleriyle tahmin edilmesi.
+Dört deney yaptık: elle çözülen ARMA(1,1) tahmin örneğinin ve ψ ağırlıklarının doğrulanması, statsmodels'ın sabit terimi nasıl raporladığının gösterilmesi, Mauna Loa CO₂ serisinde havayolu modelinin ETS ile karşılaştırılması ve otokorelasyonlu hatalarla elektrik tüketimi ile sıcaklık arasındaki ilişkinin sıradan regresyon, ARIMA hatalı regresyon ve ARMAX biçimleriyle tahmin edilmesi.
 
 ```python
 import numpy as np, pandas as pd, warnings
@@ -241,7 +241,7 @@ def fit(model):
         warnings.simplefilter("ignore")
         return model.fit()
 
-# 0) Notlardaki ARMA(1,1) örneği: c=1, φ=0,9, θ=0,5, y_T=13, e_T=2
+# 0) Elle çözülen ARMA(1,1) örneği: c=1, φ=0,9, θ=0,5, y_T=13, e_T=2
 c, phi, th = 1, 0.9, 0.5
 f = [c + phi * 13 + th * 2]
 for h in range(2, 4): f.append(c + phi * f[-1])
@@ -313,7 +313,7 @@ print("   ARMAX biçimi: x_t katsayısı =", round(a.params[1], 3), " x_{t-1} ka
 
 Sonuçlardan çıkanlar:
 
-- **Notlardaki örnek:** tahminler 13,7; 13,33; 13,0 ve uzun dönem ortalaması 10. ψ ağırlıkları 1; 1,4; 1,26; 1,134 ve hata varyansı 1, 2 ve 3 adımda $\sigma^2$'nin 1; 2,96 ve 4,55 katı. Elle bulunan değerlerle aynı.
+- **Elle çözülen örnek:** tahminler 13,7; 13,33; 13,0 ve uzun dönem ortalaması 10. ψ ağırlıkları 1; 1,4; 1,26; 1,134 ve hata varyansı 1, 2 ve 3 adımda $\sigma^2$'nin 1; 2,96 ve 4,55 katı. Elle bulunan değerlerle aynı.
 - **Sabit ile ortalama:** aynı süreçten üretilen 600 gözleme ARIMA(1,0,1) kurunca statsmodels `const = 10,02` raporluyor. Bu sürecin ortalamasıdır; denklemdeki sabit $c = 10{,}02 \cdot (1 - 0{,}861) = 1{,}39$'dur (gerçek değer 1; fark $\phi$'nin tahmin hatasından geliyor).
 - **CO₂ havayolu modeli:** $\theta = -0{,}38$, $\Theta = -0{,}86$. Test hatası 0,44 ppm, ETS(A,A,A)'nın 0,40 ppm'ine çok yakın; %95 aralık 24 ayın hepsini kapsıyor ve artıklar Ljung-Box testini geçiyor ($p = 0{,}79$). İki farklı model ailesi aynı seride neredeyse aynı başarıyı veriyor.
 - **ARIMA hatalı regresyon:** sıradan regresyonun katsayısı 2,25, ARIMA hatalı regresyonunki 2,05 (gerçek değer 2). Asıl fark standart hatada: 200 seride sıradan regresyonun %95 güven aralığı gerçek değeri yalnızca %53 oranında kapsıyor, ARIMA hatalı regresyonunki %94. Sıradan regresyonun standart hatası, hataların otokorelasyonunu bilmediği için gerçek belirsizliğin yarısından azını gösteriyor.

@@ -102,7 +102,7 @@ This test matters because in backtests the difference is often small and the tes
 
 ## Where do the sources differ?
 
-| Topic | Hyndman and Athanasopoulos (FPP) | scikit-learn documentation | Bergmeir, Hyndman and Koo (2018) | Finance literature (López de Prado) |
+| Topic | Forecasting textbooks | scikit-learn documentation | Academic cross-validation papers | Finance literature |
 |---|---|---|---|---|
 | Cross-validation | Recommends walk-forward evaluation (tsCV) | `TimeSeriesSplit`; expanding window, gap and maximum training length | Shows that for purely autoregressive models with uncorrelated residuals, standard k-fold CV is also valid | Recommends "purging" and an "embargo" for overlapping labels |
 | Error metric | Recommends MASE, stresses the problems of MAPE | General regression metrics | Metric-agnostic | Return and risk-adjusted metrics |

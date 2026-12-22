@@ -168,7 +168,7 @@ A **Gaussian process** puts a prior directly on functions instead of parameters:
 | Choosing priors | Gelman et al. recommend weakly informative priors; the prior is a modelling decision. | The objective Bayes school (Jeffreys, reference priors) argues that priors should be data-independent and as "uninformative" as possible. |
 | Trust in VI | Blei et al. see VI as practical and adequate at scale. | Yao et al. (2018) show that VI systematically underestimates variance and that results should be checked with diagnostics such as PSIS. |
 | Bayes for neural networks | Wilson and Izmailov argue that Bayesian deep learning improves calibration and generalization. | Lakshminarayanan et al. show that simple deep ensembles are better calibrated than most Bayesian approaches. |
-| MAP versus the full posterior | Murphy presents MAP as a practical shortcut within the Bayesian framework. | Bishop stresses that MAP depends on the parameterization and throws away uncertainty entirely. |
+| MAP versus the full posterior | Some ML books present MAP as a practical shortcut within the Bayesian framework. | Others stress that MAP depends on the parameterization and throws away uncertainty entirely. |
 
 ## In Python
 

@@ -62,7 +62,7 @@ $$H(m) = -\sum_k \hat p_{m,k}\,\log_2 \hat p_{m,k} \qquad G(m) = 1-\sum_k \hat p
 
 **Terimler:**
 - $H(m)$: $m$ düğümünün **entropy**'si. Bilgi kuramından gelir ve "bu gruptan rastgele seçilen bir örneğin sınıfını öğrenmek için ortalama kaç evet/hayır sorusu gerekir?" sorusunun cevabı gibi düşünülebilir. İki sınıflı bir problemde 0 ile 1 arasında, $k$ sınıflı bir problemde 0 ile $\log_2 k$ arasında değer alır.
-- $\log_2$: 2 tabanında logaritma; $\log_2 \hat p$ değeri, $\hat p$ 1'den küçük olduğu için negatiftir, baştaki eksi işareti sonucu pozitif yapar. Ders notlarında ve bazı kütüphanelerde doğal logaritma ($\ln$) da kullanılır; bu, bütün değerleri aynı sabitle çarpar ve hangi sorunun seçileceğini değiştirmez.
+- $\log_2$: 2 tabanında logaritma; $\log_2 \hat p$ değeri, $\hat p$ 1'den küçük olduğu için negatiftir, baştaki eksi işareti sonucu pozitif yapar. Bazı kaynaklarda ve kütüphanelerde doğal logaritma ($\ln$) da kullanılır; bu, bütün değerleri aynı sabitle çarpar ve hangi sorunun seçileceğini değiştirmez.
 - $G(m)$: $m$ düğümünün **Gini impurity**'si. Anlamı şudur: gruptan rastgele bir örnek çekip, ona yine gruptaki oranlara göre rastgele bir etiket yapıştırsaydık, yanlış etiketleme olasılığımız ne olurdu? İki sınıfta 0 ile 0,5 arasında değer alır.
 - $\hat p_{m,k}$: önceki bölümdeki gibi, $m$ düğümündeki $k$ sınıfının oranı.
 
@@ -87,7 +87,7 @@ $$\Delta I = I(m) - \left(\frac{n_L}{n_m}\,I(L) + \frac{n_R}{n_m}\,I(R)\right)$$
 - $n_L / n_m$ ve $n_R / n_m$: çocukların ana düğümdeki örneklerin ne kadarını aldığı; ikisinin toplamı 1'dir.
 - $\Delta I$: safsızlıktaki azalma. Entropy ile hesaplandığında buna **information gain** (bilgi kazancı) denir. Ne kadar büyükse soru o kadar iyidir; ağaç her düğümde olası bütün sorular arasından $\Delta I$'yı en büyük yapanı seçer.
 
-Notlardaki genel gösterim de aynı şeyi söyler: $Gain = H(D) - \sum_i \frac{|D_i|}{|D|} H(D_i)$; burada $D$ ana veri, $D_i$ ise sorudan sonra oluşan parçalardır ve bu yazım ikiden fazla parçaya bölen sorulara da izin verir.
+Genel gösterim de aynı şeyi söyler: $Gain = H(D) - \sum_i \frac{|D_i|}{|D|} H(D_i)$; burada $D$ ana veri, $D_i$ ise sorudan sonra oluşan parçalardır ve bu yazım ikiden fazla parçaya bölen sorulara da izin verir.
 
 **Churn örneğinde kökü seçelim.** Ağacın önünde iki aday soru var. Önce "sözleşme aylık mı?" sorusunu deneyelim. Aylık grupta 6 müşteri var ve 4'ü ayrılmış; bu grubun entropy'si $0{,}918$. Yıllık grupta 4 müşteri var ve hiçbiri ayrılmamış; bu grup saf olduğu için entropy'si 0. Ağırlıklı ortalama $\frac{6}{10}\cdot 0{,}918 + \frac{4}{10}\cdot 0 = 0{,}551$ olur. Başlangıçtaki entropy 0,971 olduğundan bu sorunun kazancı $0{,}971 - 0{,}551 = 0{,}420$'dir.
 
@@ -134,7 +134,7 @@ $$\text{GainRatio} = \frac{Gain}{\text{SplitInfo}}, \qquad \text{SplitInfo} = -\
 
 Müşteri numarası için gain ratio $0{,}971 / 3{,}32 = 0{,}29$'a düşer. Sözleşme sorusu veriyi 6'ya 4 böldüğünden split info'su $0{,}971$, gain ratio'su $0{,}420 / 0{,}971 = 0{,}43$ olur. Böylece sözleşme yeniden öne geçer. CART ise bu soruna farklı bir yoldan çözüm getirir: her soruyu yalnızca ikiye böler, böylece çok seviyeli bir değişken tek seferde veriyi parçalayamaz.
 
-**Çözümlü örnek: beden tahmini.** Notlardaki klasik örnekte 15 kişinin bedeni (8 orta, 4 küçük, 3 büyük) cinsiyet, kilo grubu ve boy grubu ile tahmin ediliyor. Bu örnekte logaritma 10 tabanında alınmıştır; yukarıda söylediğimiz gibi taban değiştiğinde bütün değerler aynı oranda değişir ve sıralama bozulmaz.
+**Çözümlü örnek: beden tahmini.** Klasik bir örnekte 15 kişinin bedeni (8 orta, 4 küçük, 3 büyük) cinsiyet, kilo grubu ve boy grubu ile tahmin ediliyor. Bu örnekte logaritma 10 tabanında alınmıştır; yukarıda söylediğimiz gibi taban değiştiğinde bütün değerler aynı oranda değişir ve sıralama bozulmaz.
 
 $$H(D) = \tfrac{4}{15}\log\tfrac{15}{4}+\tfrac{8}{15}\log\tfrac{15}{8}+\tfrac{3}{15}\log\tfrac{15}{3} = 0{,}4385$$
 

@@ -57,7 +57,7 @@ Many well-known models fit this pattern:
 - **Local level model:** $x_t = x_{t-1} + w_t$, $y_t = x_t + v_t$. The level changes as a random walk and is measured with noise. It is one-dimensional: $F = H = 1$.
 - **Constant-velocity motion:** state $(\text{position}, \text{velocity})$, $F = \begin{pmatrix} 1 & \Delta t \\ 0 & 1 \end{pmatrix}$, $H = (1 \;\; 0)$. Only the position is measured; the velocity is never observed, but the filter estimates it too.
 - **Local linear trend:** state (level, slope); the probabilistic counterpart of Holt's method.
-- **ARMA models:** as Cryer and Chan show, every ARMA(p, q) process can be written as a state space model of dimension $\max(p, q+1)$ whose state consists of future forecasts (Akaike's Markovian representation).
+- **ARMA models:** every ARMA(p, q) process can be written as a state space model of dimension $\max(p, q+1)$ whose state consists of future forecasts (Akaike's Markovian representation).
 
 **In short:** the state space model writes separately how the unobservable state changes (transition equation) and how the measurements relate to the state (measurement equation); the local level model, motion tracking and ARMA are special cases of this pattern.
 
@@ -195,14 +195,14 @@ If the state or measurement equation is not linear (for example a radar measures
 
 ## Where do the sources differ?
 
-| Topic | Kalman (1960) and the engineering tradition | Murphy | Cryer and Chan | Durbin and Koopman; Hyndman et al. |
+| Topic | Engineering tradition | Machine learning books | Classical time series books | State space and forecasting books |
 |---|---|---|---|---|
 | Justification of the filter | The linear estimator minimizing mean squared error (BLUE); no normality assumption needed | Bayesian inference: exact computation of the posterior with a normal prior and likelihood | A tool for computing the ARMA likelihood | A class of statistical models; forecasting, likelihood and smoothing together |
 | Meaning of the state | Physical quantities (position, velocity) | A latent variable; the continuous counterpart of the HMM | An artificial vector of future forecasts (Akaike's representation) | Interpretable components: level, slope, season |
-| Noise sources | Separate process and measurement noise | Separate | A single shock in ARMA, measurement error optional | Durbin-Koopman use multiple-source structural models; Hyndman et al. build exponential smoothing as a single-source "innovations" state space model |
+| Noise sources | Separate process and measurement noise | Separate | A single shock in ARMA, measurement error optional | State space books use multiple-source structural models; forecasting textbooks build exponential smoothing as a single-source "innovations" state space model |
 | Non-linearity | EKF | Treats EKF, UKF and the particle filter in detail | Not covered | Approximate filters and simulation-based methods |
 
-The difference between the single-source (Hyndman) and multiple-source (Durbin-Koopman) approaches can be seen in the local level example: in the multiple-source model $q = Q/R$ comes from two separate variances and SES's $\alpha$ is derived as $K^*$; in the single-source model $\alpha$ is directly a parameter. In the steady state the two models produce the same forecasts.
+The difference between the single-source and multiple-source approaches can be seen in the local level example: in the multiple-source model $q = Q/R$ comes from two separate variances and SES's $\alpha$ is derived as $K^*$; in the single-source model $\alpha$ is directly a parameter. In the steady state the two models produce the same forecasts.
 
 ## Simulation: the local level model
 

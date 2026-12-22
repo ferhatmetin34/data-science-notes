@@ -160,7 +160,7 @@ Katsayılar neredeyse aynıdır, yani Poisson ortalamayı doğru tahmin eder. Am
 | Konu | Bir görüş | Diğer görüş |
 |---|---|---|
 | Canonical link şart mı? | McCullagh ve Nelder canonical link'in istatistiksel avantajlarını (yeterli istatistik, concave likelihood) vurgular. | Uygulamada gamma için log link, binomial için probit gibi canonical olmayan linkler yorumlanabilirlik için sıkça tercih edilir; seçim veriye uyuma göre yapılmalıdır. |
-| Logit mi probit mi? | Ekonometri kitapları (Greene, Wooldridge) probit'i latent variable yorumu nedeniyle sıkça kullanır. | Biyoistatistik ve ML literatürü logit'i odds ratio yorumu ve hesaplama kolaylığı nedeniyle varsayılan alır; Agresti farkın pratikte nadiren önemli olduğunu belirtir. |
+| Logit mi probit mi? | Ekonometri kitapları probit'i latent variable yorumu nedeniyle sıkça kullanır. | Biyoistatistik ve ML literatürü logit'i odds ratio yorumu ve hesaplama kolaylığı nedeniyle varsayılan alır; Agresti farkın pratikte nadiren önemli olduğunu belirtir. |
 | Aşırı yayılıma çözüm | Quasi-likelihood (quasi-Poisson) yalnızca SE'leri düzeltir, en basit çözümdür. | Negative binomial tam bir olasılık modeli verdiği için AIC ve tahmin aralıkları kullanılabilir; Ver Hoef ve Boveng ikisinin ağırlıklandırmasının farklı olduğunu gösterir. |
 | Marginal effect ya da katsayı | Ekonometri marginal effect raporlamayı standart sayar. | Epidemiyoloji odds ratio ve rate ratio'yu doğrudan raporlar, çünkü bunlar kovaryat değerlerinden bağımsızdır. |
 

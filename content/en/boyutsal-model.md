@@ -240,7 +240,7 @@ OBT's advantage is simplicity: there are no joins, queries are fast, and feeding
 | Star or snowflake? | Kimball clearly recommends the star schema | Some sources and tools argue for snowflake for storage and consistency | Star as the default, snowflake for special cases |
 | One Big Table | Writers from the cloud warehouse community argue OBT removes the join cost and is fast enough | The Kimball tradition sees OBT not as a replacement for the star schema but as a presentation table built on it | OBT recommended as a layer produced from the star schema |
 | Where Data Vault fits | Its advocates present it as the main model of the enterprise warehouse | Critics find it too complex for small and medium teams | As a raw layer in multi-source environments that need auditing |
-| Numbering of SCD types | Kimball Group defines types from 0 to 7 | Many textbooks and tools only cover Types 1, 2 and 3; Types 4 and 6 may be defined differently in different sources | The six most common types, with short definitions |
+| Numbering of SCD types | The Kimball approach defines types from 0 to 7 | Many textbooks and tools only cover Types 1, 2 and 3; Types 4 and 6 may be defined differently in different sources | The six most common types, with short definitions |
 
 <!-- sim -->
 
@@ -395,12 +395,3 @@ The ticket fact table only contains sales that happened; a screening that sold n
 
 Because genre is copied onto every ticket row, the affected OBT rows must be rebuilt; until then the report shows the old genre, and other OBTs carrying the same information may be inconsistent with each other. The most robust route is to keep the main model as a star schema and produce the OBTs from it automatically and regularly.
 </details>
-
-## Sources
-
-- R. Kimball, M. Ross, *The Data Warehouse Toolkit*, 3rd edition (grain, fact types, SCD, bus matrix).
-- W. H. Inmon, *Building the Data Warehouse*.
-- D. Linstedt, M. Olschimke, *Building a Scalable Data Warehouse with Data Vault 2.0*.
-- J. Reis, M. Housley, *Fundamentals of Data Engineering*, data modeling chapter (Kimball, Inmon, Data Vault and wide tables compared).
-- Kimball Group, "Dimensional Modeling Techniques" (definitions of SCD Types 0–7).
-- dbt documentation, "Snapshots" (automatic generation of Type 2 history).

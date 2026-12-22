@@ -140,7 +140,7 @@ A moving average reduces noise but also spreads the jumps; a wavelet keeps the j
 
 ## Where do the sources differ?
 
-| Topic | Cryer and Chan | Shumway and Stoffer | Mallat; Donoho and Johnstone | Engineering (signal processing) tradition |
+| Topic | Classical time series books | Spectral analysis books | Wavelet literature | Engineering (signal processing) tradition |
 |---|---|---|---|---|
 | Frequency unit | Cycles per sample, $0 \le f \le 0.5$ | Same; defines the spectral density from the autocovariance | Scale and shift | Hertz and angular frequency ($\omega = 2\pi f$) |
 | Periodogram | Derives it as a cosine regression, shows its inconsistency and recommends smoothing | Covers smoothed and multitaper estimates in detail | Not covered | Mostly Welch and windowing |

@@ -45,7 +45,7 @@ $$w_j^{*} = -\frac{G_j}{H_j + \lambda}, \qquad \text{Kazanç} = \frac12\left[\fr
 
 **Yaprak yaprak (leaf-wise, best-first):** her adımda, bütün mevcut yapraklar arasından kaybı **en çok azaltan** yaprak bölünür. Aynı yaprak sayısıyla, ağaç zor bölgelerde derinleşir, kolay bölgelerde sığ kalır; aynı yaprak bütçesiyle kayıp daha çok düşer. LightGBM'in yaklaşımı budur; scikit-learn'ün histogram sınıfları ve XGBoost'un `grow_policy="lossguide"` seçeneği de böyle büyür.
 
-Notlardaki LightGBM bölümünden:
+LightGBM'in temel fikirleri:
 
 - **Leaf-wise** büyür: en çok kazanç getiren yaprağı böler. Hızlı yakınsar ama overfit'e yatkındır. XGBoost varsayılan olarak depth-wise büyür.
 - Kabaca 10.000 satırın altında dikkatli kullan.
@@ -64,7 +64,7 @@ LightGBM, [histogram tabanlı bölme aramasını](#hist-boosting) ve histogram �
 
 **EFB (Exclusive Feature Bundling).** Seyrek verilerde birçok sütun aynı anda sıfırdan farklı olmaz: one-hot kodlanmış "ödeme türü" sütunlarından (kart, nakit, havale) bir satırda sadece biri 1'dir. LightGBM bu tür birbirini dışlayan sütunları, değer aralıklarını kaydırarak tek bir sütunda birleştirir (örneğin kart 1, nakit 2, havale 3). Histogram sayısı azalır, arama hızlanır.
 
-**Kaynaklar arasındaki fark.** Notlarda GOSS, gbdt ve dart ile birlikte bir boosting türü olarak geçer:
+**Kaynaklar arasındaki fark.** Bazı anlatımlarda GOSS, gbdt ve dart ile birlikte bir boosting türü olarak geçer:
 
 - **gbdt:** klasik. **dart:** ağaçlara dropout uygular. **goss:** büyük gradyanlı gözlemleri tutar, küçükleri örnekler.
 
@@ -131,7 +131,7 @@ Bu ikisi birlikte düşünülür: learning rate bir yürüyüşteki adım boyu, 
 | Yaprak sayısı | `max_leaves` = 0 (sınırsız) | `num_leaves` = 31 | `max_leaves` (sadece Lossguide) | ↑ karmaşıklık | LightGBM'de 15 ile 255 |
 | Büyütme biçimi | `grow_policy` = depthwise | her zaman leaf-wise | `grow_policy` = SymmetricTree | | Küçük veride depthwise veya simetrik daha güvenli |
 
-Derinliği $d$ olan bir ağaç en fazla $d$ özellik arasındaki etkileşimi öğrenebilir; derinlik 1 sadece tek tek etkileri, derinlik 3 üçlü etkileşimleri yakalar. LightGBM'de asıl ayar `num_leaves`'tir: derinlik sınırı yoksa 31 yapraklı bir ağaç çok derin bir dal geliştirebilir. Notlardaki öneri burada önemlidir: `num_leaves` değerini $2^{max\_depth}$'ten küçük tut (örneğin `max_depth=7` ise `num_leaves` 127'nin altında). CatBoost'un simetrik ağaçlarında derinlik 6, 64 yaprak demektir ve her seviye tek bir soruyla bölündüğü için bu ağaçlar aynı derinlikteki diğer ağaçlardan daha basittir; bu yüzden CatBoost'ta 8 ile 10 derinlik de makul olabilir.
+Derinliği $d$ olan bir ağaç en fazla $d$ özellik arasındaki etkileşimi öğrenebilir; derinlik 1 sadece tek tek etkileri, derinlik 3 üçlü etkileşimleri yakalar. LightGBM'de asıl ayar `num_leaves`'tir: derinlik sınırı yoksa 31 yapraklı bir ağaç çok derin bir dal geliştirebilir. Şu pratik öneri burada önemlidir: `num_leaves` değerini $2^{max\_depth}$'ten küçük tut (örneğin `max_depth=7` ise `num_leaves` 127'nin altında). CatBoost'un simetrik ağaçlarında derinlik 6, 64 yaprak demektir ve her seviye tek bir soruyla bölündüğü için bu ağaçlar aynı derinlikteki diğer ağaçlardan daha basittir; bu yüzden CatBoost'ta 8 ile 10 derinlik de makul olabilir.
 
 ### 3. Yaprakta en az ne kadar veri olmalı
 
@@ -161,7 +161,7 @@ Bu ayar, modelin birkaç gözlemlik gruplara özel kurallar uydurmasını engell
 | Sütun örnekleme | `colsample_bytree` = 1 | `colsample_bytree` (`feature_fraction`) = 1 | `rsm` = 1 | ↑ karmaşıklık | 0,5 ile 1 |
 | Seviye/düğüm başına sütun | `colsample_bylevel`, `colsample_bynode` = 1 | `feature_fraction_bynode` = 1 | yok | | genellikle 1 bırakılır |
 
-Örnekleme, [bagging](#bagging)'teki fikri boosting'e taşır: her ağaç farklı bir alt kümeyi gördüğü için ağaçlar daha çeşitli olur, varyans azalır ve eğitim hızlanır. Dikkat: LightGBM'de `subsample` tek başına hiçbir şey yapmaz; `subsample_freq` (veya `bagging_freq`) 0'dan büyük olmalıdır. Notlardaki "ikisi birlikte ayarlanmalı" uyarısı bunun içindir. CatBoost ise CPU'da varsayılan olarak örnekleme yapar (MVS yöntemiyle %80).
+Örnekleme, [bagging](#bagging)'teki fikri boosting'e taşır: her ağaç farklı bir alt kümeyi gördüğü için ağaçlar daha çeşitli olur, varyans azalır ve eğitim hızlanır. Dikkat: LightGBM'de `subsample` tek başına hiçbir şey yapmaz; `subsample_freq` (veya `bagging_freq`) 0'dan büyük olmalıdır. "İkisi birlikte ayarlanmalı" uyarısı bunun içindir. CatBoost ise CPU'da varsayılan olarak örnekleme yapar (MVS yöntemiyle %80).
 
 ### 6. Kutulama, kategoriler, dengesizlik ve kısıtlar
 
@@ -200,7 +200,7 @@ Parametrelerin hepsini aynı anda aramak hem pahalıdır hem de sonucu yorumlama
 
 **Kısaca:** en önemli parametreler ağaç sayısı ile learning rate (early stopping ile), ağaç boyutu ve yapraktaki en az veridir; sonra örnekleme ve düzenlileştirme gelir. Sabit bir doğrulama düzeninde, adım adım ve log ölçekte arama yapmak, rastgele veya Bayesçi aramayı tercih etmek iyi bir pratiktir.
 
-Notlardaki LightGBM ayar tablosu:
+LightGBM ayar tablosu:
 
 | Parametre | Varsayılan | Etkisi |
 |---|---|---|

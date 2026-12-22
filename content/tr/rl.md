@@ -132,7 +132,7 @@ Bu küçük fark iki farklı soruya cevap verir. Ajan keşif yapmak için zaman 
 
 Q-learning "sonraki durumda en iyisini yaparım" diye iyimser kalır ve $Q$'yu artırır. SARSA "sonraki durumda bazen kötü bir eylem seçiyorum" bilgisini hesaba katar ve $Q$'yu düşürür. Tehlikeli bir bölgenin yakınında bu fark davranışı belirler.
 
-**Cliff walking.** Sutton ve Barto'nun klasik örneğinde ajan 4 × 12 bir ızgarada sol alttan sağ alta gider; alt sıradaki uçuruma düşmek $-100$ ödül verir ve başa döndürür.
+**Cliff walking.** Klasik bir örnekte ajan 4 × 12 bir ızgarada sol alttan sağ alta gider; alt sıradaki uçuruma düşmek $-100$ ödül verir ve başa döndürür.
 
 <svg viewBox="0 0 492 196" width="100%" style="max-width:600px" role="img" aria-label="Cliff walking ızgarası: Q-learning uçurumun kenarından, SARSA üst sıradan gidiyor">
 <g stroke="currentColor" stroke-opacity=".3" fill="none">
@@ -155,7 +155,7 @@ Python bölümündeki 30 tekrarlı deneyde ($\varepsilon = 0{,}1$, $\alpha = 0{,
 
 Yukarıdaki yöntemler her durum-eylem çifti için bir tablo hücresi tutar. Satrançta ya da bir video oyununun ekran görüntüsünde durum sayısı astronomiktir ve tablo imkânsızdır. Çözüm, $Q(s, a)$'yı parametreli bir fonksiyonla, örneğin bir sinir ağıyla, $Q(s, a; \theta)$ olarak yaklaşık temsil etmektir (**function approximation**). Bu sayede benzer durumlar arasında genelleme yapılır.
 
-**DQN** (deep Q-network; Mnih ve ark., 2015), Atari oyunlarını ekran piksellerinden öğrenerek bu yaklaşımı ünlü yaptı. Q-learning'i bir sinir ağıyla doğrudan birleştirmek kararsızdır, çünkü ardışık deneyimler birbirine çok benzer ve hedef de öğrenilen ağın kendisine bağlıdır. DQN iki düzeltme getirdi: **experience replay** (geçişler bir bellekte saklanır ve rastgele karıştırılarak öğrenilir) ve **target network** (TD hedefi, yavaş güncellenen ayrı bir ağ kopyasıyla hesaplanır). Sutton ve Barto, function approximation, bootstrapping ve off-policy öğrenme bir araya geldiğinde yakınsama garantisinin kaybolduğunu gösterir ve buna **deadly triad** der.
+**DQN** (deep Q-network; Mnih ve ark., 2015), Atari oyunlarını ekran piksellerinden öğrenerek bu yaklaşımı ünlü yaptı. Q-learning'i bir sinir ağıyla doğrudan birleştirmek kararsızdır, çünkü ardışık deneyimler birbirine çok benzer ve hedef de öğrenilen ağın kendisine bağlıdır. DQN iki düzeltme getirdi: **experience replay** (geçişler bir bellekte saklanır ve rastgele karıştırılarak öğrenilir) ve **target network** (TD hedefi, yavaş güncellenen ayrı bir ağ kopyasıyla hesaplanır). Function approximation, bootstrapping ve off-policy öğrenme bir araya geldiğinde yakınsama garantisi kaybolur; bu üçlüye **deadly triad** denir.
 
 Bir başka yol, değer fonksiyonu yerine politikayı doğrudan parametrelendirmektir. **Policy gradient** yöntemleri $\pi_\theta(a \mid s)$ politikasının beklenen return'ü $J(\theta)$'yı gradient ascent ile artırır. **Policy gradient teoremi** bu gradyanı ortamın modeli olmadan hesaplanabilir bir biçimde verir:
 
@@ -198,7 +198,7 @@ Buna karşılık kararlar birbirini etkilemiyorsa, yani her karar tek başına d
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Sutton ve Barto (Reinforcement Learning: An Introduction) | Bertsekas (dinamik programlama ve optimal kontrol) | Mnih ve ark. (DQN), Schulman ve ark. (PPO) | Russell ve Norvig (AIMA) |
+| Konu | RL ders kitapları | Dinamik programlama ve optimal kontrol | Deep RL makaleleri (DQN, PPO) | Yapay zekâ ders kitapları |
 |---|---|---|---|---|
 | Bakış açısı | Öğrenme; TD öğrenmesi merkezde | Kontrol teorisi ve optimizasyon | Ölçeklenebilir deep RL mühendisliği | Yapay zekâda ajan kavramı |
 | Ödül ve maliyet | Ödül en büyüklenir | Maliyet en küçüklenir; işaret farkı dışında aynı | Ödül, çoğu zaman kırpılmış | Fayda (utility) |

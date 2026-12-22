@@ -88,7 +88,7 @@ Bu yaklaşımın en büyük artısı anlaşılırlığıdır: pazarlama ekibi "�
 
 ## RFM'den kümelemeye
 
-Skor dilimleri yerine, müşterileri R, F ve M değerlerine göre birbirine benzeyen gruplara ayırmanın bir diğer yolu [k-means](#kmeans) kümelemesidir. Bu yöntemde sınırları biz koymayız; veri kendi doğal gruplarını gösterir. Ders notasyonuyla k-means, her müşteriyi $x^{(i)}$ vektörü olarak ele alır ve küme merkezleri $\mu_1, \dots, \mu_K$ ile atamalar $c_i$ için şu toplamı en küçük yapar:
+Skor dilimleri yerine, müşterileri R, F ve M değerlerine göre birbirine benzeyen gruplara ayırmanın bir diğer yolu [k-means](#kmeans) kümelemesidir. Bu yöntemde sınırları biz koymayız; veri kendi doğal gruplarını gösterir. Yaygın notasyonla k-means, her müşteriyi $x^{(i)}$ vektörü olarak ele alır ve küme merkezleri $\mu_1, \dots, \mu_K$ ile atamalar $c_i$ için şu toplamı en küçük yapar:
 
 $$\min_{\{c_i\},\{\mu_k\}} \sum_{i=1}^{N} \left\lVert x^{(i)} - \mu_{c_i} \right\rVert^2$$
 

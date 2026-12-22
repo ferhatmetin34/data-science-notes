@@ -198,8 +198,6 @@ Whether fine-tuning worked cannot be judged from the training loss alone. A fall
 
 **In short:** sources disagree on whether LoRA matches full fine-tuning, whether fine-tuning teaches knowledge, which layers and rank to use for LoRA, and the difference between DPO and RLHF.
 
-Sources: Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models" (ICLR 2022); Aghajanyan et al., "Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning" (ACL 2021); Dettmers et al., "QLoRA" (NeurIPS 2023); Zhou et al., "LIMA: Less Is More for Alignment" (2023); Biderman et al., "LoRA Learns Less and Forgets Less" (TMLR 2024); Rafailov et al., "Direct Preference Optimization" (NeurIPS 2023); Gekhman et al., "Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?" (2024); Liu et al., "DoRA" (ICML 2024); Eckart and Young (1936); Hugging Face PEFT documentation.
-
 ## Simulation: how large should the rank be?
 
 In the simulation you can change how low-rank the weight change needed by fine-tuning is (the decay rate of its singular values), the LoRA rank, the hidden size and the model size, and see the captured energy, the remaining error, the number of learned parameters and the memory need of the three methods.

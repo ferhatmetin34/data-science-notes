@@ -206,7 +206,7 @@ When simulation is combined with optimization it is called **simulation optimiza
 |---|---|---|
 | Objective: expectation or risk? | Birge and Louveaux take expected cost as the standard objective. | Shapiro, Dentcheva and Ruszczyński propose risk measures such as CVaR for risk-averse decisions; the expectation can hide bad scenarios. |
 | Modelling uncertainty | Stochastic programming assumes the distribution is known. | Robust optimization (Ben-Tal and Nemirovski) uses an uncertainty set instead of a distribution and optimizes the worst case. |
-| Formula or simulation? | Hillier and Lieberman present closed-form formulas (Erlang C) as the first tool for capacity planning. | Law and Kelton argue that real systems rarely meet the assumptions, so simulation is the main tool. |
+| Formula or simulation? | Classical OR books present closed-form formulas (Erlang C) as the first tool for capacity planning. | Law and Kelton argue that real systems rarely meet the assumptions, so simulation is the main tool. |
 | The Kingman approximation | Hopp and Spearman (Factory Physics) use it as a practical rule for production lines. | Queueing theory texts stress that it is accurate only at high utilization and can be off at low $\rho$. |
 
 ## In Python

@@ -118,7 +118,7 @@ Granger causality is not real causality. The test saying "x → y" can be mislea
 
 ### Cross-correlation and prewhitening
 
-Granger causality can also be approached in a simpler way: by looking at the **cross-correlation** $r_k(X, Y)$ between two series, i.e. the correlation between $X_t$ and $Y_{t+k}$ for different values of $k$. Cryer and Chan show the trap of this approach clearly. If $X$ and $Y$ are independent of each other but each is autocorrelated, the variance of the cross-correlation is approximately
+Granger causality can also be approached in a simpler way: by looking at the **cross-correlation** $r_k(X, Y)$ between two series, i.e. the correlation between $X_t$ and $Y_{t+k}$ for different values of $k$. This approach has a trap. If $X$ and $Y$ are independent of each other but each is autocorrelated, the variance of the cross-correlation is approximately
 
 $$\operatorname{Var}\bigl[r_k(X, Y)\bigr] \approx \frac{1}{n}\left(1 + 2\sum_{j=1}^{\infty}\rho_j(X)\,\rho_j(Y)\right)$$
 
@@ -201,7 +201,7 @@ Cointegration is tested with two common methods:
 
 ## Where do the sources differ?
 
-| Topic | Sims (1980), Lütkepohl (2005) | Hyndman and Athanasopoulos (FPP) | Cryer and Chan | Engle-Granger (1987), Johansen (1991), Toda-Yamamoto (1995) |
+| Topic | Econometrics (VAR) literature | Forecasting textbooks | Classical time series books | Cointegration tests (Engle-Granger, Johansen, Toda-Yamamoto) |
 |---|---|---|---|---|
 | Purpose of the VAR | System dynamics and policy analysis with few assumptions; impulse responses at the centre | Mainly a forecasting tool; recommended for a few variables | Gives limited space to multivariate models; studies the relationship between two series with regression and cross-correlation | Focus on long-run equilibrium relationships |
 | Non-stationary series | Sims, Stock and Watson (1990): estimation in levels is consistent, but some tests have non-standard distributions | Recommends differencing non-stationary series and using a VECM if they are cointegrated | Recommends differencing and prewhitening | Differencing loses information if the series are cointegrated; Toda-Yamamoto allows a Granger test in levels without knowing about cointegration |

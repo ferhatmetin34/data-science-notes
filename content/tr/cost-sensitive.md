@@ -2,7 +2,7 @@
 
 Bir sigorta şirketinin hasar inceleme ekibini düşünelim. Gelen her hasar dosyası için iki karar mümkün: dosyayı ödemek ya da bir uzmana inceletmek. İnceleme 150 TL'ye mal oluyor. Dolandırıcılık olan bir dosya incelenmeden ödenirse, şirket bütün tutarı (ortalama 1.300 TL civarında) kaybediyor. İki hata aynı değerde değil: gereksiz bir inceleme 150 TL, kaçırılan bir dolandırıcılık 1.300 TL. Hata **sayısını** en aza indiren bir model, bu şirket için doğru model olmayabilir.
 
-Notlardaki tanım bu farkı özetler: klasik öğrenme hata **sayısını**, maliyete duyarlı öğrenme hatanın **maliyetini** en aza indirir. Bu sayfa maliyetin nasıl sayıya döküleceğini, kalibre olasılıklarla en iyi eşiğin nasıl hesaplanacağını ve maliyeti modele vermenin farklı yollarını anlatıyor.
+Kısa bir tanım bu farkı özetler: klasik öğrenme hata **sayısını**, maliyete duyarlı öğrenme hatanın **maliyetini** en aza indirir. Bu sayfa maliyetin nasıl sayıya döküleceğini, kalibre olasılıklarla en iyi eşiğin nasıl hesaplanacağını ve maliyeti modele vermenin farklı yollarını anlatıyor.
 
 > **Gerçek hayatta:** bir e-ticaret şirketi, iade talebi geldiğinde ürünü depoda kontrol etmeden mi iade edeceğine, yoksa kontrol mü edeceğine karar veren bir model kullanıyor. Kontrol bir iş gücü maliyeti; kontrolsüz iade ise bazen hasarlı ya da farklı ürünün geri alınması demek. Şirket eşiği "sahte iade olasılığı × ürün fiyatı > kontrol maliyeti" kuralıyla her ürün için ayrı hesaplıyor; pahalı ürünler daha düşük bir olasılıkta kontrole gidiyor.
 
@@ -10,7 +10,7 @@ Notlardaki tanım bu farkı özetler: klasik öğrenme hata **sayısını**, mal
 
 ## Maliyetin türleri
 
-Notlardaki tablo, maliyetin sadece "yanlış tahmin" olmadığını hatırlatır:
+Aşağıdaki tablo, maliyetin sadece "yanlış tahmin" olmadığını hatırlatır:
 
 | Maliyet türü | Örnek |
 |---|---|
@@ -45,17 +45,17 @@ $$E[\text{maliyet} \mid \text{işlem yap}] = p\,C_{TP} + (1-p)\,C_{FP}, \qquad E
 - $C_{TP}, C_{FP}, C_{FN}, C_{TN}$: dört durumun maliyeti; aynı para biriminde. Bir fayda negatif maliyet olarak yazılır.
 - Karar kuralı: beklenen maliyeti küçük olan kararı seç.
 
-**Basit durum: doğru kararların maliyeti sıfır.** $C_{TP} = C_{TN} = 0$ ise, "işlem yap" kararı $p\,C_{FN} > (1-p)\,C_{FP}$ olduğunda daha ucuzdur. Bunu $p$ için çözünce notlardaki formül çıkar:
+**Basit durum: doğru kararların maliyeti sıfır.** $C_{TP} = C_{TN} = 0$ ise, "işlem yap" kararı $p\,C_{FN} > (1-p)\,C_{FP}$ olduğunda daha ucuzdur. Bunu $p$ için çözünce temel eşik formülü çıkar:
 
 $$t^{*} = \frac{C_{FP}}{C_{FP} + C_{FN}}$$
 
 **Terimler:**
 - $t^{*}$: en iyi eşik; olasılığı bunun üstündeki gözlemlere işlem yapılır.
-- Notlardaki örnek: FN, FP'den 9 kat pahalıysa $t^{*} = 1/(1+9) = 0{,}1$. Bir gözlemin pozitif olma olasılığı sadece %10 bile olsa, işlem yapmak daha ucuzdur.
-- VM 532 ders notlarındaki dolandırıcılık örneğinde kaçırılan dolandırıcılık 200, manuel inceleme 5 birim: $t^{*} = 5/205 = 0{,}024$.
+- Örnek: FN, FP'den 9 kat pahalıysa $t^{*} = 1/(1+9) = 0{,}1$. Bir gözlemin pozitif olma olasılığı sadece %10 bile olsa, işlem yapmak daha ucuzdur.
+- Bir dolandırıcılık örneğinde kaçırılan dolandırıcılık 200, manuel inceleme 5 birim: $t^{*} = 5/205 = 0{,}024$.
 - İki maliyet eşitse $t^{*} = 0{,}5$; varsayılan eşik ancak bu özel durumda doğrudur.
 
-**Kaynaklar arasında bir tutarsızlık.** Murphy'nin kitabı aynı kuralı olasılık oranıyla yazar: $p(y=1 \mid x)/p(y=0 \mid x) > L_{FP}/L_{FN}$ ise pozitif de. Bu eşitsizliği $p$ için çözünce, $L_{FN} = c \cdot L_{FP}$ iken eşik $1/(1+c)$ çıkar: yanlış negatif iki kat pahalıysa ($c = 2$) eşik $1/3$'tür. Kitabın elimdeki baskısında ise aynı örnek için eşik $2/3$ olarak yazılmış. Sezgi de doğru cevabı gösterir: kaçırmak daha pahalıysa daha **düşük** bir olasılıkta işlem yapmalıyız, yani eşik 0,5'in altına inmelidir. Bir formülü bir kaynaktan alırken, onu küçük bir sayısal örnekle kontrol etmenin değeri burada görülür.
+**Kaynaklar arasında bir tutarsızlık.** Bazı ders kitapları aynı kuralı olasılık oranıyla yazar: $p(y=1 \mid x)/p(y=0 \mid x) > L_{FP}/L_{FN}$ ise pozitif de. Bu eşitsizliği $p$ için çözünce, $L_{FN} = c \cdot L_{FP}$ iken eşik $1/(1+c)$ çıkar: yanlış negatif iki kat pahalıysa ($c = 2$) eşik $1/3$'tür. Kitabın elimdeki baskısında ise aynı örnek için eşik $2/3$ olarak yazılmış. Sezgi de doğru cevabı gösterir: kaçırmak daha pahalıysa daha **düşük** bir olasılıkta işlem yapmalıyız, yani eşik 0,5'in altına inmelidir. Bir formülü bir kaynaktan alırken, onu küçük bir sayısal örnekle kontrol etmenin değeri burada görülür.
 
 **Doğru kararların da maliyeti varsa.** Elkan (2001) dört hücrenin hepsini kullanan genel eşiği verir:
 
@@ -64,7 +64,7 @@ $$t^{*} = \frac{C_{FP} - C_{TN}}{(C_{FP} - C_{TN}) + (C_{FN} - C_{TP})}$$
 **Terimler:**
 - $C_{FP} - C_{TN}$: bir negatif için "işlem yapmanın" ek maliyeti.
 - $C_{FN} - C_{TP}$: bir pozitif için "işlem yapmamanın" ek maliyeti, yani işlem yapmanın kazandırdığı.
-- $C_{TP} = C_{TN} = 0$ iken notlardaki formüle döner.
+- $C_{TP} = C_{TN} = 0$ iken temel eşik formülüne döner.
 
 **El örneği: hasar incelemesi.** İnceleme 150 TL. İncelenen bir dolandırıcılık dosyasında tutarın %70'i geri kazanılıyor; tutar 1.337 TL ise geri kazanılan 936 TL. Maliyetler: $C_{FP} = 150$ (gereksiz inceleme), $C_{TN} = 0$, $C_{FN} = 1.337$ (bütün tutar kaybedilir), $C_{TP} = 150 - 936 = -786$ (inceleme ücreti eksi geri kazanılan; negatif, yani kazanç). Basit formül $150/(150 + 1.337) = 0{,}101$ verir; genel formül $150/(150 + 1.337 + 786) = 0{,}066$ verir. İncelemenin bir de geri kazandırdığı para olduğu için, eşik daha da düşer.
 
@@ -90,7 +90,7 @@ Notlar iki yaklaşımı ayırır: **doğrudan** (maliyeti kayıp fonksiyonuna ko
 
 **4. Gözleme özgü maliyet.** Maliyet her gözlemde farklıysa (dosya tutarı gibi), tek bir eşik yetmez. Kural her gözlem için ayrı yazılır: $p_i \times \text{fayda}_i > \text{işlem maliyeti}$. Bu, maliyete duyarlı öğrenmenin en güçlü ve en çok gözden kaçan biçimidir.
 
-**5. Reddetme seçeneği.** Bazen üçüncü bir karar vardır: "emin değilim, bir insana sor". Murphy'nin kitabındaki bir alıştırma bunu sayılarla kurar; kendi sayılarımla: yanlış bir otomatik karar 10 TL, bir insanın dosyaya bakması 3 TL. Pozitif dersek beklenen maliyet $10(1-p)$, negatif dersek $10p$, insana sorarsak 3 TL. Sonuç iki eşiktir: $p < 0{,}3$ ise otomatik "negatif", $p > 0{,}7$ ise otomatik "pozitif", aradaki belirsiz bölgede insana sor. İnsan incelemesi ucuzladıkça belirsiz bölge genişler.
+**5. Reddetme seçeneği.** Bazen üçüncü bir karar vardır: "emin değilim, bir insana sor". Bunu sayılarla kuralım: yanlış bir otomatik karar 10 TL, bir insanın dosyaya bakması 3 TL. Pozitif dersek beklenen maliyet $10(1-p)$, negatif dersek $10p$, insana sorarsak 3 TL. Sonuç iki eşiktir: $p < 0{,}3$ ise otomatik "negatif", $p > 0{,}7$ ise otomatik "pozitif", aradaki belirsiz bölgede insana sor. İnsan incelemesi ucuzladıkça belirsiz bölge genişler.
 
 **Kısaca:** maliyet modele eşik ayarıyla, ağırlıklarla, yeniden örneklemeyle, gözleme özgü kurallarla ya da bir reddetme seçeneğiyle verilebilir; en esnek olanı kalibre olasılıklarla eşik ayarıdır, en güçlüsü maliyet gözleme göre değişiyorsa gözleme özgü kuraldır.
 
@@ -103,12 +103,12 @@ Python bölümündeki kod 30.000 sentetik sigorta hasar dosyası üretiyor; dosy
 | Hiçbir dosyayı inceleme | 0 | 0 | 1.786.731 |
 | Her dosyayı incele | 15.000 | 762 | 999.288 |
 | Eşik 0,5 | 52 | 17 | 1.709.440 |
-| Eşik 0,100 (notlardaki formül) | 1.904 | 360 | 493.041 |
+| Eşik 0,100 (temel eşik formülü) | 1.904 | 360 | 493.041 |
 | Eşik 0,065 (dört hücreli formül) | 3.161 | 480 | 235.759 |
 | Sınıf ağırlığı 1:9, eşik 0,5 | 1.671 | 346 | 564.745 |
 | Dosyaya özgü kural: p × 0,7 × tutar > 150 | 1.687 | 307 | 194.747 |
 
-Tablo nasıl okunur: her satır bir karar kuralıdır; son sütun düşükse iyidir. Varsayılan 0,5 eşiği neredeyse hiçbir şey yapmamakla aynı sonucu veriyor (52 inceleme, 1,71 milyon TL); "herkesi incele" kuralı bile ondan çok daha ucuz. Notlardaki formül maliyeti 493 bin TL'ye, geri kazanımı da hesaba katan dört hücreli formül 236 bin TL'ye indiriyor. Sınıf ağırlığı (1:9) formüle yakın bir sonuç veriyor (565 bin TL), ama bu yolla elde edilen olasılıklar artık kalibre değil. En ucuz kural dosyaya özgü olanı: daha az dolandırıcılık yakalıyor (307), ama **büyük tutarlı** dosyalara odaklandığı için maliyet 195 bin TL'ye iniyor. Doğru soru "kaç dolandırıcılık yakaladık?" değil, "kaç lira kurtardık?" sorusudur.
+Tablo nasıl okunur: her satır bir karar kuralıdır; son sütun düşükse iyidir. Varsayılan 0,5 eşiği neredeyse hiçbir şey yapmamakla aynı sonucu veriyor (52 inceleme, 1,71 milyon TL); "herkesi incele" kuralı bile ondan çok daha ucuz. Temel eşik formülü maliyeti 493 bin TL'ye, geri kazanımı da hesaba katan dört hücreli formül 236 bin TL'ye indiriyor. Sınıf ağırlığı (1:9) formüle yakın bir sonuç veriyor (565 bin TL), ama bu yolla elde edilen olasılıklar artık kalibre değil. En ucuz kural dosyaya özgü olanı: daha az dolandırıcılık yakalıyor (307), ama **büyük tutarlı** dosyalara odaklandığı için maliyet 195 bin TL'ye iniyor. Doğru soru "kaç dolandırıcılık yakaladık?" değil, "kaç lira kurtardık?" sorusudur.
 
 ## Python ile
 

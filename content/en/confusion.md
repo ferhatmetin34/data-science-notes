@@ -19,7 +19,7 @@ In a two-class problem we call the class we care about (disease, spam, fraud) **
 - **TN** (true negative): the model said "negative" and was right. A healthy person was called "healthy".
 - **FN** (false negative): the model said "negative" and was wrong. A sick person was called "healthy". A **missed case**; in statistics a **Type II error**.
 
-The example table in the course notes:
+An example table:
 
 | | Predicted: yes | Predicted: no |
 |---|---|---|
@@ -28,13 +28,13 @@ The example table in the course notes:
 
 The row totals give the actual counts: 210 actual "yes", 120 actual "no"; 330 in total. The column totals give what the model said: "yes" 220 times, "no" 110 times.
 
-**Sources draw the table in different orientations.** In the table above and in scikit-learn, rows are the truth and columns the prediction. In Murphy's book it is the other way round: rows are the prediction, columns the truth. Moreover, scikit-learn's `confusion_matrix` sorts labels from small to large, so with labels 0 and 1 the top-left corner is TN and the bottom-right is TP; the positive class sits in the second row. The first thing to do when looking at a confusion matrix is to read what the rows and columns show. In the Python example I passed `labels=[1, 0]` to put the positive class in the first row.
+**Sources draw the table in different orientations.** In the table above and in scikit-learn, rows are the truth and columns the prediction. In some textbooks it is the other way round: rows are the prediction, columns the truth. Moreover, scikit-learn's `confusion_matrix` sorts labels from small to large, so with labels 0 and 1 the top-left corner is TN and the bottom-right is TP; the positive class sits in the second row. The first thing to do when looking at a confusion matrix is to read what the rows and columns show. In the Python example I passed `labels=[1, 0]` to put the positive class in the first row.
 
 **In short:** TP and TN are correct predictions, FP a false alarm (Type I), FN a missed case (Type II); an abbreviation's second letter gives the prediction, the first says whether it was right; the table's orientation varies between sources.
 
 ## Metrics: which question does each answer?
 
-The table from the notes, with the example's values:
+The table, with the example's values:
 
 | Metric | Formula | Example | Question |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Why the harmonic rather than the arithmetic mean? Because the harmonic mean stay
 
 ## Which error is more costly? Six scenarios
 
-Choosing a metric is really deciding which error is more costly. The two examples in the course notes (cancer screening and spam filter) appear here with four new scenarios.
+Choosing a metric is really deciding which error is more costly. Two classic examples (cancer screening and spam filter) appear here with four new scenarios.
 
 | Scenario | Positive | What an FP means | What an FN means | Costlier error | Metric to watch |
 |---|---|---|---|---|---|
@@ -97,7 +97,7 @@ With the defaults (threshold 50, positive share 10%, separating power 2) recall 
 
 ## The accuracy paradox
 
-The example from the notes: of 1,300 emails, 150 are spam. A model that calls all of them "not spam" is 88.5% correct, yet useless. The Akbank course slides take the same example one step further: a model that correctly labels 100 spam and 1,000 normal emails gets 84.6% accuracy and looks "worse" than the lazy model. Yet this model catches 100 of the 150 spam (recall 0.667), the lazy model none.
+Example: of 1,300 emails, 150 are spam. A model that calls all of them "not spam" is 88.5% correct, yet useless. Let's take the same example one step further: a model that correctly labels 100 spam and 1,000 normal emails gets 84.6% accuracy and looks "worse" than the lazy model. Yet this model catches 100 of the 150 spam (recall 0.667), the lazy model none.
 
 In the card fraud example in the Python section the paradox is even sharper: only 1.1% of test transactions are fraud. The rule "everything is legit" scores 0.989 accuracy; a real logistic regression at threshold 0.5 scores 0.992. The difference is in the third decimal, but the second model catches 32 of 113 frauds, and 32 of the 34 transactions it flags really are fraud.
 
@@ -107,7 +107,7 @@ In the card fraud example in the Python section the paradox is even sharper: onl
 
 ## Precision depends on the base rate
 
-Recall and specificity are properties of a model: they measure how well it does within the positives and within the negatives, and don't depend on the share of positives. Precision, however, depends heavily on the **base rate** (prevalence). The book *Probability and Statistics for Computer Science* explains this with a blood test for a rare disease, concluding that when the disease is very rare, even a positive test is most likely a false alarm.
+Recall and specificity are properties of a model: they measure how well it does within the positives and within the negatives, and don't depend on the share of positives. Precision, however, depends heavily on the **base rate** (prevalence). The book A blood test for a rare disease shows this well: when the disease is very rare, even a positive test is most likely a false alarm.
 
 With my own numbers: 100 of 100,000 people (1 in 1,000) have a disease. The test catches 99% of the ill (recall 0.99) and wrongly calls only 2% of the healthy positive (specificity 0.98). Results: TP 99, FN 1, FP 1,998, TN 97,902. Of the 2,097 people who test positive, only 99 are ill: precision 0.047. So someone who tests positive has less than a 5% chance of really being ill. Accuracy, meanwhile, looks like 0.98. This is a direct consequence of [Bayes' theorem](#olasilik-bayes): when the prior probability is very small, even a good test lifts the posterior only a little.
 
@@ -125,7 +125,7 @@ $$MCC = \frac{TP \cdot TN - FP \cdot FN}{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}$$
 - $TP \cdot TN$: the product of the correct predictions; $FP \cdot FN$: the product of the errors. The numerator asks "how much do the right calls dominate the errors?".
 - The four factors in the denominator: the model's positive calls ($TP+FP$), actual positives ($TP+FN$), actual negatives ($TN+FP$), the model's negative calls ($TN+FN$). They scale the numerator and bring the result between −1 and 1.
 - Result: 1 is a perfect prediction, 0 no better than a coin toss, −1 getting everything backwards. If one of the denominator's factors is zero (for instance the model never says positive), MCC is undefined and taken as 0.
-- In the notes' example: $(200 \times 100 - 20 \times 10) / \sqrt{220 \times 210 \times 120 \times 110} = 19{,}800 / 24{,}695 = 0.802$.
+- In the example: $(200 \times 100 - 20 \times 10) / \sqrt{220 \times 210 \times 120 \times 110} = 19{,}800 / 24{,}695 = 0.802$.
 
 **MCC is really a correlation.** If we write the true labels and the predictions as two columns of 0s and 1s and compute their Pearson correlation, we get MCC. This correlation between two binary variables is called the **phi coefficient** ($\phi$) in statistics; it also appears in the context of [relationships between categorical variables](#kategorik-ozet). I checked this numerically in the Python section too: in the example below both are 0.1352.
 
@@ -151,7 +151,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (confusion_matrix, accuracy_score, precision_score, recall_score,
                              f1_score, fbeta_score, matthews_corrcoef, balanced_accuracy_score)
 
-# 1) The notes' example: build label vectors from the four cells and let sklearn count them
+# 1) The hand-worked example: build label vectors from the four cells and let sklearn count them
 TP, FN, FP, TN = 200, 10, 20, 100
 y_true = np.r_[np.ones(TP + FN), np.zeros(FP + TN)].astype(int)
 y_pred = np.r_[np.ones(TP), np.zeros(FN), np.ones(FP), np.zeros(TN)].astype(int)

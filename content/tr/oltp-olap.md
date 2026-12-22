@@ -149,8 +149,6 @@ Bir kural olarak, analitik sorguları canlı OLTP veritabanında çalıştırmak
 
 **Kısaca:** kaynaklar tek bir sistemin iki iş yükünü taşıyıp taşıyamayacağında, OLAP küplerinin gerekliliğinde, şema tasarımında ve sütun tabanlı depolarda güncellemenin ne kadar pratik olduğunda ayrışır.
 
-Kaynaklar: Kleppmann, *Designing Data-Intensive Applications* (2017), 3. bölüm; Abadi, Boncz ve Harizopoulos, "The Design and Implementation of Modern Column-Oriented Database Systems" (Foundations and Trends in Databases, 2013); Stonebraker ve Çetintemel, "One Size Fits All: An Idea Whose Time Has Come and Gone" (ICDE 2005); Stonebraker ve ark., "C-Store: A Column-oriented DBMS" (VLDB 2005); Comer, "The Ubiquitous B-Tree" (ACM Computing Surveys, 1979); Kimball ve Ross, *The Data Warehouse Toolkit*, 3. baskı (2013); Özcan ve ark., "Hybrid Transactional/Analytical Processing: A Survey" (SIGMOD 2017); Apache Parquet, DuckDB ve ClickHouse belgeleri.
-
 ## Simülasyon: bir sorgu ne kadar veri okur?
 
 Simülasyonda sorgu türünü (tek kayıt ya da bütün satırlarda toplama), tablodaki ve sorgudaki sütun sayısını, satır sayısını ve sütun tabanlı sıkıştırma oranını değiştirerek iki düzenin ne kadar veri okuduğunu görebilirsin. Üstteki ızgaralar hangi hücrelerin okunduğunu, alttaki çubuklar bütün tabloda okunan miktarı gösterir.

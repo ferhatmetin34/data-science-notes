@@ -102,7 +102,7 @@ Bu test önemlidir, çünkü geriye dönük testlerde fark çoğu zaman küçük
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Hyndman ve Athanasopoulos (FPP) | scikit-learn belgeleri | Bergmeir, Hyndman ve Koo (2018) | Finans literatürü (López de Prado) |
+| Konu | Tahmin ders kitapları | scikit-learn belgeleri | Akademik cross-validation çalışmaları | Finans literatürü |
 |---|---|---|---|---|
 | Çapraz doğrulama | İleriye yürüyen değerlendirmeyi (tsCV) önerir | `TimeSeriesSplit`; genişleyen pencere, boşluk ve en büyük eğitim uzunluğu | Saf otoregresif modellerde, kalıntılar otokorelasyonsuzsa standart k-katlı CV'nin de geçerli olduğunu gösterir | Örtüşen etiketler için "arındırma" (purging) ve "ambargo" önerir |
 | Hata ölçütü | MASE'yi önerir, MAPE'nin sorunlarını vurgular | Genel regresyon ölçütleri | Ölçütten bağımsız | Getiri ve risk ayarlı ölçütler |

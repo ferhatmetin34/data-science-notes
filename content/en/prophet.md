@@ -135,7 +135,7 @@ $$s(t) = \sum_{n=1}^{N}\left[a_n \cos\!\left(\frac{2\pi n t}{P}\right) + b_n \si
 - $N$: the **Fourier order**; how many harmonics are used. The $n = 1$ term is the fundamental wave that oscillates once per period, $n = 2$ oscillates twice and $n = 3$ three times.
 - $a_n$, $b_n$: the cosine and sine coefficients of each harmonic. They are estimated by regression and get the prior $\boldsymbol\beta \sim \mathcal N(0, \sigma_s^2)$, where $\sigma_s$ is the **seasonality_prior_scale** parameter (default 10).
 
-Why sine and cosine together? The amplitude and phase (the location of the peak) of a single harmonic are unknown. The form $A\cos(2\pi n t/P - \varphi)$ contains these two unknowns non-linearly; but written as $a_n \cos(\cdot) + b_n\sin(\cdot)$ through a trigonometric identity, the coefficients become linear. The amplitude is recovered as $A = \sqrt{a_n^2 + b_n^2}$ and the phase as $\varphi = \operatorname{atan2}(b_n, a_n)$. Cryer and Chan present this approach under the name **cosine trends**.
+Why sine and cosine together? The amplitude and phase (the location of the peak) of a single harmonic are unknown. The form $A\cos(2\pi n t/P - \varphi)$ contains these two unknowns non-linearly; but written as $a_n \cos(\cdot) + b_n\sin(\cdot)$ through a trigonometric identity, the coefficients become linear. The amplitude is recovered as $A = \sqrt{a_n^2 + b_n^2}$ and the phase as $\varphi = \operatorname{atan2}(b_n, a_n)$. This approach is also called **cosine trends**.
 
 **Worked example.** Let the daily entries of a gym have a weekly pattern, and suppose $N = 1$, $a_1 = 30$, $b_1 = 40$ have been estimated. The amplitude is $\sqrt{30^2 + 40^2} = 50$ people; the busiest day is about 50 people above the average and the quietest about 50 below. The values are:
 
@@ -231,17 +231,17 @@ The situations where it is weak, and their fixes, are the following:
 - **Short series.** In a daily series shorter than two years, yearly seasonality and trend cannot be separated; the model may take the yearly wave for a trend break. *How to fix it:* turn off yearly seasonality or lower the Fourier order, and if possible use information from similar series.
 - **Wrong intervals.** If the residuals are autocorrelated, the intervals are too narrow. *How to fix it:* look at the residual ACF and the [Ljung-Box test](#acf-pacf); measure the real coverage of the intervals with backtesting.
 
-Hyndman and Athanasopoulos's textbook presents Prophet as a nonlinear regression with changepoints and notes that it is usually not more accurate than exponential smoothing or ARIMA. The theoretical reason is the first point above: ETS and ARIMA are **dynamic** models that use states or lags and keep learning from the latest observations; Prophet is a **deterministic** function of time and can react to the latest observations only through trend breaks.
+A widely used forecasting textbook presents Prophet as a nonlinear regression with changepoints and notes that it is usually not more accurate than exponential smoothing or ARIMA. The theoretical reason is the first point above: ETS and ARIMA are **dynamic** models that use states or lags and keep learning from the latest observations; Prophet is a **deterministic** function of time and can react to the latest observations only through trend breaks.
 
 **In short:** Prophet is a good and interpretable model for business series with strong calendar structure; if the series depends strongly on its own past or looks like a random walk, it falls behind dynamic models.
 
 ## Where do the sources differ?
 
-| Topic | Taylor and Letham (2018) | Prophet documentation | Hyndman and Athanasopoulos (FPP3) | Cryer and Chan; Murphy |
+| Topic | Prophet's original paper | Prophet documentation | Forecasting textbooks | Classical time series and ML books |
 |---|---|---|---|---|
-| Positioning of the model | A "curve-fitting" approach to forecasting at scale with the analyst in the loop | Usage-focused: defaults and tuning parameters | A nonlinear regression with changepoints and Fourier terms | Cryer and Chan present deterministic trend and cosine trend models; Murphy frames the same structure as a generalized additive model |
+| Positioning of the model | A "curve-fitting" approach to forecasting at scale with the analyst in the loop | Usage-focused: defaults and tuning parameters | A nonlinear regression with changepoints and Fourier terms | Classical time series books present deterministic trend and cosine trend models; ML books frame the same structure as a generalized additive model |
 | Accuracy claim | Shows it can compete with automatic ARIMA and ETS on Facebook event data | Recommends measuring accuracy with cross-validation | Notes that it is usually not more accurate than ETS or ARIMA | Stresses that residual autocorrelation must always be checked in deterministic trend models |
-| Sparsity | Presents the Laplace prior as changepoint selection | Describes it as the `changepoint_prior_scale` setting | Does not go into detail | Murphy derives that MAP estimation with a Laplace prior is the same as the lasso |
+| Sparsity | Presents the Laplace prior as changepoint selection | Describes it as the `changepoint_prior_scale` setting | Does not go into detail | ML books derive that MAP estimation with a Laplace prior is the same as the lasso |
 | Uncertainty | Simulates future changepoints at the past rate | States that intervals by default include only trend and noise uncertainty, and that seasonal uncertainty needs MCMC | Shows that the intervals are often narrow | In ARIMA, intervals are derived analytically from the model |
 
 The experiments on this page support both sides: on the order series with strong calendar structure, Prophet recovers the components almost exactly; on the CO₂, air pollution and exchange rate series it falls behind dynamic models or the naive forecast.

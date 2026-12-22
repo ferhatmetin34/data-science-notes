@@ -13,7 +13,7 @@ An analogy: the map of a new city shows the names of only two neighbourhoods, bu
 
 ## The assumptions of semi-supervised learning
 
-Unlabelled examples carry no direct information about the classes. For them to help, we have to assume some relationship between the data and the classes. The book by Chapelle, Schölkopf and Zien (2006) groups these assumptions under three headings:
+Unlabelled examples carry no direct information about the classes. For them to help, we have to assume some relationship between the data and the classes. These assumptions are usually grouped under three headings:
 
 - **Smoothness:** two examples that are very close to each other are probably in the same class. Two batches with almost the same sugar and acidity are most likely the same kind of product.
 - **Cluster assumption:** if the examples form clusters, examples in the same cluster are in the same class. Put equivalently, the border between classes runs through **low-density** regions where examples are sparse.
@@ -140,7 +140,7 @@ Active learning has four known problems:
 
 Active learning and semi-supervised learning complement each other. Active learning sends the examples the model is **least sure** about to the expert; semi-supervised learning spreads labels by itself to the examples the model is **most sure** about. Both can be used in the same loop: in each round the most uncertain examples are labelled, and then label propagation spreads the new labels along the graph. That way the expert's time is spent only on the genuinely hard examples.
 
-When choosing methods, keep in mind that the sources stress different things. The classic semi-supervised literature (Chapelle and colleagues, Zhu) focuses on graph and cluster methods and works well on small, tabular data. The deep learning literature (such as FixMatch) favours consistency methods based on data augmentation, but these are strong on data where meaningful augmentation is possible, like images and text. The warning of Oliver and colleagues (2018) comes before both: [transfer learning](#transfer) from a large pretrained model is often a cheaper and stronger start than a semi-supervised method, so it must be included in the comparison.
+When choosing methods, keep in mind that the sources stress different things. The classic semi-supervised literature focuses on graph and cluster methods and works well on small, tabular data. The deep learning literature (such as FixMatch) favours consistency methods based on data augmentation, but these are strong on data where meaningful augmentation is possible, like images and text. The warning of Oliver and colleagues (2018) comes before both: [transfer learning](#transfer) from a large pretrained model is often a cheaper and stronger start than a semi-supervised method, so it must be included in the comparison.
 
 **In short:** leaving hard examples to the expert and easy ones to label propagation is the way to use the labelling budget most efficiently; but a semi-supervised method should always be compared with a well-tuned supervised model and with transfer learning.
 

@@ -364,15 +364,3 @@ Target an earlier layer with finer resolution, or try a variant with per-locatio
 
 The method shows the image's own structure (edges, bright regions), not what the model has learned; the map cannot be used to explain the model. Grad-CAM passes this test: in the experiment the rank correlation dropped from 0.97 to 0.02.
 </details>
-
-## References
-
-- Zhou, B., Khosla, A., Lapedriza, A., Oliva, A., Torralba, A. (2016). *Learning Deep Features for Discriminative Localization.* CVPR.
-- Selvaraju, R. R. et al. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization.* ICCV.
-- Chattopadhay, A. et al. (2018). *Grad-CAM++: Generalized Gradient-Based Visual Explanations for Deep Convolutional Networks.* WACV.
-- Wang, H. et al. (2020). *Score-CAM: Score-Weighted Visual Explanations for Convolutional Neural Networks.* CVPR Workshops.
-- Adebayo, J. et al. (2018). *Sanity Checks for Saliency Maps.* NeurIPS.
-- Petsiuk, V., Das, A., Saenko, K. (2018). *RISE: Randomized Input Sampling for Explanation of Black-box Models.* BMVC.
-- Zech, J. R. et al. (2018). *Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs.* PLOS Medicine.
-- Geirhos, R. et al. (2020). *Shortcut learning in deep neural networks.* Nature Machine Intelligence.
-- Molnar, C. *Interpretable Machine Learning*, chapter "Pixel Attribution (Saliency Maps)".

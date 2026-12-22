@@ -197,7 +197,7 @@ Pratik çözüm, fonksiyona bir yapı varsaymaktır. **GAM** (generalized additi
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Hastie, Tibshirani ve Friedman (ESL) | Wasserman (All of Nonparametric Statistics) | Wand ve Jones (Kernel Smoothing); Fan ve Gijbels | Cleveland; ISLR |
+| Konu | İstatistiksel öğrenme kitapları | Nonparametrik istatistik kitapları | Kernel smoothing kitapları | Uygulamalı kaynaklar (LOESS, giriş kitapları) |
 |---|---|---|---|---|
 | Çıkış noktası | Smoothing spline ve ridge benzerliği, sonra kernel yöntemleri | Linear smoother çerçevesi ve risk tahmini | Kernel ve local polynomial teorisi, asimptotik bias ve variance | Grafiksel keşif aracı olarak LOESS |
 | Bandwidth seçimi | Cross validation ve GCV, df ile karşılaştırma | LOOCV kısayolu ve GCV, güven bantları | Plug-in yöntemleri öne çıkar, cross validation'ın yüksek variance'ını eleştirir | span'ı gözle ya da CV ile seçer |

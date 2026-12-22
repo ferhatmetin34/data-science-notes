@@ -206,7 +206,7 @@ Simülasyon optimizasyonla birleştiğinde **simulation optimization** adını a
 |---|---|---|
 | Amaç: beklenen değer mi risk mi? | Birge ve Louveaux beklenen maliyeti standart amaç olarak alır. | Shapiro, Dentcheva ve Ruszczyński riskten kaçınan kararlar için CVaR gibi risk ölçülerini önerir; beklenen değer kötü senaryoları gizleyebilir. |
 | Belirsizliği modelleme | Stochastic programming dağılımın bilindiğini varsayar. | Robust optimization (Ben-Tal ve Nemirovski) dağılımı değil, bir belirsizlik kümesini kullanır ve en kötü durumu en iyi yapar. |
-| Formül mü simülasyon mu? | Hillier ve Lieberman kapasite planlamasında kapalı formülleri (Erlang C) ilk araç olarak verir. | Law ve Kelton, gerçek sistemlerin varsayımları nadiren sağladığını, simülasyonun asıl araç olduğunu savunur. |
+| Formül mü simülasyon mu? | Klasik OR kitapları kapasite planlamasında kapalı formülleri (Erlang C) ilk araç olarak verir. | Law ve Kelton, gerçek sistemlerin varsayımları nadiren sağladığını, simülasyonun asıl araç olduğunu savunur. |
 | Kingman yaklaşımı | Hopp ve Spearman (Factory Physics) onu üretim hatlarında pratik bir kural olarak kullanır. | Kuyruk teorisi kitapları onun yalnızca yüksek kullanım oranında doğru olduğunu, düşük $\rho$'da hata yapabildiğini vurgular. |
 
 ## Python ile

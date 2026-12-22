@@ -145,7 +145,7 @@ In that case **approximate dynamic programming** is used: the value function is 
 
 | Topic | Difference | What to do |
 |---|---|---|
-| Cost or reward? | Operations research books (Bertsekas, Puterman) mostly minimize cost and write $\min$; reinforcement learning books (Sutton and Barto) maximize reward and write $\max$ | It is the same theory; flip the signs to go from one to the other, and check which is used before mixing formulas |
+| Cost or reward? | Operations research books mostly minimize cost and write $\min$; reinforcement learning books maximize reward and write $\max$ | It is the same theory; flip the signs to go from one to the other, and check which is used before mixing formulas |
 | Numbering stages | Some sources number backwards by "stages to go" ($V_n$, $n$ days left), others forwards by calendar ($V_t$) | Read correctly by checking at which end the boundary condition ($V = 0$) sits |
 | Memoization vs tabulation | Algorithms books (Cormen and colleagues) present both as equivalent forms of DP; some sources count only the table as "real" DP | Both store the same subproblems; choose by recursion depth and unnecessary subproblems |
 | Number of policy iteration steps | Introductory sources say policy iteration finishes "in a few steps"; theoretical work shows the worst case can be large (though strongly polynomial for fixed γ) | Expect few steps in practice; on large state spaces also count the cost of the linear system at each step |

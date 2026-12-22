@@ -135,7 +135,7 @@ $$s(t) = \sum_{n=1}^{N}\left[a_n \cos\!\left(\frac{2\pi n t}{P}\right) + b_n \si
 - $N$: **Fourier derecesi**; kaç harmonik kullanıldığı. $n = 1$ terimi periyotta bir kez dalgalanan temel dalgadır, $n = 2$ iki kez, $n = 3$ üç kez dalgalanır.
 - $a_n$, $b_n$: her harmoniğin kosinüs ve sinüs katsayıları. Bunlar regresyonla tahmin edilir ve $\boldsymbol\beta \sim \mathcal N(0, \sigma_s^2)$ önseli alır; $\sigma_s$ **seasonality_prior_scale** parametresidir (varsayılan 10).
 
-Neden sinüs ve kosinüs birlikte? Tek bir harmoniğin genliği ve fazı (tepe noktasının yeri) bilinmez. $A\cos(2\pi n t/P - \varphi)$ biçimi bu iki bilinmeyeni doğrusal olmayan biçimde içerir; ama trigonometrik özdeşlikle $a_n \cos(\cdot) + b_n\sin(\cdot)$ olarak yazılınca katsayılar doğrusal hale gelir. Genlik $A = \sqrt{a_n^2 + b_n^2}$, faz da $\varphi = \operatorname{atan2}(b_n, a_n)$ olarak geri bulunur. Cryer ve Chan bu yaklaşımı **kosinüs trendi** adıyla anlatır.
+Neden sinüs ve kosinüs birlikte? Tek bir harmoniğin genliği ve fazı (tepe noktasının yeri) bilinmez. $A\cos(2\pi n t/P - \varphi)$ biçimi bu iki bilinmeyeni doğrusal olmayan biçimde içerir; ama trigonometrik özdeşlikle $a_n \cos(\cdot) + b_n\sin(\cdot)$ olarak yazılınca katsayılar doğrusal hale gelir. Genlik $A = \sqrt{a_n^2 + b_n^2}$, faz da $\varphi = \operatorname{atan2}(b_n, a_n)$ olarak geri bulunur. Bu yaklaşıma **kosinüs trendi** de denir.
 
 **Çözümlü örnek.** Bir spor salonunun günlük giriş sayısında haftalık desen olsun ve $N = 1$, $a_1 = 30$, $b_1 = 40$ tahmin edilmiş olsun. Genlik $\sqrt{30^2 + 40^2} = 50$ kişidir; yani en kalabalık gün ortalamanın yaklaşık 50 kişi üstünde, en tenha gün 50 kişi altındadır. Değerler:
 
@@ -231,17 +231,17 @@ Zayıf olduğu durumlar ve çözümleri şunlardır:
 - **Kısa seriler.** İki yıldan kısa bir günlük seride yıllık mevsim ile trend birbirinden ayrılamaz; model yıllık dalgayı trend kırılması sanabilir. *Nasıl çözülür:* Yıllık mevsimi kapatmak ya da Fourier derecesini düşürmek, mümkünse benzer serilerden bilgi kullanmak.
 - **Yanlış güven aralıkları.** Kalıntılar otokorelasyonluysa aralıklar çok dar kalır. *Nasıl çözülür:* Kalıntıların ACF'sine ve [Ljung-Box testine](#acf-pacf) bakmak; aralıkların gerçek kapsamasını geriye dönük testle ölçmek.
 
-Hyndman ve Athanasopoulos'un ders kitabı Prophet'ı, değişim noktalı doğrusal olmayan bir regresyon olarak sunar ve çoğu durumda üstel düzeltme ya da ARIMA'dan daha doğru tahmin vermediğini belirtir. Bunun teorik nedeni yukarıdaki ilk maddedir: ETS ve ARIMA durum ya da gecikme kullanan **dinamik** modellerdir ve son gözlemlerden öğrenmeye devam ederler; Prophet ise **deterministik** bir zaman fonksiyonudur ve son gözlemlere ancak trend kırılmaları aracılığıyla tepki verebilir.
+Tahmin üzerine yaygın bir ders kitabı Prophet'ı, değişim noktalı doğrusal olmayan bir regresyon olarak sunar ve çoğu durumda üstel düzeltme ya da ARIMA'dan daha doğru tahmin vermediğini belirtir. Bunun teorik nedeni yukarıdaki ilk maddedir: ETS ve ARIMA durum ya da gecikme kullanan **dinamik** modellerdir ve son gözlemlerden öğrenmeye devam ederler; Prophet ise **deterministik** bir zaman fonksiyonudur ve son gözlemlere ancak trend kırılmaları aracılığıyla tepki verebilir.
 
 **Kısaca:** Prophet, takvime bağlı yapısı güçlü olan iş serilerinde iyi ve yorumlanabilir bir modeldir; seri kendi geçmişine güçlü biçimde bağlıysa ya da rastgele yürüyüşe benziyorsa dinamik modellerin gerisinde kalır.
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Taylor ve Letham (2018) | Prophet belgeleri | Hyndman ve Athanasopoulos (FPP3) | Cryer ve Chan; Murphy |
+| Konu | Prophet'ın özgün makalesi | Prophet belgeleri | Tahmin ders kitapları | Klasik zaman serisi ve ML kitapları |
 |---|---|---|---|---|
-| Modelin konumu | Analistin döngüye dahil olduğu, ölçekli tahmin için bir "eğri uydurma" yaklaşımı | Kullanım odaklı: varsayılanlar ve ayar parametreleri | Değişim noktalı ve Fourier terimli doğrusal olmayan regresyon | Cryer ve Chan deterministik trend ve kosinüs trendi modellerini anlatır; Murphy aynı yapıyı genelleştirilmiş toplamsal model olarak çerçeveler |
+| Modelin konumu | Analistin döngüye dahil olduğu, ölçekli tahmin için bir "eğri uydurma" yaklaşımı | Kullanım odaklı: varsayılanlar ve ayar parametreleri | Değişim noktalı ve Fourier terimli doğrusal olmayan regresyon | Klasik zaman serisi kitapları deterministik trend ve kosinüs trendi modellerini anlatır; ML kitapları aynı yapıyı genelleştirilmiş toplamsal model olarak çerçeveler |
 | Doğruluk iddiası | Facebook olay verisinde otomatik ARIMA ve ETS ile rekabet edebildiğini gösterir | Doğruluğu çapraz doğrulamayla ölçmeyi önerir | Çoğu zaman ETS ya da ARIMA'dan daha doğru olmadığını belirtir | Deterministik trend modellerinde kalıntıların otokorelasyonunun mutlaka denetlenmesi gerektiğini vurgular |
-| Seyreklik | Laplace önselini değişim noktası seçimi olarak sunar | `changepoint_prior_scale` ayarı olarak anlatır | Ayrıntıya girmez | Murphy, Laplace önselli MAP tahmininin lasso ile aynı olduğunu türetir |
+| Seyreklik | Laplace önselini değişim noktası seçimi olarak sunar | `changepoint_prior_scale` ayarı olarak anlatır | Ayrıntıya girmez | ML kitapları, Laplace önselli MAP tahmininin lasso ile aynı olduğunu türetir |
 | Belirsizlik | Gelecekteki değişim noktalarını geçmişteki hızla benzetir | Aralıkların varsayılan olarak yalnızca trend ve gürültü belirsizliğini içerdiğini, mevsimsel belirsizlik için MCMC gerektiğini belirtir | Aralıkların çoğu zaman dar olduğunu gösterir | ARIMA'da aralıklar modelden analitik olarak türetilir |
 
 Bu sayfanın deneyleri iki tarafı da destekliyor: takvim yapısı güçlü olan sipariş serisinde Prophet bileşenleri neredeyse tam olarak geri buluyor; CO₂, hava kirliliği ve döviz kuru serilerinde ise dinamik modellerin ya da naif tahminin gerisinde kalıyor.

@@ -10,7 +10,7 @@ Bu soru her model karşılaştırmasında sorulmalıdır, çünkü bir test küm
 
 ## McNemar testi
 
-Notlardaki tanım: McNemar testi, aynı test kümesinde yalnızca **birinin doğru** bildiği örneklere bakar. İki modelin her örnekteki sonucunu bir 2×2 tabloya yazarız:
+Tanım: McNemar testi, aynı test kümesinde yalnızca **birinin doğru** bildiği örneklere bakar. İki modelin her örnekteki sonucunu bir 2×2 tabloya yazarız:
 
 | | B doğru | B yanlış |
 |---|---|---|

@@ -147,7 +147,7 @@ Durum sayısı $N$ da veriden seçilmelidir. Olabilirlik $N$ ile her zaman artar
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Rabiner (1989) | Murphy | Hamilton (1989) ve finans literatürü | Konuşma ve biyoinformatik uygulamaları |
+| Konu | Konuşma tanıma klasikleri | Makine öğrenmesi kitapları | Finans literatürü (rejim modelleri) | Konuşma ve biyoinformatik uygulamaları |
 |---|---|---|---|---|
 | Çerçeve | Üç temel problem: olasılık hesabı, kod çözme, öğrenme | Grafiksel model; HMM'yi durum uzayı modelleriyle aynı bölümde, ayrık ve sürekli durum karşılığı olarak sunar | Markov geçişli regresyon; durumlar ekonomik rejimler | Durumlar sesbirimleri ya da gen bölgeleri; yapı genellikle alan bilgisiyle sabitlenir |
 | Kod çözme | Viterbi'yi ve tek tek en olası durumları ayrı ölçütler olarak tanımlar | Viterbi'nin MAP yolu, düzleştirmenin ise günlük doğruluğu en büyüklediğini vurgular | Süzülmüş ve düzleştirilmiş rejim olasılıklarını raporlar | Viterbi ağırlıklıdır, çünkü tutarlı bir dizi gerekir |

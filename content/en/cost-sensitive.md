@@ -2,7 +2,7 @@
 
 Think of an insurer's claims review team. For each incoming claim there are two possible decisions: pay it, or have an expert investigate it. An investigation costs 150 TL. If a fraudulent claim is paid without investigation, the company loses the whole amount (around 1,300 TL on average). The two errors aren't worth the same: an unnecessary investigation costs 150 TL, a missed fraud 1,300 TL. A model that minimizes the **number** of errors may not be the right model for this company.
 
-The definition in the notes sums up the difference: classic learning minimizes the **number** of errors, cost-sensitive learning minimizes their **cost**. This page covers how to put numbers on costs, how to compute the best threshold with calibrated probabilities, and the different ways of giving the cost to the model.
+A short definition sums up the difference: classic learning minimizes the **number** of errors, cost-sensitive learning minimizes their **cost**. This page covers how to put numbers on costs, how to compute the best threshold with calibrated probabilities, and the different ways of giving the cost to the model.
 
 > **In real life:** an online shop uses a model to decide, when a return request comes in, whether to refund without checking the item at the warehouse or to check it first. Checking costs labour; an unchecked refund sometimes means taking back a damaged or different item. The company sets the threshold per product with the rule "probability of a fake return × product price > cost of checking"; expensive products go to checking at a lower probability.
 
@@ -10,7 +10,7 @@ The definition in the notes sums up the difference: classic learning minimizes t
 
 ## Types of cost
 
-The table in the notes is a reminder that cost isn't only "wrong predictions":
+The table below is a reminder that cost isn't only "wrong predictions":
 
 | Cost type | Example |
 |---|---|
@@ -45,17 +45,17 @@ $$E[\text{cost} \mid \text{act}] = p\,C_{TP} + (1-p)\,C_{FP}, \qquad E[\text{cos
 - $C_{TP}, C_{FP}, C_{FN}, C_{TN}$: the costs of the four outcomes, in the same currency. A benefit is written as a negative cost.
 - Decision rule: pick the decision with the smaller expected cost.
 
-**The simple case: correct decisions cost nothing.** If $C_{TP} = C_{TN} = 0$, "act" is cheaper when $p\,C_{FN} > (1-p)\,C_{FP}$. Solving for $p$ gives the formula in the notes:
+**The simple case: correct decisions cost nothing.** If $C_{TP} = C_{TN} = 0$, "act" is cheaper when $p\,C_{FN} > (1-p)\,C_{FP}$. Solving for $p$ gives the basic threshold formula:
 
 $$t^{*} = \frac{C_{FP}}{C_{FP} + C_{FN}}$$
 
 **Terms:**
 - $t^{*}$: the best threshold; we act on observations with a probability above it.
-- The example in the notes: if an FN is 9 times as expensive as an FP, $t^{*} = 1/(1+9) = 0.1$. Even when an observation has only a 10% chance of being positive, acting is cheaper.
-- In the fraud example in the VM 532 lecture notes, a missed fraud costs 200 units and a manual review 5: $t^{*} = 5/205 = 0.024$.
+- Example: if an FN is 9 times as expensive as an FP, $t^{*} = 1/(1+9) = 0.1$. Even when an observation has only a 10% chance of being positive, acting is cheaper.
+- In a fraud example, a missed fraud costs 200 units and a manual review 5: $t^{*} = 5/205 = 0.024$.
 - If the two costs are equal, $t^{*} = 0.5$; the default threshold is right only in this special case.
 
-**An inconsistency between sources.** Murphy's book writes the same rule with an odds ratio: say positive if $p(y=1 \mid x)/p(y=0 \mid x) > L_{FP}/L_{FN}$. Solving this inequality for $p$, with $L_{FN} = c \cdot L_{FP}$ the threshold is $1/(1+c)$: if a false negative costs twice as much ($c = 2$), the threshold is $1/3$. In the printing of the book I have, though, the threshold for the same example is given as $2/3$. Intuition points to the right answer: if missing is more expensive, we should act at a **lower** probability, so the threshold must fall below 0.5. This is where checking a formula taken from a source against a small numeric example pays off.
+**An inconsistency between sources.** Some textbooks write the same rule with an odds ratio: say positive if $p(y=1 \mid x)/p(y=0 \mid x) > L_{FP}/L_{FN}$. Solving this inequality for $p$, with $L_{FN} = c \cdot L_{FP}$ the threshold is $1/(1+c)$: if a false negative costs twice as much ($c = 2$), the threshold is $1/3$. In the printing of the book I have, though, the threshold for the same example is given as $2/3$. Intuition points to the right answer: if missing is more expensive, we should act at a **lower** probability, so the threshold must fall below 0.5. This is where checking a formula taken from a source against a small numeric example pays off.
 
 **When correct decisions cost something too.** Elkan (2001) gives the general threshold using all four cells:
 
@@ -64,7 +64,7 @@ $$t^{*} = \frac{C_{FP} - C_{TN}}{(C_{FP} - C_{TN}) + (C_{FN} - C_{TP})}$$
 **Terms:**
 - $C_{FP} - C_{TN}$: the extra cost of "acting" on a negative.
 - $C_{FN} - C_{TP}$: the extra cost of "not acting" on a positive, i.e. what acting saves.
-- With $C_{TP} = C_{TN} = 0$ it reduces to the formula in the notes.
+- With $C_{TP} = C_{TN} = 0$ it reduces to the basic threshold formula.
 
 **Hand example: claims review.** An investigation costs 150 TL. In an investigated fraudulent claim, 70% of the amount is recovered; for an amount of 1,337 TL that is 936 TL. Costs: $C_{FP} = 150$ (an unnecessary investigation), $C_{TN} = 0$, $C_{FN} = 1{,}337$ (the whole amount is lost), $C_{TP} = 150 - 936 = -786$ (investigation fee minus the recovery; negative, i.e. a gain). The simple formula gives $150/(150 + 1{,}337) = 0.101$; the general formula $150/(150 + 1{,}337 + 786) = 0.066$. Because an investigation also recovers money, the threshold drops further.
 
@@ -80,7 +80,7 @@ With the defaults (false alarm 100 TL, missed case 900 TL, positives 10%) the be
 
 ## Ways of giving the cost to the model
 
-The notes separate two approaches: **direct** (putting the cost in the loss function) and **meta-learning** (under- or oversampling in preprocessing, threshold tuning in postprocessing). Each has pros and cons.
+There are two approaches: **direct** (putting the cost in the loss function) and **meta-learning** (under- or oversampling in preprocessing, threshold tuning in postprocessing). Each has pros and cons.
 
 **1. Tuning the threshold (postprocessing).** The model is trained as usual, the probabilities are calibrated, and the threshold is moved to $t^{*}$. It is the simplest and most flexible route: when costs change, the model isn't retrained, only the threshold changes. It needs calibrated probabilities.
 
@@ -90,7 +90,7 @@ The notes separate two approaches: **direct** (putting the cost in the loss func
 
 **4. Observation-specific cost.** When the cost differs for every observation (the claim amount, say), a single threshold isn't enough. The rule is written per observation: $p_i \times \text{benefit}_i > \text{cost of acting}$. This is the most powerful and most overlooked form of cost-sensitive learning.
 
-**5. A reject option.** Sometimes there is a third decision: "not sure, ask a person". An exercise in Murphy's book sets this up with numbers; with my own numbers: a wrong automatic decision costs 10 TL, a person looking at the case 3 TL. Saying positive has an expected cost of $10(1-p)$, saying negative $10p$, asking a person 3 TL. The result is two thresholds: if $p < 0.3$, automatically "negative"; if $p > 0.7$, automatically "positive"; in the uncertain region between them, ask a person. As human review gets cheaper, the uncertain region widens.
+**5. A reject option.** Sometimes there is a third decision: "not sure, ask a person". Let's set this up with numbers: a wrong automatic decision costs 10 TL, a person looking at the case 3 TL. Saying positive has an expected cost of $10(1-p)$, saying negative $10p$, asking a person 3 TL. The result is two thresholds: if $p < 0.3$, automatically "negative"; if $p > 0.7$, automatically "positive"; in the uncertain region between them, ask a person. As human review gets cheaper, the uncertain region widens.
 
 **In short:** cost can be given to the model through threshold tuning, weights, resampling, observation-specific rules or a reject option; the most flexible is threshold tuning with calibrated probabilities, the most powerful, when cost varies by observation, is the observation-specific rule.
 
@@ -103,12 +103,12 @@ The code in the Python section generates 30,000 synthetic insurance claims; abou
 | Investigate nothing | 0 | 0 | 1,786,731 |
 | Investigate everything | 15,000 | 762 | 999,288 |
 | Threshold 0.5 | 52 | 17 | 1,709,440 |
-| Threshold 0.100 (formula in the notes) | 1,904 | 360 | 493,041 |
+| Threshold 0.100 (basic threshold formula) | 1,904 | 360 | 493,041 |
 | Threshold 0.065 (four-cell formula) | 3,161 | 480 | 235,759 |
 | Class weight 1:9, threshold 0.5 | 1,671 | 346 | 564,745 |
 | Per-claim rule: p × 0.7 × amount > 150 | 1,687 | 307 | 194,747 |
 
-How to read the table: each row is a decision rule; a low last column is good. The default threshold 0.5 gives almost the same result as doing nothing (52 investigations, 1.71 million TL); even "investigate everything" is far cheaper. The formula in the notes cuts the cost to 493 thousand TL, and the four-cell formula, which also counts the recovery, to 236 thousand TL. The class weight (1:9) gives a result close to the formula (565 thousand TL), but the probabilities obtained this way are no longer calibrated. The cheapest rule is the per-claim one: it catches fewer frauds (307), but because it focuses on **large** claims, the cost falls to 195 thousand TL. The right question isn't "how many frauds did we catch?" but "how much money did we save?".
+How to read the table: each row is a decision rule; a low last column is good. The default threshold 0.5 gives almost the same result as doing nothing (52 investigations, 1.71 million TL); even "investigate everything" is far cheaper. The basic threshold formula cuts the cost to 493 thousand TL, and the four-cell formula, which also counts the recovery, to 236 thousand TL. The class weight (1:9) gives a result close to the formula (565 thousand TL), but the probabilities obtained this way are no longer calibrated. The cheapest rule is the per-claim one: it catches fewer frauds (307), but because it focuses on **large** claims, the cost falls to 195 thousand TL. The right question isn't "how many frauds did we catch?" but "how much money did we save?".
 
 ## In Python
 

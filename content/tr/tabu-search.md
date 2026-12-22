@@ -68,7 +68,7 @@ Yukarıdaki tabu listesi **kısa dönemli hafızadır**. Gelişmiş tabu search 
 - **Yoğunlaştırma (intensification):** iyi çözümlerde sık görülen özellikleri (örneğin "J işi hep başta") kaydedip aramayı o bölgeye geri döndürmek.
 - **Çeşitlendirme (diversification):** çok sık yapılan hamleleri cezalandırıp hiç denenmemiş özellikleri ödüllendirerek aramayı yeni bölgelere itmek; bunun için hangi özelliğin ne sıklıkla kullanıldığını tutan bir **frekans hafızası** kullanılır.
 
-Glover ve Laguna'nın *Tabu Search* (1997) kitabı yöntemin asıl gücünün bu uyarlanabilir hafızada olduğunu vurgular. Daha basit tanıtımlar ise tabu search'ü sadece "tabu listeli hill climbing" olarak anlatır. İkisi arasındaki fark, uygulamada genellikle orta büyüklükteki problemlerde küçük, çok büyük ve zor problemlerde ise büyüktür.
+Yöntemin kurucuları asıl gücün bu uyarlanabilir hafızada olduğunu vurgular. Daha basit tanıtımlar ise tabu search'ü sadece "tabu listeli hill climbing" olarak anlatır. İkisi arasındaki fark, uygulamada genellikle orta büyüklükteki problemlerde küçük, çok büyük ve zor problemlerde ise büyüktür.
 
 **Kısaca:** kısa dönemli hafıza geri dönmeyi engeller; uzun dönemli hafıza iyi bölgelere geri dönmeyi (yoğunlaştırma) ya da yeni bölgelere gitmeyi (çeşitlendirme) sağlar.
 

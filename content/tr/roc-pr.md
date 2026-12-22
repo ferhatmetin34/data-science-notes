@@ -37,7 +37,7 @@ Bu noktaları sırayla birleştirince basamaklı bir eğri çıkar: her pozitif 
 
 ## AUC: bir olasılık olarak okumak
 
-ROC eğrisinin altındaki alana **AUC** (area under the curve) denir. Notlardaki tanım, AUC'nin en sezgisel okumasıdır: **rastgele seçilen bir pozitifin skorunun, rastgele seçilen bir negatifin skorundan yüksek olma olasılığı**.
+ROC eğrisinin altındaki alana **AUC** (area under the curve) denir. Şu tanım, AUC'nin en sezgisel okumasıdır: **rastgele seçilen bir pozitifin skorunun, rastgele seçilen bir negatifin skorundan yüksek olma olasılığı**.
 
 $$\text{AUC} = P\big(s(x^{+}) > s(x^{-})\big) = \frac{1}{n_+ \, n_-}\sum_{i \in +}\sum_{j \in -}\Big(\mathbb{1}[s_i > s_j] + \tfrac12\,\mathbb{1}[s_i = s_j]\Big)$$
 
@@ -78,7 +78,7 @@ $$\text{AP} = \sum_{n} (R_n - R_{n-1})\, P_n$$
 
 ## Dengesiz veride neden PR'a bakılır?
 
-Notlardaki örnek bunu iki sayıyla gösterir: 10 pozitif ve 100.000 negatifte A modeli 900, B modeli 90 kişiyi işaretliyor; ikisi de 9 pozitifi yakalıyor. TPR ikisinde de 0,9. FPR A'da $891/100.000 = 0{,}0089$, B'de $81/100.000 = 0{,}0008$: ikisi de sıfıra çok yakın ve ROC grafiğinde neredeyse aynı noktada görünürler. Ama precision A'da $9/900 = 0{,}01$, B'de $9/90 = 0{,}10$: B on kat daha iyidir. FPR'nin paydası 100.000 negatiftir ve bu büyük sayı yüzlerce yanlış alarmı "küçük bir oran" gibi gösterir; precision ise yanlış alarmları doğrudan modelin işaretledikleriyle kıyaslar.
+Bir örnek bunu iki sayıyla gösterir: 10 pozitif ve 100.000 negatifte A modeli 900, B modeli 90 kişiyi işaretliyor; ikisi de 9 pozitifi yakalıyor. TPR ikisinde de 0,9. FPR A'da $891/100.000 = 0{,}0089$, B'de $81/100.000 = 0{,}0008$: ikisi de sıfıra çok yakın ve ROC grafiğinde neredeyse aynı noktada görünürler. Ama precision A'da $9/900 = 0{,}01$, B'de $9/90 = 0{,}10$: B on kat daha iyidir. FPR'nin paydası 100.000 negatiftir ve bu büyük sayı yüzlerce yanlış alarmı "küçük bir oran" gibi gösterir; precision ise yanlış alarmları doğrudan modelin işaretledikleriyle kıyaslar.
 
 Python bölümündeki deneyde aynı etki tek bir modelde görülüyor. Bir boosting modelinin test kümesinden negatifleri rastgele çıkarıp pozitif oranını değiştirdim. Pozitif oranı %5 iken ROC-AUC 0,895, AP 0,683; %20 iken ROC-AUC 0,896, AP 0,823; %50 iken ROC-AUC 0,888, AP 0,914. Model hiç değişmedi; ROC-AUC sabit kaldı, AP ise taban orana göre 0,68'den 0,91'e çıktı.
 
@@ -106,7 +106,7 @@ Eğri bir modeli değerlendirir; eşik ise bir kararı belirler. Eşik seçmenin
 
 **4. Maliyete göre eşik:** bir yanlış alarmın ve kaçırılan bir arızanın maliyeti biliniyorsa, beklenen maliyeti en küçük yapan eşik seçilir; olasılıklar kalibre ise bu eşik $C_{FP}/(C_{FP}+C_{FN})$'dir. Ayrıntılar [maliyete duyarlı öğrenme](#cost-sensitive) sayfasında.
 
-Murphy'nin kitabı bir beşinci özet de verir: **eşit hata oranı** (EER), yani FPR'nin FNR'ye ($1 - \text{TPR}$) eşit olduğu nokta; biyometrik doğrulamada (parmak izi, yüz tanıma) yaygın bir raporlama biçimidir.
+Bir beşinci özet daha vardır: **eşit hata oranı** (EER), yani FPR'nin FNR'ye ($1 - \text{TPR}$) eşit olduğu nokta; biyometrik doğrulamada (parmak izi, yüz tanıma) yaygın bir raporlama biçimidir.
 
 Hangisinin doğru olduğu bir istatistik sorusu değildir. Youden J nadir olaylarda çok fazla alarm üretir; F1 maliyetleri bilmez; top-k kapasiteye uyar ama kaçırılan vakaları görmez. İş kararını en iyi yansıtan yöntem seçilmeli ve eşik **doğrulama** verisinde belirlenip test verisinde ölçülmelidir.
 

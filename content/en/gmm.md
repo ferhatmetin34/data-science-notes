@@ -141,7 +141,7 @@ The first inequality comes from $\mathcal{B}$ being a lower bound for every $q$.
 
 ### 6. A trap of maximum likelihood: a component collapsing onto one point
 
-For a GMM, the maximum likelihood problem actually has no finite maximum. If a component's mean lands exactly on a data point and its variance goes to zero, the density at that point, $1/(\sigma\sqrt{2\pi})$, goes to infinity and the log-likelihood grows without bound (Bishop, 2006, section 9.2.1). Such a solution does not explain the data; it only memorises a single point. In practice this is prevented by adding a small value to the diagonal of the covariance (`reg_covar` in scikit-learn) or by a Bayesian approach that puts prior distributions on the parameters.
+For a GMM, the maximum likelihood problem actually has no finite maximum. If a component's mean lands exactly on a data point and its variance goes to zero, the density at that point, $1/(\sigma\sqrt{2\pi})$, goes to infinity and the log-likelihood grows without bound. Such a solution does not explain the data; it only memorises a single point. In practice this is prevented by adding a small value to the diagonal of the covariance (`reg_covar` in scikit-learn) or by a Bayesian approach that puts prior distributions on the parameters.
 
 Another theoretical detail is **label switching**: if the component numbers are swapped, the model is the same. So the "component 1" of two different runs on the same data can be different groups; components should be matched by their means, not their numbers.
 
@@ -187,7 +187,7 @@ In two or more dimensions each component's covariance matrix defines an ellipse.
 
 `full` is the most flexible option, but as the dimension grows the number of parameters grows with the square of the dimension; on 50-dimensional data, 1275 covariance values must be estimated for a single component, and with little data this estimate becomes unreliable. In such cases `diag`, or first reducing the dimension with [PCA](#pca), is more robust. `tied` is both flexible and economical when the clusters share the same shape but sit in different places.
 
-**The link between a GMM and K-Means.** Consider a GMM in which all components are `spherical` with the same small variance and the weights are equal. As the variance goes to zero, a point's probability of belonging to the nearest centre goes to 1 and to the others to 0; the responsibilities turn into hard assignments and EM becomes K-Means itself (Bishop, 2006, section 9.3.2). So K-Means can be seen as the most restricted, "hard" limiting case of a GMM.
+**The link between a GMM and K-Means.** Consider a GMM in which all components are `spherical` with the same small variance and the weights are equal. As the variance goes to zero, a point's probability of belonging to the nearest centre goes to 1 and to the others to 0; the responsibilities turn into hard assignments and EM becomes K-Means itself. So K-Means can be seen as the most restricted, "hard" limiting case of a GMM.
 
 **In short:** the covariance type sets the shape of the components; `full` is the most flexible but has the most parameters, and `spherical` is the most restricted option. A `spherical` GMM with equal variances going to zero turns into K-Means.
 

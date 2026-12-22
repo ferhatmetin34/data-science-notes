@@ -52,7 +52,7 @@ The point where it stops is a **local minimum**: no single change of an assignme
 
 We want to group five stores of a chain by two features: $x$ is daily visitors (hundreds of people) and $y$ is average basket size (hundreds of lira). The stores are x1(4, 2), x2(6, 4), x3(5, 1), x4(10, 6) and x5(11, 8). The two features have similar ranges, so no scaling is needed here.
 
-To start, we split the stores randomly into two clusters: C1 = {x1, x2, x4}, C2 = {x3, x5}. This is the "random partition" start used by some textbooks (for example ISLR).
+To start, we split the stores randomly into two clusters: C1 = {x1, x2, x4}, C2 = {x3, x5}. This is the "random partition" start used by some textbooks.
 
 **Round 1, compute the centres.** The centre of C1 is $M_1 = \big((4+6+10)/3,\;(2+4+6)/3\big) = (6.67,\,4)$ and the centre of C2 is $M_2 = \big((5+11)/2,\;(1+8)/2\big) = (8,\,4.5)$. The error of this starting grouping is $E = 26.67 + 42.5 = 69.17$.
 
@@ -80,7 +80,7 @@ x3 moved from C2 to C1 and x4 from C1 to C2.
 
 The algorithm stops. The result is two segments: three stores with few visitors and small baskets, and two stores with many visitors and large baskets. Trying all 15 ways of splitting five points into two clusters shows that the smallest $E$ really is 9.17; in this small example the local minimum is also the best solution.
 
-A note: in the course notes this example gave the round-2 error as $9.33 + 2.5 = 11.83$. For C1 = {(4, 2), (6, 4), (5, 1)} the centre is (5, 2.33) and the squared distances are $1.78 + 3.78 + 1.11 = 6.67$, so the correct value is 9.17.
+Check: for C1 = {(4, 2), (6, 4), (5, 1)} the centre is (5, 2.33) and the squared distances are $1.78 + 3.78 + 1.11 = 6.67$; C2 adds 2.5, so the round-2 error is $6.67 + 2.5 = 9.17$. When solving by hand, rounding one centre wrongly easily spoils this total, so recompute the centre in every round.
 
 **In short:** in two rounds x3 and x4 swapped clusters, $E$ fell from 69.17 to 9.17, and the algorithm stopped once the assignments settled.
 
@@ -114,7 +114,7 @@ The name "K-Means" covers not one algorithm but several methods with the same go
 
 | Topic | Options | Where it is used |
 |---|---|---|
-| Start | Random partition: each example gets a random cluster number | The ISLR textbook, the worked example on this page |
+| Start | Random partition: each example gets a random cluster number | Introductory textbooks, the worked example on this page |
 | | Forgy: $k$ random examples become the centres | scikit-learn `init="random"`, R `kmeans` |
 | | k-means++ | scikit-learn default |
 | Update | Lloyd: all assignments are made, then the centres are updated | scikit-learn `algorithm="lloyd"` |

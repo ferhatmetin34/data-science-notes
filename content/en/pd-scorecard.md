@@ -51,7 +51,7 @@ Suppose 9,000 of the company's 10,000 past customers are good and 1,000 bad. The
 | | 25–45 | 5,400 | 550 | 0.60 | 0.55 | 0.087 |
 | | 45 and over | 2,700 | 250 | 0.30 | 0.25 | 0.182 |
 
-The IV of delinquency is $(0.80 - 0.45)(0.575) + (0.15 - 0.30)(-0.693) + (0.05 - 0.25)(-1.609) = 0.201 + 0.104 + 0.322 = 0.627$. The same calculation gives 0.604 for limit utilisation and 0.083 for age. By Siddiqi's (2017) widely used thresholds, below 0.02 is useless, 0.02–0.1 weak, 0.1–0.3 medium and above 0.3 strong; above 0.5 is considered "too good" and may point to a variable entangled with the target (leakage). Delinquency and utilisation really are very strong variables here, but whenever such an IV appears it must be checked that the variable was measured before the observation point.
+The IV of delinquency is $(0.80 - 0.45)(0.575) + (0.15 - 0.30)(-0.693) + (0.05 - 0.25)(-1.609) = 0.201 + 0.104 + 0.322 = 0.627$. The same calculation gives 0.604 for limit utilisation and 0.083 for age. By widely used thresholds, below 0.02 is useless, 0.02–0.1 weak, 0.1–0.3 medium and above 0.3 strong; above 0.5 is considered "too good" and may point to a variable entangled with the target (leakage). Delinquency and utilisation really are very strong variables here, but whenever such an IV appears it must be checked that the variable was measured before the observation point.
 
 ## WoE and logistic regression: the theoretical link
 
@@ -84,7 +84,7 @@ A negative coefficient, however, is a warning: the variable's effect inside the 
 
 WoE coding has three advantages: it captures the non-linear relationship between a variable and the log-odds through the bins, it makes outliers and missing values harmless in their own bins, and it estimates a single parameter per variable. The same binning can also be coded with dummy variables, in which case each bin gets its own coefficient. WoE coding is the dummy model constrained so that "the bin coefficients are proportional to the WoE values": fewer parameters, less variance, but slightly less flexibility. It also has costs: information within a bin is lost, and because the WoEs are computed with the target, binning is part of the model; degrees of freedom are hidden and standard errors come out optimistic.
 
-Sources disagree on this choice. Siddiqi (2017) recommends WoE for interpretability and stability; Thomas, Edelman and Crook (2017) treat dummy coding as equally legitimate; many comparisons find the predictive power of the two very close. In the out-of-time sample in the Python section, the WoE model gives a Gini of 0.682 with 5 parameters and the dummy model 0.684 with 22 parameters. Because the true relationship is smooth (not stepwise), a model on the raw variables does slightly better at 0.692: binning costs about one Gini point here. That loss is a conscious price paid for interpretability and stability; it grows as relationships get more complex.
+Sources disagree on this choice. Some practitioners recommend WoE for interpretability and stability; others treat dummy coding as equally legitimate; many comparisons find the predictive power of the two very close. In the out-of-time sample in the Python section, the WoE model gives a Gini of 0.682 with 5 parameters and the dummy model 0.684 with 22 parameters. Because the true relationship is smooth (not stepwise), a model on the raw variables does slightly better at 0.692: binning costs about one Gini point here. That loss is a conscious price paid for interpretability and stability; it grows as relationships get more complex.
 
 **In short:** WoE is the evidence added to the log-odds in Bayes' rule. With a single variable the coefficient is exactly 1; with several, correlated variables get coefficients below 1, while independent ones can get coefficients above 1 because of non-collapsibility. A negative coefficient signals a problem.
 
@@ -194,7 +194,7 @@ In practice most bank models are hybrids: application scorecards often rely on c
 
 ## Where do sources disagree?
 
-Four points stand out. The first is the sign of WoE: Siddiqi and this site use $\ln(\%\text{good}/\%\text{bad})$; some libraries and papers use the reverse. The signs of WoEs and coefficients then flip, while IV stays the same. The second is the choice between WoE and dummy coding (above). The third is the value of reject inference: practitioner books (Siddiqi 2017) present methods such as parceling and augmentation as standard steps; academic studies (Hand and Henley 1993; Crook and Banasik 2004; Banasik and Crook 2007) show that most of these methods help only under strong assumptions and that some add no information at all. The fourth is the definition of TTC and PIT: some sources define them as properties of the rating system, others of the PD estimate; Basel documents use the phrase "long-run average PD" and do not define the word TTC.
+Four points stand out. The first is the sign of WoE: Most credit scoring books and this site use $\ln(\%\text{good}/\%\text{bad})$; some libraries and papers use the reverse. The signs of WoEs and coefficients then flip, while IV stays the same. The second is the choice between WoE and dummy coding (above). The third is the value of reject inference: practitioner books present methods such as parceling and augmentation as standard steps; academic studies show that most of these methods help only under strong assumptions and that some add no information at all. The fourth is the definition of TTC and PIT: some sources define them as properties of the rating system, others of the PD estimate; Basel documents use the phrase "long-run average PD" and do not define the word TTC.
 
 ## Simulation
 
@@ -460,16 +460,3 @@ This is MNAR: accepts with the same observed characteristics are better than rej
 
 Not necessarily. In a TTC system the realised default rates of grades fluctuate with the cycle; by the Vasicek formula, with $\rho = 0.12$ and a bad year ($z \approx -1.7$), a TTC PD of 2% corresponds to a PIT default rate of about 6%. The assessment should be made against the long-run average and over the whole cycle.
 </details>
-
-## References
-
-- Siddiqi, N. (2017), *Intelligent Credit Scoring*, 2nd edition, Wiley.
-- Thomas, L. C., Crook, J. N. and Edelman, D. B. (2017), *Credit Scoring and Its Applications*, 2nd edition, SIAM.
-- Anderson, R. (2007), *The Credit Scoring Toolkit*, Oxford University Press.
-- Baesens, B., Rösch, D. and Scheule, H. (2016), *Credit Risk Analytics*, Wiley.
-- Hand, D. J. and Henley, W. E. (1993), "Can reject inference ever work?", *IMA Journal of Mathematics Applied in Business and Industry*.
-- Crook, J. and Banasik, J. (2004), "Does reject inference really improve the performance of application scoring models?", *Journal of Banking & Finance*.
-- Banasik, J. and Crook, J. (2007), "Reject inference, augmentation, and sample selection", *European Journal of Operational Research*.
-- Gail, M. H., Wieand, S. and Piantadosi, S. (1984), "Biased estimates of treatment effect in randomized experiments with nonlinear regressions and omitted covariates", *Biometrika* (non-collapsibility in logistic regression).
-- Basel Committee on Banking Supervision, Basel Framework CRE36 (IRB minimum requirements: number of grades, PD estimation).
-- Aguais, S. et al. (2004), "Point-in-time versus through-the-cycle ratings", *The Basel Handbook*, Risk Books.

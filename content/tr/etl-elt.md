@@ -184,12 +184,10 @@ Bu araçlar birbirinin rakibi değil, çoğu zaman tamamlayıcısıdır. Modern 
 |---|---|---|
 | ETL öldü mü? | Modern veri yığını yazıları ETL'nin yerini ELT'nin aldığını söyler; Kimball geleneği ve düzenlemeye tabi sektörlerdeki uygulamalar hassas verinin hedefe ham ulaşmaması için dönüşümün önce yapılması gerektiğini vurgular. | Varsayılan olarak ELT, hassas alanlar için yükleme öncesi maskeleme kullanın. |
 | Batch mi, streaming mi? | Kreps (2014, Kappa mimarisi) her şeyin bir akış olarak işlenebileceğini savunur; Marz (Lambda mimarisi) batch ve streaming kollarını birlikte önerir; birçok uygulayıcı streaming'in çoğu iş için gereksiz karmaşıklık getirdiğini söyler. | Tazelik ihtiyacını karardan türetin; ancak gerçekten gerekiyorsa streaming kurun. |
-| Exactly-once | Kafka ve Flink belgeleri exactly-once işleme garantisi sunar; Kleppmann gibi kaynaklar uçtan uca exactly-once'ın ancak hedef yazmaları da idempotent ya da işlemsel olduğunda gerçek olduğunu vurgular. | Garantiye güvenmek yerine hedef yazmaları idempotent tasarlayın. |
+| Exactly-once | Kafka ve Flink belgeleri exactly-once işleme garantisi sunar; Veri sistemleri kitapları uçtan uca exactly-once'ın ancak hedef yazmaları da idempotent ya da işlemsel olduğunda gerçek olduğunu vurgular. | Garantiye güvenmek yerine hedef yazmaları idempotent tasarlayın. |
 | Full load ne zaman yeterli? | Bazı rehberler her zaman incremental load önerir; diğerleri küçük tablolarda full load'un daha az hataya yol açtığını savunur. | Tablo küçük ve yükleme ucuzsa full load'un basitliğini tercih edin. |
 
 **Kısaca:** kaynaklar ETL'nin hâlâ gerekli olup olmadığında, streaming'in ne kadar yaygın kullanılması gerektiğinde, exactly-once garantilerinin ne kadar güvenilir olduğunda ve full load'un ne zaman yeterli olduğunda ayrışır.
-
-Kaynaklar: Kleppmann, *Designing Data-Intensive Applications* (2017), 10. ve 11. bölümler; Reis ve Housley, *Fundamentals of Data Engineering* (O'Reilly, 2022); Kimball ve Caserta, *The Data Warehouse ETL Toolkit* (2004); Akidau, Chernyak ve Lax, *Streaming Systems* (O'Reilly, 2018); Kreps, "Questioning the Lambda Architecture" (2014); Marz ve Warren, *Big Data* (2015); Apache Airflow, dbt ve Debezium belgeleri.
 
 ## Simülasyon: üç pipeline kararı
 

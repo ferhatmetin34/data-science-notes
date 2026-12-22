@@ -140,7 +140,7 @@ Hareketli ortalama gürültüyü azaltır ama sıçramaları da yayar; wavelet i
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Cryer ve Chan | Shumway ve Stoffer | Mallat; Donoho ve Johnstone | Mühendislik (sinyal işleme) geleneği |
+| Konu | Klasik zaman serisi kitapları | Spektral analiz kitapları | Wavelet literatürü | Mühendislik (sinyal işleme) geleneği |
 |---|---|---|---|---|
 | Frekans birimi | Örnek başına döngü, $0 \le f \le 0{,}5$ | Aynı; spektral yoğunluğu otokovaryanstan tanımlar | Ölçek ve konum | Hertz ve açısal frekans ($\omega = 2\pi f$) |
 | Periodogram | Kosinüs regresyonu olarak türetir, tutarsızlığını gösterir ve yumuşatmayı önerir | Yumuşatılmış ve çoklu pencere tahminlerini ayrıntılı ele alır | Ele almaz | Welch ve pencereleme ağırlıklı |

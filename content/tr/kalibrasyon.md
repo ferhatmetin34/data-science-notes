@@ -2,7 +2,7 @@
 
 Bir hava durumu uygulaması "yarın yağmur ihtimali %70" diyor. Bu sözün bir anlamı olması için, uygulamanın "%70" dediği bütün günlere bakınca bu günlerin yaklaşık %70'inde gerçekten yağmur yağmış olması gerekir. %40'ında yağdıysa uygulama aşırı emindir; %95'inde yağdıysa çekingendir. Her iki durumda da "%70" sayısı yanıltıcıdır, uygulama yağmurlu günleri kuru günlerden ne kadar iyi ayırırsa ayırsın.
 
-Notlardaki tanım bunu tek cümlede söyler: **kalibre** bir model "%70" dediğinde, o grubun gerçekten %70'i pozitif çıkar. [ROC sayfasında](#roc-pr) gördüğümüz AUC bir **sıralama** ölçüsüdür ve bunu hiç görmez: bütün olasılıkları ikiye bölsek de AUC aynı kalır. Olasılıklar sadece sıralamak için kullanılıyorsa bu önemli değildir. Ama olasılık bir parayla, bir kapasiteyle ya da başka bir olasılıkla çarpılacaksa, olasılığın kendisinin doğru olması gerekir.
+Tanım tek cümledir: **kalibre** bir model "%70" dediğinde, o grubun gerçekten %70'i pozitif çıkar. [ROC sayfasında](#roc-pr) gördüğümüz AUC bir **sıralama** ölçüsüdür ve bunu hiç görmez: bütün olasılıkları ikiye bölsek de AUC aynı kalır. Olasılıklar sadece sıralamak için kullanılıyorsa bu önemli değildir. Ama olasılık bir parayla, bir kapasiteyle ya da başka bir olasılıkla çarpılacaksa, olasılığın kendisinin doğru olması gerekir.
 
 > **Gerçek hayatta:** bir sigorta şirketi, her poliçe için gelecek yıl hasar olma olasılığını tahmin ediyor ve primi "olasılık × beklenen hasar tutarı + masraf" olarak hesaplıyor. Model sıralamada çok iyi (AUC 0,82), ama yüksek riskli müşterilerin olasılıklarını sistematik olarak abartıyor. Sonuç: bu müşterilere gereğinden yüksek prim teklif ediliyor ve rakiplere kaçıyorlar. Ekip olasılıkları ayrı bir veriyle kalibre ettiğinde sıralama değişmiyor ama primler gerçek riske yaklaşıyor.
 
@@ -16,7 +16,7 @@ Kalibrasyonu görmenin en kolay yolu **güvenilirlik diyagramıdır** (reliabili
 - **Çekingen** (underconfident) bir modelde durum tersidir: eğri düşük olasılıklarda köşegenin altında, yüksek olasılıklarda üstündedir. Model olasılıkları ortaya, 0,5'e doğru sıkıştırır.
 - Eğrinin bütünüyle köşegenin bir yanında olması sistematik bir **kaymadır**: model olasılıkları hep olduğundan yüksek ya da düşük söyler.
 
-Notlardaki görsel bir modelin güvenilirlik diyagramını gösteriyor:
+Aşağıdaki görsel bir modelin güvenilirlik diyagramını gösteriyor:
 
 ![Kalibrasyon](gorseller/17_kalibrasyon.png)
 
@@ -26,7 +26,7 @@ Notlardaki görsel bir modelin güvenilirlik diyagramını gösteriyor:
 
 ## Brier skoru, ECE ve MCE
 
-Notlardaki formüller:
+Formüller:
 
 $$\text{Brier} = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)^2 \qquad \text{ECE} = \sum_{m=1}^{M}\frac{|B_m|}{n}\,\big|\text{acc}(B_m) - \text{conf}(B_m)\big|$$
 
@@ -69,7 +69,7 @@ Varsayılan ayarlarda (aşırı güven 2) model "%90" dediğinde gerçekleşen o
 
 ## Olasılıklar nasıl düzeltilir?
 
-Notlardaki iki yöntem:
+İki yaygın yöntem:
 
 | Yöntem | Özellik |
 |---|---|

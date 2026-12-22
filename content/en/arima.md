@@ -129,7 +129,7 @@ flowchart LR
 - Practical rules: at least 50, preferably 100 observations; start with $p+q \le 3$; compare candidates with AIC.
 - No autocorrelation should remain in the residuals (Ljung-Box test).
 
-In diagnostic checking, three things are expected of the residuals. First, no significant bar should remain in the residuals' [ACF](#acf-pacf), and the Ljung-Box test should not reject the white noise hypothesis; if it does, some dynamics remain uncaptured. Second, the variance of the residuals should be constant over time; if not, a log transform or a volatility model is needed. Third, the residuals should be roughly normal; if not, the forecast intervals are unreliable. In addition, Cryer and Chan recommend an **overfitting** check: adding one AR and one MA term to the chosen model and seeing that the new coefficients are insignificant and the old ones do not change confirms that the model is adequate.
+In diagnostic checking, three things are expected of the residuals. First, no significant bar should remain in the residuals' [ACF](#acf-pacf), and the Ljung-Box test should not reject the white noise hypothesis; if it does, some dynamics remain uncaptured. Second, the variance of the residuals should be constant over time; if not, a log transform or a volatility model is needed. Third, the residuals should be roughly normal; if not, the forecast intervals are unreliable. In addition, an **overfitting** check is recommended: adding one AR and one MA term to the chosen model and seeing that the new coefficients are insignificant and the old ones do not change confirms that the model is adequate.
 
 **In short:** the Box-Jenkins method applies the steps of making the series stationary, identifying with the ACF and PACF, estimating and checking the residuals, in a cycle guided by the principle of parsimony.
 
@@ -172,7 +172,7 @@ $$y_t = c + \beta x_t + u_t, \qquad \phi(B)\,(1-B)^d\,u_t = \theta(B)\,\varepsil
 - $u_t$: the regression error; it can be autocorrelated and is modelled with ARIMA.
 - $\varepsilon_t$: the white noise shock of the ARIMA.
 
-When an external variable is given, statsmodels' `SARIMAX` class builds this second model by default. Hyndman and Athanasopoulos also recommend this form, because the meaning of $\beta$ is clear. The ARMAX coefficients, by contrast, have to be interpreted together with the lags of $y$ itself.
+When an external variable is given, statsmodels' `SARIMAX` class builds this second model by default. Practical forecasting texts also recommend this form, because the meaning of $\beta$ is clear. The ARMAX coefficients, by contrast, have to be interpreted together with the lags of $y$ itself.
 
 Why is ordinary regression not enough? When the errors are autocorrelated, least squares may estimate the coefficient without bias, but it finds **far too small a standard error**, because it does not know that consecutive errors resemble each other and counts every observation as independent information. In the experiment in the Python section we regressed electricity load on temperature, with errors following an AR(1) process with $\phi = 0.8$. The 95% confidence interval of ordinary regression covered the true coefficient in only **53%** of 200 series; the interval of regression with ARIMA errors covered it in **94%**. This is a milder form of the spurious regression on the [stationarity](#duraganlik) page.
 
@@ -182,7 +182,7 @@ Using external variables has a practical cost: **to forecast, we need the future
 
 ## Limitations and how to fix them
 
-**Linearity assumption.** ARIMA assumes that the effect of a shock does not depend on its size or direction. In economics recessions behave differently from expansions; such asymmetries are not captured by ARIMA. Fix: threshold AR models as described in chapter 15 of Cryer and Chan, regime-switching models, or [ML-based methods](#ts-ml).
+**Linearity assumption.** ARIMA assumes that the effect of a shock does not depend on its size or direction. In economics recessions behave differently from expansions; such asymmetries are not captured by ARIMA. Fix: threshold AR models, regime-switching models, or [ML-based methods](#ts-ml).
 
 **Constant variance assumption.** In financial returns volatility clusters: calm and stormy periods follow each other. ARIMA does not model this, and the forecast intervals are too narrow in stormy periods and too wide in calm ones. Fix: a GARCH model on ARIMA's residuals, or a log transform.
 
@@ -198,11 +198,11 @@ Using external variables has a practical cost: **to forecast, we need the future
 
 | Topic | Difference | What to do |
 |---|---|---|
-| Sign of the MA term | Cryer and Chan and Box and Jenkins write the MA polynomial as $1 - \theta_1 B - \dots$; statsmodels, R's `arima` function and Hyndman write $1 + \theta_1 B + \dots$ | Check the sign convention when comparing coefficients; the same model can appear with $\theta$ of opposite sign in two sources |
+| Sign of the MA term | Classical time series books write the MA polynomial as $1 - \theta_1 B - \dots$; statsmodels, R's `arima` function and forecasting textbooks write $1 + \theta_1 B + \dots$ | Check the sign convention when comparing coefficients; the same model can appear with $\theta$ of opposite sign in two sources |
 | Constant or mean? | Textbooks write the $c$ in the equation; statsmodels' `ARIMA` class with `trend="c"` estimates the mean $\mu$ and calls it `const` | In the Python experiment `const` came out at 10.02, that is, the mean; the constant in the equation is $c = \mu(1-\phi) \approx 1.39$ |
-| Model with external variables | Some sources define ARIMAX as the ARMAX equation; statsmodels SARIMAX and Hyndman use regression with ARIMA errors | Check which model was built before interpreting the coefficient |
+| Model with external variables | Some sources define ARIMAX as the ARMAX equation; statsmodels SARIMAX and forecasting textbooks use regression with ARIMA errors | Check which model was built before interpreting the coefficient |
 | Choosing $d$ | The Box-Jenkins tradition decides from the plot and the ACF; `auto.arima` uses KPSS; many courses recommend ADF | Read KPSS and ADF together; if in doubt, compare the two models with backtesting |
-| Manual identification or automatic search? | Cryer and Chan stress manual identification, the EACF and overfitting checks; modern practice favours automatic search | Treat automatic search as a starting point and verify the result with residual checks and domain knowledge |
+| Manual identification or automatic search? | Classical time series books stress manual identification, the EACF and overfitting checks; modern practice favours automatic search | Treat automatic search as a starting point and verify the result with residual checks and domain knowledge |
 
 **In short:** the sources differ on the MA sign convention, on whether the constant or the mean is estimated, on how the external variable is added, and on which test chooses $d$.
 
@@ -218,7 +218,7 @@ A few things worth trying:
 - **Set $d$ to 1:** the ψ weights no longer die out; they converge to $(1+\theta)/(1-\phi) = 3.25$. The half-width of the interval rises to 19.4 at month 12 and 36.8 at month 36; the uncertainty grows without bound with the horizon.
 - **With $d = 1$, set the constant $c$ to 0.3:** the forecast drifts upwards along a straight line. In a differenced model a constant means a trend.
 - **$d = 2$:** the ψ weights grow linearly and the half-width of the 36-month interval exceeds 750. It is plain to see why twice-differenced models are useless in the long run.
-- **$\phi = 0.9$, $\theta = 0.5$, $c = 1$, $d = 0$:** the model of the example in the notes. The forecast approaches 10 and the half-width of the 95% interval settles at $1.96\sqrt{11.3} = 6.6$.
+- **$\phi = 0.9$, $\theta = 0.5$, $c = 1$, $d = 0$:** the model of the hand-worked example. The forecast approaches 10 and the half-width of the 95% interval settles at $1.96\sqrt{11.3} = 6.6$.
 - **Seasonal part "(0,1,1)₁₂":** a clear jump appears in the ψ weights at step 12 and the forecast repeats last year's pattern. With "(1,0,0)₁₂" the yearly wave fades from year to year in the forecast.
 - **Look at the grey paths:** 19 or 20 of the 20 possible futures stay inside the 95% interval at month 36. The red line is smooth, but no real future will be as smooth as it.
 
@@ -226,7 +226,7 @@ A few things worth trying:
 
 ## In Python
 
-We ran four experiments: checking the ARMA(1,1) forecast example from the notes and its ψ weights, showing how statsmodels reports the constant term, comparing the airline model with ETS on the Mauna Loa CO₂ series, and estimating the relation between electricity load and temperature with autocorrelated errors using ordinary regression, regression with ARIMA errors and the ARMAX form.
+We ran four experiments: checking the hand-worked ARMA(1,1) forecast example and its ψ weights, showing how statsmodels reports the constant term, comparing the airline model with ETS on the Mauna Loa CO₂ series, and estimating the relation between electricity load and temperature with autocorrelated errors using ordinary regression, regression with ARIMA errors and the ARMAX form.
 
 ```python
 import numpy as np, pandas as pd, warnings
@@ -241,7 +241,7 @@ def fit(model):
         warnings.simplefilter("ignore")
         return model.fit()
 
-# 0) The ARMA(1,1) example from the notes: c=1, φ=0.9, θ=0.5, y_T=13, e_T=2
+# 0) The hand-worked ARMA(1,1) example: c=1, φ=0.9, θ=0.5, y_T=13, e_T=2
 c, phi, th = 1, 0.9, 0.5
 f = [c + phi * 13 + th * 2]
 for h in range(2, 4): f.append(c + phi * f[-1])
@@ -313,7 +313,7 @@ Output:
 
 What the results show:
 
-- **The example from the notes:** the forecasts are 13.7, 13.33, 13.0 and the long-run mean is 10. The ψ weights are 1, 1.4, 1.26, 1.134 and the error variance at 1, 2 and 3 steps is 1, 2.96 and 4.55 times $\sigma^2$. These match the values found by hand.
+- **The hand-worked example:** the forecasts are 13.7, 13.33, 13.0 and the long-run mean is 10. The ψ weights are 1, 1.4, 1.26, 1.134 and the error variance at 1, 2 and 3 steps is 1, 2.96 and 4.55 times $\sigma^2$. These match the values found by hand.
 - **Constant versus mean:** fitting ARIMA(1,0,1) to 600 observations from the same process, statsmodels reports `const = 10.02`. This is the process mean; the constant in the equation is $c = 10.02 \cdot (1 - 0.861) = 1.39$ (the true value is 1; the gap comes from the estimation error in $\phi$).
 - **CO₂ airline model:** $\theta = -0.38$, $\Theta = -0.86$. The test error is 0.44 ppm, very close to the 0.40 ppm of ETS(A,A,A); the 95% interval covers all 24 months and the residuals pass the Ljung-Box test ($p = 0.79$). Two different model families give almost the same performance on the same series.
 - **Regression with ARIMA errors:** the coefficient of ordinary regression is 2.25 and that of regression with ARIMA errors 2.05 (true value 2). The real difference is in the standard error: over 200 series the 95% confidence interval of ordinary regression covers the true value only 53% of the time, that of regression with ARIMA errors 94%. Because ordinary regression does not know about the autocorrelation of the errors, its standard error shows less than half of the true uncertainty.

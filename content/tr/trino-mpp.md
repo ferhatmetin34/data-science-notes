@@ -318,15 +318,13 @@ Trino, Apache Spark ve bulut veri ambarları (Snowflake, BigQuery, Redshift) bü
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
 | Paralelliğin sınırı | Amdahl (1967) iş boyutu sabitken hızlanmanın $1/s$ ile sınırlandığını söyler; Gustafson (1988) makine sayısıyla birlikte iş de büyüdüğünde paralel kısmın payının arttığını ve hızlanmanın neredeyse doğrusal sürdüğünü savunur. | Aynı sorguyu hızlandırmak istiyorsanız Amdahl'ı, daha büyük veriyi aynı sürede işlemek istiyorsanız Gustafson'u düşünün. |
-| Hata toleransı | Presto makalesi (Sethi ve ark., 2019) ve Kleppmann (2017), MPP motorlarının hata toleransı yerine düşük gecikmeyi seçtiğini anlatır; Trino 2022'den beri isteğe bağlı fault-tolerant execution sunar. | Kısa sorgularda varsayılan modu, uzun ETL işlerinde `retry-policy=TASK`'ı kullanın. |
+| Hata toleransı | Presto'nun özgün makalesi ve veri sistemleri kitapları, MPP motorlarının hata toleransı yerine düşük gecikmeyi seçtiğini anlatır; Trino 2022'den beri isteğe bağlı fault-tolerant execution sunar. | Kısa sorgularda varsayılan modu, uzun ETL işlerinde `retry-policy=TASK`'ı kullanın. |
 | Broadcast maliyeti | Bazı kaynaklar trafiği $B \cdot N$, bazıları $B \cdot (N-1)$ olarak verir; fark, küçük tablonun kendi worker'ındaki payının sayılıp sayılmamasıdır. | Az sayıda worker'da fark önemlidir; büyük kümelerde iki formül aynı sonucu verir. |
 | Partial aggregation | Eski metinler kısmi toplamayı her zaman kazançlı sayar; güncel Trino belgeleri grup sayısı yüksekse onu kapatan uyarlamalı bir mekanizma anlatır. | Çok gruplu toplamalarda kazancı `EXPLAIN ANALYZE` ile ölçün. |
 | Trino bir veritabanı mı? | Trino belgeleri onun bir veritabanı olmadığını, yalnızca sorgu motoru olduğunu vurgular; bazı satıcılar Trino tabanlı ürünlerini "lakehouse platformu" olarak sunar. | Veriyi ve tablo biçimini ayrı bir katman olarak tasarlayın; Trino'yu bu katmanın üzerindeki motor olarak görün. |
 | Presto ve Trino adları | 2020 öncesi yazılar ikisini aynı ürün olarak anlatır; şimdi PrestoDB ve Trino ayrı projelerdir, yapılandırma adları ve özellikler ayrışmıştır. | Bir yazıyı okurken hangi projeyi ve sürümü anlattığına bakın. |
 
 **Kısaca:** kaynaklar paralelliğin sınırına bakış açısında, MPP motorlarının hata toleransında, broadcast maliyetinin sayımında, kısmi toplamanın her zaman kazandırıp kazandırmadığında ve Trino'nun bir veritabanı sayılıp sayılmadığında ayrışır.
-
-Kaynaklar: Sethi ve ark., "Presto: SQL on Everything" (ICDE 2019); Fuller, Moser ve Traverso, *Trino: The Definitive Guide*, 2. baskı (O'Reilly, 2022); Trino belgeleri (Concepts, Cost-based optimizer, Dynamic filtering, Fault-tolerant execution); DeWitt ve Gray, "Parallel Database Systems" (Communications of the ACM, 1992); Amdahl (1967) ve Gustafson (1988); Kleppmann, *Designing Data-Intensive Applications* (2017), 10. bölüm; Flajolet ve ark., "HyperLogLog" (2007); Apache Parquet ve Apache Iceberg belgeleri.
 
 ## Simülasyon: broadcast ve partitioned join, bellek ve skew
 

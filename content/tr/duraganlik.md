@@ -137,7 +137,7 @@ $$\text{Cov}(W_t, W_{t-1}) = \text{Cov}(\varepsilon_t - \varepsilon_{t-1},\; \va
 - Ortak terim $\varepsilon_{t-1}$: hem $W_t$'de (eksi işaretle) hem $W_{t-1}$'de (artı işaretle) yer alır; kovaryansa yalnızca bu ortak terim katkı yapar.
 - Diğer bütün terim çiftleri bağımsız olduğu için kovaryansları sıfırdır.
 
-Buradan birinci gecikmedeki otokorelasyon $-\sigma^2 / 2\sigma^2 = -0{,}5$ bulunur; Python'da 2000 gözlemle $-0{,}496$ ölçtük. Fazla fark alınmış seri $\theta = -1$ olan bir MA(1) sürecidir ve bu süreç **tersine çevrilemez (non-invertible)**: şoklar gözlenen değerlerden geriye doğru çıkarılamaz ve model tahmini kararsızlaşır. Cryer ve Chan bu yüzden her fark adımından sonra seriyi ve ACF'sini dikkatle incelemeyi, gerekenden fazla fark almamayı önerir. Birinci gecikmede $-0{,}5$'e yakın bir otokorelasyon görmek fazla fark almanın tipik işaretidir.
+Buradan birinci gecikmedeki otokorelasyon $-\sigma^2 / 2\sigma^2 = -0{,}5$ bulunur; Python'da 2000 gözlemle $-0{,}496$ ölçtük. Fazla fark alınmış seri $\theta = -1$ olan bir MA(1) sürecidir ve bu süreç **tersine çevrilemez (non-invertible)**: şoklar gözlenen değerlerden geriye doğru çıkarılamaz ve model tahmini kararsızlaşır. Bu yüzden her fark adımından sonra seriyi ve ACF'sini dikkatle incelemeyi, gerekenden fazla fark almamayı önerir. Birinci gecikmede $-0{,}5$'e yakın bir otokorelasyon görmek fazla fark almanın tipik işaretidir.
 
 **Kısaca:** fark alma stokastik trendi, mevsimsel fark sabit mevsim desenini, log ise büyüyen varyansı giderir; gereksiz fark alma gürültüyü ikiye katlar ve birinci gecikmede −0,5'lik yapay bir korelasyon yaratır.
 
@@ -180,7 +180,7 @@ $$\Delta Y_t = c + \beta t + \gamma\,Y_{t-1} + \sum_{i=1}^{p} \delta_i\,\Delta Y
 - $\delta_i\,\Delta Y_{t-i}$: geçmiş değişimlerin etkisi. Bunlar serinin kısa vadeli dinamiğini yakalar ve hataları beyaz gürültüye yaklaştırır.
 - $p$: eklenen gecikme sayısı. Çok az gecikme testin boyutunu bozar (yanlış red artar), çok fazla gecikme gücü düşürür. Genellikle AIC ya da BIC ile seçilir; Schwert'in kuralı üst sınır olarak $12\,(n/100)^{1/4}$ önerir.
 
-Cryer ve Chan'ın gösterdiği üzere bu denklem şuradan gelir: seri durağan bir AR($k$) bileşenine sahipse $Y_t = \alpha Y_{t-1} + X_t$ yazılabilir ve $X_t$ geçmiş farklar cinsinden ifade edilince yukarıdaki regresyon ortaya çıkar. Said ve Dickey (1984), gecikme sayısı örneklemle birlikte artırılırsa ADF'nin, serinin gerçek yapısı tam bilinmese de aynı limit dağılıma sahip olduğunu gösterdi; bu, ADF'nin pratikte geniş bir seri ailesine uygulanabilmesinin teorik dayanağıdır.
+Bu denklem şuradan gelir: seri durağan bir AR($k$) bileşenine sahipse $Y_t = \alpha Y_{t-1} + X_t$ yazılabilir ve $X_t$ geçmiş farklar cinsinden ifade edilince yukarıdaki regresyon ortaya çıkar. Said ve Dickey (1984), gecikme sayısı örneklemle birlikte artırılırsa ADF'nin, serinin gerçek yapısı tam bilinmese de aynı limit dağılıma sahip olduğunu gösterdi; bu, ADF'nin pratikte geniş bir seri ailesine uygulanabilmesinin teorik dayanağıdır.
 
 ### Çözümlü örnek: haftalık fındık fiyatı
 
@@ -257,8 +257,8 @@ Python bölümündeki deneyde 200'er seri üzerinde iki testin karar oranların�
 
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
-| ADF'de reddedememenin anlamı | Ders notlarında "$p < 0{,}05$ ise durağan kabul edilir" denir; Cryer ve Chan bir örnekte $p > 0{,}1$ sonucunu "birim kök hipotezini destekleyen güçlü kanıt" olarak yorumlar; istatistik literatürünün çoğu reddetmemenin kanıt olmadığını vurgular | Reddedememeyi "birim kök kanıtlandı" diye değil "durağanlık gösterilemedi" diye oku ve KPSS ile destekle |
-| Durağanlığın tanımı | Cryer ve Chan önce güçlü durağanlığı, sonra zayıf durağanlığı tanımlar; uygulamalı kaynaklar çoğunlukla yalnızca "ortalama ve varyans sabit" der ve otokovaryans koşulunu atlar | Otokovaryansın yalnızca gecikmeye bağlı olması koşulunu unutma; sabit ortalamalı ve sabit varyanslı ama mevsimsel olarak değişen korelasyonlu seriler durağan değildir |
+| ADF'de reddedememenin anlamı | Bazı eğitimlerde "$p < 0{,}05$ ise durağan kabul edilir" denir; bazı klasik kitaplar bir örnekte $p > 0{,}1$ sonucunu "birim kök hipotezini destekleyen güçlü kanıt" olarak yorumlar; istatistik literatürünün çoğu reddetmemenin kanıt olmadığını vurgular | Reddedememeyi "birim kök kanıtlandı" diye değil "durağanlık gösterilemedi" diye oku ve KPSS ile destekle |
+| Durağanlığın tanımı | Klasik zaman serisi kitapları önce güçlü durağanlığı, sonra zayıf durağanlığı tanımlar; uygulamalı kaynaklar çoğunlukla yalnızca "ortalama ve varyans sabit" der ve otokovaryans koşulunu atlar | Otokovaryansın yalnızca gecikmeye bağlı olması koşulunu unutma; sabit ortalamalı ve sabit varyanslı ama mevsimsel olarak değişen korelasyonlu seriler durağan değildir |
 | Trendle başa çıkmak | Box-Jenkins geleneği her trendi fark alarak giderir; ekonometri geleneği önce trend-durağan mı fark-durağan mı olduğunu test eder | Testi uygula; trend-durağansa trendi modele değişken olarak koy, fark-durağansa fark al |
 | KPSS bant genişliği | Özgün makale $l = \lfloor 4(n/100)^{1/4} \rfloor$ ya da $12(n/100)^{1/4}$ önerir; statsmodels varsayılan olarak Hobijn ve arkadaşlarının veri odaklı yöntemini kullanır | Kalıcı ($\phi$ büyük) durağan serilerde KPSS fazla reddetme eğilimindedir; sonucu bant genişliğine karşı duyarlılıkla kontrol et |
 | p-değerleri | statsmodels KPSS için p-değerini yalnızca 0,01–0,10 aralığında verir ve dışındakileri sınırda keser; ADF p-değerleri MacKinnon'ın yaklaşık yüzey formüllerinden gelir | "p = 0,10" çıktısını "en az 0,10" diye oku; sınıra yakın sonuçlarda kritik değerlerle karşılaştır |

@@ -198,8 +198,6 @@ Fine-tuning'in işe yarayıp yaramadığı yalnızca eğitim kaybına bakılarak
 
 **Kısaca:** kaynaklar LoRA'nın tam fine-tuning'e eşitliğinde, fine-tuning'in bilgi öğretip öğretmediğinde, LoRA'nın hangi katmanlara ve hangi rankla uygulanacağında ve DPO ile RLHF arasındaki farkta ayrışır.
 
-Kaynaklar: Hu ve ark., "LoRA: Low-Rank Adaptation of Large Language Models" (ICLR 2022); Aghajanyan ve ark., "Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning" (ACL 2021); Dettmers ve ark., "QLoRA" (NeurIPS 2023); Zhou ve ark., "LIMA: Less Is More for Alignment" (2023); Biderman ve ark., "LoRA Learns Less and Forgets Less" (TMLR 2024); Rafailov ve ark., "Direct Preference Optimization" (NeurIPS 2023); Gekhman ve ark., "Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?" (2024); Liu ve ark., "DoRA" (ICML 2024); Eckart ve Young (1936); Hugging Face PEFT belgeleri.
-
 ## Simülasyon: rank ne kadar olmalı?
 
 Simülasyonda fine-tuning'in gerektirdiği ağırlık değişikliğinin ne kadar düşük ranklı olduğunu (tekil değerlerin azalma hızı), LoRA rankını, gizli boyutu ve model boyutunu değiştirerek yakalanan enerjiyi, kalan hatayı, öğrenilen parametre sayısını ve üç yöntemin bellek ihtiyacını görebilirsin.

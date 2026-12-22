@@ -317,21 +317,3 @@ CCF $= (51{,}000 - 49{,}500)/(50{,}000 - 49{,}500) = 3.0$. Because the unused li
 
 The loss rate and the default rate depend on the same economic factor, and the constant $k$ grows as ELGD shrinks. In low-LGD portfolios (secured, high cure), a bad year both reduces cures and lowers collateral values; from a low starting level the relative rise is large. In the example the multiplier is 1.45 with ELGD 30% and 1.18 with ELGD 60%.
 </details>
-
-## References
-
-- Basel Committee on Banking Supervision, Basel Framework CRE32 (IRB risk components: LGD and EAD) and CRE36 (requirements for estimating LGD and EAD).
-- EBA (2019), *Guidelines for the estimation of LGD appropriate for an economic downturn* (EBA/GL/2019/03).
-- Frye, J. and Jacobs, M. (2012), "Credit loss and systematic loss given default", *Journal of Credit Risk*.
-- Frye, J. (2000), "Depressing recoveries", *Risk*.
-- Papke, L. E. and Wooldridge, J. M. (1996), "Econometric methods for fractional response variables with an application to 401(k) plan participation rates", *Journal of Applied Econometrics*.
-- Ferrari, S. and Cribari-Neto, F. (2004), "Beta regression for modelling rates and proportions", *Journal of Applied Statistics*.
-- Smithson, M. and Verkuilen, J. (2006), "A better lemon squeezer? Maximum-likelihood regression with beta-distributed dependent variables", *Psychological Methods*.
-- Bellotti, T. and Crook, J. (2012), "Loss given default models incorporating macroeconomic variables for credit cards", *International Journal of Forecasting*.
-- Loterman, G., Brown, I., Martens, D., Mues, C. and Baesens, B. (2012), "Benchmarking regression algorithms for loss given default modeling", *International Journal of Forecasting*.
-- Jacobs, M. (2010), "An empirical study of exposure at default", *Journal of Advanced Studies in Finance*.
-- Tong, E. N. C., Mues, C., Brown, I. and Thomas, L. C. (2016), "Exposure at default models with and without the credit conversion factor", *European Journal of Operational Research*.
-- Schuermann, T. (2004), "What do we know about loss given default?", Wharton Financial Institutions Center.
-- Altman, E., Resti, A. and Sironi, A. (2005), *Recovery Risk*, Risk Books.
-- Maclachlan, I. (2005), "Choosing the discount factor for estimating economic LGD", in *Recovery Risk*, Risk Books.
-- Baesens, B., Rösch, D. and Scheule, H. (2016), *Credit Risk Analytics*, Wiley.

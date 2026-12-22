@@ -19,7 +19,7 @@ $$P(\text{kabul}) = \begin{cases} 1 & \Delta \le 0 \\ e^{-\Delta / T} & \Delta >
 - $T$: sıcaklık; $\Delta$ ile aynı birimde ölçülür (burada km). Büyükse kötü hamleler sık, küçükse nadiren kabul edilir.
 - $e^{-\Delta/T}$: kötü bir hamlenin kabul olasılığı. Uygulamada 0 ile 1 arasında rastgele bir $u$ sayısı çekilir ve $u < e^{-\Delta/T}$ ise hamle kabul edilir.
 
-Bu kural, 1953'te Metropolis ve arkadaşlarının fizik simülasyonları için önerdiği kuraldır ve [MCMC](#bayesian-ml) yöntemlerinin de temelidir. Murphy (Machine Learning: A Probabilistic Perspective, 24.6.1. bölüm) bu bağlantıyı şöyle kurar: SA aslında $p(x) \propto e^{-f(x)/T}$ Boltzmann dağılımından örnek çeken bir Metropolis-Hastings algoritmasıdır; $T$ sıfıra yaklaştıkça bu dağılım tüm olasılığı en düşük $f$ değerine yığar.
+Bu kural, 1953'te Metropolis ve arkadaşlarının fizik simülasyonları için önerdiği kuraldır ve [MCMC](#bayesian-ml) yöntemlerinin de temelidir. Bağlantı şöyledir: SA aslında $p(x) \propto e^{-f(x)/T}$ Boltzmann dağılımından örnek çeken bir Metropolis-Hastings algoritmasıdır; $T$ sıfıra yaklaştıkça bu dağılım tüm olasılığı en düşük $f$ değerine yığar.
 
 **Sayılarla.** Rotayı uzatan bir hamle, farklı sıcaklıklarda hangi olasılıkla kabul edilir?
 
@@ -41,7 +41,7 @@ Algoritmanın ikinci bileşeni, sıcaklığın nasıl düşeceğidir:
 - **Doğrusal soğuma:** $T_k = T_0 (1 - k/K)$; belli bir hamle bütçesinde sıfıra ulaşır.
 - **Logaritmik soğuma:** $T_k = c / \ln(1 + k)$. Geman ve Geman (1984), bu kadar yavaş soğutulursa SA'nın en iyi çözümü bulma olasılığının 1'e gittiğini kanıtladı. Ama bu soğuma o kadar yavaştır ki pratikte kullanılamaz.
 
-Burada kaynaklar arasındaki bir farkı not etmek gerekir. SA'yı tanıtan bazı metinler "SA global optimumu bulur" der ve bu logaritmik soğuma teoremine dayanır. Murphy ise soğuma planının belirlenmesinin zor olduğunu ve bunun SA'nın başlıca zayıflığı olduğunu vurgular; 11.3.2. bölümde de bu tür "global optimum" iddialarının ancak sonsuz yavaş soğutma gibi gerçek dışı varsayımlarla geçerli olduğunu hatırlatır. Pratikteki durum ikincisine yakındır: SA iyi çözümler bulur ama hiçbir garanti vermez.
+Burada kaynaklar arasındaki bir farkı not etmek gerekir. SA'yı tanıtan bazı metinler "SA global optimumu bulur" der ve bu logaritmik soğuma teoremine dayanır. Daha dikkatli kaynaklar ise soğuma planının belirlenmesinin zor olduğunu ve bunun SA'nın başlıca zayıflığı olduğunu vurgular; bu tür "global optimum" iddiaları ancak sonsuz yavaş soğutma gibi gerçek dışı varsayımlarla geçerlidir. Pratikteki durum ikincisine yakındır: SA iyi çözümler bulur ama hiçbir garanti vermez.
 
 **Başlangıç sıcaklığı nasıl seçilir?** Yaygın bir kural, başlangıçta kötü hamlelerin yaklaşık %80'inin kabul edileceği sıcaklığı seçmektir: $T_0 = -\bar\Delta_+ / \ln(0{,}8)$, burada $\bar\Delta_+$ rastgele önerilen kötü hamlelerin ortalama büyüklüğüdür. Fırın örneğinde rastgele bir rotadaki kötü 2-opt hamleleri ortalama 5,9 km'dir ve bu kural $T_0 \approx 26$ verir. Ama 30.000 hamlelik bütçemizde $T_0 = 20$ ile başlamak sonucu kötüleştirdi (30 tohumda ortanca 102,9 km). Çünkü hamlelerin büyük kısmı rotayı rastgele karıştırmakla geçti. $T_0 = 4$ ile ortanca 98,0 km oldu. "Tamamen erit" kuralı bütçe bol olduğunda uygundur; bütçe sınırlıysa daha düşük bir başlangıç ve daha yavaş soğuma daha iyi sonuç verebilir.
 

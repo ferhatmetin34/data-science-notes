@@ -197,7 +197,7 @@ The practical fix is to assume a structure for the function. A **GAM** (generali
 
 ## Where do the sources differ?
 
-| Topic | Hastie, Tibshirani and Friedman (ESL) | Wasserman (All of Nonparametric Statistics) | Wand and Jones (Kernel Smoothing); Fan and Gijbels | Cleveland; ISLR |
+| Topic | Statistical learning books | Nonparametric statistics books | Kernel smoothing books | Applied sources (LOESS, introductory books) |
 |---|---|---|---|---|
 | Starting point | Smoothing splines and the ridge analogy, then kernel methods | The linear smoother framework and risk estimation | Theory of kernels and local polynomials, asymptotic bias and variance | LOESS as a graphical exploration tool |
 | Bandwidth selection | Cross validation and GCV, comparison by df | LOOCV shortcut and GCV, confidence bands | Favour plug-in methods, criticise the high variance of cross validation | Choose the span by eye or by CV |

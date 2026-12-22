@@ -155,7 +155,7 @@ Bugün bu ayrım eskisi kadar keskin değildir. PostgreSQL JSON belgeleri saklay
 
 ## Kaynaklar nerede ayrışıyor?
 
-| Konu | Codd ve Date (relational teori) | Garcia-Molina, Ullman ve Widom (Database Systems) | Kleppmann (Designing Data-Intensive Applications) | Ürün belgeleri (Oracle, PostgreSQL, Trino) |
+| Konu | Relational teori | Veritabanı ders kitapları | Veri yoğun sistemler üzerine kitaplar | Ürün belgeleri (Oracle, PostgreSQL, Trino) |
 |---|---|---|---|---|
 | Tablo nedir? | Bir küme; satır sırası yok, tekrar eden satır olmamalı | Teori ve uygulama birlikte; SQL'in tekrar eden satırlara (bag) izin verdiğini vurgular | Bir veri modeli seçeneği olarak | Fiziksel nesne: sayfalar, segmentler |
 | NULL | Date, NULL ve üç değerli mantığı eleştirir | Üç değerli mantığı kurallarıyla anlatır | Kısaca | Ürüne özgü davranışlar (Oracle'da boş metin) |

@@ -197,11 +197,11 @@ $$\text{Var}(y_{T+h} - \hat y_{T+h}) = \sigma^2\,\big[1 + (h-1)\,\alpha^2\big]$$
 
 | Konu | Farklılık | Ne yapmalı? |
 |---|---|---|
-| Holt-Winters mevsim güncellemesi | Ders notlarındaki ve Hyndman ile Athanasopoulos'taki formül $\gamma(y_t - \ell_{t-1} - b_{t-1})$ kullanır; Winters'ın özgün makalesi ve bazı ders kitapları $\gamma(y_t - \ell_t)$ kullanır | İki biçim farklı $\gamma$ değerlerine karşılık gelir ($\gamma^* = \gamma/(1-\alpha)$ ilişkisiyle); yazılımın hangi biçimi kullandığını kontrol et |
-| SES ile ARIMA(0,1,1) arasındaki işaret | Cryer ve Chan MA terimini eksi işaretle yazar ($e_t - \theta e_{t-1}$) ve $\alpha = 1 - \theta$ bulur; statsmodels ve Hyndman artı işaretle yazar ($e_t + \theta e_{t-1}$) ve $\alpha = 1 + \theta$ bulur | Aynı ilişkidir; formülü uygulamadan önce kaynağın MA işaret kuralına bak |
-| "Holt-Winters" ile "ETS" | Bazı kaynaklar ikisini aynı şey sayar; Hyndman ve arkadaşları Holt-Winters'ı yalnızca nokta tahmin üreten bir yöntem, ETS'yi ise olasılık modeli olarak ayırır | statsmodels'ta `ExponentialSmoothing` aralık üretmez, `ETSModel` üretir; aralık gerekiyorsa ETS'yi kullan |
+| Holt-Winters mevsim güncellemesi | Yaygın tahmin kitaplarındaki formül $\gamma(y_t - \ell_{t-1} - b_{t-1})$ kullanır; Winters'ın özgün makalesi ve bazı ders kitapları $\gamma(y_t - \ell_t)$ kullanır | İki biçim farklı $\gamma$ değerlerine karşılık gelir ($\gamma^* = \gamma/(1-\alpha)$ ilişkisiyle); yazılımın hangi biçimi kullandığını kontrol et |
+| SES ile ARIMA(0,1,1) arasındaki işaret | Klasik zaman serisi kitapları MA terimini eksi işaretle yazar ($e_t - \theta e_{t-1}$) ve $\alpha = 1 - \theta$ bulur; statsmodels ve tahmin kitapları artı işaretle yazar ($e_t + \theta e_{t-1}$) ve $\alpha = 1 + \theta$ bulur | Aynı ilişkidir; formülü uygulamadan önce kaynağın MA işaret kuralına bak |
+| "Holt-Winters" ile "ETS" | Bazı kaynaklar ikisini aynı şey sayar; Tahmin ders kitapları Holt-Winters'ı yalnızca nokta tahmin üreten bir yöntem, ETS'yi ise olasılık modeli olarak ayırır | statsmodels'ta `ExponentialSmoothing` aralık üretmez, `ETSModel` üretir; aralık gerekiyorsa ETS'yi kullan |
 | Başlangıç değerleri | Eski kaynaklar ilk yılın ortalaması gibi sezgisel kurallar önerir; modern yazılımlar başlangıç değerlerini olabilirlikle tahmin eder | Kısa serilerde iki yaklaşımın tahminleri farklı olabilir; tahmin edilen başlangıcı tercih et |
-| Sönümleme katsayısının aralığı | Gardner ve McKenzie $0 < \phi < 1$ der; Hyndman ve Athanasopoulos pratikte $0{,}8 \le \phi \le 0{,}98$ ile sınırlamayı önerir | Optimizasyonu bu aralıkla sınırla; çok küçük $\phi$ trendi neredeyse hemen yok eder |
+| Sönümleme katsayısının aralığı | Sönümlü trendin özgün tanımı $0 < \phi < 1$ der; tahmin ders kitapları pratikte $0{,}8 \le \phi \le 0{,}98$ ile sınırlamayı önerir | Optimizasyonu bu aralıkla sınırla; çok küçük $\phi$ trendi neredeyse hemen yok eder |
 
 **Kısaca:** kaynaklar Holt-Winters'ın mevsim güncellemesinde, MA işaret kuralında, Holt-Winters ile ETS'nin aynı şey olup olmadığında ve başlangıç değerlerinin nasıl seçileceğinde ayrışıyor.
 
@@ -377,7 +377,7 @@ Varyans çarpanı $1 + 4 \cdot 0{,}25 = 2$'dir. Yarı genişlik $1{,}96 \cdot 10
 Çarpımsal. Mevsim etkisi yüzde olarak sabit, dolayısıyla miktar olarak seviyeyle birlikte büyüyor. Toplamsal model sabit büyüklükte bir dalga varsayar ve son yıllarda yaz tepesini küçük tahmin eder. Alternatif olarak log dönüşümü sonrası toplamsal model de kullanılabilir.
 </details>
 
-<details><summary>7. SES ile ARIMA(0,1,1) denkliğinde $\alpha = 0{,}3$ ise statsmodels'ın işaret kuralıyla MA katsayısı nedir? Cryer ve Chan'ın işaret kuralıyla nedir?</summary>
+<details><summary>7. SES ile ARIMA(0,1,1) denkliğinde $\alpha = 0{,}3$ ise statsmodels'ın işaret kuralıyla MA katsayısı nedir? Eksi işaretli yazımla ($e_t - \theta e_{t-1}$) nedir?</summary>
 
-statsmodels ($e_t + \theta e_{t-1}$): $\theta = \alpha - 1 = -0{,}7$. Cryer ve Chan ($e_t - \theta e_{t-1}$): $\theta = 1 - \alpha = 0{,}7$. İkisi aynı modeli tanımlar.
+statsmodels ($e_t + \theta e_{t-1}$): $\theta = \alpha - 1 = -0{,}7$. Eksi işaretli yazım ($e_t - \theta e_{t-1}$): $\theta = 1 - \alpha = 0{,}7$. İkisi aynı modeli tanımlar.
 </details>
