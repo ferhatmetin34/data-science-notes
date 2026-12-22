@@ -274,7 +274,7 @@ window.CURRICULUM = [
   { id: 'metaheuristik-uygulama', t: ['Metaheuristic\'leri karşılaştırmak ve uygulamak', 'Comparing and applying metaheuristics'], n: [], c: true, sim: 'cmplab', k: [] },
  ]},
  { p: ['Data engineering\'e giriş', 'Introduction to data engineering'], d: ['Data engineer\'ın günlük aletleri: terminal, Git, Python, network ve container.', 'A data engineer\'s daily tools: the terminal, Git, Python, networking and containers.'], topics: [
-  { id: 'de-nedir', t: ['Data engineering nedir: data lifecycle ve roller', 'What data engineering is: the data lifecycle and roles'], n: [], k: ['Lifecycle: generation, ingestion, storage, transformation, serving', 'Roles: data engineer, analytics engineer, data architect, ML engineer', 'Undercurrents: security, data management, DataOps, orchestration'] },
+  { id: 'de-nedir', t: ['Data engineering nedir: data lifecycle ve roller', 'What data engineering is: the data lifecycle and roles'], n: [], c: true, sim: 'delife', k: [] },
   { id: 'linux', t: ['Linux command line ve shell scripting', 'The Linux command line and shell scripting'], n: [], k: ['File system, permissions, pipes, cron'] },
   { id: 'git', t: ['Git ve GitHub: versiyon kontrolü', 'Git and GitHub: version control'], n: [], c: true, sim: 'gitgraph', k: [] },
   { id: 'python-de', t: ['Python for data engineering', 'Python for data engineering'], n: [], k: ['REST API calls, pagination, rate limits', 'Generators and chunking, logging, retries', 'pandas vs Polars vs DuckDB'] },

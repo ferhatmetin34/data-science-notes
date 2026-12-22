@@ -15810,6 +15810,59 @@ FIGS.advmargin = el => {
   new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.delife = {
+  get title() { return L('Data lifecycle: bir adım bozulursa kim etkilenir?', 'Data lifecycle: if one step breaks, who is affected?'); },
+  mount(el) {
+    const N = [
+      ['app', 0, L('Mobil uygulama tıklamaları', 'Mobile app clicks')], ['odb', 0, L('Sipariş veritabanı', 'Orders database')], ['pay', 0, L('Ödeme şirketi API', 'Payment provider API')],
+      ['str', 1, L('Event stream', 'Event stream')], ['bat', 1, L('Gece çalışan batch job', 'Nightly batch job')],
+      ['lake', 2, L('Data lake (ham dosyalar)', 'Data lake (raw files)')], ['wh', 2, L('Data warehouse', 'Data warehouse')],
+      ['ds', 3, L('Günlük satış tablosu', 'Daily sales table')], ['uf', 3, L('Müşteri feature tablosu', 'Customer feature table')],
+      ['dash', 4, L('Yönetim dashboard\'u', 'Management dashboard')], ['ml', 4, L('Churn modeli', 'Churn model')], ['crm', 4, L('İndirim e-postası', 'Discount email')]];
+    const E = [['app', 'str'], ['odb', 'bat'], ['pay', 'bat'], ['str', 'lake'], ['bat', 'lake'], ['lake', 'wh'], ['wh', 'ds'], ['wh', 'uf'], ['ds', 'dash'], ['uf', 'ml'], ['ml', 'crm']];
+    const ST = [L('Generation', 'Generation'), L('Ingestion', 'Ingestion'), L('Storage', 'Storage'), L('Transformation', 'Transformation'), L('Serving', 'Serving')];
+    const FR = [[L('gece bir kez (batch)', 'once a night (batch)'), 24 * 60, 1], [L('saatte bir (micro-batch)', 'hourly (micro-batch)'), 60, 2.5], [L('sürekli (streaming)', 'continuous (streaming)'), 0.1, 6]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Online bir kahve dükkânının veri akışı. Adım adım: veri üretilir, toplanır, saklanır, dönüştürülür ve kullanılır. Bir kutuya tıklayarak onu "bozuk" yap: o kutudan sonra gelen her şey de bayat ya da eksik veriyle çalışmaya başlar.', 'The data flow of an online coffee shop. Step by step: data is generated, collected, stored, transformed and used. Click a box to make it "broken": everything after that box starts working with stale or missing data.')}</p>
+<div class="ctl"><label><span>${L('Sipariş verisi ne sıklıkla toplanıyor?', 'How often is order data collected?')} <b data-k="fv"></b></span><input type="range" min="0" max="2" step="1" value="0" data-k="f"></label></div>
+<div class="btns"><button data-k="r">${L('Hepsini onar', 'Fix everything')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), s = q('g'), broken = new Set();
+    const down = id => { const out = new Set(), st = [id]; while (st.length) { const c = st.pop(); E.forEach(([a, b]) => { if (a === c && !out.has(b)) { out.add(b); st.push(b); } }); } return out; };
+    const draw = () => {
+      const W = Math.max(320, s.clientWidth || 700), narrow = W < 640, f = FR[+q('f').value]; q('fv').textContent = f[0];
+      const hit = new Set(); broken.forEach(b => down(b).forEach(x => hit.add(x)));
+      const byL = [0, 1, 2, 3, 4].map(l => N.filter(n => n[1] === l)), P = {};
+      let H, bw, bh = 40;
+      if (!narrow) { bw = (W - 4 * 26) / 5; H = 3 * 58 + 34; byL.forEach((ns, l) => ns.forEach((n, i) => { P[n[0]] = [l * (bw + 26), 30 + (i + (3 - ns.length) / 2) * 58]; })); }
+      else { bw = (W - 28) / 3; H = 0; byL.forEach((ns, l) => { ns.forEach((n, i) => { P[n[0]] = [(i + (3 - ns.length) / 2) * (bw + 14), H + 20]; }); H += 20 + bh + 26; }); }
+      s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+      let g = `<defs><marker id="dla" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>`;
+      if (!narrow) ST.forEach((t, l) => { g += `<text x="${l * (bw + 26) + bw / 2}" y="14" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--mute)">${l + 1}. ${t}</text>`; });
+      else ST.forEach((t, l) => { const y = P[byL[l][0][0]][1]; g += `<text x="0" y="${y - 6}" font-size="11.5" font-weight="700" style="fill:var(--mute)">${l + 1}. ${t}</text>`; });
+      E.forEach(([a, b]) => { const [x1, y1] = P[a], [x2, y2] = P[b], bad = broken.has(a) || hit.has(a);
+        const same = N.find(n => n[0] === a)[1] === N.find(n => n[0] === b)[1];
+        const d = same ? (narrow ? `M${x1 + bw},${y1 + bh / 2} L${x2 - 2},${y2 + bh / 2}` : `M${x1 + bw / 2},${y1 + bh} L${x2 + bw / 2},${y2 - 2}`) : narrow ? `M${x1 + bw / 2},${y1 + bh} C${x1 + bw / 2},${y1 + bh + 14} ${x2 + bw / 2},${y2 - 14} ${x2 + bw / 2},${y2 - 2}` : `M${x1 + bw},${y1 + bh / 2} C${x1 + bw + 14},${y1 + bh / 2} ${x2 - 14},${y2 + bh / 2} ${x2 - 2},${y2 + bh / 2}`;
+        g += `<path d="${d}" fill="none" stroke="${bad ? '#e0115f' : 'var(--mute)'}" stroke-width="1.5" ${bad ? 'stroke-dasharray="4 3"' : ''} marker-end="url(#dla)"/>`; });
+      N.forEach(([id, l, t]) => { const [x, y] = P[id], b = broken.has(id), h = hit.has(id), col = b ? '#e0115f' : h ? '#f08c00' : '#2a6fdb';
+        const words = t.split(' '), lines = []; let cur = ''; const maxc = Math.max(8, Math.floor(bw / 6.6)); words.forEach(w => { if ((cur + ' ' + w).trim().length > maxc && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); lines.push(cur);
+        g += `<g data-id="${id}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="8" fill="${col}" fill-opacity="${b ? .18 : h ? .14 : .08}" stroke="${col}" stroke-width="${b ? 2.2 : 1.2}"/>${lines.slice(0, 2).map((ln, i) => `<text x="${x + bw / 2}" y="${y + bh / 2 + (i - (Math.min(2, lines.length) - 1) / 2) * 13 + 4}" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">${i === 0 ? (b ? '✖ ' : h ? '⚠ ' : '') : ''}${ln}</text>`).join('')}</g>`; });
+      s.innerHTML = g;
+      s.querySelectorAll('[data-id]').forEach(e => e.addEventListener('click', () => { const id = e.dataset.id; broken.has(id) ? broken.delete(id) : broken.add(id); draw(); }));
+      const fresh = f[1] >= 60 ? `${fmt(f[1] / 60, 0)} ${L('saat', 'h')}` : f[1] >= 1 ? `${fmt(f[1], 0)} ${L('dk', 'min')}` : L('saniyeler', 'seconds');
+      const tile = (c, a, l) => `<div class="${c}"><b>${a}</b><span>${l}</span></div>`;
+      const servHit = ['dash', 'ml', 'crm'].filter(x => hit.has(x) || broken.has(x)).length;
+      q('kp').innerHTML = tile('', L('en fazla ', 'up to ') + fresh, L('dashboard\'daki satış rakamı ne kadar eski olabilir (freshness)', 'how old the sales figure on the dashboard can be (freshness)')) + tile('', `${fmt(f[2], 1)}×`, L('altyapı maliyeti (gece batch = 1×)', 'infrastructure cost (nightly batch = 1×)')) + tile(servHit ? 'x' : 'a', `${3 - servHit} / 3`, L('düzgün çalışan son kullanıcı ürünü', 'end products working correctly'));
+      let t;
+      if (!broken.size) t = L('Her şey çalışıyor. Bir kutuya tıkla ve hatanın nereye kadar yayıldığını gör. Sonra sipariş verisinin toplanma sıklığını değiştir: daha taze veri, daha yüksek maliyet demektir.', 'Everything works. Click a box and see how far the failure spreads. Then change how often order data is collected: fresher data means higher cost.');
+      else { const names = [...hit].map(id => N.find(n => n[0] === id)[2]); t = L(`Bozuk: <b>${[...broken].map(id => N.find(n => n[0] === id)[2]).join(', ')}</b>. Etkilenen ${names.length} adım: ${names.join(', ') || '—'}. `, `Broken: <b>${[...broken].map(id => N.find(n => n[0] === id)[2]).join(', ')}</b>. ${names.length} affected steps: ${names.join(', ') || '—'}. `) + (broken.has('pay') || broken.has('odb') ? L('Gerçek hayatta en sık görülen durum budur: veri kaynağında bir değişiklik (yeni bir sütun, değişen bir format) gece job\'unu bozar ve sabah yönetici dünkü satışları göremez.', 'This is the most common case in real life: a change at a data source (a new column, a changed format) breaks the nightly job and in the morning the manager can\'t see yesterday\'s sales.') : broken.has('wh') ? L('Warehouse tüm dönüşümlerin merkezinde olduğu için bozulması neredeyse her şeyi etkiler. Bu yüzden en çok izlenen parçalardan biridir.', 'Because the warehouse sits at the centre of all transformations, its failure affects almost everything. That\'s why it is one of the most closely monitored parts.') : L('Data engineer\'ın işi sadece akışı kurmak değil, bir adım bozulduğunda bunu ilk fark eden ve hangi ürünlerin etkilendiğini bilen kişi olmaktır (lineage).', 'A data engineer\'s job is not only to build the flow but also to be the first to notice when a step breaks, and to know which products are affected (lineage).')); }
+      q('t').innerHTML = t;
+    };
+    q('f').addEventListener('input', draw); q('r').addEventListener('click', () => { broken.clear(); draw(); });
+    new ResizeObserver(draw).observe(el); draw();
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
