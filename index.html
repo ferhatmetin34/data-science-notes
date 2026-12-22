@@ -175,6 +175,7 @@ nav.chap .bar2 .scroll{flex:1;margin:0}
 @media(max-width:900px){nav.chap{position:sticky}nav.chap .bar2{flex-direction:column;align-items:stretch}.srch{width:auto;padding:8px 12px 2px}.sres{left:12px;right:12px}}
 footer{background:var(--band);color:#c9d3ee;padding:28px 16px;font-size:14px}
 footer div{max-width:1240px;margin:auto}
+#totop{position:fixed;right:18px;bottom:18px;z-index:20;width:48px;height:48px;border-radius:50%;border:0;background:var(--band);color:#fff;font-size:22px;line-height:48px;cursor:pointer;box-shadow:0 6px 20px rgba(5,15,45,.3);opacity:0;pointer-events:none;transition:opacity .2s}#totop.on{opacity:.92;pointer-events:auto}#totop:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -192,13 +193,15 @@ footer div{max-width:1240px;margin:auto}
  <article id="doc"><p class="load">Yükleniyor…</p></article>
 </div>
 <footer><div id="foot"></div></footer>
+<button id="totop" type="button" aria-label="Başa dön" title="Başa dön">↑</button>
+<script>(function(){var b=document.getElementById("totop");function L(){var en=(window.LANG&&window.LANG()==="en");var s=en?"Back to top":"Başa dön";b.title=s;b.setAttribute("aria-label",s)}addEventListener("scroll",function(){b.classList.toggle("on",scrollY>500)},{passive:true});b.addEventListener("click",function(){scrollTo({top:0,behavior:"smooth"});setTimeout(function(){var q=document.getElementById("q");if(q&&innerWidth>900)q.focus({preventScroll:true})},450)});b.addEventListener("mouseenter",L);b.addEventListener("focus",L)})();</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 <script>window.V="202612221551"</script>
-<script src="curriculum.js?v=202612221851"></script>
-<script src="sims.js?v=202612221851"></script>
+<script src="curriculum.js?v=202612221857"></script>
+<script src="sims.js?v=202612221857"></script>
 <script>
 /* Simülasyon kutucuklarındaki uzun değerleri kutuya sığdır: yazı taşarsa yazı boyutunu küçült */
 (function(){
@@ -216,6 +219,6 @@ footer div{max-width:1240px;margin:auto}
   window.addEventListener('resize',later);
 })();
 </script>
-<script src="app.js?v=202612221851"></script>
+<script src="app.js?v=202612221857"></script>
 </body>
 </html>
