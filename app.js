@@ -17,7 +17,7 @@ window.LANG = () => LANG;
 const LI = () => LANG === 'en' ? 1 : 0;
 const UI = {
   tr: { title: 'Data Science Notları', lede: 'Data science ve machine learning konularının hepsi tek yerde, sırayla. Her konuda teori, formüller, çözümlü örnekler ve parametreleri değiştirip sonucu anında gördüğün interaktif simulation\'lar.',
-    topics: 'konu', parts: 'bölüm', road: 'Yol haritası', prev: '← Önceki', next: 'Sonraki →',
+    topics: 'konu', parts: 'bölüm', road: 'Ana sayfa', prev: '← Önceki', next: 'Sonraki →',
     st: { d: 'Ayrıntılı işlendi', n: 'Notlarda var, sırası gelince genişletilecek', e: 'Yeni yazılacak' },
     lg: { d: 'Ayrıntılı işlendi (simulation\'lı)', n: 'Notlarda var, sırası gelince genişletilecek', e: 'Yeni yazılacak' },
     cnt: c => `${c.d} ayrıntılı işlendi · ${c.n} notlarda var · ${c.e} yeni yazılacak`,
@@ -25,7 +25,7 @@ const UI = {
     none: 'Bu konu henüz notlarda yok. Sırası geldiğinde teori, örnekler ve simulation ile birlikte yazılacak.', fb: '',
     foot: 'Simulation\'lar tarayıcıda random data üretir, her çalıştırmada sayılar biraz değişir.' },
   en: { title: 'Data Science Notes', lede: 'Every data science and machine learning topic in one place, in order. Each topic has theory, formulas, worked examples and interactive simulations where you change the parameters and see the result instantly.',
-    topics: 'topics', parts: 'parts', road: 'Roadmap', prev: '← Previous', next: 'Next →',
+    topics: 'topics', parts: 'parts', road: 'Home', prev: '← Previous', next: 'Next →',
     st: { d: 'Written in full', n: 'In the notes, to be expanded in order', e: 'To be written' },
     lg: { d: 'Written in full (with simulation)', n: 'In the notes, to be expanded in order', e: 'To be written' },
     cnt: c => `${c.d} written in full · ${c.n} in the notes · ${c.e} to be written`,
