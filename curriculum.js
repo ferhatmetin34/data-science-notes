@@ -332,7 +332,7 @@ window.CURRICULUM = [
  ]},
  { p: ['MLOps ve deployment', 'MLOps and deployment'], d: ['Modeli production\'da yaşatmak.', 'Keeping a model alive in production.'], topics: [
   { id: 'mlops', t: ['MLOps nedir, ML lifecycle', 'What MLOps is, the ML lifecycle'], n: ['16.1'], c: true, sim: 'mlloop', k: [] },
-  { id: 'reproducibility', t: ['Reproducibility, versioning ve experiment tracking (MLflow)', 'Reproducibility, versioning and experiment tracking (MLflow)'], n: ['16.2'], k: ['Logging parameters, metrics and artifacts', 'Comparing runs: is the difference real?', 'Model registry'] },
+  { id: 'reproducibility', t: ['Reproducibility, versioning ve experiment tracking (MLflow)', 'Reproducibility, versioning and experiment tracking (MLflow)'], n: ['16.2'], c: true, sim: 'seedlab', k: [] },
   { id: 'deployment', t: ['Deployment architectures, Docker ve cloud', 'Deployment architectures, Docker and the cloud'], n: ['16.3', '16.5', '16.6'], k: [] },
   { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], k: ['Data drift and concept drift', 'PSI (Population Stability Index): binning, formula, 0.1 / 0.25 thresholds, worked example and a drift sim', 'CSI per feature, KS statistic and Jensen-Shannon divergence', 'Retraining'] },
  ]},

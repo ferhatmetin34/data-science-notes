@@ -17826,6 +17826,67 @@ FIGS.mlstages = el => {
 <div style="text-align:center;font-size:12.5px;color:#2f9e44;margin-top:8px">↺ ${L('izleme bir sorun görünce döngü 2. ya da 3. adıma geri döner', 'when monitoring finds a problem, the loop goes back to step 2 or 3')}</div>
 <p class="note">${L('Klasik yazılımda kod değişmezse davranış da değişmez. ML\'de kod aynı kalsa bile veri değiştiği için modelin davranışı değişir. Bu yüzden ML projesi canlıya çıkınca bitmez; döngü sürekli döner. MLOps, bu döngüyü elle değil, tekrarlanabilir ve otomatik olarak döndürmenin yoludur.', 'In classic software, if the code doesn\'t change, the behaviour doesn\'t either. In ML, even with the same code, the model\'s behaviour changes because the data changes. So an ML project isn\'t finished when it goes live; the loop keeps turning. MLOps is the way to turn this loop repeatably and automatically rather than by hand.')}</p></div>`;
 };
+SIMS.seedlab = {
+  get title() { return L('Fark gerçek mi, yoksa şans mı?', 'Is the difference real, or luck?'); },
+  mount(el) {
+    const pre = 'sd' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('kaç farklı seed ile çalıştırıldı', 'number of seeds run'), min: 1, max: 20, step: 1, val: 1 },
+      { id: 'd', label: L('B modelinin GERÇEK üstünlüğü (normalde bilinmez)', 'model B\'s TRUE advantage (normally unknown)'), val: '0', opts: [['0', L('yok (0)', 'none (0)')], ['3', '+0,003 AUC'], ['10', '+0,010 AUC']] },
+      { id: 'p', label: L('karşılaştırma', 'comparison'), val: 'p', opts: [['p', L('eşli: A ve B aynı split ile', 'paired: A and B on the same split')], ['u', L('eşsiz: her model kendi split\'iyle', 'unpaired: each model on its own split')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Elinde iki model var: A (canlıdaki) ve B (yeni). Her çalıştırmada train/validation bölmesi ve modelin başlangıcı rastgele seed\'e bağlı, bu yüzden AUC her seferinde biraz oynuyor. Tek bir çalıştırmada B daha iyi çıktı diye ona geçmeli misin? Seed sayısını artır ve "yeni seed\'ler" ile tekrar dene.', 'You have two models: A (live) and B (new). In each run, the train/validation split and the model\'s initialization depend on a random seed, so AUC wobbles a little every time. Should you switch to B because it won one run? Increase the number of seeds and try again with "new seeds".')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="re">${L('yeni seed\'ler', 'new seeds')}</button></div>
+<svg data-k="s" viewBox="0 0 640 250" style="width:100%;height:auto"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let rep = 1, cur;
+    const T95 = [0, 12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 2.16, 2.14, 2.13, 2.12, 2.11, 2.10, 2.09, 2.09];
+    const draw = v => {
+      cur = v;
+      const R = mulb(rep * 7919 + 17), g = () => { let u = 0; for (let i = 0; i < 12; i++) u += R(); return u - 6; };
+      const n = v.n, d = +v.d / 1000, A = [], B = [];
+      for (let i = 0; i < n; i++) { const s = 0.006 * g(), s2 = v.p === 'p' ? s : 0.006 * g(); A.push(0.85 + s + 0.002 * g()); B.push(0.85 + d + s2 + 0.002 * g()); }
+      const D = A.map((a, i) => B[i] - a), mean = x => x.reduce((s, y) => s + y, 0) / x.length;
+      const md = mean(D);
+      let se = null;
+      if (n > 1) { if (v.p === 'p') { const m = md; se = Math.sqrt(D.reduce((s, x) => s + (x - m) ** 2, 0) / (n - 1) / n); } else { const ma = mean(A), mb = mean(B); const va = A.reduce((s, x) => s + (x - ma) ** 2, 0) / (n - 1), vb = B.reduce((s, x) => s + (x - mb) ** 2, 0) / (n - 1); se = Math.sqrt(va / n + vb / n); } }
+      const t = n > 1 ? T95[Math.min(n - 1, 20)] : null, lo = se !== null ? md - t * se : null, hi = se !== null ? md + t * se : null;
+      const F = frame(q('s'), { x0: 0, x1: 3, y0: 0.82, y1: 0.885, h: 250, yl: 'AUC', l: 56, yf: y => fmt(y, 3), tf: () => '' });
+      let s = '';
+      const xA = F.X(1), xB = F.X(2);
+      if (v.p === 'p') A.forEach((a, i) => { s += `<line x1="${xA}" y1="${F.Y(a)}" x2="${xB}" y2="${F.Y(B[i])}" stroke="${B[i] > a ? '#b2f2bb' : '#ffc9c9'}" stroke-width="1.5"/>`; });
+      A.forEach(a => s += `<circle cx="${xA}" cy="${F.Y(a)}" r="5" fill="#4dabf7" fill-opacity=".75"/>`);
+      B.forEach(b => s += `<circle cx="${xB}" cy="${F.Y(b)}" r="5" fill="#e8590c" fill-opacity=".75"/>`);
+      s += `<line x1="${xA - 22}" x2="${xA + 22}" y1="${F.Y(mean(A))}" y2="${F.Y(mean(A))}" stroke="#1c7ed6" stroke-width="3"/><line x1="${xB - 22}" x2="${xB + 22}" y1="${F.Y(mean(B))}" y2="${F.Y(mean(B))}" stroke="#c2410c" stroke-width="3"/>`;
+      s += `<text x="${xA}" y="${F.Y(0.82) + 18}" text-anchor="middle" font-size="13" font-weight="700" fill="#1c7ed6">${L('A (canlı)', 'A (live)')}</text><text x="${xB}" y="${F.Y(0.82) + 18}" text-anchor="middle" font-size="13" font-weight="700" fill="#c2410c">${L('B (yeni)', 'B (new)')}</text>`;
+      q('s').innerHTML = F.ax + s;
+      const sig = lo !== null && lo > 0, wins = D.filter(x => x > 0).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', (md >= 0 ? '+' : '') + fmt(md, 4), L('ortalama fark (B − A)', 'mean difference (B − A)')) + tile('', lo === null ? '—' : `[${fmt(lo, 4)}; ${fmt(hi, 4)}]`, L('farkın %95 güven aralığı', '95% CI of the difference')) + tile(sig ? 'a' : 'x', sig ? L('B\'ye geç', 'switch to B') : L('karar verme', 'don\'t decide'), L('sonuç', 'verdict')) + tile('', `${wins} / ${n}`, L('B\'nin kazandığı seed', 'seeds won by B'));
+      q('t').innerHTML = n === 1 ? L(`Tek çalıştırma: fark ${md >= 0 ? '+' : ''}${fmt(md, 4)}. Seed gürültüsü yaklaşık ±0,006 AUC olduğu için bu sayı tek başına hiçbir şey söylemez; güven aralığı bile hesaplanamaz. "yeni seed'ler" düğmesine birkaç kez bas: gerçek fark sıfırken bile B bazen önde çıkar.`, `One run: difference ${md >= 0 ? '+' : ''}${fmt(md, 4)}. Seed noise is about ±0.006 AUC, so this number alone says nothing; a confidence interval cannot even be computed. Press "new seeds" a few times: even when the true difference is zero, B sometimes comes out ahead.`)
+        : sig ? L(`Aralığın tamamı sıfırın üstünde: ${n} seed'de B tutarlı biçimde daha iyi. ${v.d === '0' ? 'Dikkat: gerçek fark aslında sıfır; bu, %5 ihtimalle olan bir yanlış alarm. Çok fazla karşılaştırma yaparsan bunlardan biri mutlaka çıkar.' : 'Gerçek bir üstünlük yakalandı.'}`, `The whole interval is above zero: B is consistently better over ${n} seeds. ${v.d === '0' ? 'Careful: the true difference is actually zero; this is a false alarm that happens 5% of the time. Make enough comparisons and one of these will turn up.' : 'A real advantage has been caught.'}`)
+          : L(`Aralık sıfırı içeriyor: elimizdeki ${n} çalıştırmayla B'nin daha iyi olduğunu söyleyemeyiz. ${v.p === 'u' ? 'Eşli karşılaştırmaya geç: A ve B aynı split ile çalışınca split\'ten gelen gürültü iki tarafta da aynı olur ve farkın kendisi çok daha net görünür.' : v.d !== '0' ? 'Gerçek fark küçük; daha fazla seed gerekiyor.' : 'Gerçekten de fark yok.'}`, `The interval contains zero: with these ${n} runs we cannot say B is better. ${v.p === 'u' ? 'Switch to a paired comparison: when A and B run on the same split, the noise from the split is the same on both sides and the difference itself shows much more clearly.' : v.d !== '0' ? 'The true difference is small; more seeds are needed.' : 'Indeed, there is no difference.'}`);
+    };
+    q('re').onclick = () => { rep++; draw(cur); };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.runcard = el => {
+  const row = (k, v, w) => `<tr><td style="font-weight:700;white-space:nowrap">${k}</td><td style="font-family:monospace;font-size:12px">${v}</td><td style="font-size:12px;color:#495057">${w}</td></tr>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bir çalıştırmanın (run) kimlik kartı', 'A run\'s identity card')}</h3>
+<div style="overflow-x:auto"><table class="tbl" style="font-size:12.5px;min-width:460px"><thead><tr><th>${L('ne', 'what')}</th><th>${L('örnek', 'example')}</th><th>${L('olmazsa', 'without it')}</th></tr></thead><tbody>
+${row(L('kod', 'code'), 'git commit 4f2a9c1', L('hangi feature kodunun çalıştığı bilinmez', 'nobody knows which feature code ran'))}
+${row(L('veri', 'data'), 'snapshot 2026-12-01 / hash 9b3e…', L('tablo güncellenince aynı sonuç alınamaz', 'once the table updates, the result can\'t be repeated'))}
+${row(L('ortam', 'environment'), 'python 3.11, sklearn 1.5.2, docker image', L('"bende çalışıyordu" sorunu', 'the "works on my machine" problem'))}
+${row(L('parametreler', 'parameters'), 'max_depth=6, lr=0.05, seed=42', L('iyi sonucun nasıl elde edildiği unutulur', 'how a good result was reached is forgotten'))}
+${row(L('metrikler', 'metrics'), 'AUC 0.861, recall@5% 0.42', L('modeller karşılaştırılamaz', 'models can\'t be compared'))}
+${row(L('artifact\'lar', 'artifacts'), 'model.joblib, feature list, plots', L('canlıya hangi dosyanın çıktığı belirsiz', 'unclear which file went live'))}
+</tbody></table></div>
+<p class="note">${L('Bu altı bilgi kayıtlıysa, bir yıl sonra bile aynı modeli yeniden üretebilir ve yeni modeli onunla adil biçimde karşılaştırabilirsin. MLflow gibi araçlar bunları her çalıştırmada otomatik kaydeder.', 'If these six things are recorded, you can rebuild the same model even a year later and compare a new model with it fairly. Tools such as MLflow record them automatically on every run.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
