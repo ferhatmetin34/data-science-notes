@@ -208,7 +208,7 @@ Denemeye değer birkaç şey:
 
 - Varsayılan ayarlarda (7 milyar parametre, $d = 4096$, hızlı azalan tekil değerler) rank 8 değişikliğin enerjisinin %97,7'sini yakalar ve matris başına 65.536 parametre, yani tam matrisin %0,391'ini öğrenir. Rank 2'de yakalanan enerji %62,6'ya düşer; rank 16'da %99,7'ye, rank 32'de %99,8'e çıkar. 16'dan sonra rankı artırmak neredeyse hiçbir şey kazandırmaz.
 - Azalma hızını 40'a çıkarınca (görev çok yönlü ve yeni bir değişiklik gerektiriyor) rank 8 enerjinin yalnızca %32,7'sini yakalar; rank 64'te bile %95,6'da kalır. LoRA'nın yeni beceri gerektiren görevlerde tam fine-tuning'in gerisinde kalmasının nedeni budur.
-- Bellek göstergesi 7 milyarlık model için tam fine-tuning'de 112 GB, rank 8 LoRA'da 14,4 GB, QLoRA'da 3,9 GB'tır. Belleğin büyük kısmı dondurulmuş temel ağırlıklardır; rankı 64'e çıkarmak LoRA'yı yalnızca 17,5 GB'a taşır. 70 milyarlık modelde rakamlar 1.120, 148,8 ve 43,8 GB olur.
+- Bellek göstergesi 7 milyarlık model için tam fine-tuning'de 112 GB, rank 8 LoRA'da 14,4 GB, QLoRA'da 3,9 GB'tır. Belleğin büyük kısmı dondurulmuş temel ağırlıklardır; rankı 64'e çıkarmak LoRA'yı yalnızca 17,5 GB'a taşır. 70 milyarlık modelde rakamlar, yine rank 8'de, 1.120, 144,4 ve 39,4 GB olur.
 
 Simülasyondaki bellek değerleri, öğrenilen parametre payını rank ve gizli boyuttan ($2r/d$) hesapladığı için yukarıdaki tabloda varsayılan %0,5'lik paydan biraz farklıdır.
 

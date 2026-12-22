@@ -59,7 +59,7 @@ $$m = \left\lceil \frac{N - o}{c - o} \right\rceil$$
 - $o$: ardışık iki parça arasındaki örtüşme (token); $c - o$ bir parçadan ötekine kayma miktarıdır.
 - $m$: parça sayısı; $\lceil \cdot \rceil$ yukarı yuvarlama demektir.
 
-**Çözümlü örnek.** 10 000 tokenlık bir kullanım kılavuzunu 500 tokenlık parçalara ve 100 token örtüşmeyle bölelim. Her parça bir öncekinden 400 token ileride başlar ve $\lceil 9900 / 400 \rceil = \lceil 24{,}75 \rceil = 25$ parça oluşur. Dizinde saklanan toplam metin $25 \times 500 = 12\,500$ tokendır, yani örtüşme depolamayı ve embedding maliyetini %25 artırmıştır. Örtüşmeyi 250 tokena çıkarmak parça sayısını 40'a, maliyeti iki katına çıkarırdı. Pratikte 200–800 tokenlık parçalar ve %10–20 örtüşme iyi bir başlangıçtır; doğru değer, aşağıda anlatılan getirme ölçütleriyle kendi verinizde denenerek bulunur.
+**Çözümlü örnek.** 10 000 tokenlık bir kullanım kılavuzunu 500 tokenlık parçalara ve 100 token örtüşmeyle bölelim. Her parça bir öncekinden 400 token ileride başlar ve $\lceil 9900 / 400 \rceil = \lceil 24{,}75 \rceil = 25$ parça oluşur. Dizinde saklanan toplam metin $25 \times 500 = 12\,500$ tokendır, yani örtüşme depolamayı ve embedding maliyetini %25 artırmıştır. Örtüşmeyi 250 tokena çıkarmak parça sayısını 39'a, maliyeti neredeyse iki katına çıkarırdı. Pratikte 200–800 tokenlık parçalar ve %10–20 örtüşme iyi bir başlangıçtır; doğru değer, aşağıda anlatılan getirme ölçütleriyle kendi verinizde denenerek bulunur.
 
 **Kısaca:** parçalama belgeleri getirme birimlerine böler; küçük parçalar isabetli ama bağlamı eksik, büyük parçalar bağlamı tam ama bulanıktır; örtüşme sınır kayıplarını azaltır ve maliyeti artırır.
 

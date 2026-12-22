@@ -232,7 +232,7 @@ LogisticRegression().fit(X_train, y_train, sample_weight=w)
 **3. Bir grup veride az.**
 - *Tespit:* grup başına örnek sayısına ve o gruptaki hata oranının güven aralığına bak.
 - *Çözüm:* daha fazla veri topla, oversampling yap, ya da o gruba ayrı değerlendirme seti ayır.
-- *Örnek:* 30 kişilik bir grupta ölçülen %70 accuracy'nin güven aralığı yaklaşık %53 ile %87 arasıdır; bu sayıya tek başına güvenilemez.
+- *Örnek:* 30 kişilik bir grupta ölçülen %70 accuracy'nin güven aralığı yaklaşık %54 ile %86 arasıdır; bu sayıya tek başına güvenilemez.
 
 **4. Etiketin kendisi taraflı.**
 - *Tespit:* etiketin nasıl üretildiğini sorgula: insan kararı mı, gerçek sonuç mu, yoksa bir vekil mi?

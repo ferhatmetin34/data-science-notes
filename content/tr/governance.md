@@ -47,7 +47,7 @@ Lineage iki yönde işe yarar:
 - **Geriye doğru (upstream):** "Dashboard'daki ciro neden düştü?" Ciro sütununu geriye doğru izlersin ve kaynak tablolardan birinin dün yarım yüklendiğini görürsün.
 - **İleriye doğru (downstream, impact analysis):** "`crm.customers` tablosundan `phone` sütununu silersem ne bozulur?" İleriye doğru izlersin: 3 tablo, 2 dashboard ve 1 model etkileniyor. Silmeden önce onları uyarırsın.
 
-**Elle örnek:** Lineage'da `crm.customers` tablosundan sonra 4 tablo, onlardan da 6 rapor ve 2 model besleniyor. Lineage olmadan değişikliğin etkisini bulmak için 40 SQL dosyasını tek tek okumak gerekir (dosya başı 5 dakikadan yaklaşık 3,5 saat). Lineage grafiğinde aynı cevap birkaç tıklamayla gelir.
+**Elle örnek:** Lineage'da `crm.customers` tablosundan sonra 4 tablo, onlardan da 6 rapor ve 2 model besleniyor. Lineage olmadan değişikliğin etkisini bulmak için 40 SQL dosyasını tek tek okumak gerekir (dosya başı 5 dakikadan yaklaşık 3,3 saat). Lineage grafiğinde aynı cevap birkaç tıklamayla gelir.
 
 ## 2. Security: veriyi kim görebilir?
 

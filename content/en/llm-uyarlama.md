@@ -208,7 +208,7 @@ A few things worth trying:
 
 - With the default settings (7 billion parameters, $d = 4096$, fast-decaying singular values) rank 8 captures 97.7% of the change's energy and learns 65,536 parameters per matrix, 0.391% of the full matrix. At rank 2 the captured energy drops to 62.6%; at rank 16 it rises to 99.7% and at rank 32 to 99.8%. Raising the rank beyond 16 gains almost nothing.
 - Raising the decay rate to 40 (the task needs a many-directional, new change), rank 8 captures only 32.7% of the energy; even rank 64 stays at 95.6%. This is why LoRA falls behind full fine-tuning on tasks needing new skills.
-- The memory readout for the 7-billion model is 112 GB for full fine-tuning, 14.4 GB for rank-8 LoRA and 3.9 GB for QLoRA. Most of the memory is the frozen base weights; raising the rank to 64 moves LoRA only to 17.5 GB. For the 70-billion model the figures are 1,120, 148.8 and 43.8 GB.
+- The memory readout for the 7-billion model is 112 GB for full fine-tuning, 14.4 GB for rank-8 LoRA and 3.9 GB for QLoRA. Most of the memory is the frozen base weights; raising the rank to 64 moves LoRA only to 17.5 GB. For the 70-billion model, again at rank 8, the figures are 1,120, 144.4 and 39.4 GB.
 
 The memory values in the simulation differ slightly from the 0.5% share assumed in the table above, because the simulation computes the learned parameter share from the rank and hidden size ($2r/d$).
 

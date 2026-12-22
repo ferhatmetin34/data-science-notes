@@ -244,7 +244,7 @@ Contributions: (0.20 − 0.25) × ln(0.8) = 0.0112; the second bin also 0.0112; 
 No. First the CSI table shows which feature changed, then the cause is found. If it is a data bug (a definition change, an outside source change), the data is fixed; retraining would bake the bug into the model. If it is a real change and performance is dropping too, the model is retrained.
 </details>
 
-<details><summary>3. Between two samples of 2 million rows each, the KS test gave p = 0.001 and D = 0.006. Should an alert go out?</summary>
+<details><summary>3. Between two samples of 2 million rows each, the KS test gave p = 0.001 and D = 0.002. Should an alert go out?</summary>
 
-Most likely not. The sample is so large that even a tiny difference comes out significant; D = 0.006 is a practically negligible shift. The decision rests on effect sizes such as D or PSI and on business impact, not on the p-value.
+Most likely not. The sample is so large that even a tiny difference comes out significant; D = 0.002 is a practically negligible shift. The decision rests on effect sizes such as D or PSI and on business impact, not on the p-value.
 </details>

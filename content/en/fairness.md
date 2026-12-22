@@ -232,7 +232,7 @@ LogisticRegression().fit(X_train, y_train, sample_weight=w)
 **3. A group is scarce in the data.**
 - *Detect:* look at the number of examples per group and the confidence interval of that group's error rate.
 - *Fix:* collect more data, oversample, or set aside a separate evaluation set for that group.
-- *Example:* 70% accuracy measured on a group of 30 has a confidence interval of roughly 53% to 87%; that number can't be trusted on its own.
+- *Example:* 70% accuracy measured on a group of 30 has a confidence interval of roughly 54% to 86%; that number can't be trusted on its own.
 
 **4. The label itself is biased.**
 - *Detect:* ask how the label was produced: a human decision, a real outcome, or a stand-in?

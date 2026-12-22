@@ -244,7 +244,7 @@ Katkılar: (0,20 − 0,25) × ln(0,8) = 0,0112; ikinci bin de 0,0112; üçüncü
 Hayır. Önce CSI tablosuyla hangi feature'ın değiştiğine bakılır, sonra sebebi bulunur. Bir veri hatasıysa (tanım değişikliği, dış kaynak değişikliği) veri düzeltilir; yeniden eğitmek hatayı modele işlerdi. Gerçek bir değişimse ve performans da düşüyorsa yeniden eğitilir.
 </details>
 
-<details><summary>3. 2 milyon satırlık iki örnek arasında KS testi p = 0,001 verdi, D = 0,006. Alarm verilmeli mi?</summary>
+<details><summary>3. 2 milyon satırlık iki örnek arasında KS testi p = 0,001 verdi, D = 0,002. Alarm verilmeli mi?</summary>
 
-Büyük ihtimalle hayır. Örnek çok büyük olduğu için çok küçük bir fark bile anlamlı çıkıyor; D = 0,006 pratikte önemsiz bir kayma. Karar p-değerine değil, D ya da PSI gibi etki büyüklüklerine ve iş etkisine göre verilir.
+Büyük ihtimalle hayır. Örnek çok büyük olduğu için çok küçük bir fark bile anlamlı çıkıyor; D = 0,002 pratikte önemsiz bir kayma. Karar p-değerine değil, D ya da PSI gibi etki büyüklüklerine ve iş etkisine göre verilir.
 </details>

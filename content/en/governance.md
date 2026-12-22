@@ -47,7 +47,7 @@ Lineage helps in two directions:
 - **Backwards (upstream):** "Why did revenue drop on the dashboard?" You trace the revenue column back and see that one of the source tables was only half loaded yesterday.
 - **Forwards (downstream, impact analysis):** "If I remove the `phone` column from `crm.customers`, what breaks?" You trace forwards: 3 tables, 2 dashboards and 1 model are affected. You warn them before removing it.
 
-**Worked example:** In the lineage, `crm.customers` feeds 4 tables, which in turn feed 6 reports and 2 models. Without lineage, finding the impact of a change means reading 40 SQL files one by one (at 5 minutes a file, about 3.5 hours). On the lineage graph the same answer takes a few clicks.
+**Worked example:** In the lineage, `crm.customers` feeds 4 tables, which in turn feed 6 reports and 2 models. Without lineage, finding the impact of a change means reading 40 SQL files one by one (at 5 minutes a file, about 3.3 hours). On the lineage graph the same answer takes a few clicks.
 
 ## 2. Security: who can see the data?
 

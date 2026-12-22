@@ -59,7 +59,7 @@ $$m = \left\lceil \frac{N - o}{c - o} \right\rceil$$
 - $o$: the overlap between consecutive chunks (tokens); $c - o$ is the step from one chunk to the next.
 - $m$: the number of chunks; $\lceil \cdot \rceil$ means rounding up.
 
-**Worked example.** Split a 10 000-token user manual into 500-token chunks with 100 tokens of overlap. Each chunk starts 400 tokens after the previous one, giving $\lceil 9900 / 400 \rceil = \lceil 24.75 \rceil = 25$ chunks. The text stored in the index totals $25 \times 500 = 12\,500$ tokens, so overlap increased storage and embedding cost by 25%. Raising the overlap to 250 tokens would give 40 chunks and double the cost. In practice, 200–800-token chunks with 10–20% overlap are a good start; the right value is found by testing on your own data with the retrieval metrics described below.
+**Worked example.** Split a 10 000-token user manual into 500-token chunks with 100 tokens of overlap. Each chunk starts 400 tokens after the previous one, giving $\lceil 9900 / 400 \rceil = \lceil 24.75 \rceil = 25$ chunks. The text stored in the index totals $25 \times 500 = 12\,500$ tokens, so overlap increased storage and embedding cost by 25%. Raising the overlap to 250 tokens would give 39 chunks and almost double the cost. In practice, 200–800-token chunks with 10–20% overlap are a good start; the right value is found by testing on your own data with the retrieval metrics described below.
 
 **In short:** chunking splits documents into retrieval units; small chunks are precise but lack context, large chunks keep context but blur; overlap reduces losses at boundaries and adds cost.
 

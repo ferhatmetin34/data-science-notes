@@ -108,7 +108,7 @@ $$-\log p(\boldsymbol\beta, \boldsymbol\delta \mid \mathbf y) = \frac{1}{2\sigma
 - $\sigma$: the standard deviation of the observation error.
 - "$\dots$": terms from the priors of the other parameters (seasonal coefficients, $k$, $m$, $\sigma$).
 
-Multiplying this expression by $\sigma^2$, we see that a penalty of the form $\lambda \sum |\delta_j|$ has been added to the sum of squared errors, with $\lambda = \sigma^2 / \tau$. This is exactly the [lasso](#regularization) penalty. The known property of the lasso is that it sets some coefficients exactly to zero; in Prophet this means that most of the 25 candidates do not change the slope and only the few that are really needed stay active.
+Multiplying this expression by $\sigma^2$, we see that a penalty of the form $\lambda \sum |\delta_j|$ has been added to half the sum of squared errors, with $\lambda = \sigma^2 / \tau$. This is exactly the [lasso](#regularization) penalty. The known property of the lasso is that it sets some coefficients exactly to zero; in Prophet this means that most of the 25 candidates do not change the slope and only the few that are really needed stay active.
 
 We can see why the Laplace prior produces sparsity by comparing it with a normal (Gaussian) prior. Let us set the scales so that the two penalties are equal at $\delta = 0.1$ ($\tau = 0.05$):
 

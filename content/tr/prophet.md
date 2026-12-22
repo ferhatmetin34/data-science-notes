@@ -108,7 +108,7 @@ $$-\log p(\boldsymbol\beta, \boldsymbol\delta \mid \mathbf y) = \frac{1}{2\sigma
 - $\sigma$: gözlem hatasının standart sapması.
 - "$\dots$": diğer parametrelerin (mevsim katsayıları, $k$, $m$, $\sigma$) önsellerinden gelen terimler.
 
-Bu ifadeyi $\sigma^2$ ile çarparsak, karesel hatalar toplamına $\lambda \sum |\delta_j|$ biçiminde bir ceza eklenmiş olduğunu görürüz; burada $\lambda = \sigma^2 / \tau$'dur. Bu tam olarak [lasso](#regularization) cezasıdır. Lasso'nun bilinen özelliği, katsayıların bir kısmını tam sıfıra indirmesidir; Prophet'ta bu, 25 adayın çoğunun eğimi değiştirmemesi ve yalnızca gerçekten gereken birkaçının etkin kalması demektir.
+Bu ifadeyi $\sigma^2$ ile çarparsak, karesel hatalar toplamının yarısına $\lambda \sum |\delta_j|$ biçiminde bir ceza eklenmiş olduğunu görürüz; burada $\lambda = \sigma^2 / \tau$'dur. Bu tam olarak [lasso](#regularization) cezasıdır. Lasso'nun bilinen özelliği, katsayıların bir kısmını tam sıfıra indirmesidir; Prophet'ta bu, 25 adayın çoğunun eğimi değiştirmemesi ve yalnızca gerçekten gereken birkaçının etkin kalması demektir.
 
 Laplace önselinin neden seyreklik ürettiğini, normal (Gauss) önselle karşılaştırarak görebiliriz. Ölçekleri, $\delta = 0{,}1$'de iki ceza eşit olacak şekilde ayarlayalım ($\tau = 0{,}05$):
 
