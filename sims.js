@@ -17096,6 +17096,78 @@ ${stg('Stage 2', op('agg(sum)', Wd, '#7048e8') + op('write.parquet', A, '#e8590c
 </div>
 <p class="note">${L('İlk dört satır çalıştırıldığında Spark sadece bir plan kurar; hiçbir veri okunmaz. <code>write</code> bir <b>action</b>\'dır ve planı bir <b>job</b> olarak başlatır. Spark planı shuffle gereken yerden (<code>groupBy</code>) iki <b>stage</b>\'e böler. Bir stage içindeki <b>narrow</b> işlemler (filter, withColumn) her partition\'da, başka partition\'a bakmadan art arda yapılır. Plan bütün olarak görüldüğü için Spark bunu optimize edebilir: örneğin sadece <code>status</code>, <code>amount</code> ve <code>city</code> sütunlarını okur, <code>status = \'paid\'</code> filtresini dosya okumaya kadar indirir.', 'When the first four lines run, Spark only builds a plan; no data is read. <code>write</code> is an <b>action</b> and launches the plan as a <b>job</b>. Spark splits the plan into two <b>stages</b> where a shuffle is needed (<code>groupBy</code>). The <b>narrow</b> operations in a stage (filter, withColumn) run one after another on each partition without looking at other partitions. Because it sees the whole plan, Spark can optimise it: for example it reads only the <code>status</code>, <code>amount</code> and <code>city</code> columns and pushes the <code>status = \'paid\'</code> filter down into the file read.')}</p></div>`;
 };
+SIMS.windowlab = {
+  get title() { return L('Event time, watermark ve geç gelen olaylar', 'Event time, watermarks and late events'); },
+  mount(el) {
+    const pre = 'wl' + (uid++) + '_';
+    const C = [
+      { id: 'w', label: L('tumbling window boyutu', 'tumbling window size'), val: '1', opts: [['1', L('1 dakika', '1 minute')], ['2', L('2 dakika', '2 minutes')]] },
+      { id: 'd', label: L('watermark gecikmesi (geç gelene ne kadar tolerans?)', 'watermark delay (how much lateness is tolerated?)'), min: 0, max: 3.5, step: 0.5, val: 0.5, f: v => fmt(v, 1) + L(' dk', ' min') }
+    ];
+    const EV = [[0.2, 0.1], [0.5, 0.3], [0.8, 0.2], [1.1, 0.1], [1.4, 2.2], [1.6, 0.2], [1.9, 0.3], [2.2, 0.1], [2.5, 0.2], [2.7, 1.1], [3.0, 0.1], [3.3, 0.4], [3.6, 0.2], [3.9, 0.1], [4.2, 3.4], [4.4, 0.2], [4.7, 0.3], [5.0, 0.1], [5.3, 0.2], [5.6, 0.1], [5.8, 0.3], [6.3, 0.2], [6.8, 0.1], [7.3, 0.2], [7.8, 0.1], [8.3, 0.2], [8.8, 0.1], [9.3, 0.2], [9.8, 0.1]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üstteki eksen olayın <b>gerçekleştiği</b> zaman (event time), alttaki eksen sisteme <b>ulaştığı</b> zaman (processing time). Çizgiler her olayın yolculuğu: eğik çizgi, olayın geç geldiğini gösterir. Amaç: her 1 (ya da 2) dakikalık pencerede kaç olay olduğunu saymak. Watermark gecikmesini değiştir ve geç gelen olayların ne olduğuna bak.', 'The top axis is when an event <b>happened</b> (event time), the bottom axis is when it <b>reached</b> the system (processing time). Each line is an event\'s journey: a slanted line means it arrived late. The goal: count how many events happened in each 1- (or 2-) minute window. Change the watermark delay and see what happens to late events.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div style="overflow-x:auto"><table class="tbl" data-k="tb" style="font-size:12px"></table></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const COL = ['#0b7285', '#e8590c', '#7048e8', '#2b8a3e', '#c2255c', '#1971c2'];
+    const draw = v => {
+      const Wn = +v.w, D = v.d, NW = 6 / Wn;
+      const ev = EV.map(([t, d], i) => ({ i, t, a: t + d, w: Math.floor(t / Wn) }));
+      const fin = {}, cnt = {}, drop = new Set(); let mx = -1;
+      [...ev].sort((x, y) => x.a - y.a).forEach(e => {
+        if (fin[e.w] !== undefined) drop.add(e.i); else cnt[e.w] = (cnt[e.w] || 0) + 1;
+        mx = Math.max(mx, e.t); const wm = mx - D;
+        for (let k = 0; k < 20; k++) if (fin[k] === undefined && (k + 1) * Wn <= wm + 1e-9) fin[k] = e.a;
+      });
+      const W = Math.max(320, svg.clientWidth || 640), x0 = 16, x1 = W - 16, T = 10, X = t => x0 + (x1 - x0) * t / T, yT = 46, yB = 158, H = 196;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      let g = '';
+      for (let k = 0; k < NW; k++) g += `<rect x="${X(k * Wn)}" y="${yT - 16}" width="${X(Wn) - X(0)}" height="20" fill="${COL[k]}" fill-opacity="0.12"/><text x="${X(k * Wn + Wn / 2)}" y="${yT - 20}" text-anchor="middle" font-size="10" style="fill:${COL[k]}">${W < 520 ? (Wn === 1 ? '' : L('p', 'w')) + (k + 1) : L('pencere', 'window') + ' ' + (k + 1)}</text>`;
+      g += `<line x1="${x0}" x2="${x1}" y1="${yT}" y2="${yT}" stroke="#495057"/><line x1="${x0}" x2="${x1}" y1="${yB}" y2="${yB}" stroke="#495057"/>`;
+      for (let t = 0; t <= T; t++) g += `<text x="${X(t)}" y="${yB + 16}" text-anchor="middle" font-size="10" style="fill:#6c757d">${t}</text>`;
+      g += `<text x="${x0}" y="11" font-size="10.5" font-weight="700" style="fill:#495057">event time ${L('(olay ne zaman oldu)', '(when it happened)')}</text><text x="${x0}" y="${yB + 32}" font-size="10.5" font-weight="700" style="fill:#495057">processing time ${L('(ne zaman ulaştı)', '(when it arrived)')}</text><text x="${x1}" y="${yB + 32}" text-anchor="end" font-size="10" style="fill:#6c757d">${L('dakika', 'minutes')}</text>`;
+      ev.forEach(e => { const out = e.t >= 6, dr = drop.has(e.i), c = out ? '#ced4da' : dr ? '#e0115f' : COL[e.w];
+        g += `<line x1="${X(e.t)}" y1="${yT}" x2="${X(e.a)}" y2="${yB}" stroke="${c}" stroke-width="${e.a - e.t > 0.5 ? 1.6 : 1}" stroke-opacity="${out ? 0.6 : 0.8}"${dr ? ' stroke-dasharray="3 2"' : ''}/><circle cx="${X(e.t)}" cy="${yT}" r="3.5" fill="${c}"/>`;
+        g += dr ? `<text x="${X(e.a)}" y="${yB + 4}" text-anchor="middle" font-size="12" font-weight="700" style="fill:#e0115f">✕</text>` : `<circle cx="${X(e.a)}" cy="${yB}" r="3" fill="${c}"/>`; });
+      svg.innerHTML = g;
+      const truth = k => ev.filter(e => e.w === k).length;
+      let rows = '', lat = [];
+      for (let k = 0; k < NW; k++) { const f = fin[k], tr = truth(k), c = cnt[k] || 0; lat.push(f - (k + 1) * Wn);
+        rows += `<tr><td style="color:${COL[k]};font-weight:700">${fmt(k * Wn, 0)}–${fmt((k + 1) * Wn, 0)} ${L('dk', 'min')}</td><td>${tr}</td><td style="${c < tr ? 'color:#c92a2a;font-weight:700' : ''}">${c}</td><td>${L(fmt(f, 1) + '. dk', 'min ' + fmt(f, 1))}</td><td>${fmt(f - (k + 1) * Wn, 1)} ${L('dk', 'min')}</td></tr>`; }
+      q('tb').innerHTML = `<thead><tr><th>${L('pencere (event time)', 'window (event time)')}</th><th>${L('gerçek olay sayısı', 'true count')}</th><th>${L('sayılan', 'counted')}</th><th>${L('sonuç çıktı', 'result emitted')}</th><th>${L('pencere bitişinden sonra bekleme', 'wait after window end')}</th></tr></thead><tbody>${rows}</tbody>`;
+      const nd = [...drop].filter(i => EV[i][0] < 6).length, avgLat = lat.reduce((a, b) => a + b, 0) / lat.length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(nd ? 'x' : 'a', nd + ' / 21', L('geç kaldığı için atılan olay', 'events dropped as late')) + tile(avgLat > 2 ? 'x' : '', fmt(avgLat, 1) + L(' dk', ' min'), L('sonucun ortalama gecikmesi', 'average result delay'));
+      q('t').innerHTML = L(`Watermark = "şimdiye kadar görülen en büyük event time − ${fmt(D, 1)} dk". Watermark bir pencerenin bitişini geçince Spark ya da Flink o pencerenin bittiğine karar verir, sonucu yazar ve pencereyi bellekten siler. Sonradan o pencereye ait bir olay gelirse atılır (kırmızı ✕). Örnek: 1,4. dakikada olan olay 2,2 dakika gecikmeyle 3,6. dakikada geliyor. O ana kadar görülen en büyük event time 3,3; watermark 3,3 − ${fmt(D, 1)} = ${fmt(3.3 - D, 1)}. ${3.3 - D >= (Math.floor(1.4 / Wn) + 1) * Wn ? `Bu, olayın penceresinin bitişini (${fmt((Math.floor(1.4 / Wn) + 1) * Wn, 0)}. dk) çoktan geçmiş, yani olay atılıyor.` : `Bu, olayın penceresinin bitişinden (${fmt((Math.floor(1.4 / Wn) + 1) * Wn, 0)}. dk) önce, yani olay hâlâ sayılıyor.`} Gecikmeyi artırınca daha az olay kaybolur ama her sonuç daha geç çıkar: doğruluk ile hız arasındaki değiş tokuş budur.`,
+        `Watermark = "largest event time seen so far − ${fmt(D, 1)} min". When the watermark passes a window's end, Spark or Flink decides the window is complete, writes the result and drops the window from memory. Any event for that window arriving later is dropped (red ✕). Example: the event that happened at minute 1.4 arrives 2.2 minutes late, at minute 3.6. The largest event time seen by then is 3.3, so the watermark is 3.3 − ${fmt(D, 1)} = ${fmt(3.3 - D, 1)}. ${3.3 - D >= (Math.floor(1.4 / Wn) + 1) * Wn ? `That's already past the end of the event's window (minute ${fmt((Math.floor(1.4 / Wn) + 1) * Wn, 0)}), so the event is dropped.` : `That's before the end of the event's window (minute ${fmt((Math.floor(1.4 / Wn) + 1) * Wn, 0)}), so the event is still counted.`} A longer delay loses fewer events, but every result comes out later: that's the trade-off between correctness and speed.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.windowtypes = el => {
+  const ev = [0.3, 0.7, 1.2, 1.5, 3.4, 3.7, 4.1, 5.6, 5.9];
+  const W = 560, x0 = 110, x1 = W - 14, X = t => x0 + (x1 - x0) * t / 6, rowH = 58;
+  const rows = [
+    { n: 'Tumbling', s: L('2 dk, örtüşmez', '2 min, no overlap'), w: [[0, 2], [2, 4], [4, 6]] },
+    { n: 'Sliding / hopping', s: L('2 dk, her 1 dk\'da bir', '2 min, every 1 min'), w: [[0, 2], [1, 3], [2, 4], [3, 5], [4, 6]] },
+    { n: 'Session', s: L('1 dk sessizlikte kapanır', 'closes after 1 min gap'), w: [[0.3, 1.5], [3.4, 4.1], [5.6, 5.9]] }
+  ];
+  const COL = ['#0b7285', '#e8590c', '#7048e8', '#2b8a3e', '#c2255c'];
+  let g = '';
+  rows.forEach((r, i) => { const y = 16 + i * rowH;
+    g += `<text x="6" y="${y + 14}" font-size="12" font-weight="700" style="fill:#212529">${r.n}</text><text x="6" y="${y + 29}" font-size="10" style="fill:#6c757d">${r.s}</text>`;
+    r.w.forEach(([a, b], j) => { const lane = i === 1 ? j % 2 : 0, yy = y + 4 + lane * 14, cnt = ev.filter(t => t >= a && (i === 2 ? t <= b : t < b)).length;
+      g += `<rect x="${X(a) - (i === 2 ? 4 : 0)}" y="${yy}" width="${X(b) - X(a) + (i === 2 ? 8 : 0)}" height="${i === 1 ? 12 : 26}" rx="4" fill="${COL[j]}" fill-opacity="0.16" stroke="${COL[j]}"/><text x="${(X(a) + X(b)) / 2}" y="${yy + (i === 1 ? 10 : 17)}" text-anchor="middle" font-size="10" font-weight="700" style="fill:${COL[j]}">${cnt}</text>`; });
+    ev.forEach(t => g += `<circle cx="${X(t)}" cy="${y + 40}" r="3" fill="#495057"/>`); });
+  const yA = 16 + 3 * rowH - 6;
+  g += `<line x1="${x0}" x2="${x1}" y1="${yA}" y2="${yA}" stroke="#adb5bd"/>`;
+  for (let t = 0; t <= 6; t++) g += `<text x="${X(t)}" y="${yA + 14}" text-anchor="middle" font-size="10" style="fill:#6c757d">${t}</text>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Aynı 9 olay, üç farklı pencere türü', 'The same 9 events, three kinds of window')}</h3>
+<svg viewBox="0 0 ${W} ${yA + 22}" style="width:100%;height:auto">${g}</svg>
+<p class="note">${L('Noktalar olaylar, kutulardaki sayılar o penceredeki olay sayısı (dakika ekseni). Tumbling pencereler zamanı üst üste binmeyen parçalara böler: her olay tam bir pencereye düşer (4, 2, 3). Sliding pencereler üst üste biner: aynı olay iki pencerede sayılır, bu yüzden "son 2 dakika" gibi kayan metrikler için kullanılır. Session pencereleri sabit boyutlu değildir: olaylar arasında 1 dakikadan uzun bir sessizlik olunca pencere kapanır. Bir kullanıcının bir oturumda kaç sayfa gezdiğini bulmak için idealdir.', 'Dots are events, and the numbers in the boxes are the event counts per window (minutes axis). Tumbling windows cut time into non-overlapping pieces: every event falls in exactly one window (4, 2, 3). Sliding windows overlap: the same event is counted in two windows, which is why they\'re used for moving metrics like "the last 2 minutes". Session windows have no fixed size: a window closes when there\'s a gap of more than 1 minute between events. They\'re ideal for finding how many pages a user viewed in one visit.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
