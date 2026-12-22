@@ -109,7 +109,8 @@ window.CURRICULUM = [
  { p: ['Regression', 'Regression'], d: ['Continuous bir target\'ı tahmin etmek.', 'Predicting a continuous target.'], topics: [
   { id: 'dogrusal-regresyon', t: ['Simple ve multiple linear regression', 'Simple and multiple linear regression'], n: ['7.1', '7.2'], c: true, sim: 'olslab', k: [] },
   { id: 'regresyon-varsayimlari', t: ['Regression assumptions ve OLS output', 'Regression assumptions and reading OLS output'], n: ['7.3', '7.5'], c: true, sim: 'residlab', k: [], a: 'heteroscedasticity homoscedasticity heteroskedastisite sabit varyans residual artık Q-Q Breusch-Pagan Durbin-Watson' },
-  { id: 'model-secimi', t: ['R², adjusted R², AIC, BIC ve VIF', 'R², adjusted R², AIC, BIC and VIF'], n: ['7.4', '7.6', '7.7'], c: true, sim: 'viflab', k: [] },
+  { id: 'model-secimi', t: ['R², adjusted R², AIC ve BIC', 'R², adjusted R², AIC and BIC'], n: ['7.4', '7.7'], c: true, sim: 'r2lab', k: [] },
+  { id: 'vif', t: ['Multicollinearity ve VIF', 'Multicollinearity and VIF'], n: ['7.6'], c: true, sim: 'viflab', k: [] },
   { id: 'regularization', t: ['Regularization: Ridge, Lasso, Elastic Net', 'Regularization: Ridge, Lasso, Elastic Net'], n: ['7.8'], c: true, sim: 'l1l2lab', k: [] },
   { id: 'regresyon-metrik', t: ['Regression metrics', 'Regression metrics'], n: ['7.9'], c: true, sim: 'metriclab', k: [] },
   { id: 'nonparametrik-regresyon', t: ['Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing', 'Nonparametric regression: smoothing splines, LOESS, kernel smoothing'], n: [], c: true, sim: 'kernellab', k: [] },

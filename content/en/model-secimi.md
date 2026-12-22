@@ -75,83 +75,15 @@ In the example with $n = 7$, AICc is 40.72 vs 47.66: the difference grows from 1
 
 **AIC or BIC?** AIC targets prediction performance and is willing to take a few extra variables. BIC aims to find "the true model" and picks simpler models at large $n$. If they pick different models, the variables in between are borderline; decide with cross-validation.
 
-## Multicollinearity
+## Multicollinearity and VIF
 
-Two people push a car together and it moves. You can easily measure the total pushing force, but if they always pushed **side by side**, there's no way to tell who pushed how much. Regression likewise learns coefficients from the moments when the variables change **independently** of each other. If two variables always move together, there's little to learn from.
-
-**Example: 8 houses**
-
-| m² | Rooms | Age | Price (million TL) |
-|---|---|---|---|
-| 60 | 2 | 30 | 2.1 |
-| 75 | 3 | 5 | 3.4 |
-| 80 | 3 | 22 | 2.9 |
-| 95 | 3 | 12 | 3.6 |
-| 110 | 4 | 8 | 4.6 |
-| 120 | 4 | 25 | 4.2 |
-| 140 | 5 | 3 | 6.0 |
-| 160 | 6 | 15 | 6.3 |
-
-The correlation between m² and rooms is **0.98**. The three-variable model:
-
-| | Coefficient | Std error | p |
-|---|---|---|---|
-| m² | 0.0243 | 0.0091 | 0.055 |
-| Rooms | 0.376 | 0.247 | 0.203 |
-| Age | −0.0319 | 0.0069 | 0.010 |
-
-$R^2 = 0.993$ and the F test for the whole model has p = 0.00008. **Symptom:** the model as a whole is very strong, yet m² and rooms are individually "not significant". With m² alone (plus age) in the model, its coefficient is 0.0378 with standard error 0.0021: 18 standard errors, extremely precise.
-
-**Second symptom, instability:** drop the 95 m² house and refit. The rooms coefficient goes **0.376 → 0.094** (a quarter), and m² goes 0.0243 → 0.0339. One house changes the answer to "how much does one room add to the price?" fourfold.
-
-Multicollinearity:
-- **doesn't bias** the coefficients, but inflates their variance;
-- doesn't hurt predictions (as long as the variables keep moving together);
-- can **flip the sign** of coefficients: absurd results like "more rooms, lower price".
-
-## VIF
+When two explanatory variables carry almost the same information (e.g. m² and number of rooms), the model's coefficients become unstable: standard errors inflate, the variables look "insignificant" one by one, and signs can flip. This is **multicollinearity**. **VIF** gives the size of this inflation for each variable:
 
 $$VIF_k = \frac{1}{1-R_k^2}$$
 
-$R_k^2$: the $R^2$ from regressing variable $k$ on the other variables. VIF = 1.9 means the coefficient's variance is 90% larger than it would be without collinearity.
+- $R_k^2$: the $R^2$ of the regression that explains variable $k$ with the other variables.
 
-| VIF | Interpretation |
-|---|---|
-| 1 | No relationship |
-| 1 – 5 | Moderate |
-| 5 – 10 | High |
-| > 10 | Serious problem |
-
-A high VIF isn't always a problem: with $x$ and $x^2$ together, with dummies for 3+ levels, or when you only care about prediction, it can usually be ignored.
-
-**By hand (house data):** regress m² on rooms and age. $R^2_{m^2} = 0.963$:
-
-$$VIF_{m^2} = \frac{1}{1 - 0.963} = \frac{1}{0.037} = 27.1$$
-
-| Variable | $R_k^2$ | VIF | Interpretation |
-|---|---|---|---|
-| m² | 0.963 | 27.1 | Serious |
-| Rooms | 0.965 | 28.5 | Serious |
-| Age | 0.226 | 1.29 | Fine |
-
-**Effect on the standard error:** VIF multiplies the variance, so the standard error grows by its square root. $\sqrt{27.1} = 5.2$: the standard error of m² is about 5 times what it would be without rooms in the model. The confidence interval is 5 times wider.
-
-**The $x$ and $x^2$ example:** for $x = 1, 2, \dots, 10$, the correlation between $x$ and $x^2$ is 0.975, VIF about 20. But if you first subtract the mean from $x$ ($x - 5.5$), the correlation drops to 0 and VIF to 1. The model gives the same predictions; only the interpretation of the coefficients changes. That's why a high VIF on polynomial terms is usually no worry.
-
-<!-- sim -->
-
-## Fixes
-
-| Fix | What it does | In the house example |
-|---|---|---|
-| Drop one | Leaves the information to a single variable | m² + age: m² coefficient 0.0378, std error 0.0021, $R^2$ = 0.990 |
-| Combine | Makes one "size" score from two variables | Mean of standardized m² and rooms: coefficient 1.23, std error 0.056, $R^2$ = 0.993 |
-| Ridge | Penalizes coefficients, pulls them toward each other | Standardized coefficients at α = 0: m² 0.78 / rooms 0.45; at α = 1: 0.60 / 0.56 |
-| PCA | Turns variables into uncorrelated components | The general form of "combine" ([PCA](#pca)) |
-| More data | Adds observations where the variables differ | The more small houses with many rooms, the better |
-| Do nothing | If the goal is prediction only | Predictions are already good |
-
-**The cost of dropping one:** the dropped variable's effect is loaded onto the one that stays. The m² coefficient rose from 0.0243 to 0.0378, because it now carries "m² plus the extra rooms that come with it". Fine for prediction; interpreting it as "the pure effect of one square metre" would be wrong ([Causal inference](#nedensellik)).
+Rough rule: above 5 is high, above 10 serious. The worked house example, hidden links that pairwise correlations miss, the dummy variable trap and the fixes are on a separate page: [Multicollinearity and VIF](#vif).
 
 ## Python
 

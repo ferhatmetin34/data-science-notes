@@ -65,7 +65,7 @@ Lasso's zeros aren't a side effect; often they're the goal:
 | Lasso, α = 1 | −4.8 | 0 | 7 | 54.47 |
 | Lasso, α = 10 | 0 | 0 | 4 (BMI, blood pressure, s3, s5) | 57.12 |
 
-In OLS the two very similar cholesterol measures get large coefficients of opposite sign: two forces cancelling each other ([multicollinearity](#model-secimi)). Ridge shrinks both and calms them down. At α = 1 Lasso drops three variables and gets down to 7 with **the same accuracy**. At α = 10, 4 variables remain but the error rises clearly: too much simplicity.
+In OLS the two very similar cholesterol measures get large coefficients of opposite sign: two forces cancelling each other ([multicollinearity](#vif)). Ridge shrinks both and calms them down. At α = 1 Lasso drops three variables and gets down to 7 with **the same accuracy**. At α = 10, 4 variables remain but the error rises clearly: too much simplicity.
 
 ## Choosing λ
 

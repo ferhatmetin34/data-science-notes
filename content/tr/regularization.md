@@ -65,7 +65,7 @@ Lasso'nun sıfırları bir yan etki değil, çoğu zaman asıl amaç:
 | Lasso, α = 1 | −4,8 | 0 | 7 | 54,47 |
 | Lasso, α = 10 | 0 | 0 | 4 (BMI, tansiyon, s3, s5) | 57,12 |
 
-OLS'de birbirine çok benzeyen iki kolesterol ölçüsü zıt işaretli, büyük katsayılar alıyor: birbirini götüren iki kuvvet ([multicollinearity](#model-secimi)). Ridge ikisini de küçültüp sakinleştiriyor. Lasso α = 1'de üç değişkeni atıp **aynı doğrulukla** 7 değişkene iniyor. α = 10'da 4 değişken kalıyor ama hata belirgin artıyor: fazla sadelik.
+OLS'de birbirine çok benzeyen iki kolesterol ölçüsü zıt işaretli, büyük katsayılar alıyor: birbirini götüren iki kuvvet ([multicollinearity](#vif)). Ridge ikisini de küçültüp sakinleştiriyor. Lasso α = 1'de üç değişkeni atıp **aynı doğrulukla** 7 değişkene iniyor. α = 10'da 4 değişken kalıyor ama hata belirgin artıyor: fazla sadelik.
 
 ## λ'yı seçmek
 

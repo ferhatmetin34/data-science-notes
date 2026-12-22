@@ -75,83 +75,15 @@ $$AICc = AIC + \frac{2k(k+1)}{n - k - 1}$$
 
 **AIC mi BIC mi?** AIC tahmin performansını hedefler, gerektiğinde biraz fazla değişken almayı göze alır. BIC "gerçek modeli" bulmayı hedefler, büyük $n$'de daha sade model seçer. İkisi farklı model seçerse bu, aradaki değişkenlerin sınırda olduğunu söyler; cross-validation ile karar ver.
 
-## Multicollinearity
+## Multicollinearity ve VIF
 
-İki kişi bir arabayı birlikte itiyor ve araba ilerliyor. Toplam itiş gücünü kolayca ölçersin, ama hep **yan yana** ittilerse kimin ne kadar ittiğini ayırmanın yolu yok. Regresyon da katsayıları değişkenlerin **birbirinden bağımsız** değiştiği anlardan öğrenir. İki değişken hep birlikte hareket ediyorsa öğrenecek bilgi azdır.
-
-**Örnek: 8 ev**
-
-| m² | Oda | Yaş | Fiyat (milyon TL) |
-|---|---|---|---|
-| 60 | 2 | 30 | 2,1 |
-| 75 | 3 | 5 | 3,4 |
-| 80 | 3 | 22 | 2,9 |
-| 95 | 3 | 12 | 3,6 |
-| 110 | 4 | 8 | 4,6 |
-| 120 | 4 | 25 | 4,2 |
-| 140 | 5 | 3 | 6,0 |
-| 160 | 6 | 15 | 6,3 |
-
-m² ile oda sayısının korelasyonu **0,98**. Üç değişkenli model:
-
-| | Katsayı | Std hata | p |
-|---|---|---|---|
-| m² | 0,0243 | 0,0091 | 0,055 |
-| Oda | 0,376 | 0,247 | 0,203 |
-| Yaş | −0,0319 | 0,0069 | 0,010 |
-
-$R^2 = 0{,}993$ ve modelin bütünü için F testinin p-value'su 0,00008. **Belirti:** model bütün olarak çok güçlü, ama m² ve oda tek tek "anlamsız". Oysa m² tek başına (yaşla birlikte) modelde olsa katsayısı 0,0378, standart hatası 0,0021: 18 kat standart hata, son derece kesin.
-
-**İkinci belirti, kararsızlık:** 95 m²'lik evi veriden çıkarıp modeli yeniden kur. Oda katsayısı **0,376 → 0,094** (dörtte birine), m² katsayısı 0,0243 → 0,0339. Tek bir ev, "bir oda fiyatı ne kadar artırır?" sorusunun cevabını 4 kat değiştiriyor.
-
-Multicollinearity:
-- Katsayıları **yanlı yapmaz**, ama varyanslarını şişirir.
-- Tahminleri bozmaz (değişkenler aynı birlikte hareket etmeye devam ettikçe).
-- Katsayıların **işaretinin** ters dönmesine yol açabilir: "oda sayısı artınca fiyat düşüyor" gibi saçma sonuçlar.
-
-## VIF
+İki açıklayıcı değişken neredeyse aynı bilgiyi taşıyorsa (ör. m² ve oda sayısı) model katsayıları kararsızlaşır: standart hatalar şişer, değişkenler tek tek "anlamsız" görünür, işaretler ters dönebilir. Buna **multicollinearity** denir. **VIF**, her değişken için bu şişmenin büyüklüğünü verir:
 
 $$VIF_k = \frac{1}{1-R_k^2}$$
 
-$R_k^2$: $k$. değişkenin diğer değişkenlerle regresyonundan gelen $R^2$. VIF = 1,9 ise katsayının varyansı, çoklu bağlantı olmasaydı olacağından %90 büyüktür.
+- $R_k^2$: $k$. değişkeni diğer değişkenlerle açıklayan regresyonun $R^2$'si.
 
-| VIF | Yorum |
-|---|---|
-| 1 | İlişki yok |
-| 1 – 5 | Orta |
-| 5 – 10 | Yüksek |
-| > 10 | Ciddi sorun |
-
-Yüksek VIF her zaman sorun değildir: $x$ ile $x^2$ birlikteyse, 3+ seviyeli dummy'lerde veya yalnızca tahminle ilgileniyorsan genelde göz ardı edilebilir.
-
-**Elle hesap (ev verisi):** m²'yi oda ve yaşla açıklayan bir regresyon kur. $R^2_{m^2} = 0{,}963$:
-
-$$VIF_{m^2} = \frac{1}{1 - 0{,}963} = \frac{1}{0{,}037} = 27{,}1$$
-
-| Değişken | $R_k^2$ | VIF | Yorum |
-|---|---|---|---|
-| m² | 0,963 | 27,1 | Ciddi |
-| Oda | 0,965 | 28,5 | Ciddi |
-| Yaş | 0,226 | 1,29 | Sorun yok |
-
-**Standart hataya etkisi:** VIF varyansı çarpar, standart hata ise karekökü kadar büyür. $\sqrt{27{,}1} = 5{,}2$: m²'nin standart hatası, oda sayısı modelde olmasaydı olacağından yaklaşık 5 kat büyük. Güven aralığı 5 kat geniş.
-
-**$x$ ve $x^2$ örneği:** $x = 1, 2, \dots, 10$ için $x$ ile $x^2$'nin korelasyonu 0,975, VIF yaklaşık 20. Ama $x$'i önce ortalamasından çıkarırsan ($x - 5{,}5$) korelasyon 0'a, VIF 1'e iner. Model aynı tahminleri verir; yalnızca katsayıların yorumu değişir. Bu yüzden polinom terimlerinde yüksek VIF genelde dert değildir.
-
-<!-- sim -->
-
-## Çözümler
-
-| Çözüm | Ne yapar | Ev örneğinde |
-|---|---|---|
-| Birini çıkar | Bilgiyi tek değişkene bırakır | m² + yaş: m² katsayısı 0,0378, std hata 0,0021, $R^2$ = 0,990 |
-| Birleştir | İki değişkenden tek bir "büyüklük" skoru yapar | Standartlaştırılmış m² ve odanın ortalaması: katsayı 1,23, std hata 0,056, $R^2$ = 0,993 |
-| Ridge | Katsayılara ceza ekler, birbirine yaklaştırır | Standartlaştırılmış katsayılar α = 0'da m² 0,78 / oda 0,45; α = 1'de 0,60 / 0,56 |
-| PCA | Değişkenleri ilişkisiz bileşenlere çevirir | "Birleştir"in genel hâli ([PCA](#pca)) |
-| Daha fazla veri | Değişkenlerin ayrıştığı gözlemler ekler | Küçük ama çok odalı evler ne kadar çoksa o kadar iyi |
-| Hiçbir şey yapma | Amaç yalnızca tahminse | Tahminler zaten iyi |
-
-**Birini çıkarmanın bedeli:** çıkardığın değişkenin etkisi kalana yüklenir. m² katsayısı 0,0243'ten 0,0378'e çıktı, çünkü artık "m² ve onunla gelen ekstra odalar" etkisini taşıyor. Tahmin için sorun yok; "bir metrekarenin saf etkisi" diye yorumlamak yanlış olur ([Nedensellik](#nedensellik)).
+Kaba kural: 5'in üstü yüksek, 10'un üstü ciddi. Elle çözülmüş ev örneği, ikili korelasyonda görünmeyen gizli bağlantı, dummy variable trap ve çözümler ayrı bir sayfada: [Multicollinearity ve VIF](#vif).
 
 ## Python
 

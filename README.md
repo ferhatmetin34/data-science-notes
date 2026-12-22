@@ -8,7 +8,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ## İçindekiler / Contents
 
-37 bölüm, 266 konu; hepsinin sayfası yazıldı. / 37 parts, 266 topics; every topic has its page.
+37 bölüm, 267 konu; hepsinin sayfası yazıldı. / 37 parts, 267 topics; every topic has its page.
 
 ### 1. Başlarken / Getting started
 
@@ -126,15 +126,16 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 1. ✅ [Simple ve multiple linear regression](https://ferhatmetin34.github.io/data-science-notes/#dogrusal-regresyon) / Simple and multiple linear regression
 2. ✅ [Regression assumptions ve OLS output](https://ferhatmetin34.github.io/data-science-notes/#regresyon-varsayimlari) / Regression assumptions and reading OLS output
-3. ✅ [R², adjusted R², AIC, BIC ve VIF](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC, BIC and VIF
-4. ✅ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
-5. ✅ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
-6. ✅ [Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik-regresyon) / Nonparametric regression: smoothing splines, LOESS, kernel smoothing
-7. ✅ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
-8. ✅ [Exponential family, probit ve GLM teorisi](https://ferhatmetin34.github.io/data-science-notes/#exp-family-glm) / The exponential family, probit and GLM theory
-9. ✅ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
-10. ✅ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction
-11. ✅ [Survival analysis: Kaplan-Meier, Cox modeli ve censoring](https://ferhatmetin34.github.io/data-science-notes/#survival) / Survival analysis: Kaplan-Meier, the Cox model and censoring
+3. ✅ [R², adjusted R², AIC ve BIC](https://ferhatmetin34.github.io/data-science-notes/#model-secimi) / R², adjusted R², AIC and BIC
+4. ✅ [Multicollinearity ve VIF](https://ferhatmetin34.github.io/data-science-notes/#vif) / Multicollinearity and VIF
+5. ✅ [Regularization: Ridge, Lasso, Elastic Net](https://ferhatmetin34.github.io/data-science-notes/#regularization)
+6. ✅ [Regression metrics](https://ferhatmetin34.github.io/data-science-notes/#regresyon-metrik)
+7. ✅ [Nonparametrik regresyon: smoothing splines, LOESS, kernel smoothing](https://ferhatmetin34.github.io/data-science-notes/#nonparametrik-regresyon) / Nonparametric regression: smoothing splines, LOESS, kernel smoothing
+8. ✅ [GLM, splines ve GAM](https://ferhatmetin34.github.io/data-science-notes/#glm) / GLMs, splines and GAMs
+9. ✅ [Exponential family, probit ve GLM teorisi](https://ferhatmetin34.github.io/data-science-notes/#exp-family-glm) / The exponential family, probit and GLM theory
+10. ✅ [Mixed models ve hiyerarşik modeller](https://ferhatmetin34.github.io/data-science-notes/#mixed-models) / Mixed models and hierarchical models
+11. ✅ [Quantile regression ve conformal prediction](https://ferhatmetin34.github.io/data-science-notes/#quantile-conformal) / Quantile regression and conformal prediction
+12. ✅ [Survival analysis: Kaplan-Meier, Cox modeli ve censoring](https://ferhatmetin34.github.io/data-science-notes/#survival) / Survival analysis: Kaplan-Meier, the Cox model and censoring
 
 ### 12. Classification
 

@@ -121,7 +121,7 @@ XGBoost, LightGBM ve sklearn'in `HistGradientBoosting` modelleri boş değerle d
 
 - **Çöz:** sayma değişkenlerinde (çocuk sayısı, oda sayısı) medyanı ya da en sık değeri (mode) kullan. Model tahmin için kullanıyorsa ve değer çok eksikse, yanına bir missing indicator ekle.
 
-**3. Birlikte eksik olan değişkenlerin indicator'ları birbirinin kopyası olur.** Bir ankette ikinci sayfayı atlayanların gelir, meslek ve eğitim bilgisi birlikte boştur. Her biri için ayrı bir missing indicator eklersen üç sütun birebir aynı olur (korelasyon 1). Lineer modelde bu, [multicollinearity](#model-secimi) demektir: katsayılar kararsızlaşır ve yorumlanamaz.
+**3. Birlikte eksik olan değişkenlerin indicator'ları birbirinin kopyası olur.** Bir ankette ikinci sayfayı atlayanların gelir, meslek ve eğitim bilgisi birlikte boştur. Her biri için ayrı bir missing indicator eklersen üç sütun birebir aynı olur (korelasyon 1). Lineer modelde bu, [multicollinearity](#vif) demektir: katsayılar kararsızlaşır ve yorumlanamaz.
 
 - **Fark et:** indicator sütunlarının korelasyon matrisine bak; 0,9'un üstü bir uyarıdır.
 - **Çöz:** aynı anda eksik olan sütunlar için tek bir ortak indicator ("2. sayfa boş") kullan, kopya sütunları at.

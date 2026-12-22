@@ -121,7 +121,7 @@ XGBoost, LightGBM and sklearn's `HistGradientBoosting` models work directly with
 
 - **Fix:** for count variables (number of children, number of rooms) use the median or the most frequent value (mode). If the model uses the variable and many values are missing, add a missing indicator next to it.
 
-**3. The indicators of variables that go missing together are copies of each other.** In a survey, those who skip the second page leave income, job and education empty together. If you add a separate missing indicator for each, the three columns are identical (correlation 1). In a linear model this is [multicollinearity](#model-secimi): the coefficients become unstable and can't be interpreted.
+**3. The indicators of variables that go missing together are copies of each other.** In a survey, those who skip the second page leave income, job and education empty together. If you add a separate missing indicator for each, the three columns are identical (correlation 1). In a linear model this is [multicollinearity](#vif): the coefficients become unstable and can't be interpreted.
 
 - **Detect:** look at the correlation matrix of the indicator columns; above 0.9 is a warning.
 - **Fix:** use one shared indicator ("page 2 empty") for columns that go missing together and drop the copies.
