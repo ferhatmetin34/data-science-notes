@@ -17767,6 +17767,65 @@ ${col(L('4. kullanım', '4. consumption'), [b('#2f9e44', 'dashboard', L('ciro, d
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${b('#495057', L('her şeyin altında', 'under everything'), L('Airflow (zamanlama) · dbt test + karantina (kalite) · Terraform (altyapı) · GitHub Actions (CI/CD) · catalog + RBAC (governance) · maliyet etiketleri (FinOps) · alarmlar (monitoring)', 'Airflow (scheduling) · dbt tests + quarantine (quality) · Terraform (infrastructure) · GitHub Actions (CI/CD) · catalog + RBAC (governance) · cost tags (FinOps) · alerts (monitoring)'))}</div></div>`;
 };
+SIMS.mlloop = {
+  get title() { return L('Bir yıl boyunca model: MLOps olgunluk seviyeleri', 'A model over one year: MLOps maturity levels'); },
+  mount(el) {
+    const pre = 'ml' + (uid++) + '_';
+    const C = [
+      { id: 'lv', label: L('ekibin olgunluk seviyesi', 'the team\'s maturity level'), val: '0', opts: [['0', L('seviye 0: elle (notebook)', 'level 0: manual (notebook)')], ['1', L('seviye 1: otomatik eğitim pipeline\'ı, aylık', 'level 1: automated training pipeline, monthly')], ['2', L('seviye 2: izleme tetikli + CI/CD', 'level 2: monitoring-triggered + CI/CD')]] },
+      { id: 'dr', label: L('dünya ne kadar hızlı değişiyor?', 'how fast does the world change?'), val: 'm', opts: [['s', L('yavaş (haftada 0,1 puan)', 'slowly (0.1 points a week)')], ['m', L('orta (haftada 0,3 puan)', 'medium (0.3 points a week)')], ['f', L('hızlı (haftada 0,6 puan)', 'fast (0.6 points a week)')]] },
+      { id: 'sh', label: L('30. haftada ani değişim (ör. yeni rakip)', 'sudden shift in week 30 (e.g. a new competitor)'), val: 'y', opts: [['y', L('var (−8 puan)', 'yes (−8 points)')], ['n', L('yok', 'no')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir churn modeli canlıya %90 doğrulukla çıkıyor. Müşteri davranışı değiştikçe doğruluk her hafta biraz düşüyor. Yeniden eğitim (retrain) modeli tekrar %90\'a çıkarıyor. Ekibin olgunluk seviyesi, ne sıklıkla yeniden eğitilebildiğini ve bunun kaç mühendis saatine mal olduğunu belirliyor.', 'A churn model goes live at 90% accuracy. As customer behaviour changes, accuracy drops a little every week. Retraining brings it back to 90%. The team\'s maturity level decides how often it can retrain and how many engineer hours that costs.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<svg data-k="s" viewBox="0 0 640 260" style="width:100%;height:auto"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const run = v => {
+      const r = { s: 0.1, m: 0.3, f: 0.6 }[v.dr] / 100, W = 52, acc = [];
+      let last = 0, shockHit = false, pending = null, n = 0;
+      const sched0 = [20], delay0 = 4;
+      for (let t = 0; t <= W; t++) {
+        if (pending !== null && t >= pending) { last = t; shockHit = false; pending = null; n++; }
+        if (v.sh === 'y' && t >= 30 && last < 30) shockHit = true;
+        let a = 0.90 - r * (t - last) - (shockHit ? 0.08 : 0);
+        acc.push(a);
+        if (v.lv === '0' && sched0.includes(t)) pending = t + delay0;
+        if (v.lv === '1' && t > 0 && t % 4 === 0) { last = t; shockHit = false; n++; acc[t] = 0.90; }
+        if (v.lv === '2' && pending === null && a < 0.87) pending = t + 1;
+      }
+      const per = { 0: 60, 1: 2, 2: 1 }[v.lv], setup = { 0: 0, 1: 80, 2: 160 }[v.lv];
+      return { acc, n, hours: n * per + setup, per, setup };
+    };
+    const draw = v => {
+      const R = run(v), A = R.acc;
+      const F = frame(q('s'), { x0: 0, x1: 52, y0: 0.7, y1: 0.92, h: 260, xl: L('hafta', 'week'), yl: L('doğruluk', 'accuracy'), yf: y => Math.round(y * 100) + '%' });
+      const pts = A.map((a, t) => [t, Math.max(0.7, a)]);
+      let g = `<line x1="${F.X(0)}" x2="${F.X(52)}" y1="${F.Y(0.85)}" y2="${F.Y(0.85)}" stroke="#e0115f" stroke-dasharray="4 4"/><text x="${F.X(52) - 4}" y="${F.Y(0.85) - 4}" text-anchor="end" font-size="11" fill="#e0115f">${L('alt sınır %85', 'floor 85%')}</text>`;
+      g += `<path d="${path(pts, F.X, F.Y)}" fill="none" stroke="#1c7ed6" stroke-width="2.5"/>`;
+      if (v.sh === 'y') g += `<line x1="${F.X(30)}" x2="${F.X(30)}" y1="${F.Y(0.92)}" y2="${F.Y(0.7)}" stroke="#adb5bd" stroke-dasharray="2 3"/><text x="${F.X(30) + 4}" y="${F.Y(0.715)}" font-size="11" fill="#868e96">${L('ani değişim', 'sudden shift')}</text>`;
+      q('s').innerHTML = F.ax + g;
+      const avg = A.reduce((s, a) => s + a, 0) / A.length, below = A.filter(a => a < 0.85).length;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(avg >= 0.87 ? 'a' : avg < 0.85 ? 'x' : '', '%' + fmt(avg * 100, 1), L('yıllık ortalama doğruluk', 'average accuracy over the year')) + tile(below ? 'x' : 'a', below, L('%85\'in altında geçen hafta', 'weeks below 85%')) + tile('', R.n, L('yeniden eğitim', 'retrains')) + tile('', R.hours + L(' saat', ' h'), L('mühendis saati (kurulum dahil)', 'engineer hours (incl. setup)'));
+      const T = {
+        0: L(`Seviye 0: bir data scientist 20. haftada notebook'u yeniden çalıştırıyor, sonuçlar e-postayla gidiyor, modeli elle canlıya almak 4 hafta sürüyor. Her yeniden eğitim yaklaşık ${R.per} saat. Ani değişim olursa model haftalarca kötü tahmin yapar ve kimse fark etmez.`, `Level 0: a data scientist reruns the notebook in week 20, results go out by email, and putting the model live by hand takes 4 weeks. Each retrain is about ${R.per} hours. If a sudden shift happens, the model predicts badly for weeks and nobody notices.`),
+        1: L(`Seviye 1: eğitim bir pipeline olarak her 4 haftada bir kendiliğinden çalışıyor ve kalite kapısını geçerse canlıya çıkıyor. Kurulumu ${R.setup} saat, sonrası yeniden eğitim başına ${R.per} saat. Ama takvime bağlı: ani değişimde bir sonraki planlı çalışmaya kadar bekler, dünya yavaş değişiyorsa da gereksiz yere eğitir.`, `Level 1: training runs as a pipeline every 4 weeks on its own and goes live if it passes the quality gate. Setup is ${R.setup} hours, then ${R.per} hours per retrain. But it follows a calendar: after a sudden shift it waits for the next scheduled run, and when the world changes slowly it retrains for nothing.`),
+        2: L(`Seviye 2: izleme doğruluğun %87'nin altına düştüğünü görünce eğitim pipeline'ını tetikliyor; CI/CD testleri geçen model bir hafta içinde canlıda. Kurulumu en pahalısı (${R.setup} saat), ama sadece gerektiğinde eğitiyor ve ani değişime en hızlı o tepki veriyor.`, `Level 2: monitoring sees accuracy drop below 87% and triggers the training pipeline; a model that passes CI/CD tests is live within a week. Setup is the most expensive (${R.setup} hours), but it only retrains when needed and reacts fastest to a sudden shift.`)
+      };
+      q('t').innerHTML = T[v.lv];
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.mlstages = el => {
+  const st = [[L('1. problem', '1. problem'), L('iş hedefi, metrik, başarı eşiği', 'business goal, metric, success threshold'), '#495057'], [L('2. veri', '2. data'), L('toplama, etiketleme, kalite, versiyon', 'collection, labelling, quality, versioning'), '#1c7ed6'], [L('3. deney', '3. experiment'), L('feature, model, hiperparametre; her deney kayıtlı', 'features, model, hyperparameters; every run logged'), '#7048e8'], [L('4. doğrulama', '4. validation'), L('test seti, fairness, iş metriği, kalite kapısı', 'test set, fairness, business metric, quality gate'), '#ae3ec9'], [L('5. deployment', '5. deployment'), L('registry → shadow / canary → canlı', 'registry → shadow / canary → live'), '#e8590c'], [L('6. izleme', '6. monitoring'), L('drift, performans, gecikme, maliyet', 'drift, performance, latency, cost'), '#2f9e44']];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('ML yaşam döngüsü: bir çember, bir çizgi değil', 'The ML lifecycle: a loop, not a line')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${st.map(s => `<div style="border:2px solid ${s[2]};border-radius:10px;padding:8px"><div style="font-weight:700;color:${s[2]};font-size:13px">${s[0]}</div><div style="font-size:12px;color:#495057">${s[1]}</div></div>`).join('')}</div>
+<div style="text-align:center;font-size:12.5px;color:#2f9e44;margin-top:8px">↺ ${L('izleme bir sorun görünce döngü 2. ya da 3. adıma geri döner', 'when monitoring finds a problem, the loop goes back to step 2 or 3')}</div>
+<p class="note">${L('Klasik yazılımda kod değişmezse davranış da değişmez. ML\'de kod aynı kalsa bile veri değiştiği için modelin davranışı değişir. Bu yüzden ML projesi canlıya çıkınca bitmez; döngü sürekli döner. MLOps, bu döngüyü elle değil, tekrarlanabilir ve otomatik olarak döndürmenin yoludur.', 'In classic software, if the code doesn\'t change, the behaviour doesn\'t either. In ML, even with the same code, the model\'s behaviour changes because the data changes. So an ML project isn\'t finished when it goes live; the loop keeps turning. MLOps is the way to turn this loop repeatably and automatically rather than by hand.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
