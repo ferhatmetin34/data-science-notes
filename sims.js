@@ -16466,6 +16466,72 @@ FIGS.cpap = el => {
   new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.scanlab = {
+  get title() { return L('Partition, clustering ve sorgu maliyeti', 'Partitioning, clustering and query cost'); },
+  mount(el) {
+    const pre = 'sc' + (uid++) + '_';
+    const C = [
+      { id: 'part', label: L('tablo tarihe göre partition\'lı mı?', 'is the table partitioned by date?'), val: 'yes', opts: [['no', L('hayır', 'no')], ['yes', L('evet, aylık', 'yes, monthly')]] },
+      { id: 'clu', label: L('ülkeye göre clustering', 'clustering by country'), val: 'no', opts: [['no', L('yok', 'none')], ['yes', L('var', 'yes')]] },
+      { id: 'cols', label: L('sorgunun kullandığı sütun sayısı (20 sütundan)', 'columns the query uses (of 20)'), min: 1, max: 20, step: 1, val: 3 },
+      { id: 'mon', label: L('sorgunun baktığı ay sayısı (24 aydan)', 'months the query looks at (of 24)'), min: 1, max: 24, step: 1, val: 1 }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Sipariş tablosu: 2 yıllık veri, 20 sütun, columnar biçimde toplam 1 TB. Sorgu: "son N ayda, Türkiye\'deki siparişlerin seçili sütunları". Her kare bir ayın bir sütununu temsil ediyor (24 ay × 20 sütun). Koyu kareler sorgunun diskten okuması gereken bloklardır. Bulut veri ambarlarının çoğu okunan veri kadar ücret alır; burada örnek fiyat TB başına 5 $.', 'Orders table: 2 years of data, 20 columns, 1 TB in total in columnar format. Query: "selected columns of orders in Turkey over the last N months". Each square stands for one column of one month (24 months × 20 columns). Dark squares are blocks the query must read from disk. Most cloud data warehouses charge by data read; the example price here is $5 per TB.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const draw = v => {
+      const col = true, part = v.part === 'yes', clu = v.clu === 'yes' && col;
+      const colFrac = col ? v.cols / 20 : 1, monFrac = part ? v.mon / 24 : 1, cluFrac = clu ? 0.12 : 1, GB = 1000 * colFrac * monFrac * cluFrac, cost = GB / 1000 * 5;
+      const W = Math.max(320, svg.clientWidth || 640), cw = Math.min(34, (W - 56) / 20), lw = Math.max(46, (W - 20 * cw) / 2), chh = Math.min(13, cw * 0.6), H = 24 * chh + 40;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      let g = `<text x="${lw}" y="12" font-size="11" style="fill:#6c757d">${L('sütunlar →', 'columns →')}</text><text x="0" y="12" font-size="11" style="fill:#6c757d">${L('aylar ↓', 'months ↓')}</text>`;
+      for (let m = 0; m < 24; m++) { const recent = m >= 24 - v.mon; if (m % 6 === 5 || m === 23) g += `<text x="${lw - 6}" y="${22 + m * chh + chh - 2}" text-anchor="end" font-size="10" style="fill:#6c757d">${m + 1}</text>`;
+        for (let c = 0; c < 20; c++) { const used = c < v.cols; const read = (col ? used : true) && (part ? recent : true); const need = used && recent;
+          const op = read ? (clu ? 0.35 : 1) : 1, fill = read ? (need ? '#2a6fdb' : '#e0115f') : '#e9ecef';
+          g += `<rect x="${lw + c * cw}" y="${20 + m * chh}" width="${cw - 1.5}" height="${chh - 1.5}" fill="${fill}" fill-opacity="${read ? op : 1}"/>`; } }
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const gbTxt = GB >= 1 ? fmt(GB, GB < 10 ? 2 : 0) + ' GB' : fmt(GB * 1000, 0) + ' MB';
+      q('kp').innerHTML = tile(GB > 200 ? 'x' : 'a', gbTxt, L('okunan veri', 'data read')) + tile(cost > 1 ? 'x' : 'a', '$' + fmt(cost, cost < 0.1 ? 3 : 2), L('sorgu başına maliyet', 'cost per query')) + tile('', '$' + fmt(cost * 100 * 30, 0), L('dashboard günde 100 kez çalışırsa aylık', 'monthly, if a dashboard runs it 100 times a day'));
+      const parts = [];
+      parts.push(L(`Columnar biçimde sadece kullanılan ${v.cols} sütun okunur (20'de ${v.cols}).`, `In columnar format only the ${v.cols} columns used are read (${v.cols} of 20).`));
+      parts.push(part ? L(`Partition sayesinde sadece son ${v.mon} ayın blokları okunur (partition pruning).`, `Thanks to partitioning, only the blocks of the last ${v.mon} months are read (partition pruning).`) : L('Partition olmadığı için sistem bütün ayları taramak zorunda (kırmızı kareler boşa okunan veridir).', 'With no partitions, the system must scan every month (red squares are data read for nothing).'));
+      if (v.clu === 'yes') parts.push(L('Clustering ile veri her partition içinde ülkeye göre sıralı; Türkiye satırları birkaç blokta toplanır ve sistem diğer blokları atlar (açık mavi: blokların sadece yaklaşık %12\'si okunur).', 'With clustering, data inside each partition is sorted by country; Turkey\'s rows sit in a few blocks and the system skips the rest (light blue: only about 12% of the blocks are read).'));
+      q('t').innerHTML = parts.join(' ') + L(` Elle hesap: 1.000 GB × ${fmt(colFrac, 2)} (sütun) × ${fmt(monFrac, 3)} (ay) × ${fmt(cluFrac, 2)} (clustering) ≈ <b>${gbTxt}</b>.`, ` By hand: 1,000 GB × ${fmt(colFrac, 2)} (columns) × ${fmt(monFrac, 3)} (months) × ${fmt(cluFrac, 2)} (clustering) ≈ <b>${gbTxt}</b>.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.dwhlayers = el => {
+  const svgId = 'dl' + (uid++);
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bir veri ambarının katmanları', 'The layers of a data warehouse')}</h3><svg class="ch" id="${svgId}"></svg></div>`;
+  const svg = el.querySelector('#' + svgId);
+  const draw = () => {
+    const W = Math.max(320, svg.clientWidth || 640), narrow = W < 620;
+    const cols = [
+      { t: L('Kaynaklar', 'Sources'), c: '#868e96', items: [L('sipariş DB', 'orders DB'), 'CRM', L('web log\'ları', 'web logs'), 'Excel'] },
+      { t: 'Staging', c: '#f08c00', items: [L('ham kopya', 'raw copy'), L('dokunulmaz', 'untouched')] },
+      { t: L('Core / DWH', 'Core / DWH'), c: '#2a6fdb', items: [L('temizlenmiş', 'cleaned'), L('birleştirilmiş', 'integrated'), L('geçmiş tutulur', 'history kept')] },
+      { t: 'Data marts', c: '#0a9f6e', items: [L('satış', 'sales'), L('pazarlama', 'marketing'), L('finans', 'finance')] },
+      { t: L('Kullanım', 'Use'), c: '#7b3fe4', items: ['BI / dashboard', L('ML feature\'ları', 'ML features'), L('analist SQL', 'analyst SQL')] }
+    ];
+    let g = '', H;
+    if (!narrow) { const bw = (W - 4 * 26) / 5, bh = 150; H = bh + 20;
+      cols.forEach((c, i) => { const x = i * (bw + 26); g += `<rect x="${x}" y="10" width="${bw}" height="${bh}" rx="10" fill="${c.c}" fill-opacity=".1" stroke="${c.c}"/><text x="${x + bw / 2}" y="34" text-anchor="middle" font-size="13" font-weight="700" style="fill:${c.c}">${c.t}</text>`;
+        c.items.forEach((it, j) => g += `<text x="${x + bw / 2}" y="${60 + j * 22}" text-anchor="middle" font-size="12">${it}</text>`);
+        if (i < 4) g += `<path d="M${x + bw + 4},${10 + bh / 2} L${x + bw + 20},${10 + bh / 2}" stroke="#495057" stroke-width="2" marker-end="url(#ah${svgId})"/>`; });
+    } else { const bh = 54, gap = 22; H = 5 * bh + 4 * gap + 10;
+      cols.forEach((c, i) => { const y = 5 + i * (bh + gap); g += `<rect x="0" y="${y}" width="${W}" height="${bh}" rx="10" fill="${c.c}" fill-opacity=".1" stroke="${c.c}"/><text x="${W / 2}" y="${y + 21}" text-anchor="middle" font-size="13" font-weight="700" style="fill:${c.c}">${c.t}</text><text x="${W / 2}" y="${y + 41}" text-anchor="middle" font-size="12">${c.items.join(' · ')}</text>`;
+        if (i < 4) g += `<path d="M${W / 2},${y + bh + 3} L${W / 2},${y + bh + gap - 5}" stroke="#495057" stroke-width="2" marker-end="url(#ah${svgId})"/>`; }); }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+    svg.innerHTML = `<defs><marker id="ah${svgId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#495057"/></marker></defs>` + g;
+  };
+  new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
