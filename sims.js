@@ -15651,6 +15651,94 @@ FIGS.paillier = el => {
   q('a').addEventListener('input', draw); q('b').addEventListener('input', draw); draw();
 };
 
+SIMS.fairlab = {
+  get title() { return L('Fairness metrics ve threshold ayarı: iki grup, bir model', 'Fairness metrics and threshold adjustment: two groups, one model'); },
+  mount(el) {
+    const pre = 'fl' + (uid++) + '_';
+    const C = [
+      { id: 'mode', label: L('Grup B için eşik', 'threshold for Group B'), opts: [['same', L('Grup A ile aynı', 'same as Group A')], ['dp', L('onay oranlarını eşitle (demographic parity)', 'equalize approval rates (demographic parity)')], ['eo', L('TPR\'leri eşitle (equal opportunity)', 'equalize TPRs (equal opportunity)')]], val: 'same' },
+      { id: 't', label: L('Grup A eşiği', 'Group A threshold'), min: 0.3, max: 0.75, step: 0.01, val: 0.5, f: v => fmt(v, 2) },
+      { id: 'br', label: L('Grup B\'de gerçekten ödeyecek olanların oranı', 'share of Group B who would really repay'), min: 0.2, max: 0.6, step: 0.05, val: 0.4, f: v => pct(v, 0) }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her grupta 100 başvuru var. Her nokta bir kişi: <b>dolu</b> nokta krediyi gerçekten ödeyecek biri, <b>boş</b> nokta ödemeyecek biri. Yatay konum modelin verdiği skor. Çizginin sağındakiler onaylanır (renkli), solundakiler reddedilir (gri). Model Grup B hakkında daha az veri gördüğü için o gruptaki skorlar daha dağınık.', 'Each group has 100 applicants. Each dot is a person: a <b>filled</b> dot would really repay, a <b>hollow</b> dot would not. Horizontal position is the model\'s score. People right of the line are approved (coloured), left of it rejected (grey). The model saw less data about Group B, so scores there are more spread out.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" role="img" aria-label="people by score"></svg>
+<div class="tbl"><table><thead><tr><th></th><th>${L('eşik', 'threshold')}</th><th>${L('onay oranı', 'approval rate')}</th><th>TPR</th><th>FPR</th><th>precision</th></tr></thead><tbody data-k="tb"></tbody></table></div>
+<p class="note" data-k="t"></p>`;
+    const svg = el.querySelector('svg'), q = k => el.querySelector(`[data-k=${k}]`);
+    const gen = (br, mp, sd) => { const nP = Math.round(br * 100), nN = 100 - nP, out = [];
+      for (let i = 0; i < nP; i++) out.push({ y: 1, s: Math.min(0.97, Math.max(0.03, mp + sd * invPhi((i + 0.5) / nP))) });
+      for (let i = 0; i < nN; i++) out.push({ y: 0, s: Math.min(0.97, Math.max(0.03, 0.4 + sd * invPhi((i + 0.5) / nN))) });
+      return out; };
+    const stats = (P, t) => { let TP = 0, FP = 0, FN = 0, TN = 0; P.forEach(p => { const a = p.s >= t; if (p.y) a ? TP++ : FN++; else a ? FP++ : TN++; });
+      return { TP, FP, FN, TN, ar: (TP + FP) / 100, tpr: TP / Math.max(1, TP + FN), fpr: FP / Math.max(1, FP + TN), prec: TP / Math.max(1, TP + FP) }; };
+    const draw = v => {
+      const A = gen(0.6, 0.64, 0.12), B = gen(v.br, 0.56, 0.16), sA = stats(A, v.t);
+      let tB = v.t;
+      if (v.mode !== 'same') { let best = 1e9; for (let t = 0.2; t <= 0.9; t += 0.005) { const s = stats(B, t), d = v.mode === 'dp' ? Math.abs(s.ar - sA.ar) : Math.abs(s.tpr - sA.tpr); if (d < best - 1e-9) { best = d; tB = t; } } }
+      const sB = stats(B, tB);
+      const W = Math.max(320, svg.clientWidth || 640), H = 270, l = 70, r = 12, X = s => l + s * (W - l - r);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let g = '';
+      [[A, v.t, '#2a6fdb', L('Grup A', 'Group A'), 20], [B, tB, '#e0115f', L('Grup B', 'Group B'), 140]].forEach(([P, t, c, nm, y0]) => {
+        g += `<rect x="${X(t)}" y="${y0 - 6}" width="${W - r - X(t)}" height="104" fill="${c}" fill-opacity=".06"/>`;
+        g += `<text x="0" y="${y0 + 14}" font-size="13" font-weight="700" style="fill:${c}">${nm}</text><text x="0" y="${y0 + 36}" font-size="11" style="fill:var(--mute)">● ${L('öder', 'repays')}</text><text x="0" y="${y0 + 76}" font-size="11" style="fill:var(--mute)">○ ${L('ödemez', 'defaults')}</text>`;
+        const lanes = { 1: [], 0: [] };
+        P.slice().sort((a, b) => a.s - b.s).forEach(p => { const L0 = lanes[p.y]; let row = 0; while (L0.some(q => q.row === row && Math.abs(X(q.s) - X(p.s)) < 7.5)) row++; L0.push({ s: p.s, row });
+          const cy = (p.y ? y0 + 8 : y0 + 52) + (row % 4) * 9, on = p.s >= t, col = on ? c : 'var(--mute)';
+          g += `<circle cx="${X(p.s)}" cy="${cy}" r="3.6" fill="${p.y ? col : 'var(--bg,#fff)'}" stroke="${col}" stroke-width="1.4" ${on ? '' : 'opacity=".55"'}/>`; });
+        g += `<line x1="${X(t)}" x2="${X(t)}" y1="${y0 - 8}" y2="${y0 + 100}" stroke="${c}" stroke-width="2.5"/><text x="${Math.min(X(t) + 4, W - 90)}" y="${y0 + 96}" font-size="11.5" font-weight="700" style="fill:${c}">${L('eşik', 'threshold')} ${fmt(t, 2)}</text>`;
+      });
+      [0.2, 0.4, 0.6, 0.8].forEach(s => { g += `<text x="${X(s)}" y="${H - 4}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${fmt(s, 1)}</text>`; });
+      svg.innerHTML = g;
+      const row = (nm, c, t, s) => `<tr><td style="color:${c};font-weight:700">${nm}</td><td>${fmt(t, 2)}</td><td>${pct(s.ar, 0)} <small>(${s.TP + s.FP}/100)</small></td><td>${pct(s.tpr, 0)} <small>(${s.TP}/${s.TP + s.FN})</small></td><td>${pct(s.fpr, 0)} <small>(${s.FP}/${s.FP + s.TN})</small></td><td>${pct(s.prec, 0)}</td></tr>`;
+      const di = sB.ar / Math.max(0.01, sA.ar), ok = x => x ? '✓' : '✗';
+      q('tb').innerHTML = row(L('Grup A', 'Group A'), '#2a6fdb', v.t, sA) + row(L('Grup B', 'Group B'), '#e0115f', tB, sB)
+        + `<tr style="border-top:2px solid var(--ink)"><td><b>${L('fark / oran', 'gap / ratio')}</b></td><td></td><td>${L('oran', 'ratio')} ${fmt(di, 2)} ${ok(di >= 0.8)}</td><td>${fmt(Math.abs(sA.tpr - sB.tpr) * 100, 0)} ${L('puan', 'pts')} ${ok(Math.abs(sA.tpr - sB.tpr) <= 0.05)}</td><td>${fmt(Math.abs(sA.fpr - sB.fpr) * 100, 0)} ${L('puan', 'pts')} ${ok(Math.abs(sA.fpr - sB.fpr) <= 0.05)}</td><td>${fmt(Math.abs(sA.prec - sB.prec) * 100, 0)} ${L('puan', 'pts')} ${ok(Math.abs(sA.prec - sB.prec) <= 0.05)}</td></tr>`;
+      const msg = { same: L(`Herkese aynı eşik uygulanıyor. Onay oranlarının oranı ${fmt(di, 2)}${di < 0.8 ? ': 0,8\'in altında, yani "%80 kuralı"na göre Grup B aleyhine ciddi bir fark var' : ''}. Ödeyecek kişilerin Grup A'da %${fmt(sA.tpr * 100, 0)}'i, Grup B'de %${fmt(sB.tpr * 100, 0)}'i onaylanıyor.`, `Everyone gets the same threshold. The ratio of approval rates is ${fmt(di, 2)}${di < 0.8 ? ': below 0.8, so by the "80% rule" there is a serious gap against Group B' : ''}. Among people who would repay, ${fmt(sA.tpr * 100, 0)}% are approved in Group A and ${fmt(sB.tpr * 100, 0)}% in Group B.`),
+        dp: L('Grup B\'nin eşiği, iki grubun onay oranı eşit olacak şekilde seçildi. Ama Grup B\'de gerçekten ödeyecek kişilerin oranı daha düşükse, bu iş ödemeyecek kişilerin de daha çok onaylanmasıyla (FPR artar) ya da precision\'ın düşmesiyle olur.', 'Group B\'s threshold was chosen so both groups have the same approval rate. But if fewer people in Group B would really repay, this happens by also approving more people who won\'t repay (FPR rises) or by lowering precision.'),
+        eo: L('Grup B\'nin eşiği, ödeyecek kişilerin iki grupta aynı oranda onaylanacağı şekilde seçildi (equal opportunity). Şimdi precision ve onay oranlarına bak: genelde hâlâ farklılar. Gruplar arasında gerçek ödeme oranı farklıysa tüm ölçüleri aynı anda eşitlemek mümkün değildir.', 'Group B\'s threshold was chosen so people who would repay are approved at the same rate in both groups (equal opportunity). Now look at precision and approval rates: usually they still differ. If the true repayment rate differs between groups, all measures cannot be equalized at once.') }[v.mode];
+      q('t').innerHTML = msg + ' ' + L('Grup B\'deki ödeme oranını Grup A ile aynı yaptığında (%60) farkların ne kadar küçüldüğüne bak.', 'Set Group B\'s repayment rate equal to Group A\'s (60%) and see how much the gaps shrink.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.biassources = el => {
+  const st = [[L('Dünya', 'World'), L('Historical bias', 'Historical bias'), L('Geçmişteki ayrımcılık veriye yansır', 'Past discrimination shows up in the data')],
+    [L('Veri toplama', 'Data collection'), L('Representation bias', 'Representation bias'), L('Bazı gruplar az temsil edilir', 'Some groups are under-represented')],
+    [L('Etiket / ölçüm', 'Labels / measurement'), L('Measurement bias', 'Measurement bias'), L('Ölçülen şey, istenen şey değildir', 'What is measured isn\'t what is wanted')],
+    [L('Model', 'Model'), L('Aggregation bias', 'Aggregation bias'), L('Tek model herkese uymaz', 'One model doesn\'t fit everyone')],
+    [L('Değerlendirme', 'Evaluation'), L('Evaluation bias', 'Evaluation bias'), L('Test seti herkesi temsil etmez', 'The test set doesn\'t represent everyone')],
+    [L('Kullanım', 'Deployment'), L('Feedback loop', 'Feedback loop'), L('Kararlar gelecekteki veriyi değiştirir', 'Decisions change future data')]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bias hangi adımda girer?', 'Where does bias enter?')}</h3><p class="lead">${L('Bir ML projesinin her adımında farklı bir bias türü veriye ya da modele sızabilir. Bir kutuya tıkla.', 'A different kind of bias can leak into the data or model at every step of an ML project. Click a box.')}</p><svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const s = el.querySelector('[data-k=g]'), t = el.querySelector('[data-k=t]');
+  const EX = [L('<b>Historical bias:</b> geçmişte bir meslekte çoğunlukla erkekler çalıştıysa, "geçmişte kim başarılı oldu?" verisiyle eğitilen bir işe alım modeli erkek adayları tercih etmeyi öğrenir. Veri doğru, ama geçmiş adil değildi.', '<b>Historical bias:</b> if a profession was mostly men in the past, a hiring model trained on "who succeeded before?" learns to prefer men. The data is accurate, but the past wasn\'t fair.'),
+    L('<b>Representation bias:</b> bir yüz tanıma modelinin eğitim verisinde koyu tenli kadınlar çok azsa, model en çok bu grupta hata yapar.', '<b>Representation bias:</b> if a face recognition model\'s training data has very few dark-skinned women, the model makes the most errors on that group.'),
+    L('<b>Measurement bias:</b> bir sağlık algoritması "kimin daha çok bakıma ihtiyacı var?" sorusu için geçmiş sağlık harcamasını kullanıyor. Ama bazı gruplar aynı hastalıkta daha az harcama yapabiliyor; model onları daha sağlıklı sanıyor.', '<b>Measurement bias:</b> a health algorithm uses past health spending for "who needs more care?". But some groups spend less for the same illness; the model thinks they are healthier.'),
+    L('<b>Aggregation bias:</b> diyabet göstergesi HbA1c\'nin normal değerleri etnik gruplara göre biraz farklıdır. Herkese tek eşik uygulayan bir model bazı gruplarda hep yanılır.', '<b>Aggregation bias:</b> normal values of the diabetes marker HbA1c differ slightly across ethnic groups. A model that applies one cut-off to everyone is consistently wrong for some groups.'),
+    L('<b>Evaluation bias:</b> model %95 accuracy ile test edildi, ama test setinin %90\'ı tek bir gruptan. Küçük gruptaki %70 accuracy ortalamada görünmez.', '<b>Evaluation bias:</b> the model scored 95% accuracy, but 90% of the test set came from one group. The 70% accuracy on the small group is hidden in the average.'),
+    L('<b>Feedback loop:</b> bir suç tahmin modeli bir mahalleye daha çok polis gönderir. Daha çok polis daha çok olay kaydeder; bu kayıtlar modeli o mahallenin "riskli" olduğuna daha da ikna eder.', '<b>Feedback loop:</b> a crime prediction model sends more police to one neighbourhood. More police record more incidents; those records convince the model even more that the area is "risky".')];
+  let sel = 0;
+  const draw = () => {
+    const W = Math.max(320, s.clientWidth || 640), narrow = W < 620, cols = narrow ? 2 : 6, bw = narrow ? (W - 30) / 2 : (W - 60) / 6, bh = 62, gap = narrow ? 30 : 12, rows = Math.ceil(6 / cols), H = rows * (bh + 26) + (narrow ? 0 : 34);
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    let g = `<defs><marker id="bsa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>`;
+    const pos = i => narrow ? [(i % 2) * (bw + gap), Math.floor(i / 2) * (bh + 26)] : [i * (bw + gap), 0];
+    st.forEach((d, i) => { const [x, y] = pos(i), on = i === sel;
+      g += `<g data-i="${i}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="9" fill="${on ? '#e0115f' : 'var(--soft)'}" fill-opacity="${on ? .14 : 1}" stroke="${on ? '#e0115f' : 'var(--line)'}" stroke-width="${on ? 2 : 1}"/><text x="${x + bw / 2}" y="${y + 24}" text-anchor="middle" font-size="12.5" font-weight="700" style="fill:var(--ink)">${d[0]}</text><text x="${x + bw / 2}" y="${y + 44}" text-anchor="middle" font-size="11" style="fill:#e0115f">${d[1]}</text></g>`;
+      if (i < 5 && (!narrow || i % 2 === 0)) { const [x2, y2] = pos(i + 1); g += narrow ? `<line x1="${x + bw}" y1="${y + bh / 2}" x2="${x2 - 3}" y2="${y2 + bh / 2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#bsa)"/>` : `<line x1="${x + bw}" y1="${y + bh / 2}" x2="${x2 - 2}" y2="${y2 + bh / 2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#bsa)"/>`; }
+      if (narrow && i % 2 === 1 && i < 5) { const [x2, y2] = pos(i + 1); g += `<path d="M${x + bw / 2},${y + bh} L${x + bw / 2},${y + bh + 13} L${x2 + bw / 2},${y + bh + 13} L${x2 + bw / 2},${y2 - 3}" fill="none" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#bsa)"/>`; }
+    });
+    const [lx, ly] = pos(5), [fx] = pos(0), yb = H - 12;
+    if (!narrow) g += `<path d="M${lx + bw / 2},${ly + bh} L${lx + bw / 2},${yb} L${fx + bw / 2},${yb} L${fx + bw / 2},${bh + 3}" fill="none" stroke="#e0115f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#bsa)"/><text x="${(lx + fx + bw) / 2}" y="${yb - 5}" text-anchor="middle" font-size="11" style="fill:#e0115f">${L('kararlar dünyayı ve yeni veriyi değiştirir', 'decisions change the world and new data')}</text>`;
+    s.innerHTML = g; t.innerHTML = EX[sel] + ' <span style="color:var(--mute)">(' + st[sel][2] + ')</span>';
+    s.querySelectorAll('[data-i]').forEach(e => e.addEventListener('click', () => { sel = +e.dataset.i; draw(); }));
+  };
+  new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

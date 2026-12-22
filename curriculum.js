@@ -249,7 +249,7 @@ window.CURRICULUM = [
   { id: 'federated', t: ['Federated learning', 'Federated learning'], n: [], c: true, sim: 'fedlab', k: [] },
   { id: 'differential-privacy', t: ['Differential privacy', 'Differential privacy'], n: [], c: true, sim: 'privlab', k: [] },
   { id: 'confidential', t: ['Confidential computing, homomorphic encryption ve secure multi-party computation', 'Confidential computing, homomorphic encryption and secure multi-party computation'], n: [], c: true, sim: 'sharelab', k: [] },
-  { id: 'fairness', t: ['Fairness ve bias in ML', 'Fairness and bias in ML'], n: [], k: ['Fairness metrics', 'Mitigation'] },
+  { id: 'fairness', t: ['Fairness ve bias in ML', 'Fairness and bias in ML'], n: [], c: true, sim: 'fairlab', k: [] },
   { id: 'adversarial', t: ['Adversarial robustness', 'Adversarial robustness'], n: [], k: [] },
  ]},
  { p: ['Optimization ve Operations Research', 'Optimization and Operations Research'], d: ['Kısıtlar altında en iyi kararı vermek.', 'Making the best decision under constraints.'], topics: [
