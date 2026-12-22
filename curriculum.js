@@ -336,6 +336,7 @@ window.CURRICULUM = [
   { id: 'reproducibility', t: ['Reproducibility, versioning ve experiment tracking (MLflow)', 'Reproducibility, versioning and experiment tracking (MLflow)'], n: ['16.2'], c: true, sim: 'seedlab', k: [] },
   { id: 'deployment', t: ['Deployment architectures, Docker ve cloud', 'Deployment architectures, Docker and the cloud'], n: ['16.3', '16.5', '16.6'], c: true, sim: 'archpick', k: [] },
   { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], c: true, sim: 'psilab', k: [] },
+  { id: 'psi-csi', t: ['PSI ve CSI: dağılım kayması', 'PSI and CSI: measuring distribution shift'], n: ['16.4'], c: true, sim: 'psinoise', k: [] },
  ]},
  { p: ['Araçlar ve tekrar', 'Tools and review'], d: ['Günlük işte gereken teknik notlar ve kendini sınama.', 'Technical notes for daily work, and self-testing.'], topics: [
   { id: 'kavramlar', t: ['Temel kavramlar sözlüğü', 'Glossary of core concepts'], n: [], c: true, sim: 'glosslab', k: [] },

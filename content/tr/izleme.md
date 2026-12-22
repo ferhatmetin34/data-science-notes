@@ -70,48 +70,15 @@ Aynı test "sıfır olmayan değer oranı" için de çalışır: örneğin `num_
 
 ## 5. Sürekli feature'lar: PSI, CSI, KS ve Jensen-Shannon
 
-### PSI (Population Stability Index)
+### PSI ve CSI
 
-PSI, bir değişkenin dağılımının referans döneme göre ne kadar değiştiğini tek bir sayıyla özetler. Bankacılıkta en yaygın drift ölçüsüdür.
-
-**Adımlar:**
-1. **Binning:** Referans veriyi (eğitim dönemi) bin'lere böl. Genellikle 10 bin ve referansın quantile'ları kullanılır, böylece her binde referansın %10'u olur.
-2. Her bin için referans payını ($e_i$) ve canlı payını ($a_i$) hesapla.
-3. Topla:
+**PSI (Population Stability Index)**, bir değişkenin dağılımının referans döneme göre ne kadar değiştiğini tek bir sayıyla özetler: değişken bin'lere bölünür, her binde eski ve yeni pay karşılaştırılır.
 
 $$PSI = \sum_i (a_i - e_i)\,\ln\frac{a_i}{e_i}$$
 
-- $i$: bin (aralık) numarası; $e_i$: referans (eğitim) verisinde o bin'e düşen pay; $a_i$: canlı veride o bin'e düşen pay.
+- $i$: bin numarası; $e_i$: referans (eğitim) verisinde o bine düşen pay; $a_i$: canlı veride o bine düşen pay.
 
-Her terim her zaman sıfır ya da pozitiftir: canlı pay referanstan büyükse iki çarpan da pozitif, küçükse ikisi de negatiftir. Bir bin boş kalırsa $\ln 0$ tanımsız olur; bunun için boş binlere 0,0001 gibi küçük bir pay verilir.
-
-**Eşikler:** PSI < 0,10 kararlı; 0,10–0,25 izle; > 0,25 ciddi kayma.
-
-**Elle örnek:** 5 bin, referansta her binde %20. Canlıda paylar %10, %15, %20, %25, %30.
-
-| bin | e | a | a − e | ln(a / e) | katkı |
-|---|---|---|---|---|---|
-| 1 | 0,20 | 0,10 | −0,10 | −0,693 | 0,0693 |
-| 2 | 0,20 | 0,15 | −0,05 | −0,288 | 0,0144 |
-| 3 | 0,20 | 0,20 | 0 | 0 | 0 |
-| 4 | 0,20 | 0,25 | +0,05 | +0,223 | 0,0112 |
-| 5 | 0,20 | 0,30 | +0,10 | +0,405 | 0,0405 |
-| | | | | **PSI** | **0,135** |
-
-0,135, 0,10–0,25 aralığında: "izle". Müşteriler yüksek binlere doğru kaymış; henüz alarm değil ama takip edilmeli.
-
-### CSI (Characteristic Stability Index)
-
-**CSI**, aynı formülün her bir feature'a ayrı ayrı uygulanmasıdır. PSI genellikle modelin **skoruna**, CSI ise **girdilere** uygulanır. Skorun PSI'ı yükseldiğinde CSI tablosu "hangi feature değişti?" sorusunu cevaplar.
-
-| feature | CSI |
-|---|---|
-| age | 0,03 |
-| income | 0,04 |
-| debt_to_income | **0,61** |
-| num_accounts | 0,02 |
-
-Bu tabloda sorun açıkça `debt_to_income`'da: yukarıdaki "tanımı sessizce değişen feature" örneği tam olarak böyle görünür.
+Yaygın eşikler: 0,10'un altı kararlı, 0,10–0,25 izle, 0,25'in üstü ciddi kayma. **CSI** aynı hesabın her feature'a ayrı ayrı uygulanmasıdır ve "hangi feature değişti?" sorusunu cevaplar. Elle çözülmüş örnekler, kategorik değişkenlerde PSI, küçük örneklemde PSI'ın neden kendi kendine büyüdüğü ve eşiğin nasıl seçileceği ayrı bir sayfada: [PSI ve CSI: dağılım kayması](#psi-csi).
 
 ### KS (Kolmogorov-Smirnov) istatistiği
 

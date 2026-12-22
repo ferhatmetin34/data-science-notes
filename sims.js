@@ -5676,6 +5676,49 @@ SIMS.powerlab = {
   }
 };
 
+SIMS.psinoise = {
+  get title() { return L('Değişim yokken PSI ne kadar oynar?', 'How much does PSI move when nothing changes?'); },
+  mount(el) {
+    const p = 'pn' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('aylık başvuru sayısı', 'applications per month'), val: '200', opts: [['50', '50'], ['100', '100'], ['200', '200'], ['500', '500'], ['1000', L('1.000', '1,000')], ['5000', L('5.000', '5,000')]] },
+      { id: 'b', label: L('bin sayısı', 'number of bins'), val: '10', opts: [['5', '5'], ['10', '10'], ['20', '20']] },
+      { id: 's', label: L('gerçek kayma (ortalama, standart sapma cinsinden)', 'real shift (mean, in standard deviations)'), min: 0, max: 0.5, step: 0.05, val: 0, f: x => fmt(x, 2) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Referans: 5.000 müşterinin skoru. Her ay referansla aynı dağılımdan yeni başvurular geliyor ve PSI hesaplanıyor; bu 300 ay boyunca tekrarlanıyor. Histogram bu 300 PSI değerini gösteriyor. Gerçek kayma sıfırken PSI\'ın büyük çıkması tamamen gürültüdür. Başvuru sayısını azalt ya da bin sayısını artır: gürültü büyür ve sahte alarmlar çoğalır. Sonra gerçek bir kayma ekle ve gürültüden ayrılıp ayrılmadığına bak.', 'Reference: the scores of 5,000 customers. Each month new applications come from the same distribution as the reference and PSI is computed; this repeats for 300 months. The histogram shows these 300 PSI values. With zero real shift, any large PSI is pure noise. Lower the number of applications or raise the number of bins: the noise grows and false alarms multiply. Then add a real shift and see whether it stands out from the noise.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const gs = R => () => { const u = R() || 1e-9, v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    const g0 = gs(mulb(7)), REF = Array.from({ length: 5000 }, () => g0()).sort((a, b) => a - b);
+    const run = (m, B, sh, seed) => {
+      const cuts = []; for (let i = 1; i < B; i++) cuts.push(REF[Math.floor(i * REF.length / B)]);
+      const bin = x => { let lo = 0, hi = cuts.length; while (lo < hi) { const md = (lo + hi) >> 1; if (x >= cuts[md]) lo = md + 1; else hi = md; } return lo; };
+      const e = Array(B).fill(0); REF.forEach(x => e[bin(x)]++); const E = e.map(c => Math.max(c / REF.length, 1e-4));
+      const g = gs(mulb(seed)), out = [];
+      for (let r = 0; r < 300; r++) { const a = Array(B).fill(0); for (let k = 0; k < m; k++) a[bin(sh + g())]++; let s = 0; for (let i = 0; i < B; i++) { const ai = Math.max(a[i] / m, 1e-4); s += (ai - E[i]) * Math.log(ai / E[i]); } out.push(s); }
+      return out.sort((a, b) => a - b);
+    };
+    const draw = v => {
+      const m = +v.m, B = +v.b, sh = +v.s, X = run(m, B, sh, 11 + m + B), N = run(m, B, 0, 99 + m + B);
+      const thr = N[Math.floor(0.95 * N.length)], mean = X.reduce((s, x) => s + x, 0) / X.length;
+      const xmax = Math.min(1.2, Math.max(0.3, X[Math.floor(0.99 * X.length)] * 1.15)), nb = 40, w = xmax / nb, H = Array(nb).fill(0);
+      X.forEach(x => { H[Math.min(nb - 1, Math.floor(x / w))]++; });
+      const svg = q('g'), F = frame(svg, { x0: 0, x1: xmax, y0: 0, y1: Math.max(...H) * 1.2, h: 250, l: 44, tf: x => fmt(x, 2), yf: y => fmt(y, 0), xl: L('PSI (300 ay)', 'PSI (300 months)'), yl: L('ay sayısı', 'months') });
+      let g = F.ax;
+      H.forEach((c, i) => { if (c) g += `<rect x="${F.X(i * w) + 0.5}" y="${F.Y(c)}" width="${Math.max(1, F.X(w) - F.X(0) - 1)}" height="${F.Y(0) - F.Y(c)}" fill="${(i + 0.5) * w > 0.25 ? '#e0115f' : (i + 0.5) * w > 0.1 ? '#fd7e14' : 'var(--h0)'}" fill-opacity=".8"/>`; });
+      const vl = (x, col, lb, dy) => x < xmax ? `<line x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(0)}" y2="${F.Y(Math.max(...H) * 1.2)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${F.X(x) + 4}" y="${F.Y(Math.max(...H) * 1.2) + 12 + dy}" font-size="11" fill="${col}">${lb}</text>` : '';
+      g += vl(0.1, '#fd7e14', L('0,10', '0.10'), 0) + vl(0.25, '#e0115f', L('0,25', '0.25'), 0) + vl(thr, '#2b8a3e', L('gürültü eşiği', 'noise threshold'), 16);
+      svg.innerHTML = g;
+      const f1 = X.filter(x => x > 0.1).length / X.length, f2 = X.filter(x => x > 0.25).length / X.length, fT = X.filter(x => x > thr).length / X.length;
+      const tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(mean, 3), L('ortalama PSI', 'average PSI')) + tile(f1 > 0.1 ? 'x' : 'a', pct(f1, 0), L('0,10\'u aşan aylar', 'months above 0.10')) + tile(f2 > 0.05 ? 'x' : 'a', pct(f2, 0), L('0,25\'i aşan aylar', 'months above 0.25')) + tile('', fmt(thr, 3), L('gürültü eşiği (değişim yokken %95)', 'noise threshold (95% with no change)'));
+      const th = (B - 1) * (1 / 5000 + 1 / m);
+      q('t').innerHTML = (sh === 0 ? (f1 > 0.1 ? L(`Hiçbir şey değişmediği halde ayların ${pct(f1, 0)}'ında PSI 0,10'u aşıyor. Bunların hepsi sahte alarm.`, `Nothing has changed, yet PSI exceeds 0.10 in ${pct(f1, 0)} of months. All of these are false alarms.`) : L('Değişim yok ve PSI neredeyse hiç 0,10\'u aşmıyor: bu ayarlarda eşikler güvenilir.', 'No change, and PSI almost never exceeds 0.10: with these settings the thresholds are reliable.')) : L(`Gerçek kayma varken ayların ${pct(fT, 0)}'ında PSI gürültü eşiğini aşıyor; yani kayma bu oranda yakalanıyor.`, `With a real shift, PSI exceeds the noise threshold in ${pct(fT, 0)} of months; that is how often the shift is caught.`)) + ' ' + L(`Formülle beklenen gürültü: (B − 1)(1/n + 1/m) = ${B - 1} × (1/5.000 + 1/${fmt(m, 0)}) ≈ ${fmt(th, 3)}.`, `Noise expected from the formula: (B − 1)(1/n + 1/m) = ${B - 1} × (1/5,000 + 1/${fmt(m, 0)}) ≈ ${fmt(th, 3)}.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
 // ---------- graph helpers (graph theory part) ----------
 // nodes: [{x,y,l,c}] in 0..1 coords; edges: [{a,b,w,d (directed),k (curve offset),c (color),sw}]
 let gmk = 0;

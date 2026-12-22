@@ -70,48 +70,15 @@ The same test works for the "non-zero share": for example, if the share of non-z
 
 ## 5. Continuous features: PSI, CSI, KS and Jensen-Shannon
 
-### PSI (Population Stability Index)
+### PSI and CSI
 
-PSI summarizes in one number how much a variable's distribution has changed relative to a reference period. It is the most common drift measure in banking.
-
-**Steps:**
-1. **Binning:** split the reference data (the training period) into bins. Usually 10 bins built from the reference quantiles, so each bin holds 10% of the reference.
-2. For each bin compute the reference share ($e_i$) and the live share ($a_i$).
-3. Sum:
+**PSI (Population Stability Index)** summarises in one number how much a variable's distribution has changed compared with a reference period: the variable is split into bins and the old and new share in each bin are compared.
 
 $$PSI = \sum_i (a_i - e_i)\,\ln\frac{a_i}{e_i}$$
 
-- $i$: the bin number; $e_i$: the share of the reference (training) data in that bin; $a_i$: the share of live data in that bin.
+- $i$: the bin number; $e_i$: the share of the reference (training) data in that bin; $a_i$: the share of the live data in that bin.
 
-Each term is always zero or positive: if the live share is larger than the reference, both factors are positive; if smaller, both are negative. If a bin is empty, $\ln 0$ is undefined; so empty bins get a small share such as 0.0001.
-
-**Thresholds:** PSI < 0.10 stable; 0.10–0.25 watch; > 0.25 major shift.
-
-**Worked example:** 5 bins, 20% in each bin in the reference. Live shares are 10%, 15%, 20%, 25%, 30%.
-
-| bin | e | a | a − e | ln(a / e) | contribution |
-|---|---|---|---|---|---|
-| 1 | 0.20 | 0.10 | −0.10 | −0.693 | 0.0693 |
-| 2 | 0.20 | 0.15 | −0.05 | −0.288 | 0.0144 |
-| 3 | 0.20 | 0.20 | 0 | 0 | 0 |
-| 4 | 0.20 | 0.25 | +0.05 | +0.223 | 0.0112 |
-| 5 | 0.20 | 0.30 | +0.10 | +0.405 | 0.0405 |
-| | | | | **PSI** | **0.135** |
-
-0.135 is in the 0.10–0.25 range: "watch". Customers have moved towards the higher bins; not an alarm yet, but it should be followed.
-
-### CSI (Characteristic Stability Index)
-
-**CSI** is the same formula applied to each feature separately. PSI is usually applied to the model's **score** and CSI to the **inputs**. When the score's PSI rises, the CSI table answers "which feature changed?".
-
-| feature | CSI |
-|---|---|
-| age | 0.03 |
-| income | 0.04 |
-| debt_to_income | **0.61** |
-| num_accounts | 0.02 |
-
-In this table the problem is clearly in `debt_to_income`: the "feature whose definition changed silently" example above looks exactly like this.
+Common thresholds: below 0.10 stable, 0.10–0.25 watch, above 0.25 major shift. **CSI** is the same calculation applied to each feature separately and answers "which feature changed?". Worked examples, PSI for categorical variables, why PSI grows by itself with small samples and how to choose the threshold are on a separate page: [PSI and CSI: measuring distribution shift](#psi-csi).
 
 ### The KS (Kolmogorov-Smirnov) statistic
 

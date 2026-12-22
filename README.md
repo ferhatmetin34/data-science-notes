@@ -8,7 +8,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 
 ## İçindekiler / Contents
 
-37 bölüm, 265 konu; hepsinin sayfası yazıldı. / 37 parts, 265 topics; every topic has its page.
+37 bölüm, 266 konu; hepsinin sayfası yazıldı. / 37 parts, 266 topics; every topic has its page.
 
 ### 1. Başlarken / Getting started
 
@@ -378,6 +378,7 @@ Sitenin üstündeki arama kutusu büyük/küçük harf, Türkçe karakter ve kü
 2. ✅ [Reproducibility, versioning ve experiment tracking (MLflow)](https://ferhatmetin34.github.io/data-science-notes/#reproducibility) / Reproducibility, versioning and experiment tracking (MLflow)
 3. ✅ [Deployment architectures, Docker ve cloud](https://ferhatmetin34.github.io/data-science-notes/#deployment) / Deployment architectures, Docker and the cloud
 4. ✅ [Testing, monitoring ve drift](https://ferhatmetin34.github.io/data-science-notes/#izleme) / Testing, monitoring and drift
+5. ✅ [PSI ve CSI: dağılım kayması](https://ferhatmetin34.github.io/data-science-notes/#psi-csi) / PSI and CSI: measuring distribution shift
 
 ### 37. Araçlar ve tekrar / Tools and review
 
