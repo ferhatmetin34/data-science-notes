@@ -17398,6 +17398,70 @@ ${st('4', 'terraform apply', L('planı uygular, state\'i günceller', 'carries o
 <div style="flex:1;min-width:220px;border:1.5px dashed #1971c2;border-radius:10px;padding:8px 10px"><div style="font-weight:700;font-size:13px;color:#1971c2">Provider</div><div style="font-size:12px;color:#495057">${L('Terraform\'u bir platformun API\'sine bağlayan eklenti: <code>aws</code>, <code>google</code>, <code>azurerm</code>, ama ayrıca <code>kubernetes</code>, <code>snowflake</code>, <code>datadog</code>, <code>github</code>. Aynı dil yüzlerce farklı sistemi yönetir.', 'A plugin connecting Terraform to a platform\'s API: <code>aws</code>, <code>google</code>, <code>azurerm</code>, but also <code>kubernetes</code>, <code>snowflake</code>, <code>datadog</code>, <code>github</code>. The same language manages hundreds of different systems.')}</div></div>
 </div></div>`;
 };
+SIMS.canarylab = {
+  get title() { return L('Yeni sürümü yayına almak: tek seferde, blue-green ya da canary', 'Releasing a new version: all at once, blue-green or canary'); },
+  mount(el) {
+    const pre = 'cn' + (uid++) + '_';
+    const C = [
+      { id: 's', label: L('yayına alma stratejisi', 'release strategy'), val: 'canary', opts: [['big', L('tek seferde (in-place)', 'all at once (in-place)')], ['bg', 'blue-green'], ['canary', 'canary: %5 → %25 → %50 → %100']] },
+      { id: 'e', label: L('yeni sürümdeki hata', 'bug in the new version'), val: '20', opts: [['0', L('yok', 'none')], ['2', L('küçük: isteklerin %2\'si hata', 'small: 2% of requests fail')], ['20', L('büyük: isteklerin %20\'si hata', 'big: 20% of requests fail')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir tahmin API\'sine dakikada 1.000 istek geliyor. Eski sürümde isteklerin %0,5\'i hata veriyor. 10. dakikada yeni sürüm yayına alınıyor. Otomatik kontrol her 5 dakikada yeni sürümün hata oranına bakıyor: eski sürümden 1 puandan fazla yüksekse geri dönülüyor (rollback).', 'A prediction API gets 1,000 requests a minute. In the old version 0.5% of requests fail. At minute 10 the new version is released. An automatic check looks at the new version\'s error rate every 5 minutes: if it\'s more than 1 point above the old version, it rolls back.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const draw = v => {
+      const T = 60, R = 1000, base = 0.005, en = +v.e / 100, plan = t => {
+        if (t < 10) return 0;
+        if (v.s === 'canary') return t < 20 ? 0.05 : t < 30 ? 0.25 : t < 40 ? 0.5 : 1;
+        return 1;
+      };
+      let share = [], bad = 0, rolled = null, back = null, nReq = 0, nErr = 0;
+      for (let t = 0; t < T; t++) {
+        let s = plan(t);
+        if (rolled !== null) s = t >= back ? 0 : s;
+        share.push(s);
+        const newReq = R * s; bad += newReq * Math.max(0, en - base);
+        nReq += newReq; nErr += newReq * en;
+        if (rolled === null && t >= 10 && (t - 9) % 5 === 0 && nReq > 0) {
+          if (nErr / nReq > base + 0.01 && nErr >= 5) { rolled = t + 1; back = v.s === 'big' ? t + 16 : t + 1; }
+          nReq = 0; nErr = 0;
+        }
+      }
+      const F = frame(svg, { x0: 0, x1: T, y0: 0, y1: 1, h: 210, l: 46, tf: x => fmt(x, 0), yf: y => pct(y, 0), xl: L('dakika', 'minutes'), yl: L('trafiğin yeni sürüme giden payı', 'share of traffic on the new version') });
+      const pts = []; share.forEach((s, t) => { pts.push([t, s], [t + 1, s]); });
+      let g = `<path d="${area(pts, F.X, F.Y)}" fill="${en > 0 ? '#e0115f' : '#2b8a3e'}" fill-opacity="0.18"/><path d="${path(pts, F.X, F.Y)}" fill="none" stroke="${en > 0 ? '#e0115f' : '#2b8a3e'}" stroke-width="2"/>`;
+      g += `<line x1="${F.X(10)}" x2="${F.X(10)}" y1="${F.Y(1)}" y2="${F.Y(0)}" stroke="#adb5bd" stroke-dasharray="4 3"/><text x="${F.X(10) + 4}" y="${F.Y(1) + 26}" font-size="10" style="fill:#6c757d">deploy</text>`;
+      if (rolled !== null) g += `<line x1="${F.X(rolled)}" x2="${F.X(rolled)}" y1="${F.Y(1)}" y2="${F.Y(0)}" stroke="#e0115f" stroke-dasharray="4 3"/><text x="${F.X(rolled) + 4}" y="${F.Y(1) + 42}" font-size="10" style="fill:#e0115f">${L('hata fark edildi', 'problem detected')}</text>`;
+      svg.innerHTML = F.ax + g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const outcome = en === 0 ? L('yayında', 'released') : rolled !== null ? 'rollback' : L('fark edilmedi', 'not detected');
+      q('kp').innerHTML = tile(bad > 2000 ? 'x' : bad > 0 ? '' : 'a', fmt(bad, 0), L('yeni sürüm yüzünden hata alan istek', 'requests that failed because of the new version')) + tile('', rolled !== null ? (rolled - 10) + L(' dk', ' min') : '—', L('deploy\'dan fark etmeye kadar', 'from deploy to detection')) + tile(rolled !== null ? 'x' : en === 0 ? 'a' : '', outcome, L('sonuç', 'outcome'));
+      const txt = {
+        big: L('Tek seferde yayına almada bütün trafik yeni sürüme geçer. Sorun fark edilince eski sürümü yeniden kurmak (yeni bir deploy) yaklaşık 15 dakika sürüyor; bu sürede bütün kullanıcılar hatalı sürümle karşılaşıyor.', 'With an all-at-once release, all traffic moves to the new version. Once a problem is noticed, reinstalling the old version (a new deploy) takes about 15 minutes, and every user meets the broken version in the meantime.'),
+        bg: L('Blue-green\'de eski (blue) ortam çalışmaya devam ederken yeni (green) ortam ayrıca kurulur; trafik tek hamlede green\'e geçer. Sorun çıkınca trafik saniyeler içinde blue\'ya geri döner. Bedeli: bir süre iki tam ortamın parasını ödersin.', 'In blue-green, a new (green) environment is built alongside the old (blue) one, which keeps running; traffic switches to green in one move. If there\'s a problem, traffic switches back to blue within seconds. The cost: you pay for two full environments for a while.'),
+        canary: L('Canary\'de yeni sürüm önce trafiğin küçük bir kısmına verilir. Hata varsa bunu sadece kullanıcıların %5\'i görür ve otomatik kontrol geri döner. Hata yoksa pay adım adım artar.', 'In canary, the new version first gets a small slice of traffic. If there\'s a bug, only 5% of users see it and the automatic check rolls back. If there isn\'t, the share grows step by step.')
+      }[v.s];
+      const calc = en > 0 && rolled !== null ? L(` Elle hesap: hatalı sürümde her istek için hata olasılığı ${pct(en, 0)} − %0,5 = ${pct(en - base, 1)} arttı; ${fmt(bad / (en - base), 0)} istek yeni sürüme gitti, ${fmt(bad / (en - base), 0)} × ${fmt(en - base, 3)} ≈ ${fmt(bad, 0)} fazladan hata.`, ` By hand: on the broken version each request's chance of failing rose by ${pct(en, 0)} − 0.5% = ${pct(en - base, 1)}; ${fmt(bad / (en - base), 0)} requests went to the new version, ${fmt(bad / (en - base), 0)} × ${fmt(en - base, 3)} ≈ ${fmt(bad, 0)} extra failures.`) : '';
+      q('t').innerHTML = txt + calc;
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.cicdflow = el => {
+  const st = (t, items, col) => `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;flex:1;min-width:140px;background:${col}0d"><div style="font-weight:700;font-size:13px;color:${col};margin-bottom:4px">${t}</div>${items.map(i => `<div style="font-size:11.5px;color:#495057">• ${i}</div>`).join('')}</div>`;
+  const a = `<div style="align-self:center;color:#868e96;font-size:18px">→</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bir veri ve ML projesinde CI/CD hattı', 'A CI/CD pipeline in a data and ML project')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+${st(L('1. Pull request', '1. Pull request'), [L('kod değişikliği', 'code change'), L('code review', 'code review')], '#495057')}${a}
+${st('2. CI', ['lint, format', 'unit test', L('dbt build (küçük örnek veriyle)', 'dbt build (on sample data)'), 'terraform plan', L('Docker image üret', 'build the Docker image')], '#1971c2')}${a}
+${st('3. Staging', [L('otomatik deploy', 'automatic deploy'), L('entegrasyon testleri', 'integration tests'), L('veri kalitesi testleri', 'data quality tests'), L('model metriği kontrolü', 'model metric check')], '#7048e8')}${a}
+${st('4. Production', [L('onay (gerekirse)', 'approval (if required)'), L('canary ya da blue-green', 'canary or blue-green'), L('izleme ve otomatik rollback', 'monitoring and automatic rollback')], '#2b8a3e')}
+</div>
+<p class="note">${L('Her adım bir öncekinden geçen kodu alır. Hata ne kadar erken yakalanırsa düzeltmesi o kadar ucuzdur: CI\'da yakalanan bir hatayı sadece geliştirici görür; production\'da yakalanan bir hatayı müşteriler görür.', 'Each step takes the code that passed the previous one. The earlier a problem is caught, the cheaper it is to fix: a bug caught in CI is seen only by the developer; a bug caught in production is seen by customers.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
