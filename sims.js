@@ -15306,6 +15306,70 @@ SIMS.nosqllab = {
   }
 };
 
+// ---- db:dimlab ----
+SIMS.dimlab = {
+  get title() { return L('Dimensional modeling: slowly changing dimension ve grain hatası', 'Dimensional modeling: slowly changing dimensions and grain mistakes'); },
+  mount(el) {
+    const pre = 'dm' + (uid++) + '_';
+    const MON = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+    const C = [
+      { id: 'md', label: L('ne incelensin?', 'what to explore?'), opts: [['scd', L('SCD: müşteri şehir değiştiriyor', 'SCD: a customer moves city')], ['gr', L('grain: sipariş başına ücret', 'grain: a per-order fee')]], val: 'scd' },
+      { id: 'mv', label: L('Elif\'in taşındığı ay', 'month Elif moves'), min: 2, max: 12, step: 1, val: 6, f: x => '2026-' + MON[x - 1] },
+      { id: 'ty', label: L('SCD türü', 'SCD type'), opts: [['1', L('Type 1: üzerine yaz', 'Type 1: overwrite')], ['2', L('Type 2: yeni satır aç', 'Type 2: add a new row')], ['3', L('Type 3: önceki değer sütunu', 'Type 3: previous-value column')]], val: '2' },
+      { id: 'tp', label: L('sipariş başına bilet', 'tickets per order'), min: 1, max: 6, step: 1, val: 3 },
+      { id: 'fe', label: L('sipariş başına hizmet bedeli (TL)', 'service fee per order (TL)'), min: 5, max: 30, step: 5, val: 15 },
+      { id: 'me', label: L('ücret nerede tutuluyor?', 'where is the fee kept?'), opts: [['row', L('her bilet satırına yazılı (ya da iki fact join edildi)', 'written on every ticket row (or two facts joined)')], ['alloc', L('bilet sayısına bölünmüş', 'split across tickets')], ['ord', L('ayrı bir sipariş fact\'inde', 'in a separate order fact')]], val: 'row' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir sinema zincirinde üç müşteri her ay bilet alıyor: Elif 300, Mert 450, Zeynep 150 TL. Elif yıl içinde Ankara\'dan İzmir\'e taşınıyor. İlk modda boyut tablosunun bu değişikliği nasıl tuttuğuna göre şehir raporunun nasıl değiştiğini görüyorsun. İkinci modda 1.000 siparişin her birinde sipariş başına bir hizmet bedeli var; bu bedel yanlış grain\'de tutulunca toplamın nasıl şiştiğine bakıyoruz.', 'In a cinema chain three customers buy tickets every month: Elif 300, Mert 450, Zeynep 150 TL. During the year Elif moves from Ankara to İzmir. In the first mode you see how the city report changes depending on how the dimension table keeps this change. In the second mode each of 1,000 orders carries a per-order service fee; we look at how the total inflates when the fee is kept at the wrong grain.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="tbl" data-k="tw"><table><thead><tr><th>musteri_sk</th><th>musteri_id</th><th>${L('şehir', 'city')}</th><th>${L('ek sütun', 'extra column')}</th></tr></thead><tbody data-k="tb"></tbody></table></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const draw = P => {
+      const scd = P.md === 'scd';
+      for (const c of C) if (c.id !== 'md') el.querySelector(`label[for="${pre + c.id}"]`).style.display = (['mv', 'ty'].includes(c.id) === scd) ? '' : 'none';
+      q('tw').style.display = scd ? '' : 'none';
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560);
+      if (scd) {
+        const m = P.mv, before = (m - 1) * 300, after = (13 - m) * 300;
+        const truth = { Ankara: 12 * 150 + before, 'İstanbul': 12 * 450, 'İzmir': after };
+        const rep = P.ty === '2' ? { ...truth } : { Ankara: 12 * 150, 'İstanbul': 12 * 450, 'İzmir': 3600 };
+        const cities = ['Ankara', 'İstanbul', 'İzmir'], mx = 6000;
+        const H = 220, l = 70, r = 60, t = 26, rowH = 56; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        const X = v => l + (W - l - r) * v / mx;
+        let g = `<text x="0" y="14" font-size="12" fill="currentColor">${L('şehre göre yıllık gelir (TL)', 'yearly revenue by city (TL)')}</text>`;
+        cities.forEach((c, i) => { const y = t + i * rowH;
+          g += `<text x="${l - 6}" y="${y + 22}" font-size="12" text-anchor="end" fill="currentColor">${c}</text>`;
+          g += `<rect x="${l}" y="${y + 4}" width="${X(truth[c]) - l}" height="18" rx="3" fill="#adb5bd"/><text x="${X(truth[c]) + 5}" y="${y + 17}" font-size="11.5" fill="currentColor">${fmt(truth[c], 0)}</text>`;
+          const bad = rep[c] !== truth[c];
+          g += `<rect x="${l}" y="${y + 25}" width="${X(rep[c]) - l}" height="18" rx="3" fill="${bad ? '#c92a2a' : '#2f9e44'}"/><text x="${X(rep[c]) + 5}" y="${y + 38}" font-size="11.5" fill="currentColor">${fmt(rep[c], 0)}</text>`; });
+        g += `<text x="${l}" y="${H - 6}" font-size="11" fill="currentColor"><tspan fill="#adb5bd">■</tspan> ${L('gerçek (satış anındaki şehir)', 'true (city at time of sale)')}  <tspan fill="#2f9e44">■</tspan>/<tspan fill="#c92a2a">■</tspan> ${L('raporun gösterdiği', 'what the report shows')}</text>`;
+        svg.innerHTML = g;
+        const mm = '2026-' + MON[m - 1], pm = '2026-' + MON[m - 2];
+        const rows = P.ty === '1' ? [[1, 'Elif', 'İzmir', '—'], [2, 'Mert', 'İstanbul', '—'], [3, 'Zeynep', 'Ankara', '—']]
+          : P.ty === '2' ? [[1, 'Elif', 'Ankara', L(`geçerli: …–${pm}`, `valid: …–${pm}`)], [2, 'Mert', 'İstanbul', L('geçerli: güncel', 'valid: current')], [3, 'Zeynep', 'Ankara', L('geçerli: güncel', 'valid: current')], [4, 'Elif', 'İzmir', L(`geçerli: ${mm}–güncel`, `valid: ${mm}–current`)]]
+          : [[1, 'Elif', 'İzmir', L('önceki şehir: Ankara', 'previous city: Ankara')], [2, 'Mert', 'İstanbul', L('önceki şehir: —', 'previous city: —')], [3, 'Zeynep', 'Ankara', L('önceki şehir: —', 'previous city: —')]];
+        q('tb').innerHTML = rows.map(x => `<tr>${x.map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
+        const err = Math.abs(rep['İzmir'] - truth['İzmir']);
+        q('kp').innerHTML = tile(err ? 'a' : '', fmt(err, 0) + ' TL', L('yanlış şehre yazılan gelir', 'revenue put in the wrong city')) + tile('', fmt(rows.length, 0), L('boyut tablosundaki satır', 'rows in the dimension table'));
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her şehirde üstteki gri çubuk gerçek geliri (satış yapıldığında müşterinin oturduğu şehir), alttaki çubuk raporun gösterdiğini verir; yeşil doğru, kırmızı yanlış demektir. Type 1 Elif\'in eski satışlarını da İzmir\'e taşır, geçmiş kaybolur. Type 2 taşınma ayında yeni bir boyut satırı açar ve her satış kendi dönemindeki satırı gösterir, böylece geçmiş korunur. Type 3 yalnızca bir önceki şehri ayrı bir sütunda tutar; rapor güncel şehre göre yapıldığında Type 1 ile aynı sonucu verir, ama "taşınmadan önce" sorusuna bir değişiklik için cevap verebilir. Taşınma ayını kaydırınca hatanın büyüklüğünün nasıl değiştiğine bak. ', 'In each city the grey bar on top is the true revenue (the city the customer lived in at the time of sale), the bar below is what the report shows; green means right, red wrong. Type 1 moves Elif\'s old sales to İzmir too, and history is lost. Type 2 opens a new dimension row in the month of the move and each sale points to the row of its own period, so history is kept. Type 3 keeps only the previous city in a separate column; a report by current city gives the same result as Type 1, but it can answer "before the move" for one change. Shift the move month to see how the size of the error changes. ');
+        return; }
+      const n = 1000, truth = n * P.fe, rep = P.me === 'row' ? n * P.fe * P.tp : truth;
+      const H = 150, l = 140, r = 70, t = 26; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const mx = n * 30 * 6, X = v => l + (W - l - r) * v / mx;
+      let g = `<text x="0" y="14" font-size="12" fill="currentColor">${L('raporlanan toplam hizmet bedeli (TL)', 'reported total service fee (TL)')}</text>`;
+      [[L('gerçek toplam', 'true total'), truth, '#adb5bd'], [L('raporun toplamı', 'report total'), rep, rep > truth ? '#c92a2a' : '#2f9e44']].forEach(([lab, v, col], i) => { const y = t + i * 44;
+        g += `<text x="${l - 6}" y="${y + 22}" font-size="12" text-anchor="end" fill="currentColor">${lab}</text><rect x="${l}" y="${y + 8}" width="${Math.max(2, X(v) - l)}" height="22" rx="3" fill="${col}"/><text x="${X(v) + 5}" y="${y + 24}" font-size="12" fill="currentColor">${fmt(v, 0)}</text>`; });
+      svg.innerHTML = g;
+      q('kp').innerHTML = tile(rep > truth ? 'a' : '', fmt(rep / truth, 1) + '×', L('şişme oranı', 'inflation factor')) + tile('', fmt(n * P.tp, 0), L('bilet satırı', 'ticket rows')) + tile('', fmt(n, 0), L('sipariş', 'orders'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri çubuk gerçekte alınan hizmet bedelidir: sipariş sayısı çarpı sipariş başına ücret. Bedel her bilet satırına aynen yazılırsa (ya da sipariş fact\'i bilet fact\'iyle join edilip toplanırsa) her sipariş bilet sayısı kadar sayılır ve toplam o oranda şişer. Bedeli bilet sayısına bölmek ya da sipariş grain\'inde ayrı bir fact tablosunda tutmak doğru toplamı verir. Sipariş başına bilet sayısını artırınca hatanın büyüdüğüne bak.', 'The grey bar is the service fee actually charged: number of orders times the fee per order. If the fee is copied onto every ticket row (or the order fact is joined to the ticket fact and summed), each order is counted once per ticket and the total inflates by that factor. Splitting the fee across tickets or keeping it in a separate fact table at order grain gives the right total. Raise tickets per order to see the error grow.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
