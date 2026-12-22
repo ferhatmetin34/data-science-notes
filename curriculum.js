@@ -291,7 +291,7 @@ window.CURRICULUM = [
   { id: 'veri-formatlari', t: ['Data formats: CSV, JSON, Avro, Parquet', 'Data formats: CSV, JSON, Avro, Parquet'], n: [], c: true, sim: 'fmtlab', k: [] },
  ]},
  { p: ['System design ve distributed systems', 'System design and distributed systems'], d: ['Büyük sistemler nasıl ayakta kalır ve büyür.', 'How large systems stay up and grow.'], topics: [
-  { id: 'system-design', t: ['System design temelleri: latency, throughput, scalability, availability', 'System design basics: latency, throughput, scalability, availability'], n: [], k: ['Vertical vs horizontal scaling', 'SLA, SLO, SLI and the nines', 'Back-of-the-envelope estimates'] },
+  { id: 'system-design', t: ['System design temelleri: latency, throughput, scalability, availability', 'System design basics: latency, throughput, scalability, availability'], n: [], c: true, sim: 'sdlab', k: [] },
   { id: 'mimari-stiller', t: ['Architecture styles: monolith, microservices, event-driven', 'Architecture styles: monolith, microservices, event-driven'], n: [], k: ['API gateway', 'Sync vs async communication', 'Event-driven architecture'] },
   { id: 'cache-lb', t: ['Load balancing, caching, CDN ve rate limiting', 'Load balancing, caching, CDNs and rate limiting'], n: [], k: ['Load balancing algorithms', 'Cache-aside, TTL, LRU', 'Token bucket'] },
   { id: 'replication-sharding', t: ['Replication, sharding ve consistent hashing', 'Replication, sharding and consistent hashing'], n: [], k: ['Leader-follower replication and lag', 'Range vs hash partitioning, hot partitions', 'B-tree vs LSM-tree'] },

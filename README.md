@@ -338,7 +338,7 @@ Heuristic ve metaheuristic yöntemler bir sonraki bölümdedir / Heuristic and m
 
 ### 30. System design ve distributed systems / System design and distributed systems
 
-1. ⏳ [System design temelleri: latency, throughput, scalability, availability](https://ferhatmetin34.github.io/data-science-notes/#system-design) / System design basics: latency, throughput, scalability, availability
+1. ✅ [System design temelleri: latency, throughput, scalability, availability](https://ferhatmetin34.github.io/data-science-notes/#system-design) / System design basics: latency, throughput, scalability, availability
 2. ⏳ [Architecture styles: monolith, microservices, event-driven](https://ferhatmetin34.github.io/data-science-notes/#mimari-stiller)
 3. ⏳ [Load balancing, caching, CDN ve rate limiting](https://ferhatmetin34.github.io/data-science-notes/#cache-lb) / Load balancing, caching, CDNs and rate limiting
 4. ⏳ [Replication, sharding ve consistent hashing](https://ferhatmetin34.github.io/data-science-notes/#replication-sharding) / Replication, sharding and consistent hashing

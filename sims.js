@@ -15431,6 +15431,64 @@ SIMS.fmtlab = {
   }
 };
 
+// ---- sd:sdlab ----
+SIMS.sdlab = {
+  get title() { return L('System design: doluluk ve gecikme, bileşenler ve availability', 'System design: utilization and latency, components and availability'); },
+  mount(el) {
+    const pre = 'sd' + (uid++) + '_';
+    const C = [
+      { id: 'md', label: L('ne incelensin?', 'what to explore?'), opts: [['q', L('kuyruk: yük arttıkça gecikme', 'queue: latency as load grows')], ['a', L('availability: seri ve yedekli bileşenler', 'availability: serial and redundant components')]], val: 'q' },
+      { id: 'mu', label: L('bir sunucunun kapasitesi (istek/sn)', 'capacity of one server (requests/s)'), min: 50, max: 500, step: 50, val: 100 },
+      { id: 'lm', label: L('gelen yük (istek/sn)', 'incoming load (requests/s)'), min: 10, max: 2000, step: 10, val: 160 },
+      { id: 'c', label: L('sunucu sayısı', 'number of servers'), min: 1, max: 10, step: 1, val: 2 },
+      { id: 'lb', label: L('load balancer availability (%)', 'load balancer availability (%)'), opts: [['99.9', '99,9'], ['99.99', '99,99'], ['99.999', '99,999']], val: '99.99' },
+      { id: 'ap', label: L('bir uygulama sunucusunun availability\'si (%)', 'availability of one app server (%)'), opts: [['99', '99'], ['99.5', '99,5'], ['99.9', '99,9']], val: '99.9' },
+      { id: 'ak', label: L('uygulama sunucusu sayısı', 'number of app servers'), min: 1, max: 4, step: 1, val: 2 },
+      { id: 'dp', label: L('bir veritabanı kopyasının availability\'si (%)', 'availability of one database copy (%)'), opts: [['99.9', '99,9'], ['99.95', '99,95'], ['99.99', '99,99']], val: '99.95' },
+      { id: 'dk', label: L('veritabanı kopya sayısı', 'number of database copies'), min: 1, max: 3, step: 1, val: 1 }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İlk modda istekler rastgele geliyor ve load balancer onları sunuculara eşit dağıtıyor; her sunucu bir kuyruk gibi davranıyor (M/M/1). Doluluk arttıkça ortalama ve p99 gecikmenin nasıl büyüdüğüne bakıyoruz. İkinci modda bir web uygulaması load balancer, uygulama sunucuları ve veritabanından oluşuyor; bileşenlerin availability\'si ve yedek sayısı yıllık kesinti süresini belirliyor.', 'In the first mode requests arrive at random and the load balancer spreads them evenly over the servers; each server behaves like a queue (M/M/1). We look at how mean and p99 latency grow as utilization rises. In the second mode a web application consists of a load balancer, app servers and a database; the components\' availability and the number of copies set the yearly downtime.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const draw = P => {
+      const isq = P.md === 'q';
+      for (const c of C) if (c.id !== 'md') el.querySelector(`label[for="${pre + c.id}"]`).style.display = (['mu', 'lm', 'c'].includes(c.id) === isq) ? '' : 'none';
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560);
+      if (isq) {
+        const mu = P.mu, lam = P.lm / P.c, rho = lam / mu;
+        const H = 230, l = 50, r = 12, t = 24, b = 36; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+        const ymax = 1000 * Math.log(100) / (mu * 0.05), X = v => l + (W - l - r) * v, Y = v => t + (H - t - b) * (1 - Math.min(v, ymax) / ymax);
+        let g = `<text x="${l}" y="14" font-size="12" fill="currentColor">${L('gecikme (ms) ve sunucu doluluğu', 'latency (ms) and server utilization')}</text>`;
+        for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; g += `<line x1="${l}" y1="${Y(v)}" x2="${W - r}" y2="${Y(v)}" stroke="var(--line)" opacity="${i ? 0.4 : 1}"/><text x="${l - 4}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v, 0)}</text>`; }
+        for (let i = 0; i <= 10; i += 2) g += `<text x="${X(i / 10)}" y="${H - 20}" font-size="10.5" text-anchor="middle" fill="currentColor">${i * 10}%</text>`;
+        const line = (f, col, dash) => { const pts = []; for (let x = 0; x < 0.995; x += 0.005) pts.push([x, f(x)]); return `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2.2" ${dash ? 'stroke-dasharray="5 4"' : ''}/>`; };
+        g += line(x => 1000 / (mu * (1 - x)), '#4c6ef5') + line(x => 1000 * Math.log(100) / (mu * (1 - x)), '#f08c00', true);
+        g += `<text x="${W - r}" y="${H - 4}" font-size="10.5" text-anchor="end" fill="currentColor"><tspan fill="#4c6ef5">━</tspan> ${L('ortalama', 'mean')}  <tspan fill="#f08c00">╌</tspan> p99</text>`;
+        if (rho < 1) g += `<line x1="${X(rho)}" y1="${t}" x2="${X(rho)}" y2="${H - b}" stroke="#2f9e44" stroke-dasharray="3 3"/><circle cx="${X(rho)}" cy="${Y(1000 * Math.log(100) / (mu - lam))}" r="5" fill="#f08c00"/><circle cx="${X(rho)}" cy="${Y(1000 / (mu - lam))}" r="5" fill="#4c6ef5"/>`;
+        svg.innerHTML = g;
+        const ok = rho < 1;
+        q('kp').innerHTML = tile(rho > 0.8 ? 'a' : '', fmt(rho * 100, 0) + '%', L('sunucu doluluğu', 'server utilization')) + tile('', ok ? fmt(1000 / (mu - lam), 1) + ' ms' : '∞', L('ortalama gecikme', 'mean latency')) + tile(ok && rho <= 0.8 ? '' : 'a', ok ? fmt(1000 * Math.log(100) / (mu - lam), 0) + ' ms' : '∞', 'p99') + tile('', ok ? fmt(rho / (1 - rho), 1) : '∞', L('sunucu başına içerideki istek (Little)', 'requests inside per server (Little)'));
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + (ok ? '' : `<b style="color:#c92a2a">${L('Yük kapasiteyi aşıyor: kuyruk sınırsız büyür, gecikme sonsuza gider. Sunucu ekle. ', 'Load exceeds capacity: the queue grows without limit and latency goes to infinity. Add servers. ')}</b>`) + L('Yatay eksen sunucu doluluğu (gelen yük / kapasite), dikey eksen gecikmedir. Mavi çizgi ortalama, turuncu kesikli çizgi p99 gecikmedir; noktalar şu anki ayardır. Doluluk %50\'den %90\'a çıkınca gecikme 5 katına çıkar, %99\'da 50 katına. Eğrinin bu "diz" noktası, sistemleri neden %60–70 dolulukta çalıştırmaya çalıştığımızı açıklar. Sunucu sayısını artırınca nokta sola kayar.', 'The horizontal axis is server utilization (incoming load / capacity), the vertical axis latency. The blue line is mean, the orange dashed line p99 latency; the dots are the current setting. Going from 50% to 90% utilization multiplies latency by 5, at 99% by 50. This "knee" of the curve explains why we try to run systems at 60–70% utilization. Adding servers moves the dot left.');
+        return; }
+      const lb = +P.lb / 100, ap = +P.ap / 100, dp = +P.dp / 100;
+      const appA = 1 - Math.pow(1 - ap, P.ak), dbA = 1 - Math.pow(1 - dp, P.dk), tot = lb * appA * dbA;
+      const parts = [['load balancer', lb], [L(`uygulama (${P.ak} sunucu)`, `app (${P.ak} servers)`), appA], [L(`veritabanı (${P.dk} kopya)`, `database (${P.dk} copies)`), dbA], [L('toplam', 'total'), tot]];
+      const H = 40 + parts.length * 38, l = 150, r = 120, t = 24; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const down = a => (1 - a) * 525600, mx = Math.max(...parts.map(p => down(p[1])), 1);
+      let g = `<text x="0" y="14" font-size="12" fill="currentColor">${L('yıllık beklenen kesinti (dakika)', 'expected yearly downtime (minutes)')}</text>`;
+      parts.forEach(([lab, a], i) => { const y = t + i * 38, w = (W - l - r) * down(a) / mx, worst = i < 3 && down(a) === Math.max(...parts.slice(0, 3).map(p => down(p[1])));
+        g += `<text x="${l - 6}" y="${y + 19}" font-size="12" text-anchor="end" fill="currentColor">${lab}</text><rect x="${l}" y="${y + 5}" width="${Math.max(2, w)}" height="20" rx="3" fill="${i === 3 ? '#4c6ef5' : worst ? '#c92a2a' : '#adb5bd'}"/><text x="${l + Math.max(2, w) + 5}" y="${y + 20}" font-size="11.5" fill="currentColor">${fmt(down(a), down(a) < 10 ? 1 : 0)} dk · ${fmt(a * 100, 4)}%</text>`; });
+      svg.innerHTML = g;
+      q('kp').innerHTML = tile('a', fmt(tot * 100, 4) + '%', L('toplam availability', 'total availability')) + tile('', fmt(down(tot) / 60, 1) + L(' saat', ' h'), L('yılda kesinti', 'downtime per year')) + tile('', fmt(down(tot) / 12, 1) + L(' dk', ' min'), L('ayda kesinti', 'downtime per month'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her çubuk bir katmanın yıllık beklenen kesinti süresidir; kırmızı çubuk en zayıf halkadır. Bir istek üç katmandan da geçmek zorunda olduğu için toplam availability katmanların çarpımıdır ve en zayıf katmandan da kötüdür. Bir katmanda yedek kopya sayısını artırmak o katmanın kesintisini hızla küçültür (iki kopyanın aynı anda çökmesi gerekir), ama zayıf halka başka bir katmandaysa toplam neredeyse değişmez. Uygulama sunucusu sayısını 2\'den 3\'e çıkarıp veritabanını tek bıraktığında bunu görebilirsin. Hesap, kopyaların birbirinden bağımsız çöktüğünü varsayar; aynı veri merkezi, aynı yazılım hatası gibi ortak nedenler gerçek kazancı azaltır.', 'Each bar is one layer\'s expected yearly downtime; the red bar is the weakest link. Since a request must pass through all three layers, total availability is the product of the layers and worse than even the weakest one. Adding copies to a layer quickly shrinks that layer\'s downtime (two copies must fail at the same time), but if the weak link is in another layer the total hardly changes. You can see this by raising app servers from 2 to 3 while leaving a single database. The calculation assumes copies fail independently; shared causes such as the same data centre or the same software bug reduce the real gain.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
