@@ -100,7 +100,10 @@ After weighting, both groups become 800 loyal + 1,200 new customers, that is, **
 - Weighted mean of the treated: $(800 \times 1{,}100 + 1{,}200 \times 450) / 2{,}000 = 710$ TL.
 - Weighted mean of the untreated: $(800 \times 1{,}000 + 1{,}200 \times 400) / 2{,}000 = 640$ TL.
 - **ATE = 70 TL**, exactly what stratification gave on the previous page.
-- **Balance check:** the loyal share is 75% among the treated and 16.7% among the untreated: SMD $= (0.75 - 0.167) / \sqrt{(0.75 \times 0.25 + 0.167 \times 0.833)/2} =$ **1.44**. After weighting it is 40% in both groups: SMD **0**.
+- **Balance check:** the loyal share is 75% among the treated and 16.7% among the untreated: SMD **1.44**. After weighting it is 40% in both groups: SMD **0**.
+
+  $$\text{SMD} = \dfrac{0.75 - 0.167}{\sqrt{(0.75 \times 0.25 + 0.167 \times 0.833)/2}} \approx 1.44$$
+
 - **Conclusion:** "Weighting balanced the groups on loyalty completely; the campaign's average effect is 70 TL per customer."
 
 With a single categorical confounder, IPW and stratification give the same answer. IPW's strength is that the same logic works with 20 continuous confounders.

@@ -18193,6 +18193,48 @@ SIMS.srclab = {
   }
 };
 
+// Keep SVG labels inside their chart on narrow screens: shift a text that runs past the right
+// edge to the left, and shrink it only if there is not enough room.
+(function () {
+  if (typeof MutationObserver === 'undefined') return;
+  const fit = svg => {
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const X0 = vb && vb.width ? vb.x : 0, W = vb && vb.width ? vb.width : svg.clientWidth;
+    if (!W) return;
+    const lo = X0 + 2, hi = X0 + W - 2;
+    svg.querySelectorAll('text').forEach(t => {
+      if (t.hasAttribute('transform') && !t.dataset.fit) return;
+      let b; try { b = t.getBBox(); } catch (e) { return; }
+      if (!b.width) return;
+      const prev = t.dataset.fit, x = b.x, r = x + b.width;   // getBBox ignores the text's own transform
+      if (r <= hi + 0.5 && x >= lo - 0.5) { if (prev) { t.removeAttribute('transform'); delete t.dataset.fit; } return; }
+      let dx = 0;
+      if (r > hi) dx = Math.max(hi - r, lo - x);
+      else if (x < lo) dx = Math.min(lo - x, hi - r);
+      if (x + dx + b.width > hi + 0.5) {
+        const fs = parseFloat(getComputedStyle(t).fontSize) || 12;
+        t.style.fontSize = Math.max(7, fs * (hi - lo) / b.width) + 'px';
+        dx = lo - x;
+      }
+      if (dx) { t.setAttribute('transform', `translate(${dx},0)`); t.dataset.fit = dx; }
+    });
+  };
+  let queued = new Set(), raf = 0;
+  const run = () => { raf = 0; const q = queued; queued = new Set(); q.forEach(svg => { if (svg.isConnected) fit(svg); }); };
+  const mo = new MutationObserver(muts => {
+    for (const m of muts) {
+      const n = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (!n) continue;
+      const own = n.closest && n.closest('svg');
+      if (own) queued.add(own);
+      if (n.querySelectorAll) n.querySelectorAll('svg').forEach(s => queued.add(s));
+    }
+    if (queued.size && !raf) raf = requestAnimationFrame(run);
+  });
+  const start = () => mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -100,7 +100,10 @@ Ağırlıklandırınca her iki grup da 800 sadık + 1.200 yeni müşteriden olu�
 - Ağırlıklı kampanya alan ortalaması: $(800 \times 1.100 + 1.200 \times 450) / 2.000 = 710$ TL.
 - Ağırlıklı almayan ortalaması: $(800 \times 1.000 + 1.200 \times 400) / 2.000 = 640$ TL.
 - **ATE = 70 TL**, önceki sayfada stratification ile bulduğumuz değerin aynısı.
-- **Denge kontrolü:** sadık payı kampanya alanlarda %75, almayanlarda %16,7: SMD $= (0,75 - 0,167) / \sqrt{(0,75 \times 0,25 + 0,167 \times 0,833)/2} =$ **1,44**. Ağırlıklandırmadan sonra iki grupta da %40: SMD **0**.
+- **Denge kontrolü:** sadık payı kampanya alanlarda %75, almayanlarda %16,7: SMD **1,44**. Ağırlıklandırmadan sonra iki grupta da %40: SMD **0**.
+
+  $$\text{SMD} = \dfrac{0{,}75 - 0{,}167}{\sqrt{(0{,}75 \times 0{,}25 + 0{,}167 \times 0{,}833)/2}} \approx 1{,}44$$
+
 - **Sonuç:** "Ağırlıklandırma iki grubu sadakat açısından tamamen dengeledi; kampanyanın ortalama etkisi müşteri başına 70 TL."
 
 Tek bir kategorik confounder varken IPW ile stratification aynı sonucu verir. IPW'nin gücü, 20 sürekli confounder olduğunda da aynı mantıkla çalışmasıdır.
