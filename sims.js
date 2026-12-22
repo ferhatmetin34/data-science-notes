@@ -17462,6 +17462,66 @@ ${st('4. Production', [L('onay (gerekirse)', 'approval (if required)'), L('canar
 </div>
 <p class="note">${L('Her adım bir öncekinden geçen kodu alır. Hata ne kadar erken yakalanırsa düzeltmesi o kadar ucuzdur: CI\'da yakalanan bir hatayı sadece geliştirici görür; production\'da yakalanan bir hatayı müşteriler görür.', 'Each step takes the code that passed the previous one. The earlier a problem is caught, the cheaper it is to fix: a bug caught in CI is seen only by the developer; a bug caught in production is seen by customers.')}</p></div>`;
 };
+SIMS.k8slab = {
+  get title() { return L('Kubernetes: autoscaling ve self-healing', 'Kubernetes: autoscaling and self-healing'); },
+  mount(el) {
+    const pre = 'k8' + (uid++) + '_';
+    const C = [
+      { id: 'l', label: L('gelen yük (istek/sn)', 'incoming load (requests/s)'), min: 50, max: 1200, step: 50, val: 500 },
+      { id: 'tg', label: L('HPA hedef CPU kullanımı', 'HPA target CPU utilisation'), min: 40, max: 90, step: 10, val: 70, f: v => '%' + v },
+      { id: 'k', label: L('node-2', 'node-2'), val: 'up', opts: [['up', L('çalışıyor', 'running')], ['down', L('çöktü', 'crashed')]] },
+      { id: 'ca', label: 'cluster autoscaler', val: 'off', opts: [['off', L('kapalı (3 node sabit)', 'off (3 fixed nodes)')], ['on', L('açık (en fazla 5 node)', 'on (up to 5 nodes)')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir tahmin API\'si bir Deployment olarak çalışıyor. Her pod 1 CPU ister ve %100 CPU\'da saniyede 100 istek karşılar. Her node\'a en fazla 3 pod sığar. <b>HPA</b> (Horizontal Pod Autoscaler) pod sayısını yüke göre ayarlar (en az 2, en fazla 15). Bir node\'u çökert ve Kubernetes\'in ne yaptığına bak.', 'A prediction API runs as a Deployment. Each pod requests 1 CPU and handles 100 requests per second at 100% CPU. At most 3 pods fit on a node. The <b>HPA</b> (Horizontal Pod Autoscaler) sets the number of pods from the load (at least 2, at most 15). Crash a node and see what Kubernetes does.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="v" style="margin:10px 0"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const perPod = 100 * v.tg / 100, desired = Math.min(15, Math.max(2, Math.ceil(v.l / perPod)));
+      let nodes = [{ n: 'node-1', up: true }, { n: 'node-2', up: v.k === 'up' }, { n: 'node-3', up: true }];
+      const fits = () => nodes.filter(x => x.up).length * 3;
+      let added = 0; if (v.ca === 'on') while (fits() < desired && nodes.length < 5 + (v.k === 'down' ? 1 : 0)) { nodes.push({ n: `node-${nodes.length + 1}`, up: true, nw: true }); added++; }
+      const run = Math.min(desired, fits()), pend = desired - run, util = v.l / (run * 100);
+      let left = run;
+      const nodeBox = nd => { const k = nd.up ? Math.min(3, left) : 0; if (nd.up) left -= k;
+        const slots = [0, 1, 2].map(i => i < k ? `<div style="width:30px;height:30px;border-radius:6px;background:${util > 1 ? '#e0115f' : util > v.tg / 100 + 0.05 ? '#f08c00' : '#2b8a3e'};color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center">pod</div>` : `<div style="width:30px;height:30px;border-radius:6px;border:1.5px dashed ${nd.up ? '#ced4da' : '#e0115f'}"></div>`).join('');
+        return `<div style="border:2px solid ${nd.up ? (nd.nw ? '#1971c2' : '#495057') : '#e0115f'};border-radius:10px;padding:6px 8px;min-width:118px;background:${nd.up ? '#fff' : '#fff5f5'}"><div style="font-size:12px;font-weight:700;color:${nd.up ? '#212529' : '#e0115f'}">${nd.n}${nd.up ? '' : ' ✕'}${nd.nw ? ` <span style="font-weight:400;color:#1971c2">${L('(yeni)', '(new)')}</span>` : ''}</div><div style="display:flex;gap:5px;margin-top:5px">${slots}</div></div>`; };
+      const nodesHtml = nodes.map(nodeBox).join('');
+      const pendHtml = pend ? `<div style="border:2px dashed #868e96;border-radius:10px;padding:6px 8px;min-width:118px"><div style="font-size:12px;font-weight:700;color:#868e96">Pending</div><div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">${Array(pend).fill(`<div style="width:30px;height:30px;border-radius:6px;background:#dee2e6;color:#495057;font-size:10px;display:flex;align-items:center;justify-content:center">pod</div>`).join('')}</div></div>` : '';
+      q('v').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px">${nodesHtml}${pendHtml}</div>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', `${run} / ${desired}`, L('çalışan / istenen pod', 'running / desired pods')) + tile(pend ? 'x' : '', pend, L('yer bulamayan (Pending) pod', 'pods with no room (Pending)')) + tile(util > 1 ? 'x' : util <= v.tg / 100 + 0.05 ? 'a' : '', '%' + fmt(util * 100, 0), L('pod başına CPU kullanımı', 'CPU utilisation per pod'));
+      const steps = [];
+      steps.push(L(`Elle hesap: hedef %${v.tg} olduğu için bir pod saniyede ${fmt(perPod, 0)} istek almalı. ${v.l} / ${fmt(perPod, 0)} = ${fmt(v.l / perPod, 2)} → yukarı yuvarlanınca HPA ${desired} pod ister${Math.ceil(v.l / perPod) > 15 ? ' (en fazla 15 sınırı)' : Math.ceil(v.l / perPod) < 2 ? ' (en az 2 sınırı)' : ''}.`, `By hand: with a ${v.tg}% target, each pod should get ${fmt(perPod, 0)} requests per second. ${v.l} / ${fmt(perPod, 0)} = ${fmt(v.l / perPod, 2)} → rounded up, the HPA asks for ${desired} pods${Math.ceil(v.l / perPod) > 15 ? ' (capped at 15)' : Math.ceil(v.l / perPod) < 2 ? ' (minimum 2)' : ''}.`));
+      if (v.k === 'down') steps.push(L('node-2 çöktü: üzerindeki pod\'lar kayboldu, Kubernetes bunu fark edip aynı sayıda pod\'u sağlam node\'lara yeniden yerleştirdi (self-healing).', 'node-2 crashed: the pods on it were lost; Kubernetes noticed and placed the same number of pods on healthy nodes (self-healing).'));
+      if (pend) steps.push(L(`Ama sağlam node'larda sadece ${fits()} pod'luk yer var; ${pend} pod "Pending" bekliyor ve çalışan pod'lar %${fmt(util * 100, 0)} yükle zorlanıyor.${util > 1 ? ' %100\'ün üstü: istekler yavaşlıyor ya da reddediliyor.' : ''} Cluster autoscaler'ı aç.`, `But the healthy nodes have room for only ${fits()} pods; ${pend} pods wait as "Pending" and the running pods strain under ${fmt(util * 100, 0)}% load.${util > 1 ? ' Above 100%: requests slow down or get rejected.' : ''} Turn on the cluster autoscaler.`));
+      if (added) steps.push(L(`Cluster autoscaler Pending pod'ları görüp ${added} yeni node ekledi; bütün pod'lar yer buldu.`, `The cluster autoscaler saw the Pending pods and added ${added} new node${added > 1 ? 's' : ''}; every pod found room.`));
+      q('t').innerHTML = steps.join(' ');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.k8sobjects = el => {
+  const b = (t, s, col, w) => `<div style="border:2px solid ${col};border-radius:10px;padding:7px 10px;background:${col}0f;${w || ''}"><div style="font-weight:700;font-size:13px;color:${col};font-family:monospace">${t}</div><div style="font-size:11.5px;color:#495057;margin-top:2px">${s}</div></div>`;
+  const pod = `<div style="border:1.5px solid #2b8a3e;border-radius:8px;padding:5px 8px;font-size:11px;background:#ebfbee"><b>Pod</b><br><span style="color:#495057">${L('app=tahmin', 'app=predict')}</span><br><span style="font-family:monospace;color:#495057">10.1.0.${'$'}</span></div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Temel Kubernetes nesneleri ve birbirleriyle ilişkisi', 'Core Kubernetes objects and how they relate')}</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">
+<div style="display:flex;flex-direction:column;gap:6px">
+${b('Ingress', L('dışarıdan gelen HTTP trafiği: <code>api.sirket.com/tahmin</code> → Service', 'HTTP traffic from outside: <code>api.company.com/predict</code> → Service'), '#e8590c')}
+<div style="text-align:center;color:#868e96">↓</div>
+${b('Service', L('sabit bir isim ve adres (<code>tahmin-svc</code>); trafiği <code>app=tahmin</code> etiketli bütün pod\'lara dağıtır', 'a stable name and address (<code>predict-svc</code>); spreads traffic over all pods labelled <code>app=predict</code>'), '#1971c2')}
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+${b('Deployment', L('"bu image\'dan 3 kopya çalışsın" der; yeni sürümü sırayla (rolling) yayar', 'says "run 3 copies of this image"; rolls out new versions gradually'), '#7048e8')}
+<div style="text-align:center;color:#868e96">↓</div>
+${b('ReplicaSet', L('pod sayısını sürekli 3\'te tutar; biri ölünce yenisini başlatır', 'keeps the pod count at 3; starts a new one when one dies'), '#7048e8')}
+<div style="text-align:center;color:#868e96">↓</div>
+<div style="display:flex;gap:6px;justify-content:center">${[11, 12, 13].map(i => pod.replace('$', i)).join('')}</div>
+</div></div>
+<p class="note">${L('Pod\'lar geçicidir: ölünce yerine yeni IP adresli yeni bir pod gelir. Bu yüzden kimse pod\'lara doğrudan bağlanmaz; herkes Service\'in sabit adresini kullanır ve Service, o an hangi pod\'lar ayaktaysa trafiği onlara gönderir. Bağlantıyı kuran şey <b>etiketlerdir (labels)</b>: Service ve ReplicaSet, <code>app=tahmin</code> etiketini taşıyan pod\'ları seçer.', 'Pods are temporary: when one dies, a new pod with a new IP address replaces it. So nobody connects to pods directly; everyone uses the Service\'s stable address, and the Service sends traffic to whichever pods are up at that moment. What ties them together is <b>labels</b>: the Service and the ReplicaSet select the pods carrying the <code>app=predict</code> label.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;

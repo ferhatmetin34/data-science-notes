@@ -322,7 +322,7 @@ window.CURRICULUM = [
   { id: 'cloud', t: ['Cloud computing temelleri', 'Cloud computing basics'], n: [], c: true, sim: 'cloudcost', k: [] },
   { id: 'terraform', t: ['Infrastructure as Code: Terraform', 'Infrastructure as Code: Terraform'], n: [], c: true, sim: 'tfplan', k: [] },
   { id: 'ci-cd', t: ['CI/CD ve DataOps', 'CI/CD and DataOps'], n: [], c: true, sim: 'canarylab', k: [] },
-  { id: 'kubernetes', t: ['Kubernetes temelleri', 'Kubernetes basics'], n: [], k: ['Pods, deployments, services', 'Scaling and self-healing'] },
+  { id: 'kubernetes', t: ['Kubernetes temelleri', 'Kubernetes basics'], n: [], c: true, sim: 'k8slab', k: [] },
   { id: 'governance', t: ['Data governance, security ve compliance', 'Data governance, security and compliance'], n: [], k: ['Data catalog, metadata, lineage', 'RBAC, encryption, PII masking', 'KVKK and GDPR'] },
   { id: 'finops', t: ['Cost optimization (FinOps)', 'Cost optimization (FinOps)'], n: [], k: ['Storage tiers and partition pruning', 'Autoscaling and spot instances'] },
  ]},
