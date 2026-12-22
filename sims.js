@@ -17887,6 +17887,56 @@ ${row(L('artifact\'lar', 'artifacts'), 'model.joblib, feature list, plots', L('c
 </tbody></table></div>
 <p class="note">${L('Bu altı bilgi kayıtlıysa, bir yıl sonra bile aynı modeli yeniden üretebilir ve yeni modeli onunla adil biçimde karşılaştırabilirsin. MLflow gibi araçlar bunları her çalıştırmada otomatik kaydeder.', 'If these six things are recorded, you can rebuild the same model even a year later and compare a new model with it fairly. Tools such as MLflow record them automatically on every run.')}</p></div>`;
 };
+SIMS.archpick = {
+  get title() { return L('Hangi iş için hangi deployment mimarisi?', 'Which deployment architecture for which job?'); },
+  mount(el) {
+    const pre = 'ap' + (uid++) + '_';
+    const C = [
+      { id: 'sc', label: L('senaryo', 'scenario'), val: 'fr', opts: [['fr', L('kart fraud kararı', 'card fraud decision')], ['kb', L('telefon klavyesinde sonraki kelime', 'next word on a phone keyboard')], ['ch', L('aylık churn listesi', 'monthly churn list')], ['se', L('fabrika sensörü arıza alarmı', 'factory sensor failure alarm')]] },
+      { id: 'ar', label: L('mimari', 'architecture'), val: 'api', opts: [['emb', L('uygulamaya gömülü', 'embedded in the app')], ['api', L('ayrı model API\'si', 'separate model API')], ['str', L('stream (Kafka üzerinde)', 'streaming (on Kafka)')], ['bat', L('gece batch', 'nightly batch')]] }
+    ];
+    const A = {
+      emb: { lat: 2, upd: L('yeni uygulama sürümü (haftalar)', 'a new app release (weeks)'), updH: 24 * 21, off: true, cost: 0, prv: true },
+      api: { lat: 30, upd: L('dakikalar', 'minutes'), updH: 0.2, off: false, cost: 4, prv: false },
+      str: { lat: 1000, upd: L('dakikalar', 'minutes'), updH: 0.2, off: false, cost: 6, prv: false },
+      bat: { lat: 12 * 3600 * 1000, upd: L('bir sonraki gece', 'the next night'), updH: 24, off: false, cost: 0.5, prv: false }
+    };
+    const S = {
+      fr: { lat: 100, updH: 1, off: false, prv: false, best: 'api', why: L('Tutar ve yer ancak işlem anında belli; karar 100 ms içinde lazım ve kurallar sık güncelleniyor. Ayrı bir model API\'si hem hızlı hem de dakikalar içinde güncellenebilir.', 'Amount and location are only known at transaction time; the decision is needed within 100 ms and the rules change often. A separate model API is both fast and updatable within minutes.') },
+      kb: { lat: 20, updH: 24 * 60, off: true, prv: true, best: 'emb', why: L('Her tuşta tahmin gerekiyor: ağa gidip gelmek bile çok yavaş. Telefon internetsiz de çalışmalı ve yazılan metin cihazdan çıkmamalı. Model uygulamanın içine gömülür; bedeli, yeni modelin ancak uygulama güncellemesiyle gitmesi.', 'A prediction is needed on every key press: even a network round trip is too slow. The phone must work offline and typed text must not leave the device. The model is embedded in the app; the price is that a new model only ships with an app update.') },
+      ch: { lat: 24 * 3600 * 1000, updH: 24 * 30, off: false, prv: false, best: 'bat', why: L('Liste ayda bir, kampanya ekibi için hazırlanıyor. Gece batch ile bütün müşterileri bir kerede skorlamak en ucuz ve en basit yol.', 'The list is prepared once a month for the campaign team. Scoring all customers in one nightly batch is the cheapest and simplest way.') },
+      se: { lat: 5000, updH: 24, off: false, prv: false, best: 'str', why: L('Sensörler saniyede bir ölçüm gönderiyor; arıza birkaç saniye içinde fark edilmeli. Kimse "istek" göndermiyor, veri sürekli akıyor: stream üzerinde çalışan model tam buna uygun.', 'Sensors send a reading every second; a failure must be noticed within seconds. Nobody sends a "request"; data flows continuously, which is exactly what a model running on a stream is for.') }
+    };
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir senaryo seç, sonra mimarileri tek tek dene. Her senaryonun gereksinimleri (hız, güncelleme sıklığı, internetsiz çalışma, gizlilik) mimarinin özellikleriyle karşılaştırılıyor.', 'Pick a scenario, then try the architectures one by one. Each scenario\'s requirements (speed, update frequency, offline use, privacy) are checked against the architecture\'s properties.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<div style="overflow-x:auto"><table class="tbl" data-k="tb" style="font-size:13px"></table></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const ms = x => x < 1000 ? x + ' ms' : x < 60000 ? fmt(x / 1000, 0) + L(' sn', ' s') : fmt(x / 3600000, 0) + L(' saat', ' h');
+    const draw = v => {
+      const a = A[v.ar], s = S[v.sc];
+      const rows = [
+        [L('yanıt süresi', 'response time'), L('en fazla ', 'at most ') + ms(s.lat), ms(a.lat), a.lat <= s.lat],
+        [L('model güncelleme', 'model update'), s.updH < 24 ? L('saatler içinde', 'within hours') : s.updH <= 24 ? L('günde bir', 'daily') : L('aylar içinde yeter', 'within months is fine'), a.upd, a.updH <= s.updH],
+        [L('internetsiz çalışma', 'works offline'), s.off ? L('gerekli', 'required') : L('gerekmez', 'not needed'), a.off ? L('evet', 'yes') : L('hayır', 'no'), !s.off || a.off],
+        [L('veri cihazda kalır', 'data stays on device'), s.prv ? L('gerekli', 'required') : L('gerekmez', 'not needed'), a.prv ? L('evet', 'yes') : L('hayır', 'no'), !s.prv || a.prv]
+      ];
+      q('tb').innerHTML = `<thead><tr><th>${L('gereksinim', 'requirement')}</th><th>${L('senaryo istiyor', 'scenario needs')}</th><th>${L('mimari sağlıyor', 'architecture gives')}</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td style="font-weight:700;color:${r[3] ? '#2f9e44' : '#e0115f'}">${r[3] ? '✓' : '✗'}</td></tr>`).join('')}</tbody>`;
+      const ok = rows.every(r => r[3]);
+      const tile = (c, x, y) => `<div class="${c}"><b>${x}</b><span>${y}</span></div>`;
+      q('kp').innerHTML = tile(ok ? 'a' : 'x', rows.filter(r => r[3]).length + ' / 4', L('karşılanan gereksinim', 'requirements met')) + tile('', a.cost === 0 ? L('≈ 0 (kullanıcının cihazı)', '≈ 0 (user\'s device)') : fmt(a.cost, 1), L('1 milyon tahmin başına göreli maliyet', 'relative cost per 1M predictions')) + tile(v.ar === s.best ? 'a' : '', v.ar === s.best ? L('en uygun', 'best fit') : L('başka bir seçenek daha uygun', 'another option fits better'), L('değerlendirme', 'assessment'));
+      q('t').innerHTML = (ok ? '' : L('<b>Bu mimari bu iş için uygun değil.</b> ', '<b>This architecture doesn\'t fit this job.</b> ')) + (v.ar === s.best ? s.why : ok ? L('Gereksinimleri karşılıyor ama gereğinden pahalı ya da karmaşık. ', 'It meets the requirements but is more expensive or complex than needed. ') + s.why : s.why);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.deploylayers = el => {
+  const ly = [['#1c7ed6', L('1. veri katmanı', '1. data layer'), L('Ham veriyi alır: istekteki alanlar, veritabanı, feature store. Eksik ya da hatalı girdiyi burada yakala.', 'Takes raw data: request fields, databases, the feature store. Catch missing or invalid input here.')], ['#7048e8', L('2. feature katmanı', '2. feature layer'), L('Ham veriyi modelin beklediği feature\'lara çevirir. Eğitimdeki kodun AYNISI çalışmalı.', 'Turns raw data into the features the model expects. The SAME code as in training must run.')], ['#e8590c', L('3. scoring katmanı', '3. scoring layer'), L('Modeli çalıştırır ve skoru üretir. Model dosyası, versiyonu ve formatı burada.', 'Runs the model and produces the score. The model file, its version and format live here.')], ['#2f9e44', L('4. evaluation katmanı', '4. evaluation layer'), L('Skoru, girdileri ve model versiyonunu loglar; sonra gelen gerçek etiketlerle performansı ölçer.', 'Logs the score, the inputs and the model version; later measures performance against the true labels.')]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Canlıdaki bir modelin dört katmanı', 'The four layers of a live model')}</h3>
+<div style="display:flex;flex-direction:column;gap:6px">${ly.map(l => `<div style="border-left:6px solid ${l[0]};background:#f8f9fa;border-radius:6px;padding:7px 10px"><div style="font-weight:700;color:${l[0]};font-size:13px">${l[1]}</div><div style="font-size:12.5px;color:#343a40">${l[2]}</div></div>`).join('')}</div>
+<p class="note">${L('Çoğu canlı hatası 3. katmanda değil, 1. ve 2. katmanda çıkar: model doğrudur ama ona yanlış girdi verilmiştir. 4. katman olmazsa da bu hatalar hiç fark edilmez.', 'Most production bugs come from layers 1 and 2, not layer 3: the model is right but it is given the wrong input. And without layer 4, these bugs are never noticed.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
