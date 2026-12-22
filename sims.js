@@ -17168,6 +17168,73 @@ FIGS.windowtypes = el => {
 <svg viewBox="0 0 ${W} ${yA + 22}" style="width:100%;height:auto">${g}</svg>
 <p class="note">${L('Noktalar olaylar, kutulardaki sayılar o penceredeki olay sayısı (dakika ekseni). Tumbling pencereler zamanı üst üste binmeyen parçalara böler: her olay tam bir pencereye düşer (4, 2, 3). Sliding pencereler üst üste biner: aynı olay iki pencerede sayılır, bu yüzden "son 2 dakika" gibi kayan metrikler için kullanılır. Session pencereleri sabit boyutlu değildir: olaylar arasında 1 dakikadan uzun bir sessizlik olunca pencere kapanır. Bir kullanıcının bir oturumda kaç sayfa gezdiğini bulmak için idealdir.', 'Dots are events, and the numbers in the boxes are the event counts per window (minutes axis). Tumbling windows cut time into non-overlapping pieces: every event falls in exactly one window (4, 2, 3). Sliding windows overlap: the same event is counted in two windows, which is why they\'re used for moving metrics like "the last 2 minutes". Session windows have no fixed size: a window closes when there\'s a gap of more than 1 minute between events. They\'re ideal for finding how many pages a user viewed in one visit.')}</p></div>`;
 };
+SIMS.kafkalab = {
+  get title() { return L('Partition, consumer group ve lag', 'Partitions, consumer groups and lag'); },
+  mount(el) {
+    const pre = 'kf' + (uid++) + '_';
+    const C = [
+      { id: 'r', label: L('producer hızı (mesaj/sn)', 'producer rate (messages/s)'), min: 300, max: 3000, step: 100, val: 1200 },
+      { id: 'p', label: L('partition sayısı', 'number of partitions'), min: 1, max: 12, step: 1, val: 6 },
+      { id: 'n', label: L('consumer sayısı (aynı group)', 'consumers (same group)'), min: 1, max: 10, step: 1, val: 3 },
+      { id: 'c', label: L('bir consumer\'ın kapasitesi (mesaj/sn)', 'one consumer\'s capacity (messages/s)'), min: 100, max: 800, step: 50, val: 300 },
+      { id: 'k', label: L('30. saniyede', 'at second 30'), val: 'none', opts: [['none', L('her şey normal', 'all normal')], ['crash', L('consumer 1 çöküyor', 'consumer 1 crashes')], ['add', L('bir consumer ekleniyor', 'a consumer is added')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir topic\'e saniyede belli sayıda mesaj yazılıyor ve mesajlar partition\'lara eşit dağılıyor. Aynı consumer group\'taki consumer\'lar partition\'ları aralarında paylaşıyor: her partition\'ı en fazla bir consumer okur. <b>Lag</b>, yazılmış ama henüz okunmamış mesaj sayısıdır.', 'A set number of messages per second is written to a topic, spread evenly over its partitions. Consumers in the same consumer group share the partitions: each partition is read by at most one consumer. <b>Lag</b> is the number of messages written but not yet read.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="as" style="margin:8px 0"></div><svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const COL = ['#0b7285', '#e8590c', '#7048e8', '#2b8a3e', '#c2255c', '#1971c2', '#f08c00', '#5c940d', '#862e9c', '#495057', '#d6336c'];
+    const assign = (P, cons) => { const a = Array(P).fill(-1); for (let j = 0; j < P; j++) if (cons.length) a[j] = cons[j % cons.length]; return a; };
+    const draw = v => {
+      const T = 60, P = v.p; let cons = Array.from({ length: v.n }, (_, i) => i);
+      let A = assign(P, cons), lag = Array(P).fill(0), pause = 0; const series = [], ev = [];
+      let A0 = A.slice(), cons0 = cons.slice();
+      for (let t = 1; t <= T; t++) {
+        if (t === 31 && v.k !== 'none') { cons = v.k === 'crash' ? cons.filter(c => c !== 0) : [...cons, v.n]; A = assign(P, cons); pause = 3; ev.push(t); }
+        for (let j = 0; j < P; j++) {
+          lag[j] += v.r / P;
+          if (pause > 0 || A[j] < 0) continue;
+          const share = A.filter(x => x === A[j]).length;
+          lag[j] = Math.max(0, lag[j] - v.c / share);
+        }
+        if (pause > 0) pause--;
+        series.push(lag.reduce((a, b) => a + b, 0));
+      }
+      const box = (ass, cs, title) => `<div style="font-size:12px;color:#495057;margin:4px 0 2px">${title}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${ass.map((c, j) => `<span style="font-size:11px;font-family:monospace;padding:3px 7px;border-radius:6px;border:1.5px solid ${c < 0 ? '#adb5bd' : COL[c % COL.length]};background:${c < 0 ? '#f1f3f5' : COL[c % COL.length] + '1a'}">P${j} → ${c < 0 ? '—' : 'C' + (c + 1)}</span>`).join('')}${cs.filter(c => !ass.includes(c)).map(c => `<span style="font-size:11px;font-family:monospace;padding:3px 7px;border-radius:6px;border:1.5px dashed ${COL[c % COL.length]};color:#868e96">C${c + 1}: ${L('boşta', 'idle')}</span>`).join('')}</div>`;
+      q('as').innerHTML = box(A0, cons0, L('Partition\'ların consumer\'lara dağılımı', 'How partitions are assigned to consumers')) + (v.k !== 'none' ? box(A, cons, L(`30. saniyeden sonra (rebalance)`, `After second 30 (rebalance)`)) : '');
+      const H = 210, mx = Math.max(1000, ...series) * 1.1;
+      const F = frame(svg, { x0: 0, x1: T, y0: 0, y1: mx, h: H, xl: L('saniye', 'seconds'), yl: 'lag', yf: y => y >= 1000 ? fmt(y / 1000, 0) + 'k' : fmt(y, 0) }), X = F.X, Y = F.Y;
+      let g = '';
+      if (v.k !== 'none') g += `<line x1="${X(30)}" x2="${X(30)}" y1="${Y(mx)}" y2="${Y(0)}" stroke="#adb5bd" stroke-dasharray="4 3"/><text x="${X(30) + 4}" y="${Y(mx) + 12}" font-size="10" style="fill:#6c757d">rebalance</text>`;
+      g += `<path d="${path(series.map((y, i) => [i + 1, y]), X, Y)}" fill="none" stroke="#e0115f" stroke-width="2.2"/>`;
+      svg.innerHTML = F.ax + g;
+      const active = n => Math.min(n, P), cap = active(v.n) * v.c, end = series[T - 1];
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(cap >= v.r ? 'a' : 'x', fmt(cap, 0) + L(' /sn', ' /s'), L('grubun okuma kapasitesi (başta)', 'the group\'s read capacity (at start)')) + tile(end > 5000 ? 'x' : end < 500 ? 'a' : '', fmt(end, 0), L('60. saniyede lag', 'lag at second 60')) + tile(v.n > P ? 'x' : '', Math.max(0, v.n - P), L('boşta bekleyen consumer', 'idle consumers'));
+      const perP = v.r / P;
+      q('t').innerHTML = L(`Elle hesap: her partition'a ${fmt(v.r, 0)} / ${P} = ${fmt(perP, 0)} mesaj/sn yazılıyor. ${active(v.n)} aktif consumer × ${v.c} = ${fmt(cap, 0)} mesaj/sn okunabiliyor. ${cap >= v.r ? 'Kapasite yetiyor; lag sıfır civarında kalıyor.' : `Kapasite ${fmt(v.r - cap, 0)} mesaj/sn eksik; lag her saniye yaklaşık bu kadar büyüyor, 60 saniyede yaklaşık ${fmt((v.r - cap) * 60, 0)}.`} ${v.n > P ? `Partition sayısı (${P}) consumer sayısından az olduğu için ${v.n - P} consumer hiç iş almıyor: bir group'ta paralellik partition sayısıyla sınırlıdır.` : P % v.n !== 0 ? `${P} partition ${v.n} consumer'a eşit bölünemiyor; fazla partition alan consumer daha yavaş ilerliyor.` : ''} ${v.k === 'crash' ? 'Consumer 1 çöktüğünde group rebalance yapıyor: birkaç saniye kimse okumuyor, sonra C1\'in partition\'ları diğerlerine dağıtılıyor.' : v.k === 'add' ? 'Yeni consumer eklendiğinde rebalance birkaç saniye okumayı durduruyor, sonra partition\'lar yeniden paylaşılıyor.' : ''}`,
+        `By hand: each partition gets ${fmt(v.r, 0)} / ${P} = ${fmt(perP, 0)} messages/s. ${active(v.n)} active consumers × ${v.c} = ${fmt(cap, 0)} messages/s can be read. ${cap >= v.r ? 'Capacity is enough; the lag stays near zero.' : `Capacity is short by ${fmt(v.r - cap, 0)} messages/s; the lag grows by about that much every second, about ${fmt((v.r - cap) * 60, 0)} in 60 seconds.`} ${v.n > P ? `There are fewer partitions (${P}) than consumers, so ${v.n - P} consumers get no work at all: parallelism in a group is capped by the number of partitions.` : P % v.n !== 0 ? `${P} partitions can't be split evenly over ${v.n} consumers; a consumer with more partitions falls behind.` : ''} ${v.k === 'crash' ? 'When consumer 1 crashes, the group rebalances: nobody reads for a few seconds, then C1\'s partitions are spread over the others.' : v.k === 'add' ? 'When a new consumer joins, the rebalance pauses reading for a few seconds, then the partitions are shared out again.' : ''}`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.kafkalog = el => {
+  const W = 560, H = 214, cw = 34, x0 = 100, rows = [{ n: 'P0', m: 9 }, { n: 'P1', m: 7 }, { n: 'P2', m: 8 }];
+  let g = '';
+  rows.forEach((r, i) => { const y = 30 + i * 56;
+    g += `<text x="${x0 - 10}" y="${y + 20}" text-anchor="end" font-size="12" font-weight="700" style="fill:#212529">${L('partition', 'partition')} ${i}</text>`;
+    for (let o = 0; o < r.m; o++) g += `<rect x="${x0 + o * cw}" y="${y}" width="${cw - 3}" height="28" rx="4" fill="${o < r.m - 3 ? '#e7f5ff' : '#fff4e6'}" stroke="#adb5bd"/><text x="${x0 + o * cw + cw / 2 - 1.5}" y="${y + 18}" text-anchor="middle" font-size="11" style="fill:#495057">${o}</text>`;
+    g += `<text x="${x0 + r.m * cw + 4}" y="${y + 18}" font-size="11" style="fill:#868e96">← ${L('yeni mesaj buraya', 'new messages here')}</text>`;
+    const a = r.m - 3, b = Math.max(1, r.m - 6);
+    g += `<path d="M${x0 + a * cw + cw / 2} ${y - 2} l-5 -8 h10 z" fill="#0b7285"/><path d="M${x0 + b * cw + cw / 2} ${y + 30} l-5 8 h10 z" fill="#e8590c"/>`; });
+  g += `<text x="${x0}" y="16" font-size="11" style="fill:#0b7285">▼ ${L('group A (dashboard) bir sonraki okuyacağı offset', 'group A (dashboard) next offset to read')}</text>`;
+  g += `<text x="${x0}" y="${30 + 3 * 56 + 6}" font-size="11" style="fill:#e8590c">▲ ${L('group B (veri ambarına yazan iş): daha geride', 'group B (warehouse loader): further behind')}</text>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Topic = partition\'lardan oluşan, sadece sonuna eklenen log\'lar', 'A topic = partitions, each an append-only log')}</h3>
+<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:460px;height:auto">${g}</svg></div>
+<p class="note">${L('Her kutu bir mesaj, içindeki sayı onun <b>offset</b>\'i, yani partition içindeki sıra numarası. Mesajlar okununca silinmez; iki consumer group aynı mesajları birbirinden bağımsız, kendi hızında okur ve her biri kendi offset\'ini saklar. Turuncu kutular group A\'nın henüz okumadığı mesajlar: partition 0\'da group A\'nın lag\'i 3, group B\'nin lag\'i 6. Mesajlar ayarlanan saklama süresi (örneğin 7 gün) dolunca silinir.', 'Each box is a message, and the number in it is its <b>offset</b>, its position in the partition. Messages aren\'t deleted when they\'re read; two consumer groups read the same messages independently, each at its own pace, and each keeps its own offset. The orange boxes are messages group A hasn\'t read yet: in partition 0, group A\'s lag is 3 and group B\'s lag is 6. Messages are deleted when the configured retention period (say 7 days) runs out.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
