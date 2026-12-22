@@ -37,6 +37,8 @@ Aşağıdaki üç grafikte aynı durum var, sadece α farklı. **Mavi eğri**, $
 
 $$SE = \frac{\sigma}{\sqrt{n}}$$
 
+- $\sigma$: tek tek ölçümlerin standard deviation'ı (ör. ampul ömrü); $n$: ölçülen ampul sayısı.
+
 Daha çok ampul ölçersek ($n$ büyür) eğriler daralır ve üst üste binen kısım azalır:
 
 <!-- fig:mult-n -->
@@ -57,13 +59,20 @@ Critical value, $H_0$ eğrisinin sağ kuyruğunda α kadar alan bırakan noktad�
 
 $$c = \mu_0 + z_{1-\alpha}\cdot SE$$
 
+- $c$: critical value, bunun üstündeki sonuçlarda $H_0$ reddedilir; $\mu_0$: $H_0$'ın söylediği ortalama; $SE$: standard error.
+
 β, pembe eğrinin $c$'nin solunda kalan alanıdır ($\Phi$ standard normal CDF):
 
 $$\beta = \Phi\!\left(\frac{c-\mu_A}{SE}\right) \qquad \text{power} = 1-\beta$$
 
+- $\mu_A$: gerçek ortalama ($H_1$ altında); $\beta$: Type II error, yani gerçek bir farkı kaçırma olasılığı; power: farkı yakalama olasılığı.
+
 Power'ı istediğimiz seviyeye çıkarmak için gereken **sample size** (one-tailed z-test):
 
 $$n = \left(\frac{(z_{1-\alpha}+z_{1-\beta})\,\sigma}{\mu_A-\mu_0}\right)^2$$
+
+- $z_{1-\alpha}$, $z_{1-\beta}$: standard normal'den α ve β'ya karşılık gelen değerler (α = 0,05 için 1,645; power %90 için 1,282).
+- $\mu_A - \mu_0$: yakalamak istediğimiz fark; $\sigma$: ölçümlerin standard deviation'ı.
 
 **Çözümlü örnek.** $\mu_0 = 1200$, $\sigma = 300$, $n = 100$, gerçek ortalama $\mu_A = 1265$, α = 0,05.
 

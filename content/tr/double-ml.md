@@ -71,9 +71,15 @@ Modelin varsaydığı yapı (**partially linear model**):
 
 $$Y = \theta D + g(X) + \varepsilon, \qquad D = m(X) + v$$
 
+- $Y$: sonuç; $D$: treatment (ör. indirim oranı); $X$: diğer bütün değişkenler; $\theta$: aradığımız etki.
+- $g(X)$: $X$'in sonuca etkisi; $m(X)$: $X$'in treatment'ı nasıl belirlediği; $\varepsilon$, $v$: açıklanamayan kısımlar.
+
 $g$ ve $m$ istediği kadar karmaşık olabilir; sadece $D$'nin etkisinin sabit ($\theta$) olduğu varsayılır. Tahmin:
 
 $$\hat\theta = \frac{\sum_i \big(D_i - \hat m(X_i)\big)\big(Y_i - \hat\ell(X_i)\big)}{\sum_i \big(D_i - \hat m(X_i)\big)^2}$$
+
+- $\hat m(X_i)$: ML modelinin $D$ için tahmini; $\hat\ell(X_i)$: ML modelinin $Y$ için tahmini.
+- $D_i - \hat m(X_i)$ ve $Y_i - \hat\ell(X_i)$: iki residual; $\hat\theta$, bu iki residual'ın birbirine regression eğimidir.
 
 ## Neden iki model? Neyman orthogonality
 
@@ -177,6 +183,9 @@ Bu skor **doubly robust**'tır: outcome modelleri ($\hat\mu$) doğruysa düzeltm
 Orthogonality sayesinde $\hat\theta$ yaklaşık normal dağılır ve standart hata her müşterinin skorundan hesaplanır. Partially linear modelde:
 
 $$\hat\psi_i = \big(\tilde Y_i - \hat\theta\,\tilde D_i\big)\tilde D_i, \qquad \text{SE}(\hat\theta) = \frac{\sqrt{\tfrac1n \sum_i \hat\psi_i^2}}{\tfrac1n\sum_i \tilde D_i^2 \cdot \sqrt n}$$
+
+- $\tilde Y_i$, $\tilde D_i$: $i$'nci müşterinin $Y$ ve $D$ residual'ları; $\hat\psi_i$: o müşterinin tahmine katkısı (score).
+- $n$: müşteri sayısı; $\text{SE}(\hat\theta)$: tahminin standard error'u.
 
 ve %95 güven aralığı $\hat\theta \pm 1{,}96 \cdot \text{SE}$. Binary treatment'ta daha da basit: $\text{SE} = \text{sd}(\psi_i)/\sqrt n$.
 

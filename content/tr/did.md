@@ -26,6 +26,8 @@ Bir banka Temmuz'da İzmir'deki müşterilerine yeni bir mobil kampanya başlatt
 
 $$\widehat{\text{ATT}}_{\text{DiD}} = \big(\bar Y_{T,\text{sonra}} - \bar Y_{T,\text{önce}}\big) - \big(\bar Y_{K,\text{sonra}} - \bar Y_{K,\text{önce}}\big)$$
 
+- $\bar Y$: grup ortalaması; $T$: treatment grubu (İzmir); $K$: kontrol grubu (Ankara); "önce" ve "sonra": kampanyadan önceki ve sonraki dönem.
+
 **Sonuç:** "Kampanya, İzmir'deki müşteri başına aylık harcamayı yaklaşık 60 TL artırdı. Bu sonuç, kampanya olmasaydı İzmir'in de Ankara gibi +120 artış göstereceği varsayımına dayanıyor."
 
 ## Tek varsayım: parallel trends
@@ -33,6 +35,8 @@ $$\widehat{\text{ATT}}_{\text{DiD}} = \big(\bar Y_{T,\text{sonra}} - \bar Y_{T,\
 DiD'nin bütün yükü bir varsayımda: **treatment olmasaydı, iki grup aynı miktarda değişirdi.** Gruplar farklı seviyelerde olabilir (İzmir 100 TL yukarıda); önemli olan **eğimlerin** aynı olması.
 
 $$E[Y(0)_{\text{sonra}} - Y(0)_{\text{önce}} \mid T] = E[Y(0)_{\text{sonra}} - Y(0)_{\text{önce}} \mid K]$$
+
+- $Y(0)$: treatment olmasaydı görülecek sonuç; $\mid T$ ve $\mid K$: treatment ve kontrol grubunda. Varsayım: bu değişim iki grupta aynıdır.
 
 Bu varsayım test edilemez (treatment sonrası $Y(0)$'ı göremeyiz), ama **treatment öncesi dönemde** kontrol edilebilir: iki grup treatment'tan önceki aylarda paralel gidiyorsa, varsayım daha inandırıcı olur.
 
@@ -45,6 +49,9 @@ Bu varsayım test edilemez (treatment sonrası $Y(0)$'ı göremeyiz), ama **trea
 Aynı hesap bir regression olarak yazılabilir; böylece standart hata, kontrol değişkenleri ve çok sayıda dönem kolayca eklenir:
 
 $$Y_{it} = \beta_0 + \beta_1 \,\text{Treat}_i + \beta_2 \,\text{Post}_t + \beta_3 \,(\text{Treat}_i \times \text{Post}_t) + \varepsilon_{it}$$
+
+- $Y_{it}$: $i$ biriminin $t$ dönemindeki sonucu; $\text{Treat}_i$: birim treatment grubundaysa 1; $\text{Post}_t$: dönem kampanya sonrasıysa 1.
+- $\beta_3$: ikisinin çarpımının katsayısı, yani DiD etkisi; $\varepsilon_{it}$: açıklanamayan kısım.
 
 Örnekteki katsayılar:
 
@@ -60,6 +67,8 @@ Kontrol: İzmir sonrası $= 900 + 100 + 120 + 60 = 1.180$. ✓
 Birçok birim ve dönem varsa genelleştirilmiş hâli **two-way fixed effects** (TWFE): her birim için bir sabit (birimlerin kalıcı farkları), her dönem için bir sabit (herkese ortak şoklar) ve treatment değişkeni.
 
 $$Y_{it} = \alpha_i + \gamma_t + \beta\, D_{it} + \varepsilon_{it}$$
+
+- $\alpha_i$: her birimin kendi sabiti; $\gamma_t$: her dönemin kendi sabiti; $D_{it}$: $i$ birimi $t$ döneminde treatment altındaysa 1; $\beta$: aranan etki.
 
 **Standart hatalar:** aynı müşterinin ya da şubenin ardışık ayları birbirine benzer (autocorrelation). Standart hatalar **birim bazında cluster'lanmalı**; yoksa CI'lar çok dar çıkar ve her şey "anlamlı" görünür.
 

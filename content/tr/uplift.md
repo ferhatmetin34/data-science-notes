@@ -8,6 +8,8 @@ Bu farka **uplift** denir, ve tek bir müşteri için:
 
 $$\tau(x) = P(Y=1 \mid T=1, X=x) - P(Y=1 \mid T=0, X=x)$$
 
+- $Y = 1$: müşteri satın aldı; $T = 1$: kampanya gönderildi, $T = 0$: gönderilmedi; $X = x$: müşterinin özellikleri.
+
 Causal inference dilinde bu, **CATE**'dir (conditional average treatment effect): özellikleri $x$ olan müşteriler için ortalama treatment etkisi. [Double ML](#double-ml) bütün müşteriler için **tek bir** etki tahmin ediyordu; bu sayfa etkinin **kime göre değiştiğini** tahmin etmekle ilgili.
 
 > **Gerçek hayatta:** Telekom şirketleri churn riski yüksek müşterileri arayıp "sizi kaybetmek istemiyoruz" kampanyası sunduğunda, bazı müşterilerin bu arama yüzünden sözleşmelerini hatırlayıp **daha çok** ayrıldığı gözlendi. Response modeli bu müşterileri "en riskli" diye en üste koyuyordu. Uplift modelleme bu yüzden pazarlama, retention ve siyasi kampanyalarda (2012 ABD başkanlık seçiminde Obama kampanyasının "persuasion" modelleri) yaygınlaştı.

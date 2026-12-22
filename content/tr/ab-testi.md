@@ -51,6 +51,9 @@ Kaç kullanıcıya ihtiyacın olduğunu dört girdi belirler:
 
 $$n \approx \frac{(z_{1-\alpha/2} + z_{1-\beta})^2 \, \big[p_0(1-p_0) + p_1(1-p_1)\big]}{(p_1 - p_0)^2}$$
 
+- $n$: grup başına gereken kullanıcı sayısı; $p_0$: mevcut (baseline) oran; $p_1$: yakalamak istediğimiz yeni oran; $p_1 - p_0$: MDE (en küçük önemli fark).
+- $z_{1-\alpha/2}$: iki yönlü test için kritik değer (α = 0,05'te 1,96); $z_{1-\beta}$: istenen power'a karşılık gelen değer (%80'de 0,84).
+
 İşin anahtarı payda: **MDE'yi yarıya indirmek n'yi 4 katına çıkarır**.
 
 **Çözümlü örnek.** Baseline %10. %11'e çıkışı (+1 puan, %10 göreli artış) α = 0,05 ve power 0,80 ile yakalamak istiyoruz:

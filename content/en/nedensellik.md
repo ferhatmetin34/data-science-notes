@@ -45,6 +45,10 @@ The easiest estimate compares the average of the treated with the average of the
 
 $$\underbrace{E[Y \mid T=1] - E[Y \mid T=0]}_{\text{naive difference}} = \underbrace{E[Y(1) - Y(0) \mid T=1]}_{\text{ATT}} + \underbrace{E[Y(0) \mid T=1] - E[Y(0) \mid T=0]}_{\text{selection bias}}$$
 
+- $Y$: the outcome (e.g. spending); $T$: the treatment (1 received, 0 not); $E[\cdot \mid \cdot]$: the conditional mean.
+- $Y(1)$, $Y(0)$: the outcomes the same person would have with and without treatment (potential outcomes); one of them is always unseen.
+- ATT: the average effect among the treated.
+
 Selection bias means "the treated would have been different **even without** the treatment". If the campaign team sent the SMS to active, loyal customers, those customers would have spent more even with no SMS. The naive difference mixes the campaign's effect up with that gap.
 
 **Randomization** sets this term to zero: because a coin decides who is treated, the two groups have the same $Y(0)$ average. Without randomization, we have to imitate it with assumptions.
@@ -99,6 +103,9 @@ A **backdoor path** is a path that starts with an arrow **into** $T$ and ends at
 Then the **adjustment formula** gives the effect of the intervention from observational data:
 
 $$P(Y \mid do(T = t)) = \sum_z P(Y \mid T = t, Z = z)\,P(Z = z)$$
+
+- $do(T = t)$: **forcing** the treatment to the value $t$ from outside (intervening, not observing).
+- $Z$: the confounder, a variable that affects both treatment and outcome; $P(Z = z)$: each stratum's share of the population.
 
 That is: compare within each $Z$ stratum, then weight the strata by their share of the **population**.
 

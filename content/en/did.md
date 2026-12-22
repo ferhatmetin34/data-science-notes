@@ -26,6 +26,8 @@ Three estimates:
 
 $$\widehat{\text{ATT}}_{\text{DiD}} = \big(\bar Y_{T,\text{after}} - \bar Y_{T,\text{before}}\big) - \big(\bar Y_{C,\text{after}} - \bar Y_{C,\text{before}}\big)$$
 
+- $\bar Y$: a group mean; $T$: the treatment group (İzmir); $C$: the control group (Ankara); "before" and "after": the periods before and after the campaign.
+
 **Conclusion:** "The campaign raised monthly spend per customer in İzmir by about 60 TL. This rests on the assumption that without the campaign İzmir would have risen by +120 like Ankara."
 
 ## The one assumption: parallel trends
@@ -33,6 +35,8 @@ $$\widehat{\text{ATT}}_{\text{DiD}} = \big(\bar Y_{T,\text{after}} - \bar Y_{T,\
 All of DiD's weight sits on one assumption: **without treatment, both groups would have changed by the same amount.** The groups may sit at different levels (İzmir 100 TL higher); what matters is that their **slopes** match.
 
 $$E[Y(0)_{\text{after}} - Y(0)_{\text{before}} \mid T] = E[Y(0)_{\text{after}} - Y(0)_{\text{before}} \mid C]$$
+
+- $Y(0)$: the outcome without treatment; $\mid T$ and $\mid C$: in the treatment and the control group. The assumption: this change is the same in both groups.
 
 This can't be tested (we never see $Y(0)$ after treatment), but it can be checked **before treatment**: if the two groups moved in parallel in the months before, the assumption is more believable.
 
@@ -45,6 +49,9 @@ This can't be tested (we never see $Y(0)$ after treatment), but it can be checke
 The same calculation can be written as a regression, which makes it easy to add standard errors, controls and many periods:
 
 $$Y_{it} = \beta_0 + \beta_1 \,\text{Treat}_i + \beta_2 \,\text{Post}_t + \beta_3 \,(\text{Treat}_i \times \text{Post}_t) + \varepsilon_{it}$$
+
+- $Y_{it}$: the outcome of unit $i$ in period $t$; $\text{Treat}_i$: 1 if the unit is in the treatment group; $\text{Post}_t$: 1 if the period is after the campaign.
+- $\beta_3$: the coefficient of their product, the DiD effect; $\varepsilon_{it}$: the unexplained part.
 
 The coefficients in the example:
 
@@ -60,6 +67,8 @@ Check: İzmir after $= 900 + 100 + 120 + 60 = 1{,}180$. ✓
 With many units and periods the generalized version is **two-way fixed effects** (TWFE): a constant per unit (units' lasting differences), a constant per period (shocks shared by all) and the treatment variable.
 
 $$Y_{it} = \alpha_i + \gamma_t + \beta\, D_{it} + \varepsilon_{it}$$
+
+- $\alpha_i$: each unit's own constant; $\gamma_t$: each period's own constant; $D_{it}$: 1 if unit $i$ is treated in period $t$; $\beta$: the effect we want.
 
 **Standard errors:** the same customer's or branch's consecutive months resemble each other (autocorrelation). Standard errors must be **clustered by unit**; otherwise the CIs come out far too narrow and everything looks "significant".
 

@@ -46,6 +46,9 @@ The only path from $Z$ to $Y$ runs through $D$, and $Z$ is unrelated to $U$. So 
 
 $$\hat\beta_{IV} = \frac{E[Y \mid Z=1] - E[Y \mid Z=0]}{E[D \mid Z=1] - E[D \mid Z=0]} = \frac{80}{0.40} = \textbf{200 TL}$$
 
+- $Z$: the instrument (was an SMS sent); $D$: the treatment (did the customer start using the app); $Y$: the outcome (monthly spending).
+- The numerator is the SMS's effect on spending; the denominator its effect on app use.
+
 **Conclusion:** "For customers who started using the app because of the SMS, the app raises monthly spending by about 200 TL." The naive estimate (600) was three times too big.
 
 The logic: the SMS raised spending by 80 TL, but did so by moving only 40 of every 100 customers into the app. If the effect is concentrated in those 40, it's $80 / 0.4 = 200$ TL each.
@@ -106,6 +109,8 @@ A bank raises the card limit of customers with a credit score of **700 or more**
 On each side spending rises about 40 TL per 10 points with the score (the score's own effect). At the threshold there's a leap of $2{,}420 - 2{,}080 = 340$ TL; about 40 TL of that is the normal slope (moving to the next band), leaving **≈ 300 TL** for the limit increase. RDD does this more carefully: it fits a line on each side of the threshold and takes the gap between the two predictions at the threshold (**local linear regression**).
 
 $$\hat\tau_{RDD} = \lim_{x \downarrow 700} E[Y \mid X = x] - \lim_{x \uparrow 700} E[Y \mid X = x]$$
+
+- $X$: the score (threshold 700); $\lim_{x \downarrow 700}$: approaching from just above the threshold; $\lim_{x \uparrow 700}$: from just below. The difference is the jump at the threshold.
 
 <!-- sim -->
 

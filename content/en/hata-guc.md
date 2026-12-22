@@ -37,6 +37,8 @@ The only clean way to keep α fixed and shrink β is to **pull the two curves ap
 
 $$SE = \frac{\sigma}{\sqrt{n}}$$
 
+- $\sigma$: the standard deviation of single measurements (e.g. bulb life); $n$: the number of bulbs measured.
+
 Measure more bulbs ($n$ grows) and the curves get narrower, so they overlap less:
 
 <!-- fig:mult-n -->
@@ -57,13 +59,20 @@ The critical value leaves an area of α in the right tail of the $H_0$ curve ($z
 
 $$c = \mu_0 + z_{1-\alpha}\cdot SE$$
 
+- $c$: the critical value; above it $H_0$ is rejected; $\mu_0$: the mean claimed by $H_0$; $SE$: the standard error.
+
 β is the area of the pink curve to the left of $c$ ($\Phi$ is the standard normal CDF):
 
 $$\beta = \Phi\!\left(\frac{c-\mu_A}{SE}\right) \qquad \text{power} = 1-\beta$$
 
+- $\mu_A$: the true mean (under $H_1$); $\beta$: the Type II error, the probability of missing a real difference; power: the probability of catching it.
+
 The **sample size** needed for a chosen power (one-tailed z-test):
 
 $$n = \left(\frac{(z_{1-\alpha}+z_{1-\beta})\,\sigma}{\mu_A-\mu_0}\right)^2$$
+
+- $z_{1-\alpha}$, $z_{1-\beta}$: the standard normal values for α and β (1.645 for α = 0.05; 1.282 for 90% power).
+- $\mu_A - \mu_0$: the difference we want to catch; $\sigma$: the standard deviation of the measurements.
 
 **Worked example.** $\mu_0 = 1200$, $\sigma = 300$, $n = 100$, true average $\mu_A = 1265$, α = 0.05.
 

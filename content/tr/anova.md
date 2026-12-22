@@ -10,6 +10,8 @@ t-test **iki** grubu karşılaştırır. Gerçek sorularda çoğu zaman daha faz
 
 $$\text{FWER} = 1 - (1 - 0,05)^m$$
 
+- $m$: yapılan test sayısı; 0,05: her testin anlamlılık düzeyi (α); FWER: en az bir yanlış alarm olasılığı.
+
 | Grup | İkili test | Düzeltmesiz FWER |
 |---|---|---|
 | 3 | 3 | %14 |
@@ -24,12 +26,16 @@ ANOVA verinin toplam değişkenliğini iki parçaya ayırır:
 
 $$\underbrace{\sum (x - \bar x)^2}_{SS_{\text{total}}} = \underbrace{\sum_g n_g (\bar x_g - \bar x)^2}_{SS_{\text{between}}\ (\text{sinyal})} + \underbrace{\sum_g \sum_i (x_{gi} - \bar x_g)^2}_{SS_{\text{within}}\ (\text{gürültü})}$$
 
+- $x_{gi}$: $g$ grubundaki $i$'nci değer; $\bar x_g$: $g$ grubunun ortalaması; $n_g$: grubun büyüklüğü; $\bar x$: bütün verinin ortalaması.
+
 - **Gruplar arası (between):** grup ortalamalarının genel ortalamadan ne kadar uzak olduğu. Yöntemler farklıysa bu büyüktür.
 - **Grup içi (within):** tek tek noktaların kendi grup ortalamasından ne kadar uzak olduğu. Bu, yöntemle ilgisi olmayan gürültüdür.
 
 Her birini kendi degrees of freedom'ına bölmek **mean square**'leri verir; oranları da **F istatistiğidir**:
 
 $$F = \frac{MS_{\text{between}}}{MS_{\text{within}}} = \frac{SS_{\text{between}}/(k-1)}{SS_{\text{within}}/(N-k)}$$
+
+- $k$: grup sayısı; $N$: toplam gözlem sayısı; $k - 1$ ve $N - k$: iki parçanın degrees of freedom'ları.
 
 $H_0$ doğruysa (bütün gerçek ortalamalar eşitse) iki mean square de aynı gürültü variance'ını tahmin eder ve F 1 civarında olur. Büyük bir F, grup ortalamalarının tek başına gürültünün açıklayabileceğinden daha fazla dağıldığı anlamına gelir.
 

@@ -10,6 +10,8 @@ Each test at α = 0.05 has a 5% chance of a false alarm. With several tests, the
 
 $$\text{FWER} = 1 - (1 - 0.05)^m$$
 
+- $m$: the number of tests; 0.05: each test's significance level (α); FWER: the probability of at least one false alarm.
+
 | Groups | Pairwise tests | FWER without correction |
 |---|---|---|
 | 3 | 3 | 14% |
@@ -24,12 +26,16 @@ ANOVA splits the total variation of the data into two parts:
 
 $$\underbrace{\sum (x - \bar x)^2}_{SS_{\text{total}}} = \underbrace{\sum_g n_g (\bar x_g - \bar x)^2}_{SS_{\text{between}}\ (\text{signal})} + \underbrace{\sum_g \sum_i (x_{gi} - \bar x_g)^2}_{SS_{\text{within}}\ (\text{noise})}$$
 
+- $x_{gi}$: the $i$-th value in group $g$; $\bar x_g$: the mean of group $g$; $n_g$: the group size; $\bar x$: the mean of all the data.
+
 - **Between groups:** how far the group means are from the grand mean. If the methods differ, this is big.
 - **Within groups:** how far individual points are from their own group mean. This is noise that has nothing to do with the method.
 
 Dividing each by its degrees of freedom gives **mean squares**, and their ratio is the **F statistic**:
 
 $$F = \frac{MS_{\text{between}}}{MS_{\text{within}}} = \frac{SS_{\text{between}}/(k-1)}{SS_{\text{within}}/(N-k)}$$
+
+- $k$: the number of groups; $N$: the total number of observations; $k - 1$ and $N - k$: the degrees of freedom of the two parts.
 
 If $H_0$ is true (all true means are equal), both mean squares estimate the same noise variance and F is around 1. A large F means the group means are spread out more than noise alone would explain.
 

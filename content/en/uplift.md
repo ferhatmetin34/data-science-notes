@@ -8,6 +8,8 @@ That difference is called **uplift**, and for a customer:
 
 $$\tau(x) = P(Y=1 \mid T=1, X=x) - P(Y=1 \mid T=0, X=x)$$
 
+- $Y = 1$: the customer bought; $T = 1$: the campaign was sent, $T = 0$: not sent; $X = x$: the customer's features.
+
 In causal inference terms this is the **CATE** (conditional average treatment effect): the average treatment effect for customers with features $x$. [Double ML](#double-ml) estimated **one** effect for all customers; this page is about estimating **how the effect changes from customer to customer**.
 
 > **In real life:** When telecom companies called high churn-risk customers with a "we don't want to lose you" offer, some customers were reminded of their contract by the call and left **more** often. The response model had put exactly those customers at the top as "most at risk". This is why uplift modeling spread through marketing, retention and political campaigns (the Obama campaign's "persuasion" models in the 2012 US presidential election).

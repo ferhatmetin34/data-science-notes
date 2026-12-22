@@ -12,6 +12,9 @@ Bu sayfa propensity score'un tanımını, tahminini, iki ana kullanımını (**m
 
 $$e(x) = P(T = 1 \mid X = x)$$
 
+- $e(x)$: propensity score, özellikleri $x$ olan birinin treatment alma olasılığı.
+- $T$: treatment (1 ya da 0); $X$: confounder'lar (yaş, sadakat, geçmiş harcama gibi).
+
 Rosenbaum ve Rubin'in (1983) iki sonucu bütün yöntemi taşır:
 
 1. **Balancing property:** aynı $e(x)$ değerine sahip birimler arasında $X$'in dağılımı, treatment alan ve almayanlarda aynıdır: $X \perp T \mid e(X)$.
@@ -68,6 +71,9 @@ Matching birimleri eşler, **IPW** ise onları ağırlıklandırarak bir **pseud
 
 $$\widehat{\text{ATE}}_{\text{IPW}} = \frac{\sum_i \frac{T_i Y_i}{e(X_i)}}{\sum_i \frac{T_i}{e(X_i)}} - \frac{\sum_i \frac{(1-T_i) Y_i}{1 - e(X_i)}}{\sum_i \frac{1-T_i}{1 - e(X_i)}}$$
 
+- $T_i$: $i$'nci birim treatment aldıysa 1, almadıysa 0; $Y_i$: sonucu; $e(X_i)$: propensity score'u.
+- Sol kesir treatment alanların, sağ kesir almayanların ağırlıklı ortalamasıdır. Ağırlık, "bu kişi kendi grubunda ne kadar nadir?" sorusunun cevabıdır: $1/e$ ya da $1/(1-e)$.
+
 (Paydaları normalize eden bu versiyona **Hájek** estimator denir; paydası $n$ olan Horvitz-Thompson versiyonundan daha kararlıdır.)
 
 Sezgi: treatment alma ihtimali 0,1 olan ama almış bir müşteri "nadir bir örnek"tir; onun gibi olup almamış 9 müşteriyi de temsil etmesi için ağırlığı $1/0,1 = 10$ olur.
@@ -113,6 +119,8 @@ Tek bir kategorik confounder varken IPW ile stratification aynı sonucu verir. I
 Her confounder için **standardized mean difference**:
 
 $$\text{SMD} = \frac{\bar x_1 - \bar x_0}{\sqrt{(s_1^2 + s_0^2)/2}}$$
+
+- $\bar x_1, \bar x_0$: confounder'ın treatment alan ve almayan gruptaki ortalamaları; $s_1, s_0$: standard deviation'ları.
 
 Kural: matching ya da weighting sonrası **|SMD| < 0,1** (bazı kaynaklar 0,25'e kadar kabul eder). p-value ile denge kontrolü yapma: büyük örneklemde önemsiz farklar "anlamlı", küçük örneklemde büyük farklar "anlamsız" çıkar. Ortalamanın yanında variance oranına ve dağılımın şekline (Q-Q, histogram) de bak. Sonuçlar genelde bir **love plot**'ta gösterilir: her değişken için önce ve sonra SMD.
 

@@ -61,6 +61,9 @@ p-value, bir etkiyi gürültüden **ayırt edip edemediğini** söyler. Etkinin 
 
 $$d = \frac{\bar x_{\text{yeni}} - \bar x_{\text{eski}}}{s_{\text{pooled}}}, \qquad s_{\text{pooled}} = \sqrt{\frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}}$$
 
+- $\bar x_{\text{yeni}}, \bar x_{\text{eski}}$: iki grubun ortalamaları; $s_1, s_2$: standard deviation'ları; $n_1, n_2$: grup büyüklükleri.
+- $s_{\text{pooled}}$: iki grubun ortak standard deviation'ı; büyük grup daha çok ağırlık alır.
+
 "d = 0,5" şu demek: iki grubun ortalaması yarım standart sapma uzakta. Birimi olmadığı için farklı çalışmalardaki etkileri karşılaştırabilirsin (dakika, puan, TL, kilogram).
 
 > **Gerçek hayatta:** İki dükkân da "fiyatlar 10 TL düştü" diyor. Ürünlerin 20 TL civarında olduğu bir dükkânda bu büyük bir indirim; 2.000 TL civarında olduğu bir dükkânda kimse fark etmez. Cohen's d de aynısını yapar: bir farkı kendi ölçeğine göre değerlendirir; d için bu ölçek standart sapmadır.

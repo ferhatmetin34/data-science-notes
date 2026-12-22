@@ -46,6 +46,9 @@ $Z$'den $Y$'ye giden tek yol $D$ üzerinden geçiyor ve $Z$, $U$ ile ilişkili d
 
 $$\hat\beta_{IV} = \frac{E[Y \mid Z=1] - E[Y \mid Z=0]}{E[D \mid Z=1] - E[D \mid Z=0]} = \frac{80}{0{,}40} = \textbf{200 TL}$$
 
+- $Z$: instrument (SMS gönderildi mi); $D$: treatment (uygulamayı kullanmaya başladı mı); $Y$: sonuç (aylık harcama).
+- Pay, SMS'in harcamaya etkisi; payda, SMS'in uygulama kullanımına etkisi.
+
 **Sonuç:** "SMS sayesinde uygulamayı kullanmaya başlayan müşterilerde uygulama, aylık harcamayı yaklaşık 200 TL artırıyor." Naive tahmin (600) üç kat abartılıydı.
 
 Mantık: SMS, harcamayı 80 TL artırdı; ama bunu sadece 100 müşteriden 40'ını uygulamaya taşıyarak yaptı. Etki o 40 müşteride yoğunlaşmışsa, kişi başı $80 / 0{,}4 = 200$ TL.
@@ -106,6 +109,8 @@ Banka, kredi skoru **700 ve üstü** olan müşterilerin kart limitini artırıy
 Her iki yanda harcama skorla birlikte 10 puanda yaklaşık 40 TL artıyor (skorun kendi etkisi). Eşikte ise $2.420 - 2.080 = 340$ TL'lik bir sıçrama var; bunun yaklaşık 40 TL'si normal eğim (bir sonraki aralığa geçiş), kalan **≈ 300 TL** limit artışının etkisi. RDD bunu daha düzgün yapar: eşiğin her iki yanına bir doğru oturtup eşikteki iki tahmin arasındaki farkı alır (**local linear regression**).
 
 $$\hat\tau_{RDD} = \lim_{x \downarrow 700} E[Y \mid X = x] - \lim_{x \uparrow 700} E[Y \mid X = x]$$
+
+- $X$: skor (eşik 700); $\lim_{x \downarrow 700}$: eşiğin hemen üstünden yaklaşınca; $\lim_{x \uparrow 700}$: hemen altından yaklaşınca. Fark, eşikteki sıçramadır.
 
 <!-- sim -->
 

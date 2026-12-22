@@ -45,6 +45,10 @@ En kolay tahmin, treatment alanlarla almayanların ortalamasını karşılaştı
 
 $$\underbrace{E[Y \mid T=1] - E[Y \mid T=0]}_{\text{naive fark}} = \underbrace{E[Y(1) - Y(0) \mid T=1]}_{\text{ATT}} + \underbrace{E[Y(0) \mid T=1] - E[Y(0) \mid T=0]}_{\text{selection bias}}$$
 
+- $Y$: sonuç (ör. harcama); $T$: treatment (1 aldı, 0 almadı); $E[\cdot \mid \cdot]$: koşullu ortalama.
+- $Y(1)$, $Y(0)$: aynı kişinin treatment alsaydı ve almasaydı göreceği sonuçlar (potential outcomes); biri her zaman görünmez.
+- ATT: treatment alanlarda ortalama etki.
+
 Selection bias, "treatment alanlar, treatment **almasalardı bile** farklı olurdu" demektir. Kampanya ekibi SMS'i zaten aktif, sadık müşterilere gönderdiyse, bu müşteriler SMS olmasa da daha çok harcardı. Naive fark, kampanyanın etkisini bu farkla karıştırır.
 
 **Randomization** bu terimi sıfırlar: kimin treatment alacağına yazı-tura karar verdiği için iki grubun $Y(0)$ ortalamaları aynıdır. Randomization yoksa onu varsayımlarla taklit etmemiz gerekir.
@@ -99,6 +103,9 @@ Pearl, "gözlemek" ile "müdahale etmek" arasındaki farkı **do-operator** ile 
 O zaman **adjustment formula** ile müdahalenin etkisini gözlemsel data'dan hesaplayabiliriz:
 
 $$P(Y \mid do(T = t)) = \sum_z P(Y \mid T = t, Z = z)\,P(Z = z)$$
+
+- $do(T = t)$: treatment'ı dışarıdan $t$ değerine **zorlamak** (gözlemek değil, müdahale etmek).
+- $Z$: confounder, yani hem treatment'ı hem sonucu etkileyen değişken; $P(Z = z)$: her katmanın nüfustaki payı.
 
 Yani: her $Z$ katmanında karşılaştır, sonra katmanları **nüfustaki** payına göre ağırlıklandır.
 

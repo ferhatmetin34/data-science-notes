@@ -51,6 +51,9 @@ For two proportions, per group:
 
 $$n \approx \frac{(z_{1-\alpha/2} + z_{1-\beta})^2 \, \big[p_0(1-p_0) + p_1(1-p_1)\big]}{(p_1 - p_0)^2}$$
 
+- $n$: the users needed per group; $p_0$: the current (baseline) rate; $p_1$: the new rate we want to detect; $p_1 - p_0$: the MDE (minimum detectable effect).
+- $z_{1-\alpha/2}$: the critical value for a two-sided test (1.96 at α = 0.05); $z_{1-\beta}$: the value for the desired power (0.84 at 80%).
+
 The key part is the denominator: **halving the MDE quadruples n**.
 
 **Worked example.** Baseline 10%. We want to detect an increase to 11% (+1 point, a 10% relative lift), with α = 0.05 and power 0.80:

@@ -61,6 +61,9 @@ A p-value says **whether** you can tell an effect from noise. It doesn't say **h
 
 $$d = \frac{\bar x_{\text{new}} - \bar x_{\text{old}}}{s_{\text{pooled}}}, \qquad s_{\text{pooled}} = \sqrt{\frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}}$$
 
+- $\bar x_{\text{new}}, \bar x_{\text{old}}$: the means of the two groups; $s_1, s_2$: their standard deviations; $n_1, n_2$: the group sizes.
+- $s_{\text{pooled}}$: the shared standard deviation of the two groups; the larger group gets more weight.
+
 "d = 0.5" means: the two group means are half a standard deviation apart. Because it has no units, you can compare effects across studies (minutes, points, euros, kilograms).
 
 > **In real life:** Two shops both say "prices 10 units lower". In a shop where items cost about 20, that's a big cut; where items cost about 2,000, nobody notices. Cohen's d does the same thing: it judges a difference against the scale it lives on, which for d is the standard deviation.

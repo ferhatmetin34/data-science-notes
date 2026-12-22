@@ -12,6 +12,9 @@ This page covers the definition and estimation of the propensity score, its two 
 
 $$e(x) = P(T = 1 \mid X = x)$$
 
+- $e(x)$: the propensity score, the probability that someone with features $x$ receives treatment.
+- $T$: the treatment (1 or 0); $X$: the confounders (age, loyalty, past spending, ...).
+
 Two results by Rosenbaum and Rubin (1983) carry the whole method:
 
 1. **Balancing property:** among units with the same $e(x)$, the distribution of $X$ is the same for the treated and the untreated: $X \perp T \mid e(X)$.
@@ -68,6 +71,9 @@ Matching pairs units up; **IPW** weights them to build a **pseudo-population** i
 
 $$\widehat{\text{ATE}}_{\text{IPW}} = \frac{\sum_i \frac{T_i Y_i}{e(X_i)}}{\sum_i \frac{T_i}{e(X_i)}} - \frac{\sum_i \frac{(1-T_i) Y_i}{1 - e(X_i)}}{\sum_i \frac{1-T_i}{1 - e(X_i)}}$$
 
+- $T_i$: 1 if unit $i$ was treated, 0 if not; $Y_i$: its outcome; $e(X_i)$: its propensity score.
+- The left fraction is the weighted mean of the treated, the right one of the untreated. The weight answers "how rare is this person in their own group?": $1/e$ or $1/(1-e)$.
+
 (This version, with normalized denominators, is the **Hájek** estimator; it is more stable than the Horvitz-Thompson version with $n$ in the denominator.)
 
 The intuition: a treated customer whose probability of treatment was 0.1 is a "rare example"; to stand in for the 9 similar customers who weren't treated, it gets weight $1/0.1 = 10$.
@@ -113,6 +119,8 @@ With a single categorical confounder, IPW and stratification give the same answe
 For each confounder, the **standardized mean difference**:
 
 $$\text{SMD} = \frac{\bar x_1 - \bar x_0}{\sqrt{(s_1^2 + s_0^2)/2}}$$
+
+- $\bar x_1, \bar x_0$: the confounder's mean in the treated and untreated groups; $s_1, s_0$: their standard deviations.
 
 Rule: after matching or weighting, **|SMD| < 0.1** (some sources accept up to 0.25). Don't check balance with p-values: with big samples trivial differences become "significant", with small samples big differences look "insignificant". Beyond the mean, look at the variance ratio and the shape of the distribution (Q-Q plots, histograms). Results are usually shown in a **love plot**: the before and after SMD for each variable.
 

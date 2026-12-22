@@ -71,9 +71,15 @@ The structure the model assumes (the **partially linear model**):
 
 $$Y = \theta D + g(X) + \varepsilon, \qquad D = m(X) + v$$
 
+- $Y$: the outcome; $D$: the treatment (e.g. the discount rate); $X$: all the other variables; $\theta$: the effect we want.
+- $g(X)$: the effect of $X$ on the outcome; $m(X)$: how $X$ determines the treatment; $\varepsilon$, $v$: the unexplained parts.
+
 $g$ and $m$ can be as complicated as they like; the only assumption is that the effect of $D$ is constant ($\theta$). The estimate:
 
 $$\hat\theta = \frac{\sum_i \big(D_i - \hat m(X_i)\big)\big(Y_i - \hat\ell(X_i)\big)}{\sum_i \big(D_i - \hat m(X_i)\big)^2}$$
+
+- $\hat m(X_i)$: the ML model's prediction of $D$; $\hat\ell(X_i)$: the ML model's prediction of $Y$.
+- $D_i - \hat m(X_i)$ and $Y_i - \hat\ell(X_i)$: the two residuals; $\hat\theta$ is the regression slope of one residual on the other.
 
 ## Why two models? Neyman orthogonality
 
@@ -177,6 +183,9 @@ This score is **doubly robust**: if the outcome models ($\hat\mu$) are right, th
 Thanks to orthogonality, $\hat\theta$ is approximately normal and its standard error comes from each customer's score. In the partially linear model:
 
 $$\hat\psi_i = \big(\tilde Y_i - \hat\theta\,\tilde D_i\big)\tilde D_i, \qquad \text{SE}(\hat\theta) = \frac{\sqrt{\tfrac1n \sum_i \hat\psi_i^2}}{\tfrac1n\sum_i \tilde D_i^2 \cdot \sqrt n}$$
+
+- $\tilde Y_i$, $\tilde D_i$: the $Y$ and $D$ residuals of customer $i$; $\hat\psi_i$: that customer's contribution to the estimate (score).
+- $n$: the number of customers; $\text{SE}(\hat\theta)$: the standard error of the estimate.
 
 and the 95% confidence interval is $\hat\theta \pm 1.96 \cdot \text{SE}$. With a binary treatment it is even simpler: $\text{SE} = \text{sd}(\psi_i)/\sqrt n$.
 
