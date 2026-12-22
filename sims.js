@@ -18152,6 +18152,46 @@ SIMS.quizlab = {
     head(); show();
   }
 };
+SIMS.srclab = {
+  get title() { return L('Kaynakları türüne göre süz', 'Filter sources by type'); },
+  mount(el) {
+    const S = [
+      ['k', 'The Elements of Statistical Learning', 'Hastie, Tibshirani, Friedman', L('ML temelleri, regresyon, sınıflandırma, ağaçlar, ensemble', 'ML basics, regression, classification, trees, ensembles')],
+      ['k', 'Mathematics for Machine Learning', 'Deisenroth, Faisal, Ong', L('Linear algebra, calculus ve optimization, olasılık', 'Linear algebra, calculus and optimization, probability')],
+      ['k', 'Machine Learning: A Probabilistic Perspective', 'K. P. Murphy', L('Olasılık, Bayes, ML temelleri', 'Probability, Bayes, ML basics')],
+      ['k', 'Time Series Analysis With Applications in R', 'Cryer, Chan', L('Zaman serileri: durağanlık, ARIMA', 'Time series: stationarity, ARIMA')],
+      ['k', 'Outlier Analysis', 'C. C. Aggarwal', L('Anomaly detection bölümü', 'Anomaly detection part')],
+      ['k', 'Interpretable Machine Learning', 'C. Molnar', L('Yorumlanabilirlik, SHAP, LIME', 'Interpretability, SHAP, LIME')],
+      ['k', 'Introducing MLOps', 'Treveil et al.', L('MLOps ve deployment', 'MLOps and deployment')],
+      ['k', 'Machine Learning Yearning', 'A. Ng', L('Hata analizi, train/dev/test, ML stratejisi', 'Error analysis, train/dev/test, ML strategy')],
+      ['k', 'Python Machine Learning', 'S. Raschka', L('Python ile uygulamalar', 'Hands-on in Python')],
+      ['k', 'Bayesian Reasoning and Machine Learning', 'D. Barber', L('Bayesian ML, graphical models', 'Bayesian ML, graphical models')],
+      ['k', 'Feature Engineering for Machine Learning', 'Zheng, Casari', L('Feature engineering, encoding, ölçekleme', 'Feature engineering, encoding, scaling')],
+      ['k', 'Data Science for Business', 'Provost, Fawcett', L('Problem çerçeveleme, lift, iş değeri', 'Problem framing, lift, business value')],
+      ['k', 'Exercises in Machine Learning', 'M. U. Gutmann', L('Alıştırmalar', 'Exercises')],
+      ['d', L('Olasılık ders notları (1–9)', 'Probability lecture notes (1–9)'), 'Galatasaray University, 2026', L('Olasılık bölümü', 'Probability part')],
+      ['d', 'VM 532: Introduction to Machine Learning', 'Galatasaray University, 2025–2026', L('Gradient descent, SGD, ML temelleri, ağaçlar, boosting, clustering, sinir ağları', 'Gradient descent, SGD, ML basics, trees, boosting, clustering, neural networks')],
+      ['d', L('Optimizasyon ve lineer programlama slaytları', 'Optimization and linear programming slides'), L('Galatasaray Üniversitesi, Veri Bilimi yüksek lisans', 'Galatasaray University, Data Science MSc'), L('Calculus ve optimization, operations research', 'Calculus and optimization, operations research')],
+      ['d', L('Graph theory ders notları ve networkx notebook\'u', 'Graph theory lecture notes and networkx notebook'), '', L('Graph theory ve network analysis', 'Graph theory and network analysis')],
+      ['c', 'Time Series 501', L('8 ders', '8 lessons'), L('Zaman serileri', 'Time series')],
+      ['c', 'Time Series 501: Anomaly Detection', L('8 ders', '8 lessons'), L('Anomaly detection', 'Anomaly detection')],
+      ['c', L('Veri Bilimi Uygulamaları (haftalık notebook\'lar)', 'Data Science Applications (weekly notebooks)'), L('4. hafta MLOps, 8–9. hafta LLM', 'week 4 MLOps, weeks 8–9 LLM'), L('MLOps, LLM, RAG, ajanlar', 'MLOps, LLMs, RAG, agents')],
+      ['c', L('Büyük Dil Modelleri: Temellerden Ajanlara (8–10. hafta slaytları)', 'Large Language Models: From Foundations to Agents (weeks 8–10 slides)'), '', L('NLP ve LLM', 'NLP and LLMs')],
+      ['c', L('Akbank istatistik ve ML eğitimi', 'Akbank statistics and ML training'), L('Stats 1–4, ML 1–4 slaytları, 2022', 'Stats 1–4, ML 1–4 slides, 2022'), L('Başlarken, istatistik, ML temelleri, değerlendirme', 'Getting started, statistics, ML basics, evaluation')],
+      ['n', 'Notion: MACHINE LEARNING NOTES', L('kişisel notlar, 57 sayfa', 'personal notes, 57 pages'), L('Sitenin tamamı', 'The whole site')]
+    ];
+    const T = [['all', L('hepsi', 'all')], ['k', L('kitaplar', 'books')], ['d', L('ders notları', 'lecture notes')], ['c', L('kurs ve eğitimler', 'courses and trainings')], ['n', L('kişisel notlar', 'personal notes')]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3><div class="btns" data-k="b" style="flex-wrap:wrap"></div><div style="overflow-x:auto"><table class="tbl" data-k="t" style="font-size:13px"></table></div>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    let f = 'all';
+    const draw = () => {
+      q('b').innerHTML = T.map(t => `<button data-f="${t[0]}" class="${t[0] === f ? 'p' : ''}">${t[1]} (${t[0] === 'all' ? S.length : S.filter(s => s[0] === t[0]).length})</button>`).join('');
+      q('b').querySelectorAll('button').forEach(b => b.onclick = () => { f = b.dataset.f; draw(); });
+      q('t').innerHTML = `<thead><tr><th>${L('kaynak', 'source')}</th><th>${L('yazar / kurum', 'author / institution')}</th><th>${L('sitede nerede', 'where on the site')}</th></tr></thead><tbody>${S.filter(s => f === 'all' || s[0] === f).map(s => `<tr><td style="font-weight:600">${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td></tr>`).join('')}</tbody>`;
+    };
+    draw();
+  }
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
