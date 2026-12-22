@@ -73,6 +73,7 @@ window.CURRICULUM = [
   { id: 'nonparametrik', t: ['Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman', 'Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman'], n: [], c: true, sim: 'ranklab', k: [] },
   { id: 'ki-kare', t: ['Chi-square tests', 'Chi-square tests'], n: ['5.5'], c: true, sim: 'chilab', k: [] },
   { id: 'anova', t: ['ANOVA ve multiple comparisons', 'ANOVA and multiple comparisons'], n: ['5.6'], c: true, sim: 'anovalab', k: [] },
+  { id: 'post-hoc', t: ['Post-hoc testler: hangi gruplar farklı?', 'Post-hoc tests: which groups differ?'], n: ['5.6'], c: true, sim: 'posthoclab', k: [] },
   { id: 'coklu-test', t: ['Multiple testing: Bonferroni, FDR ve p-hacking', 'Multiple testing: Bonferroni, FDR and p-hacking'], n: [], c: true, sim: 'multitest', k: [] },
   { id: 'ab-testi', t: ['A/B testing ve experiment design', 'A/B testing and experiment design'], n: ['5.7'], c: true, sim: 'abplan', k: [] },
   { id: 'bandit', t: ['Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling', 'Multi-armed bandits: epsilon-greedy, UCB, Thompson sampling'], n: [], c: true, sim: 'banditlab', k: [] },

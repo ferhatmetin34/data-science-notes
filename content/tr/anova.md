@@ -74,27 +74,16 @@ Yazılımın bastığı haliyle ANOVA tablosu:
 
 ## Post-hoc testler: hangi gruplar farklı?
 
-Her biri, ne zaman seçileceğine dair bir örnekle:
+ANOVA yalnızca "en az bir grup farklı" der. Hangi grupların farklı olduğunu bulmak için **post-hoc testler** kullanılır. Örnek 1 için Tukey HSD, üç çiftin de farklı olduğunu gösteriyor: proje (C) ders anlatımından yaklaşık 8 puan, videodan 20 puan yüksek; ders anlatımı da videoyu yaklaşık 12 puan geçiyor.
 
-| Test | Neyi karşılaştırır | Ne zaman | Örnek |
-|---|---|---|---|
-| **Tukey HSD** | Bütün çiftleri, FWER'i kontrol ederek | Eşit variance, her çift önemli | Üç öğretim yöntemi |
-| **Games-Howell** | Bütün çiftleri | Eşit olmayan variance ya da grup büyüklüğü (Welch's ANOVA ile birlikte) | Yayılımları çok farklı şubeler |
-| **Dunnett** | Her grubu sadece **bir kontrol** ile | Sadece "her yeni versiyon mevcut olandan iyi mi?" önemliyse; daha az karşılaştırma, daha fazla güç | Production'daki algoritmaya karşı 4 yeni öneri algoritması |
-| **t-test'lerde Bonferroni / Holm** | Seçilmiş herhangi bir karşılaştırma kümesi | Önceden planlanmış az sayıda karşılaştırma | "Bizim için sadece C vs A ve C vs B önemli" |
-| **Dunn** | Kruskal-Wallis sonrası çiftler | Non-parametric versiyon | Mağazalardaki memnuniyet puanları (non-parametric konusu) |
+Kısa bir seçim rehberi:
+- Bütün çiftler önemliyse ve varyanslar benzerse **Tukey HSD**.
+- Her grup yalnızca bir kontrolle karşılaştırılacaksa **Dunnett**.
+- Varyanslar çok farklıysa **Games-Howell**.
+- Önceden planlanmış birkaç karşılaştırma varsa **Holm**.
+- Kruskal-Wallis'ten sonra **Dunn**.
 
-**Örnek 1 için Tukey HSD:**
-
-| Çift | Fark | %95 CI | p (düzeltilmiş) |
-|---|---|---|---|
-| A − B | 12 | 4,9 ile 19,1 | 0,002 |
-| C − A | 8 | 0,9 ile 15,1 | 0,028 |
-| C − B | 20 | 12,9 ile 27,1 | < 0,001 |
-
-Üç çift de farklı. **Sonuç:** "Proje tabanlı öğretim (C) en yüksek puanı aldı: ders anlatımından yaklaşık 8, videodan 20 puan yüksek. Ders anlatımı videoyu yaklaşık 12 puan geçiyor."
-
-> **Gerçek hayatta:** Bir ürün ekibi 4 yeni onboarding akışını mevcut akışa karşı test ediyor. Sadece her yeni akışın mevcut olanı geçip geçmediğini bilmeleri gerekiyor, yeni akışların birbiriyle karşılaştırmasını değil. Dunnett, Tukey'nin 10 karşılaştırması yerine 4 karşılaştırma yapar; yani gerçekten sordukları soru için daha güçlüdür.
+Her test için H0/H1'li, elle çözülmüş örnekler ayrı bir sayfada: [Post-hoc testler: hangi gruplar farklı?](#post-hoc).
 
 ## Çözümlü örnek 2: Welch's ANOVA (eşit olmayan variance)
 

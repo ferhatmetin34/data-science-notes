@@ -259,7 +259,7 @@ const hl = (txt, qs) => { // eşleşen kelimeleri işaretle (normalize edilmiş 
 };
 {
   const qi = $('q'), box = $('qres'); let sel = -1, items = [];
-  const ph = () => { qi.placeholder = LANG === 'en' ? 'Search topics (e.g. regression, p-value)' : 'Konu ara (ör. regresyon, p-value)'; qi.setAttribute('aria-label', LANG === 'en' ? 'Search' : 'Ara'); };
+  const ph = () => { qi.placeholder = LANG === 'en' ? 'Search (e.g. p-value)' : 'Ara (ör. p-value)'; qi.setAttribute('aria-label', LANG === 'en' ? 'Search' : 'Ara'); };
   ph(); for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click', ph);
   const close = () => { box.hidden = true; sel = -1; };
   const paint = () => items.forEach((a, i) => a.classList.toggle('on', i === sel));

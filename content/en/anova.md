@@ -74,27 +74,16 @@ The ANOVA table, as software prints it:
 
 ## Post-hoc tests: which groups differ?
 
-Each with an example of when you'd pick it:
+ANOVA only says "at least one group differs". To find which groups differ, **post-hoc tests** are used. For example 1, Tukey HSD shows that all three pairs differ: project work (C) is about 8 points above lectures and 20 above video; lectures beat video by about 12 points.
 
-| Test | Compares | Use when | Example |
-|---|---|---|---|
-| **Tukey HSD** | All pairs, controlling FWER | Equal variances, you care about every pair | The three teaching methods |
-| **Games-Howell** | All pairs | Unequal variances or unequal sizes (goes with Welch's ANOVA) | Branches with very different spreads |
-| **Dunnett** | Each group vs **one control** only | You only care "is each new version better than the current one?"; fewer comparisons, so more power | 4 new recommendation algorithms vs the production one |
-| **Bonferroni / Holm on t-tests** | Any chosen set of comparisons | A small number of pre-planned comparisons | "Only C vs A and C vs B matter to us" |
-| **Dunn** | Pairs after Kruskal-Wallis | Non-parametric version | Satisfaction ratings in stores (non-parametric topic) |
+A short guide to choosing:
+- If every pair matters and the variances are similar, use **Tukey HSD**.
+- If each group is compared only with a control, use **Dunnett**.
+- If the variances are very different, use **Games-Howell**.
+- For a few comparisons planned in advance, use **Holm**.
+- After Kruskal-Wallis, use **Dunn**.
 
-**Tukey HSD for example 1:**
-
-| Pair | Difference | 95% CI | p (adjusted) |
-|---|---|---|---|
-| A − B | 12 | 4.9 to 19.1 | 0.002 |
-| C − A | 8 | 0.9 to 15.1 | 0.028 |
-| C − B | 20 | 12.9 to 27.1 | < 0.001 |
-
-All three pairs differ. **Conclusion:** "Project-based teaching (C) scored highest, about 8 points above lectures and 20 above video. Lectures beat video by about 12 points."
-
-> **In real life:** A product team tests 4 new onboarding flows against the current one. They only need to know whether each new flow beats the current flow, not how the new flows compare with each other. Dunnett makes 4 comparisons instead of Tukey's 10, so it has more power for the question they actually have.
+Hand-worked examples with H0 and H1 for each test are on a separate page: [Post-hoc tests: which groups differ?](#post-hoc).
 
 ## Worked example 2: Welch's ANOVA (unequal variances)
 

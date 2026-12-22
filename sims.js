@@ -5719,6 +5719,47 @@ SIMS.psinoise = {
     wire(el.querySelector('.ctl'), C, p, draw);
   }
 };
+SIMS.posthoclab = {
+  get title() { return L('Çok sayıda karşılaştırma: sahte bulgular nasıl çoğalır?', 'Many comparisons: how false findings multiply'); },
+  mount(el) {
+    const p = 'ph' + (uid++) + '_';
+    const C = [
+      { id: 'k', label: L('grup sayısı', 'number of groups'), min: 2, max: 10, step: 1, val: 5, f: x => fmt(x, 0) },
+      { id: 'd', label: L('son grubun gerçek farkı (standart sapma cinsinden)', 'true difference of the last group (in standard deviations)'), min: 0, max: 1.5, step: 0.1, val: 0, f: x => fmt(x, 1) }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her grupta 10 kişi var. Bütün grup çiftleri t-test ile karşılaştırılıyor ve bu deney 1.000 kez tekrarlanıyor. Gerçek fark sıfırken bulunan her "anlamlı" çift sahte bir bulgudur. Çubuklar, en az bir sahte bulgu çıkan deneylerin oranını gösteriyor: düzeltmesiz, Bonferroni ve Holm. Grup sayısını artır ve düzeltmesiz çubuğun nasıl büyüdüğüne bak. Sonra son gruba gerçek bir fark ver: düzeltmeler bu farkı ne kadar sıklıkla yakalıyor?', 'Each group has 10 people. Every pair of groups is compared with a t-test and the experiment is repeated 1,000 times. With no real difference, every "significant" pair is a false finding. The bars show the share of experiments with at least one false finding: uncorrected, Bonferroni and Holm. Increase the number of groups and watch the uncorrected bar grow. Then give the last group a real difference: how often do the corrections catch it?')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const gs = R => () => { const u = R() || 1e-9, v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    const tq = (pr, nu) => { let lo = 0, hi = 50; for (let i = 0; i < 40; i++) { const md = (lo + hi) / 2; if (tCdf(md, nu) < pr) lo = md; else hi = md; } return (lo + hi) / 2; };
+    const draw = v => {
+      const k = +v.k, d = +v.d, n = 10, nu = k * (n - 1), m = k * (k - 1) / 2, R = 1000;
+      const c0 = tq(1 - 0.025, nu), cB = tq(1 - 0.025 / m, nu), cH = Array.from({ length: m }, (_, j) => tq(1 - 0.025 / (m - j), nu));
+      const g = gs(mulb(31 + k * 7 + Math.round(d * 10)));
+      let f0 = 0, fB = 0, fH = 0, t0 = 0, tB = 0, tH = 0;
+      for (let r = 0; r < R; r++) {
+        const M = [], S = [];
+        for (let i = 0; i < k; i++) { let s = 0, s2 = 0; for (let j = 0; j < n; j++) { const x = g() + (i === k - 1 ? d : 0); s += x; s2 += x * x; } M.push(s / n); S.push(s2 - s * s / n); }
+        const sp = Math.sqrt(S.reduce((a, b) => a + b, 0) / nu * 2 / n);
+        const T = []; for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) T.push({ t: Math.abs(M[i] - M[j]) / sp, real: d > 0 && j === k - 1 });
+        const ord = T.slice().sort((a, b) => b.t - a.t); let stop = false; ord.forEach((o, j) => { if (!stop && o.t > cH[j]) o.h = true; else stop = true; });
+        const fp = f => T.some(o => !o.real && f(o)), tp = f => T.some(o => o.real && f(o));
+        if (fp(o => o.t > c0)) f0++; if (fp(o => o.t > cB)) fB++; if (fp(o => o.h)) fH++;
+        if (tp(o => o.t > c0)) t0++; if (tp(o => o.t > cB)) tB++; if (tp(o => o.h)) tH++;
+      }
+      const vals = [[L('düzeltmesiz', 'uncorrected'), f0 / R, '#e0115f'], ['Bonferroni', fB / R, 'var(--h0)'], ['Holm', fH / R, '#2b8a3e']];
+      const svg = q('g'), F = frame(svg, { x0: 0, x1: 3, y0: 0, y1: Math.max(0.2, Math.min(1, Math.max(...vals.map(x => x[1])) * 1.25)), h: 230, l: 48, tf: () => '', yf: y => pct(y, 0), xl: '', yl: L('en az bir sahte bulgu', 'at least one false finding') });
+      let s = F.ax + `<line x1="${F.X(0)}" x2="${F.X(3)}" y1="${F.Y(0.05)}" y2="${F.Y(0.05)}" stroke="var(--mute)" stroke-dasharray="5 4"/><text x="${F.X(3) - 4}" y="${F.Y(0.05) - 4}" text-anchor="end" font-size="11" style="fill:var(--mute)">%5</text>`;
+      vals.forEach(([lb, y, col], i) => { const x = F.X(i + 0.5), w = (F.X(1) - F.X(0)) * 0.5; s += `<rect x="${x - w / 2}" y="${F.Y(y)}" width="${w}" height="${F.Y(0) - F.Y(y)}" fill="${col}" fill-opacity=".85"/><text x="${x}" y="${F.Y(y) - 5}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${pct(y, 1)}</text><text x="${x}" y="${F.Y(0) + 16}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${lb}</text>`; });
+      svg.innerHTML = s;
+      const tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(m, 0), L('çift (karşılaştırma) sayısı', 'pairs (comparisons)')) + tile('', pct(1 - Math.pow(0.95, m), 0), L('bağımsız olsalardı: 1 − 0,95^m', 'if independent: 1 − 0.95^m')) + (d > 0 ? tile('a', pct(t0 / R, 0) + ' / ' + pct(tB / R, 0) + ' / ' + pct(tH / R, 0), L('gerçek farkı yakalama: düzeltmesiz / Bonferroni / Holm', 'catching the real difference: uncorrected / Bonferroni / Holm')) : '');
+      q('t').innerHTML = L(`${k} grupta ${m} çift karşılaştırılıyor. Düzeltme yapılmazsa, hiçbir fark yokken deneylerin ${pct(f0 / R, 0)}'ında en az bir "anlamlı" sonuç çıkıyor. Bonferroni ve Holm bu oranı %5'in altında tutuyor.`, `With ${k} groups, ${m} pairs are compared. Without a correction, ${pct(f0 / R, 0)} of experiments show at least one "significant" result even though nothing differs. Bonferroni and Holm keep this below 5%.`) + (d > 0 ? ' ' + L('Holm, Bonferroni\'nin koruduğu güvenliği korur ama gerçek farkı en az onun kadar sık yakalar; bu yüzden Bonferroni yerine her zaman Holm kullanılabilir.', 'Holm keeps the same protection as Bonferroni but catches the real difference at least as often; that is why Holm can always be used instead of Bonferroni.') : '');
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
 // ---------- graph helpers (graph theory part) ----------
 // nodes: [{x,y,l,c}] in 0..1 coords; edges: [{a,b,w,d (directed),k (curve offset),c (color),sw}]
 let gmk = 0;
