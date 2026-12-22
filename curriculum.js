@@ -328,7 +328,7 @@ window.CURRICULUM = [
  ]},
  { p: ['ML system architecture', 'ML system architecture'], d: ['Data engineering ile data science\'ı birleştirmek.', 'Bringing data engineering and data science together.'], topics: [
   { id: 'ml-sistem', t: ['ML system architecture: feature store, batch vs online serving, vector databases', 'ML system architecture: feature stores, batch vs online serving, vector databases'], n: [], c: true, sim: 'fraudarch', k: [] },
-  { id: 'de-proje', t: ['Uçtan uca proje: e-ticaret real-time data platform', 'End-to-end project: an e-commerce real-time data platform'], n: [], k: ['Kafka to lake to warehouse', 'dbt, Airflow, quality checks', 'Terraform and CI/CD'] },
+  { id: 'de-proje', t: ['Uçtan uca proje: e-ticaret real-time data platform', 'End-to-end project: an e-commerce real-time data platform'], n: [], c: true, sim: 'platformlab', k: [] },
  ]},
  { p: ['MLOps ve deployment', 'MLOps and deployment'], d: ['Modeli production\'da yaşatmak.', 'Keeping a model alive in production.'], topics: [
   { id: 'mlops', t: ['MLOps nedir, ML lifecycle', 'What MLOps is, the ML lifecycle'], n: ['16.1'], k: ['Roles and process'] },

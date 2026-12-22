@@ -17702,6 +17702,71 @@ FIGS.pitjoin = el => {
 ${r(L('5 Mart', '5 March'), L('normal', 'normal'), 3, 0, 1)}${r(L('12 Mart', '12 March'), 'fraud', 3, 1, 1)}${r(L('22 Mart', '22 March'), 'fraud', 3, 3, 0)}</tbody></table></div>
 <p class="note">${L('"En son değer" sütununda model, 5 Mart\'ta henüz olmamış chargeback\'leri görüyor. Eğitimde chargeback sayısı fraud\'u mükemmel ayırıyor gibi görünür; canlıda ise o bilgi işlem anında yoktur ve performans çöker. Feature store\'ların offline tarafı bu yüzden her değeri zaman damgasıyla saklar ve "işlem anından önceki en son değer"i getiren join yapar.', 'In the "latest value" column the model sees chargebacks that had not happened yet on 5 March. In training, chargeback count seems to separate fraud perfectly; live, that information does not exist at transaction time and performance collapses. That is why the offline side of a feature store stores every value with a timestamp and joins "the latest value before the transaction time".')}</p></div>`;
 };
+SIMS.platformlab = {
+  get title() { return L('Platformda bir gün: bir şey bozulunca ne olur?', 'A day on the platform: what happens when something breaks?'); },
+  mount(el) {
+    const pre = 'pf' + (uid++) + '_';
+    const C = [
+      { id: 'is', label: L('bugün ne bozuldu?', 'what broke today?'), val: 'none', opts: [['none', L('hiçbir şey', 'nothing')], ['nul', L('yeni app sürümü: siparişlerin %5\'inde fiyat boş', 'new app release: price empty on 5% of orders')], ['dup', L('dedup adımı kapalı: %10 tekrar', 'dedup step disabled: 10% duplicates')], ['late', L('%3 geç gelen event (offline telefonlar)', '3% late events (offline phones)')], ['spk', L('Spark işi bellek hatası verdi', 'Spark job ran out of memory')]] },
+      { id: 'gt', label: L('kalite kapısı (dbt test) davranışı', 'quality gate (dbt test) behaviour'), val: 'q', opts: [['w', L('sadece uyar', 'warn only')], ['q', L('hatalı satırları karantinaya al', 'quarantine bad rows')], ['f', L('pipeline\'ı durdur', 'stop the pipeline')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir e-ticaret sitesinde günde 120.000 sipariş var, ortalama sepet 250 TL; gerçek günlük ciro 30.000.000 TL. Event\'ler Kafka\'dan bronze\'a, dbt ile silver ve gold\'a akıyor, CEO sabah 08:00\'de dashboard\'a bakıyor. Bir sorun seç ve kalite kapısının davranışını değiştir.', 'An e-commerce site has 120,000 orders a day with an average basket of 250 TL; true daily revenue is 30,000,000 TL. Events flow from Kafka to bronze and through dbt to silver and gold; the CEO checks the dashboard at 08:00. Pick a problem and change how the quality gate behaves.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<div data-k="d" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const O = 120000, A = 250;
+      let bronze = Math.round(O * 1.005), silver = O, quar = 0, rev = O * A, st = { k: 'ok', b: 'ok', s: 'ok', g: 'ok', d: 'ok' }, fresh = L('08:00 itibarıyla güncel', 'up to date at 08:00'), stale = false, alert = '', why = '';
+      if (v.is === 'nul') {
+        const bad = O * 0.05;
+        st.s = 'warn';
+        if (v.gt === 'w') { rev = (O - bad) * A; alert = L('uyarı Slack\'e gitti', 'warning sent to Slack'); why = L('Fiyatı boş 6.000 sipariş toplamda 0 sayıldı; ciro %5 düşük görünüyor. CEO "satışlar düştü" diye kampanya planlayabilir. Uyarı gitti ama dashboard yanlış sayıyı güvenle gösteriyor.', 'The 6,000 orders with an empty price were counted as 0; revenue looks 5% low. The CEO may plan a campaign because "sales dropped". A warning went out, but the dashboard confidently shows a wrong number.'); }
+        if (v.gt === 'q') { quar = bad; silver = O - bad; rev = silver * A; st.s = 'warn'; alert = L('karantina alarmı + app ekibine ticket', 'quarantine alert + ticket to the app team'); why = L('6.000 satır karantinaya alındı, dashboard 28,5 milyonu "6.000 sipariş incelemede" notuyla gösteriyor. App ekibi hatayı düzeltince karantinadaki satırlar fiyatla birlikte yeniden işlenir ve ciro 30 milyona tamamlanır.', '6,000 rows were quarantined; the dashboard shows 28.5 million with a note "6,000 orders under review". Once the app team fixes the bug, the quarantined rows are reprocessed with their prices and revenue is completed to 30 million.'); }
+        if (v.gt === 'f') { st.s = 'bad'; st.g = 'stop'; st.d = 'stale'; stale = true; alert = L('pipeline durdu, on-call arandı', 'pipeline stopped, on-call paged'); why = L('Hiçbir yanlış sayı yayınlanmadı ama dashboard dünün verisini gösteriyor. %5\'lik bir sorun yüzünden bütün raporlar bekliyor; bu sorun için karantina daha orantılı bir tepki.', 'No wrong number was published, but the dashboard shows yesterday\'s data. All reports wait because of a 5% problem; quarantine is a more proportionate response here.'); }
+      }
+      if (v.is === 'dup') {
+        bronze = Math.round(O * 1.1);
+        st.s = 'warn';
+        if (v.gt === 'w') { silver = bronze; rev = silver * A; alert = L('unique testi uyardı', 'unique test warned'); why = L('order_id tekrarları silinmedi: 132.000 "sipariş", ciro 33 milyon. Dashboard %10 fazla gösteriyor; ilk bakışta iyi haber gibi göründüğü için kimse sorgulamıyor. En tehlikeli hata budur.', 'Duplicate order_ids were not removed: 132,000 "orders", revenue 33 million. The dashboard shows 10% too much; because it looks like good news at first glance, nobody questions it. This is the most dangerous kind of error.'); }
+        if (v.gt === 'q') { quar = bronze - O; silver = O; rev = O * A; alert = L('12.000 tekrar karantinada', '12,000 duplicates quarantined'); why = L('İkinci ve sonraki kopyalar karantinaya gitti, silver\'da her order_id bir kez var ve ciro doğru: 30 milyon. Dedup adımının neden kapandığı yine de araştırılmalı.', 'The second and later copies went to quarantine; each order_id appears once in silver and revenue is right: 30 million. Why the dedup step was disabled still needs investigating.'); }
+        if (v.gt === 'f') { st.s = 'bad'; st.g = 'stop'; st.d = 'stale'; stale = true; alert = L('pipeline durdu', 'pipeline stopped'); why = L('unique testi başarısız oldu, gold güncellenmedi. Yanlış sayı yok, ama sabah raporu da yok.', 'The unique test failed and gold was not updated. No wrong number, but no morning report either.'); }
+      }
+      if (v.is === 'late') {
+        const late = O * 0.03; silver = O - late; rev = silver * A; st.s = 'ok';
+        why = L(`3.600 sipariş telefonlar internete bağlanınca, ertesi gün geliyor. Bu bir veri hatası değil, gerçeğin kendisi; test hata vermez. Dashboard bugünü 29,1 milyon gösterir. Çözüm: event_time\'a göre partition ve son 3 günü her gece yeniden hesaplamak (lookback); ertesi gün aynı gün 30 milyona tamamlanır. Bkz. streaming temelleri (watermark).`, `3,600 orders arrive the next day, when the phones get back online. This isn't a data error, it is reality; no test fails. The dashboard shows today as 29.1 million. Fix: partition by event_time and recompute the last 3 days every night (lookback); the next day the same date is completed to 30 million. See streaming basics (watermark).`);
+        alert = L('alarm yok (beklenen davranış)', 'no alert (expected behaviour)');
+      }
+      if (v.is === 'spk') {
+        st.s = 'warn'; fresh = L('2 saat gecikmeli (10:00)', '2 hours late (10:00)');
+        alert = L('Airflow 3 kez retry etti, 3.\'de daha büyük executor ile geçti', 'Airflow retried 3 times; the 3rd passed with bigger executors');
+        why = L('Gece işi 02:00\'de bellek hatası verdi. Airflow retry\'ları 15 dakika arayla denedi; ilk ikisi aynı hatayla düştü, üçüncüsü on-call mühendisin executor belleğini artırmasıyla geçti. Veri doğru ama 2 saat gecikti. SLA alarmı 07:30\'da çaldığı için CEO toplantısından önce "rapor 10:00\'da" notu gönderildi.', 'The nightly job ran out of memory at 02:00. Airflow retried 15 minutes apart; the first two failed with the same error and the third passed after the on-call engineer increased executor memory. The data is right but 2 hours late. The SLA alert fired at 07:30, so a "report at 10:00" note went out before the CEO meeting.');
+      }
+      const CL = { ok: ['#2f9e44', '#ebfbee'], warn: ['#e67700', '#fff9db'], bad: ['#e0115f', '#fff0f6'], stop: ['#868e96', '#f1f3f5'], stale: ['#868e96', '#f1f3f5'] };
+      const bx = (s, t, n) => `<div style="flex:1;min-width:110px;border:2px solid ${CL[s][0]};background:${CL[s][1]};border-radius:9px;padding:6px 8px"><div style="font-size:12px;font-weight:700;color:${CL[s][0]}">${t}</div><div style="font-size:12px;color:#343a40">${n}</div></div>`;
+      const ar = `<div style="align-self:center;color:#adb5bd">→</div>`;
+      q('d').innerHTML = [bx('ok', 'Kafka', L('event\'ler', 'events')), bx('ok', 'bronze', fmt(bronze, 0) + L(' satır', ' rows')), bx(st.s, 'silver', st.s === 'bad' ? L('test başarısız', 'test failed') : fmt(silver, 0) + L(' satır', ' rows') + (quar ? `<br><span style="color:#e67700">${L('karantina', 'quarantine')}: ${fmt(quar, 0)}</span>` : '')), bx(st.g, 'gold', st.g === 'stop' ? L('güncellenmedi', 'not updated') : L('günlük ciro', 'daily revenue')), bx(st.d, 'dashboard', stale ? L('dünün verisi', 'yesterday\'s data') : fresh)].join(ar);
+      const err = stale ? null : rev / (O * A) - 1;
+      q('kp').innerHTML = `<div class="${stale ? '' : Math.abs(err) < 0.001 ? 'a' : 'x'}"><b>${stale ? '—' : fmt(rev / 1e6, 1) + L(' milyon TL', ' million TL')}</b><span>${L('dashboard\'daki ciro', 'revenue on the dashboard')}</span></div><div class="${stale ? '' : Math.abs(err) < 0.001 ? 'a' : 'x'}"><b>${stale ? '—' : (err > 0 ? '+' : '') + fmt(err * 100, 1) + '%'}</b><span>${L('gerçeğe göre hata', 'error vs truth')}</span></div><div><b style="font-size:15px">${alert || L('alarm yok', 'no alert')}</b><span>${L('ne oldu', 'what happened')}</span></div>`;
+      q('t').innerHTML = why || L('Her şey yolunda: bronze\'da producer retry\'ları yüzünden 600 tekrar var (120.600 satır), silver\'da dedup sonrası 120.000 sipariş kalıyor. 120.000 × 250 = 30.000.000 TL. Testler geçti, dashboard 08:00\'de güncel.', 'All good: bronze has 600 duplicates from producer retries (120,600 rows); after dedup, silver holds 120,000 orders. 120,000 × 250 = 30,000,000 TL. Tests passed, the dashboard is up to date at 08:00.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.deproarch = el => {
+  const b = (c, t, s) => `<div style="border:2px solid ${c};border-radius:9px;padding:6px 9px;background:#fff"><div style="font-weight:700;font-size:12.5px;color:${c}">${t}</div><div style="font-size:11.5px;color:#495057">${s}</div></div>`;
+  const col = (h, items) => `<div style="flex:1;min-width:150px;display:flex;flex-direction:column;gap:6px"><div style="font-size:11px;color:#868e96;font-weight:700">${h}</div>${items.join('')}</div>`;
+  const ar = `<div style="align-self:center;color:#adb5bd;font-size:18px">→</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Projenin mimarisi', 'The project\'s architecture')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+${col(L('1. kaynaklar', '1. sources'), [b('#1c7ed6', 'web / app', 'clickstream events'), b('#1c7ed6', 'PostgreSQL', L('siparişler (CDC ile)', 'orders (via CDC)'))])}${ar}
+${col(L('2. toplama', '2. ingestion'), [b('#7048e8', 'Kafka', L('topic: clicks, orders', 'topics: clicks, orders')), b('#7048e8', 'Debezium', L('veritabanı değişiklikleri', 'database changes'))])}${ar}
+${col(L('3. depolama', '3. storage'), [b('#e8590c', 'bronze', L('ham, değişmeden (Iceberg)', 'raw, unchanged (Iceberg)')), b('#e8590c', 'silver / gold', L('dbt: temiz + iş tabloları', 'dbt: clean + business tables'))])}${ar}
+${col(L('4. kullanım', '4. consumption'), [b('#2f9e44', 'dashboard', L('ciro, dönüşüm', 'revenue, conversion')), b('#2f9e44', 'ML', L('öneri, churn feature\'ları', 'recommendation, churn features')), b('#2f9e44', L('canlı', 'live'), L('Flink: anlık stok / fraud', 'Flink: live stock / fraud'))])}
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${b('#495057', L('her şeyin altında', 'under everything'), L('Airflow (zamanlama) · dbt test + karantina (kalite) · Terraform (altyapı) · GitHub Actions (CI/CD) · catalog + RBAC (governance) · maliyet etiketleri (FinOps) · alarmlar (monitoring)', 'Airflow (scheduling) · dbt tests + quarantine (quality) · Terraform (infrastructure) · GitHub Actions (CI/CD) · catalog + RBAC (governance) · cost tags (FinOps) · alerts (monitoring)'))}</div></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
