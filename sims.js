@@ -16050,6 +16050,81 @@ FIGS.chunkmem = el => {
   q('f').addEventListener('input', draw); q('c').addEventListener('input', draw); new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.netlab = {
+  get title() { return L('Bir isteğin yolculuğu: DNS, bağlantı, TLS ve cevap', 'The journey of a request: DNS, connection, TLS and response'); },
+  mount(el) {
+    const pre = 'nl' + (uid++) + '_';
+    const C = [
+      { id: 'rtt', label: L('sunucu ne kadar uzakta? (gidiş-dönüş süresi, RTT)', 'how far is the server? (round-trip time, RTT)'), opts: [['5', L('aynı şehir (5 ms)', 'same city (5 ms)')], ['40', L('Avrupa içinde (40 ms)', 'within Europe (40 ms)')], ['120', L('İstanbul - ABD batı kıyısı (120 ms)', 'Istanbul - US west coast (120 ms)')]], val: '40' },
+      { id: 'n', label: L('kaç istek atılacak?', 'how many requests?'), min: 1, max: 20, step: 1, val: 5 },
+      { id: 'tls', label: 'HTTPS (TLS)', opts: [['1', L('evet', 'yes')], ['0', L('hayır (düz HTTP)', 'no (plain HTTP)')]], val: '1' },
+      { id: 'srv', label: L('sunucunun işlem süresi', 'server processing time'), min: 5, max: 200, step: 5, val: 30, f: v => v + ' ms' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her istekte önce sunucunun adresi bulunur (DNS), sonra bağlantı kurulur (TCP), sonra şifreleme konuşulur (TLS), en sonunda istek gönderilip cevap beklenir. Üstteki çizelge her istek için yeni bağlantı açan kodu, alttaki aynı bağlantıyı tekrar kullanan kodu (keep-alive, <code>requests.Session</code>) gösterir.', 'For each request the server\'s address is found first (DNS), then a connection is opened (TCP), then encryption is negotiated (TLS), and finally the request is sent and the response awaited. The top chart shows code that opens a new connection for each request; the bottom one shows code that reuses the same connection (keep-alive, <code>requests.Session</code>).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const PH = [['dns', L('DNS', 'DNS'), '#7048e8'], ['tcp', 'TCP', '#2a6fdb'], ['tls', 'TLS', '#0a9f6e'], ['req', L('istek + cevap', 'request + response'), '#f08c00'], ['srv', L('sunucu çalışıyor', 'server working'), '#e0115f']];
+    const draw = v => {
+      const rtt = +v.rtt, tls = v.tls === '1', n = v.n, dns = 20;
+      const one = (first, fresh) => { const s = []; if (first) s.push(['dns', dns]); if (fresh) { s.push(['tcp', rtt]); if (tls) s.push(['tls', rtt]); } s.push(['req', rtt / 2]); s.push(['srv', v.srv]); s.push(['req', rtt / 2]); return s; };
+      const A = [], B = []; for (let i = 0; i < n; i++) { A.push(one(i === 0, true)); B.push(one(i === 0, i === 0)); }
+      const tot = X => X.flat().reduce((a, b) => a + b[1], 0), tA = tot(A), tB = tot(B);
+      const W = Math.max(320, svg.clientWidth || 640), H = 170, l = 6, r = 8, sc = t => l + t / tA * (W - l - r);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      let g = '';
+      const lane = (X, y, title, T) => { let t = 0; g += `<text x="${l}" y="${y - 6}" font-size="12" font-weight="700" style="fill:var(--ink)">${title}: ${fmt(T, 0)} ms</text>`; X.forEach((req, i) => { req.forEach(([k, d]) => { const c = PH.find(p => p[0] === k)[2]; g += `<rect x="${sc(t)}" y="${y}" width="${Math.max(0.6, sc(t + d) - sc(t))}" height="22" fill="${c}" fill-opacity=".85"/>`; t += d; }); if (i < X.length - 1) g += `<line x1="${sc(t)}" x2="${sc(t)}" y1="${y - 2}" y2="${y + 24}" stroke="var(--bg,#fff)" stroke-width="1.5"/>`; }); };
+      lane(A, 22, L('Her istekte yeni bağlantı', 'New connection per request'), tA);
+      lane(B, 86, L('Bağlantıyı tekrar kullan', 'Reuse the connection'), tB);
+      let lx = l; PH.forEach(([k, nm, c]) => { if (k === 'tls' && !tls) return; g += `<rect x="${lx}" y="${H - 36}" width="11" height="11" fill="${c}"/><text x="${lx + 15}" y="${H - 26}" font-size="11" style="fill:var(--ink)">${nm}</text>`; lx += 30 + nm.length * 7; });
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const firstOne = dns + rtt * (tls ? 3 : 2) + v.srv, later = rtt + v.srv;
+      q('kp').innerHTML = tile('', fmt(firstOne, 0) + ' ms', L('ilk istek', 'first request')) + tile('a', fmt(later, 0) + ' ms', L('aynı bağlantıdaki sonraki istekler', 'later requests on the same connection')) + tile('', fmt(tA / tB, 1) + '×', L('yeni bağlantı açmak ne kadar yavaş', 'how much slower new connections are'));
+      q('t').innerHTML = L(`Elle hesap: ilk istek = DNS ${dns} + TCP ${rtt}${tls ? ` + TLS ${rtt}` : ''} + istek ve cevap ${rtt} + sunucu ${v.srv} = <b>${fmt(firstOne, 0)} ms</b>. Bağlantı açık kalırsa sonraki istekler sadece ${rtt} + ${v.srv} = <b>${fmt(later, 0)} ms</b> sürer. Sunucu uzaklaştıkça (RTT büyüdükçe) bağlantıyı tekrar kullanmanın kazancı artar. ${n} istekte fark ${fmt(tA - tB, 0)} ms; bir pipeline günde 100.000 istek atıyorsa bu fark saatlere çıkar.`, `By hand: first request = DNS ${dns} + TCP ${rtt}${tls ? ` + TLS ${rtt}` : ''} + request and response ${rtt} + server ${v.srv} = <b>${fmt(firstOne, 0)} ms</b>. If the connection stays open, later requests take only ${rtt} + ${v.srv} = <b>${fmt(later, 0)} ms</b>. The farther the server (the bigger the RTT), the more you gain from reusing the connection. For ${n} requests the difference is ${fmt(tA - tB, 0)} ms; if a pipeline sends 100,000 requests a day, this difference grows to hours.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.restlab = el => {
+  const BP = L('/urunler', '/products'), KA = L('ad', 'name'), KF = L('fiyat', 'price');
+  const DB = { 1: { id: 1, [KA]: L('Filtre kahve', 'Filter coffee'), [KF]: 120 }, 2: { id: 2, [KA]: 'Espresso', [KF]: 90 } };
+  let db = JSON.parse(JSON.stringify(DB)), next = 3;
+  const EX = [['GET', BP, ''], ['GET', BP + '/2', ''], ['GET', BP + '/9', ''], ['POST', BP, `{"${KA}": "Latte", "${KF}": 110}`], ['PATCH', BP + '/1', `{"${KF}": 130}`], ['DELETE', BP + '/2', ''], ['POST', BP, `{"${KA}": "Mocha"}`], ['PUT', L('/siparisler', '/orders'), '']];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Bir REST API ile konuşmak', 'Talking to a REST API')}</h3>
+<p class="lead">${L('Kahve dükkânının küçük bir ürün API\'si. Bir method ve adres seç, gerekirse JSON gövde yaz ve gönder. Solda giden ham HTTP isteğini, sağda gelen cevabı görürsün.', 'A small product API for the coffee shop. Choose a method and address, write a JSON body if needed, and send. On the left you see the raw HTTP request going out, on the right the response coming back.')}</p>
+<div class="btns" data-k="ex" style="flex-wrap:wrap">${EX.map((e, i) => `<button data-i="${i}" style="font:12.5px ui-monospace,monospace">${e[0]} ${e[1]}${e[2] ? ' {…}' : ''}</button>`).join('')}<button data-k="rs">${L('Veriyi sıfırla', 'Reset data')}</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><select data-k="m" style="font:14px ui-monospace,monospace">${['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(m => `<option>${m}</option>`).join('')}</select><input data-k="p" value="${BP}" style="flex:1;min-width:140px;font:14px ui-monospace,monospace;padding:6px 8px;border:1px solid var(--line);border-radius:6px"><input data-k="b" placeholder='{"${KA}": "...", "${KF}": 0}' style="flex:2;min-width:180px;font:14px ui-monospace,monospace;padding:6px 8px;border:1px solid var(--line);border-radius:6px"><button class="p" data-k="go">${L('Gönder', 'Send')}</button></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"><pre data-k="rq" style="margin:0;min-height:120px;white-space:pre-wrap"></pre><pre data-k="rp" style="margin:0;min-height:120px;white-space:pre-wrap"></pre></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), esc = s => String(s).replace(/</g, '&lt;');
+  const TXT = { 200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 404: 'Not Found', 405: 'Method Not Allowed' };
+  const EXPL = { 200: L('<b>200 OK:</b> istek başarılı, istenen veri cevabın gövdesinde.', '<b>200 OK:</b> the request succeeded; the requested data is in the response body.'), 201: L('<b>201 Created:</b> yeni kayıt oluşturuldu. Sunucu yeni kaydın adresini <code>Location</code> başlığında söylüyor.', '<b>201 Created:</b> a new record was created. The server gives the new record\'s address in the <code>Location</code> header.'), 204: L('<b>204 No Content:</b> silme başarılı; geri gönderilecek bir şey yok. Aynı DELETE\'i tekrar gönderirsen 404 alırsın ama sonuç aynıdır: ürün yok. Bu yüzden DELETE idempotent sayılır.', '<b>204 No Content:</b> the delete succeeded; there is nothing to send back. Sending the same DELETE again gives 404, but the outcome is the same: the product is gone. That\'s why DELETE counts as idempotent.'), 400: L('<b>400 Bad Request:</b> istek hatalı (eksik alan ya da bozuk JSON). Tekrar denemek işe yaramaz; isteği düzeltmek gerekir.', '<b>400 Bad Request:</b> the request is wrong (a missing field or broken JSON). Retrying won\'t help; the request must be fixed.'), 404: L('<b>404 Not Found:</b> böyle bir kaynak yok. Adresi ya da id\'yi kontrol et.', '<b>404 Not Found:</b> no such resource. Check the address or the id.'), 405: L('<b>405 Method Not Allowed:</b> bu adres var ama bu method\'u desteklemiyor.', '<b>405 Method Not Allowed:</b> this address exists but doesn\'t support this method.') };
+  const handle = (m, p, body) => {
+    const mm = p.match(new RegExp('^' + BP + '(?:/(\\d+))?/?$')); if (!mm) return [404, { error: 'not found' }];
+    const id = mm[1] ? +mm[1] : null; let b = null;
+    if (body.trim()) { try { b = JSON.parse(body); } catch (e) { return [400, { error: 'invalid JSON' }]; } }
+    if (id === null) { if (m === 'GET') return [200, Object.values(db)]; if (m === 'POST') { if (!b || typeof b[KA] !== 'string' || typeof b[KF] !== 'number') return [400, { error: `"${KA}" (string) and "${KF}" (number) are required` }]; const r = { id: next++, [KA]: b[KA], [KF]: b[KF] }; db[r.id] = r; return [201, r, `Location: ${BP}/${r.id}`]; } return [405, { error: 'method not allowed' }]; }
+    if (!db[id]) return [404, { error: `product ${id} not found` }];
+    if (m === 'GET') return [200, db[id]]; if (m === 'DELETE') { delete db[id]; return [204, null]; }
+    if (m === 'PATCH') { if (!b) return [400, { error: 'empty body' }]; Object.assign(db[id], b, { id }); return [200, db[id]]; }
+    if (m === 'PUT') { if (!b || typeof b[KA] !== 'string' || typeof b[KF] !== 'number') return [400, { error: `PUT needs the whole record: "${KA}" and "${KF}"` }]; db[id] = { id, [KA]: b[KA], [KF]: b[KF] }; return [200, db[id]]; }
+    return [405, { error: 'method not allowed' }];
+  };
+  const send = () => {
+    const m = q('m').value, p = q('p').value.trim() || '/', body = ['POST', 'PUT', 'PATCH'].includes(m) ? q('b').value : '';
+    q('rq').innerHTML = `<b>${m} ${esc(p)} HTTP/1.1</b>\nHost: api.kahve.com\nAuthorization: Bearer eyJhbGciOi…\nAccept: application/json${body.trim() ? `\nContent-Type: application/json\n\n${esc(body)}` : ''}`;
+    const [code, data, extra] = handle(m, p, body);
+    const col = code < 300 ? '#0a9f6e' : '#e0115f';
+    q('rp').innerHTML = `<b style="color:${col}">HTTP/1.1 ${code} ${TXT[code]}</b>${data !== null ? '\nContent-Type: application/json' : ''}${extra ? '\n' + extra : ''}${data !== null ? '\n\n' + esc(JSON.stringify(data, null, 2)) : ''}`;
+    q('t').innerHTML = EXPL[code];
+  };
+  q('ex').querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { const e = EX[+b.dataset.i]; q('m').value = e[0]; q('p').value = e[1]; q('b').value = e[2]; send(); }));
+  q('rs').addEventListener('click', () => { db = JSON.parse(JSON.stringify(DB)); next = 3; send(); });
+  q('go').addEventListener('click', send); send();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
