@@ -250,7 +250,7 @@ window.CURRICULUM = [
   { id: 'differential-privacy', t: ['Differential privacy', 'Differential privacy'], n: [], c: true, sim: 'privlab', k: [] },
   { id: 'confidential', t: ['Confidential computing, homomorphic encryption ve secure multi-party computation', 'Confidential computing, homomorphic encryption and secure multi-party computation'], n: [], c: true, sim: 'sharelab', k: [] },
   { id: 'fairness', t: ['Fairness ve bias in ML', 'Fairness and bias in ML'], n: [], c: true, sim: 'fairlab', k: [] },
-  { id: 'adversarial', t: ['Adversarial robustness', 'Adversarial robustness'], n: [], k: [] },
+  { id: 'adversarial', t: ['Adversarial robustness', 'Adversarial robustness'], n: [], c: true, sim: 'advlab', k: [] },
  ]},
  { p: ['Optimization ve Operations Research', 'Optimization and Operations Research'], d: ['Kısıtlar altında en iyi kararı vermek.', 'Making the best decision under constraints.'], topics: [
   { id: 'opt-nedir', t: ['Optimizasyon nedir? Problem türleri ve bölüm haritası', 'What is optimization? Problem types and a map of the section'], n: [], c: true, sim: 'optintro', k: [] },

@@ -15739,6 +15739,77 @@ FIGS.biassources = el => {
   new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.advlab = {
+  get title() { return L('Adversarial example: gözle görülmeyen değişiklik, tersine dönen karar', 'Adversarial example: an invisible change, a flipped decision'); },
+  mount(el) {
+    const pre = 'av' + (uid++) + '_', RES = [8, 16, 28, 64];
+    const C = [
+      { id: 'eps', label: L('her piksele izin verilen en büyük değişiklik ε', 'largest change allowed per pixel ε'), min: 0, max: 0.1, step: 0.001, val: 0.012, f: v => fmt(v, 3) + ` (${fmt(v * 255, 1)}/255)` },
+      { id: 'res', label: L('görüntü boyutu', 'image size'), opts: RES.map((r, i) => [i, `${r} × ${r} = ${r * r} ${L('piksel', 'pixels')}`]), val: 3 }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Basit bir lineer model bu görüntüye "kedi" diyor. Her pikseli en fazla ε kadar değiştirebiliyoruz. <b>Rastgele gürültü</b> eklemek modeli neredeyse hiç etkilemiyor. Ama her pikseli modelin ağırlığına göre <b>doğru yöne</b> kaydırınca (FGSM), küçük değişiklikler toplanıyor ve karar tersine dönüyor. Piksel sayısı arttıkça gereken ε küçülür.', 'A simple linear model calls this image "cat". We may change each pixel by at most ε. Adding <b>random noise</b> barely affects the model. But nudging each pixel in the <b>right direction</b> according to the model\'s weight (FGSM) makes the tiny changes add up and the decision flips. The more pixels, the smaller the ε needed.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div data-k="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0"></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), cache = {};
+    const model = n => { if (cache[n]) return cache[n]; const r = mulb(1000 + n), N = n * n, x = new Float32Array(N), w = new Float32Array(N), rs = new Float32Array(N);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const u = (j + 0.5) / n - 0.5, v = (i + 0.5) / n - 0.5, d = Math.hypot(u, v);
+        let val = 0.55; if (d < 0.42) val = 0.78; if (Math.hypot(u + 0.14, v + 0.1) < 0.06 || Math.hypot(u - 0.14, v + 0.1) < 0.06) val = 0.25;
+        if (v > 0.08 && v < 0.2 && Math.abs(d - 0.22) < 0.05) val = 0.3; if (Math.abs(u) < 0.3 && v < -0.25 && v > -0.48 && Math.abs(u) > 0.18 - (v + 0.25) * -0.8) val = 0.78; x[i * n + j] = val; }
+      let s = 0; for (let k = 0; k < N; k++) { let z = 0; for (let t = 0; t < 6; t++) z += r(); w[k] = 0.1 * (z - 3) / Math.sqrt(0.5); rs[k] = r() < 0.5 ? -1 : 1; s += w[k] * x[k]; }
+      return cache[n] = { x, w, rs, b: 2 - s, N }; };
+    const sig = z => 1 / (1 + Math.exp(-z));
+    const paint = (cv, n, arr, mode) => { const c = cv.getContext('2d'), im = c.createImageData(n, n);
+      for (let k = 0; k < n * n; k++) { let R, G, B; if (mode === 'd') { const v = Math.max(-1, Math.min(1, arr[k])); R = v > 0 ? 255 : 255 + v * 200; B = v < 0 ? 255 : 255 - v * 200; G = 255 - Math.abs(v) * 200; } else { R = G = B = Math.round(arr[k] * 255); } im.data.set([R, G, B, 255], k * 4); }
+      c.putImageData(im, 0, 0); };
+    const draw = v => {
+      const n = RES[+v.res], M = model(n), e = v.eps, xa = new Float32Array(M.N), xr = new Float32Array(M.N), d = new Float32Array(M.N);
+      let s0 = M.b, sa = M.b, sr = M.b;
+      for (let k = 0; k < M.N; k++) { xa[k] = Math.min(1, Math.max(0, M.x[k] - e * Math.sign(M.w[k]))); xr[k] = Math.min(1, Math.max(0, M.x[k] + e * M.rs[k])); d[k] = e ? (xa[k] - M.x[k]) / Math.max(e, 1e-9) : 0; s0 += M.w[k] * M.x[k]; sa += M.w[k] * xa[k]; sr += M.w[k] * xr[k]; }
+      const lab = s => sig(s) >= 0.5 ? `<b style="color:#2a6fdb">${L('kedi', 'cat')}</b> (${pct(sig(s), 0)})` : `<b style="color:#e0115f">${L('köpek', 'dog')}</b> (${pct(1 - sig(s), 0)})`;
+      const box = (k, t, s) => `<div style="text-align:center"><canvas data-c="${k}" width="${n}" height="${n}" style="width:100%;max-width:170px;aspect-ratio:1;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px"></canvas><div style="font-size:13px;color:var(--mute)">${t}</div><div style="font-size:14px">${s}</div></div>`;
+      q('row').innerHTML = box('o', L('orijinal', 'original'), lab(s0)) + box('r', L('+ rastgele gürültü', '+ random noise'), lab(sr)) + box('d', L('FGSM değişikliği (büyütülmüş)', 'FGSM change (magnified)'), L('mavi: azalt, kırmızı: artır', 'blue: decrease, red: increase')) + box('a', L('+ FGSM değişikliği', '+ FGSM change'), lab(sa));
+      paint(q('row').querySelector('[data-c=o]'), n, M.x); paint(q('row').querySelector('[data-c=r]'), n, xr); paint(q('row').querySelector('[data-c=d]'), n, d, 'd'); paint(q('row').querySelector('[data-c=a]'), n, xa);
+      let L1 = 0; for (let k = 0; k < M.N; k++) L1 += Math.abs(M.w[k]); const need = 2 / L1;
+      const tile = (c, a, l) => `<div class="${c}"><b>${a}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('', fmt(s0, 2), L('orijinal skor (pozitif = kedi)', 'original score (positive = cat)')) + tile('', (sr - s0 >= 0 ? '+' : '') + fmt(sr - s0, 2), L('rastgele gürültünün skora etkisi', 'effect of random noise on score')) + tile(sa < 0 ? 'x' : 'a', fmt(sa - s0, 2), L('FGSM\'in skora etkisi', 'effect of FGSM on score')) + tile('', fmt(need, 3), L('kararı çevirmek için yaklaşık gereken ε', 'approx. ε needed to flip the decision'));
+      q('t').innerHTML = L(`Neden işe yarıyor? FGSM her pikseli, skoru düşüren yöne ε kadar itiyor. Her pikselin katkısı küçük (ε × |w|), ama ${M.N} pikselin katkısı aynı yöne toplanıyor: toplam değişiklik yaklaşık ε × Σ|w| = ${fmt(e, 3)} × ${fmt(L1, 1)} ≈ ${fmt(e * L1, 2)}. Rastgele gürültüde ise katkıların bir kısmı artı, bir kısmı eksi; büyük ölçüde birbirini götürüyor. Piksel sayısını değiştir: 64 × 64'te ε = 0,01 bile yetiyor, 8 × 8'de yetmiyor.`, `Why does it work? FGSM pushes every pixel by ε in the direction that lowers the score. Each pixel's contribution is tiny (ε × |w|), but the contributions of ${M.N} pixels all point the same way: the total change is about ε × Σ|w| = ${fmt(e, 3)} × ${fmt(L1, 1)} ≈ ${fmt(e * L1, 2)}. With random noise, some contributions are plus and some minus, and they largely cancel out. Change the pixel count: at 64 × 64 even ε = 0.01 is enough; at 8 × 8 it isn't.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.advmargin = el => {
+  const P = [[0.6, 1.4], [1.2, 0.5], [1.5, 1.6], [0.9, 0.9], [2, 1], [0.3, 1.9], [1.7, 0.4], [1.1, 1.9]];
+  const pts = P.map(p => ({ x: p[0], y: p[1], c: 1 })).concat(P.map(p => ({ x: -p[0], y: -p[1], c: -1 })));
+  const MD = { std: { w: [1, 0.15], b: -0.1, n: L('Normal eğitim', 'Standard training'), col: '#f08c00' }, rob: { w: [1, 1], b: 0, n: L('Adversarial training', 'Adversarial training'), col: '#0a9f6e' } };
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Adversarial training sınırı noktalardan uzaklaştırır', 'Adversarial training pushes the boundary away from the points')}</h3>
+<p class="lead">${L('Her noktanın etrafındaki kare, saldırganın o noktayı her yönde en fazla ε kadar kaydırabileceği bölge. Kare karar sınırını kesiyorsa saldırgan o noktanın sınıfını değiştirebilir (kırmızı çerçeve). İki model de eğitim verisini hatasız ayırıyor; fark, sınırın noktalara ne kadar yakın olduğunda.', 'The square around each point is the region where the attacker can move that point by at most ε in each direction. If the square crosses the decision boundary, the attacker can change that point\'s class (red outline). Both models separate the training data without error; the difference is how close the boundary is to the points.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>ε: <b data-k="ev"></b></span><input type="range" min="0" max="1" step="0.02" value="0.5" data-k="e"></label></div>
+<div class="btns"><button class="p" data-k="std">${MD.std.n}</button><button data-k="rob">${MD.rob.n}</button></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`); let m = 'std';
+  const draw = () => {
+    const e = +q('e').value, M = MD[m], s = q('g'); q('ev').textContent = fmt(e, 2);
+    s.style.maxWidth = '460px'; s.style.display = 'block'; s.style.margin = '0 auto';
+    const F = frame(s, { x0: -2.5, x1: 2.5, y0: -2.5, y1: 2.5, h: Math.min(440, (s.clientWidth || 400) - 10), l: 30, tf: v => fmt(v, 0), yf: v => fmt(v, 0) });
+    const f = p => M.w[0] * p.x + M.w[1] * p.y + M.b, l1 = Math.abs(M.w[0]) + Math.abs(M.w[1]);
+    let g = F.ax, vul = 0;
+    const xAt = y => -(M.w[1] * y + M.b) / M.w[0];
+    g += `<line x1="${F.X(xAt(-2.5))}" y1="${F.Y(-2.5)}" x2="${F.X(xAt(2.5))}" y2="${F.Y(2.5)}" stroke="${M.col}" stroke-width="3"/>`;
+    pts.forEach(p => { const v = Math.abs(f(p)) < e * l1; if (v) vul++; const c = p.c > 0 ? '#2a6fdb' : '#7048e8';
+      g += `<rect x="${F.X(p.x - e)}" y="${F.Y(p.y + e)}" width="${F.X(p.x + e) - F.X(p.x - e)}" height="${F.Y(p.y - e) - F.Y(p.y + e)}" fill="${c}" fill-opacity=".07" stroke="${v ? '#e0115f' : c}" stroke-width="${v ? 2 : 1}" stroke-opacity="${v ? 1 : .45}"/>`;
+      g += p.c > 0 ? `<circle cx="${F.X(p.x)}" cy="${F.Y(p.y)}" r="5.5" fill="${c}"/>` : `<rect x="${F.X(p.x) - 5}" y="${F.Y(p.y) - 5}" width="10" height="10" fill="${c}"/>`; });
+    s.innerHTML = g;
+    q('std').className = m === 'std' ? 'p' : ''; q('rob').className = m === 'rob' ? 'p' : '';
+    const minM = Math.min(...pts.map(p => Math.abs(f(p)) / l1));
+    q('t').innerHTML = L(`<b>${M.n}</b>: ${pts.length} noktadan <b>${vul}</b> tanesi ε = ${fmt(e, 2)} ile saldırıya açık. Bu model ancak ε < ${fmt(minM, 2)} olduğu sürece hiçbir noktayı kaybetmez. ${m === 'std' ? 'Normal eğitim sadece eğitim hatasına bakar; sınır bazı noktalara çok yakın geçebilir.' : 'Adversarial training, eğitim sırasında her noktanın saldırıya uğramış halini de doğru sınıflamayı ister; bu yüzden sınır noktalardan uzak geçer.'}`, `<b>${M.n}</b>: <b>${vul}</b> of ${pts.length} points are open to attack at ε = ${fmt(e, 2)}. This model loses no point only while ε < ${fmt(minM, 2)}. ${m === 'std' ? 'Standard training only looks at training error; the boundary may pass very close to some points.' : 'Adversarial training also asks for the attacked version of every point to be classified correctly during training, so the boundary passes far from the points.'}`);
+  };
+  q('std').addEventListener('click', () => { m = 'std'; draw(); }); q('rob').addEventListener('click', () => { m = 'rob'; draw(); }); q('e').addEventListener('input', draw);
+  new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
