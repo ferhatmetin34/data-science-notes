@@ -36,6 +36,9 @@ Bu ilişkinin iki sonucu vardır. Birincisi, ağırlıklı modelin olasılıklar
 
 $$q^{*} = \frac{w\,C_{FP}}{w\,C_{FP} + C_{FN}}$$
 
+- $w$: azınlık (anomali) sınıfına verilen ağırlık; $C_{FP}$: yanlış alarmın maliyeti; $C_{FN}$: kaçırılan anomalinin maliyeti.
+- $q^{*}$: ağırlıklı modelin olasılığı için maliyeti en aza indiren threshold.
+
 $w = C_{FN}/C_{FP}$ seçilirse $q^{*} = 0{,}5$ olur; yani maliyet oranında ağırlıklandırma, 0,5 eşiğini maliyet açısından doğru eşik yapar. Aşağıdaki deneyde ağırlıksız model ile $p^{*}$ ve $w = 20$ ağırlıklı model ile düzeltilmiş eşik neredeyse aynı maliyeti verir (23.460 ve 23.515), ama ağırlıklı modele düzeltilmemiş $p^{*}$ uygulanınca yanlış alarm sayısı 892'den 5498'e çıkar.
 
 Boosting yöntemleri nadir sınıfa uyarlanmış sürümlerle kullanılır. **RUSBoost** her turda normal sınıfı rastgele azaltır, **SMOTEBoost** her turda sentetik aykırı örnekler üretir, **AdaCost** ise örnek ağırlıklarını güncellerken yanlış sınıflandırma maliyetini hesaba katar. Gradient boosting kütüphanelerindeki `scale_pos_weight` parametresi yukarıdaki $w$'nin karşılığıdır. Boosting zor örneklere odaklandığı için etiket gürültüsüne duyarlıdır: yanlış etiketlenmiş birkaç "dolandırıcılık" örneği ağırlığın büyük kısmını toplayabilir ([boosting](#boosting)).

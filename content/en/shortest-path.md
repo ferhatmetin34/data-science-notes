@@ -100,6 +100,8 @@ Sometimes you need the distance between **every** pair of nodes: a distance tabl
 
 $$d(i, j) \leftarrow \min\big(d(i, j),\; d(i, k) + d(k, j)\big)$$
 
+- $d(i, j)$: the shortest known distance from $i$ to $j$ so far; $k$: the node allowed as a transfer point in this step.
+
 Three nested loops over $k$, $i$, $j$: $O(n^3)$ time and an $n \times n$ table. It works with negative edges (no negative cycles; a negative number on the diagonal at the end reveals one).
 
 <!-- fig:floyd -->

@@ -60,6 +60,8 @@ Bir node'un **degree**'si $d(v)$, ona dokunan edge sayısıdır (self-loop iki s
 
 $$\sum_{v \in V} d(v) = 2\,|E|$$
 
+- $V$: node'ların kümesi; $d(v)$: $v$ node'unun degree'si (kaç edge'e bağlı olduğu); $|E|$: edge sayısı.
+
 **Neden:** her edge'in iki ucu vardır, yani tam iki node'un degree'sine 1 ekler. Graph'taki bütün "edge uçlarını" sayarsan $2m$ bulursun.
 
 **Sonuç:** **tek** degree'li node sayısı her zaman **çifttir**. Bütün degree'lerin toplamı çifttir. Çift degree'ler toplanınca çift sayı verir, demek ki tek degree'lerin toplamı da çift olmalı, bu da ancak çift sayıda tek sayıyla olur.

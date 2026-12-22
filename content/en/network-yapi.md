@@ -88,6 +88,9 @@ The metro line and the airline network have no triangles: clustering is **0**. N
 
 $$\bar\ell = \frac{1}{\binom{n}{2}} \sum_{u < v} d(u, v), \qquad \text{diameter} = \max_{u, v} d(u, v)$$
 
+- $d(u, v)$: the shortest path length (number of steps) between $u$ and $v$; $\binom{n}{2}$: the number of pairs among $n$ nodes.
+- $\bar\ell$: the average distance over all pairs; diameter: the distance of the farthest pair.
+
 **Group of friends:** distances from Ali are Banu 1, Can 1, Deniz 2, Ece 3, Fırat 3. Summing the distances of all 15 pairs gives 27: $\bar\ell = 27/15 =$ **1.8**. The farthest pairs, like Ali–Ece, sit at the two ends of the cousin bridge: diameter **3**.
 
 **Metro line:** 5 stops from S1 to S6. The 15 pair distances sum to 35: $\bar\ell =$ **2.33**, diameter **5**.

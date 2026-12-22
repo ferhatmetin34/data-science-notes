@@ -158,6 +158,9 @@ The equality shows up when the square is expanded: $\sum_{ij} w_{ij}(y_i^2 - 2y_
 
 $$L\,y = \lambda\,D\,y$$
 
+- $L = D - W$: the graph Laplacian; $W$: the similarity weights between points, $D$: the degree matrix that holds each point's total weight on its diagonal.
+- $y$: the low-dimensional coordinates we look for; $\lambda$: the eigenvalue. A small $\lambda$ means a solution that keeps neighbors close.
+
 The smallest eigenvalue is 0 and its eigenvector is constant; this solution is discarded. The next $d$ eigenvectors give the coordinates. Having the degree matrix in the constraint gives more weight to well-connected points (those in dense regions) and links the method to spectral clustering through the normalised Laplacian $D^{-1/2}LD^{-1/2}$.
 
 ### Worked example

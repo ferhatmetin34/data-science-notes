@@ -36,6 +36,9 @@ This relation has two consequences. First, the weighted model's probabilities ar
 
 $$q^{*} = \frac{w\,C_{FP}}{w\,C_{FP} + C_{FN}}$$
 
+- $w$: the weight given to the minority (anomaly) class; $C_{FP}$: the cost of a false alarm; $C_{FN}$: the cost of a missed anomaly.
+- $q^{*}$: the threshold on the weighted model's probability that minimizes cost.
+
 If $w = C_{FN}/C_{FP}$ is chosen, then $q^{*} = 0.5$; that is, weighting by the cost ratio makes 0.5 the cost-correct threshold. In the experiment below, the unweighted model with $p^{*}$ and the model weighted with $w = 20$ with the corrected threshold give almost the same cost (23,460 and 23,515), but applying the uncorrected $p^{*}$ to the weighted model raises the false alarms from 892 to 5,498.
 
 Boosting methods are used in versions adapted to the rare class. **RUSBoost** randomly undersamples the normal class in each round, **SMOTEBoost** generates synthetic anomalies in each round, and **AdaCost** takes the misclassification cost into account when updating example weights. The `scale_pos_weight` parameter of gradient boosting libraries is the counterpart of $w$ above. Because boosting focuses on hard examples, it is sensitive to label noise: a few mislabelled "fraud" examples can collect most of the weight ([boosting](#boosting)).

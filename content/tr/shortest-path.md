@@ -100,6 +100,8 @@ Bazen **her** node çifti arasındaki mesafe gerekir: bütün şehirler arası b
 
 $$d(i, j) \leftarrow \min\big(d(i, j),\; d(i, k) + d(k, j)\big)$$
 
+- $d(i, j)$: $i$'den $j$'ye şimdiye kadar bilinen en kısa mesafe; $k$: bu adımda aktarma noktası olarak izin verilen node.
+
 $k$, $i$, $j$ üzerinde iç içe üç döngü: $O(n^3)$ zaman ve $n \times n$ bir tablo. Negatif edge'lerle çalışır (negatif cycle olmamalı; sonda köşegende negatif bir sayı çıkması bir negatif cycle'ı ele verir).
 
 <!-- fig:floyd -->

@@ -158,6 +158,9 @@ Eşitliğin nedeni kare açılınca görülür: $\sum_{ij} w_{ij}(y_i^2 - 2y_iy_
 
 $$L\,y = \lambda\,D\,y$$
 
+- $L = D - W$: graph Laplacian; $W$: noktalar arasındaki benzerlik ağırlıkları, $D$: her noktanın ağırlık toplamını köşegende tutan derece matrisi.
+- $y$: aranan düşük boyutlu koordinatlar; $\lambda$: özdeğer. Küçük $\lambda$, komşuları birbirine yakın tutan çözüm demektir.
+
 En küçük özdeğer 0'dır ve özvektörü sabittir; bu çözüm atılır. Sonraki $d$ özvektör koordinatları verir. Derece matrisinin kısıtta yer alması, çok bağlantılı (yoğun bölgedeki) noktalara daha fazla önem verir ve yöntemi normalleştirilmiş Laplacian $D^{-1/2}LD^{-1/2}$ üzerinden spectral clustering'e bağlar.
 
 ### Çözümlü örnek

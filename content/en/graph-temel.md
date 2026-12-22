@@ -60,6 +60,8 @@ In a **directed** graph, each node has two degrees:
 
 $$\sum_{v \in V} d(v) = 2\,|E|$$
 
+- $V$: the set of nodes; $d(v)$: the degree of node $v$ (how many edges touch it); $|E|$: the number of edges.
+
 **Why:** every edge has two ends, so it adds exactly 1 to the degree of two nodes. Count all the "edge ends" in the graph: you get $2m$.
 
 **Consequence:** the number of nodes with **odd** degree is always **even**. The sum of all degrees is even. The even degrees add up to an even number, so the odd degrees must also add up to an even number, and that takes an even count of odd numbers.

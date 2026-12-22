@@ -30,6 +30,8 @@ The simplest measure: how many neighbours?
 
 $$C_D(v) = \frac{\deg(v)}{n - 1}$$
 
+- $\deg(v)$: the number of neighbors of $v$; $n$: the number of nodes in the graph. $n - 1$ is the most neighbors a node can have.
+
 Dividing by $n - 1$ makes graphs of different sizes comparable (between 0 and 1).
 
 Example: C has 3 neighbours: $3/4 = 0.75$. A, B, D: $0.5$. E: $0.25$.
@@ -43,6 +45,8 @@ Example: C has 3 neighbours: $3/4 = 0.75$. A, B, D: $0.5$. E: $0.25$.
 How **close** is the node to everyone, on average?
 
 $$C_C(v) = \frac{n - 1}{\sum_{u \ne v} d(v, u)}$$
+
+- $n$: the number of nodes; $\sum_{u \ne v} d(v, u)$: the sum of the distances from $v$ to every other node.
 
 $d(v, u)$ is the shortest path length (previous topic). A small total distance means a large closeness.
 
@@ -85,6 +89,9 @@ The edge version of the same idea is **edge betweenness**: the number of shortes
 
 $$x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u \quad \Longleftrightarrow \quad A\,x = \lambda\,x$$
 
+- $x_v$: the score of $v$; $N(v)$: the neighbors of $v$; $\lambda$: a constant that scales the scores (the eigenvalue).
+- $A$: the adjacency matrix; $x$: the vector holding all scores.
+
 So the score vector is the **eigenvector of the largest eigenvalue** of the adjacency matrix $A$ (the eigenvector topic in the linear algebra part). The Perron-Frobenius theorem guarantees that on a connected graph all its entries are positive. **Power iteration** is enough to compute it: give everyone 1, then repeatedly "sum your neighbours and normalize".
 
 On the example graph the largest eigenvalue is $\lambda \approx 2.21$, and the eigenvector scaled so its largest entry is 1 is:
@@ -107,6 +114,9 @@ Google's original ranking algorithm. Picture a **random surfer**. At each step t
 PageRank is the long-run share of time spent on a page:
 
 $$PR(v) = \frac{1 - d}{n} + d \sum_{u \to v} \frac{PR(u)}{\deg^{\text{out}}(u)}$$
+
+- $PR(v)$: the PageRank of page $v$; $n$: the number of pages; $u \to v$: the pages that link to $v$.
+- $\deg^{\text{out}}(u)$: the number of links $u$ gives out; $\frac{1 - d}{n}$: the share from the surfer teleporting to a random page.
 
 - **$d$ (the damping factor)** is usually **0.85**. Teleporting keeps the surfer from getting stuck even if the graph is disconnected or a page is a dead end.
 - A page's vote is **divided by the number of links it gives**: a link from a directory page with 1,000 links counts for less than one from a page with only 3.

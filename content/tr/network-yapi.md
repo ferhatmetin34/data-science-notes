@@ -88,6 +88,9 @@ Metro hattında ve havayolu ağında hiç üçgen yok: clustering **0**. Hiçbir
 
 $$\bar\ell = \frac{1}{\binom{n}{2}} \sum_{u < v} d(u, v), \qquad \text{diameter} = \max_{u, v} d(u, v)$$
 
+- $d(u, v)$: $u$ ile $v$ arasındaki shortest path uzunluğu (adım sayısı); $\binom{n}{2}$: $n$ node'dan kurulabilecek çift sayısı.
+- $\bar\ell$: bütün çiftlerin ortalama mesafesi; diameter: en uzak çiftin mesafesi.
+
 **Arkadaş grubu:** Ali'den uzaklıklar Banu 1, Can 1, Deniz 2, Ece 3, Fırat 3. Bütün 15 çiftin mesafeleri toplanınca 27 çıkar: $\bar\ell = 27/15 =$ **1,8**. En uzak çiftler Ali–Ece gibi kuzen köprüsünün iki ucundakiler: diameter **3**.
 
 **Metro hattı:** S1'den S6'ya 5 durak. 15 çiftin mesafeleri toplamı 35: $\bar\ell =$ **2,33**, diameter **5**.

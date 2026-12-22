@@ -30,6 +30,8 @@ En basit ölçü: kaç komşu var?
 
 $$C_D(v) = \frac{\deg(v)}{n - 1}$$
 
+- $\deg(v)$: $v$'nin komşu sayısı; $n$: graph'taki node sayısı. $n - 1$, bir node'un en fazla sahip olabileceği komşu sayısıdır.
+
 $n - 1$'e bölmek, farklı büyüklükteki graph'ları karşılaştırılabilir yapar (0 ile 1 arası).
 
 Örnek: C'nin 3 komşusu var: $3/4 = 0{,}75$. A, B, D: $0{,}5$. E: $0{,}25$.
@@ -43,6 +45,8 @@ $n - 1$'e bölmek, farklı büyüklükteki graph'ları karşılaştırılabilir 
 Node herkese ortalama ne kadar **yakın**?
 
 $$C_C(v) = \frac{n - 1}{\sum_{u \ne v} d(v, u)}$$
+
+- $n$: node sayısı; $\sum_{u \ne v} d(v, u)$: $v$'den diğer bütün node'lara olan mesafelerin toplamı.
 
 $d(v, u)$, shortest path uzunluğu (önceki konu). Mesafeler toplamı küçükse closeness büyüktür.
 
@@ -85,6 +89,9 @@ Aynı fikrin edge versiyonu **edge betweenness**'tir: bir edge'in üzerinden ge�
 
 $$x_v = \frac{1}{\lambda} \sum_{u \in N(v)} x_u \quad \Longleftrightarrow \quad A\,x = \lambda\,x$$
 
+- $x_v$: $v$'nin skoru; $N(v)$: $v$'nin komşuları; $\lambda$: skorları ölçekleyen sabit (eigenvalue).
+- $A$: adjacency matrix; $x$: bütün skorları tutan vektör.
+
 Yani skor vektörü, adjacency matrix $A$'nın **en büyük eigenvalue'suna ait eigenvector**'üdür (linear algebra bölümündeki eigenvector konusu). Perron-Frobenius teoremi, connected bir graph'ta bu vektörün bütün elemanlarının pozitif olduğunu garanti eder. Hesaplamak için **power iteration** yeterlidir: herkese 1 ver, sonra tekrar tekrar "komşularının toplamını al ve normalize et".
 
 Örnek graph'ta en büyük eigenvalue $\lambda \approx 2{,}21$ ve en büyüğü 1 olacak şekilde ölçeklenmiş eigenvector:
@@ -107,6 +114,9 @@ Google'ın ilk sıralama algoritması. Bir **rastgele gezen** (random surfer) d�
 PageRank, uzun vadede o sayfada geçirilen zamanın payıdır:
 
 $$PR(v) = \frac{1 - d}{n} + d \sum_{u \to v} \frac{PR(u)}{\deg^{\text{out}}(u)}$$
+
+- $PR(v)$: $v$ sayfasının PageRank'i; $n$: sayfa sayısı; $u \to v$: $v$'ye link veren sayfalar.
+- $\deg^{\text{out}}(u)$: $u$'nun verdiği link sayısı; $\frac{1 - d}{n}$: gezenin rastgele bir sayfaya ışınlanma (teleport) payı.
 
 - **$d$ (damping factor)** genelde **0,85**. Teleport, graph bağlantısız olsa ya da bir sayfa "çıkmaz sokak" olsa bile gezenin takılmamasını sağlar.
 - Bir sayfanın oyu, o sayfanın **kaç link verdiğine bölünür**: 1.000 link veren bir dizin sayfasından gelen link, sadece 3 link veren bir sayfadan gelenden daha az değerlidir.
