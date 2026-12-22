@@ -16180,6 +16180,76 @@ FIGS.volumelab = el => {
   msg = L('Önce birkaç sipariş ekle.', 'Add a few orders first.'); new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.archlab = {
+  get title() { return L('Sipariş akışı: senkron zincir mi, event mi?', 'Order flow: synchronous chain or events?'); },
+  mount(el) {
+    const pre = 'ar' + (uid++) + '_';
+    const SV = [['pay', L('Ödeme', 'Payment'), 200], ['stock', L('Stok', 'Stock'), 50], ['mail', L('E-posta', 'Email'), 300], ['loyal', L('Puan', 'Loyalty points'), 80]];
+    const C = [
+      { id: 'mode', label: L('mimari', 'architecture'), opts: [['sync', L('senkron: sipariş servisi hepsini sırayla çağırır', 'synchronous: the order service calls each in turn')], ['async', L('async: ödeme senkron, gerisi event ile', 'async: payment synchronous, the rest via events')]], val: 'sync' },
+      { id: 'down', label: L('e-posta servisinin hata verme olasılığı', 'chance the email service fails'), min: 0, max: 0.5, step: 0.05, val: 0.1, f: v => pct(v, 0) },
+      { id: 'slow', label: L('e-posta servisinin cevap süresi', 'email service response time'), min: 100, max: 3000, step: 100, val: 300, f: v => v + ' ms' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir müşteri "siparişi tamamla"ya bastığında dört iş yapılmalı: ödeme alınır, stok düşülür, onay e-postası gönderilir, sadakat puanı eklenir. Senkron mimaride sipariş servisi hepsini sırayla çağırır ve hepsi bitince müşteriye cevap verir. Async mimaride sadece ödeme beklenir; "sipariş verildi" event\'i yayınlanır ve diğer servisler onu kendi hızlarında işler. 1.000 siparişi simüle ediyoruz.', 'When a customer presses "complete order", four things must happen: payment is taken, stock is reduced, a confirmation email is sent, loyalty points are added. In the synchronous design the order service calls each in turn and answers the customer when all are done. In the async design only payment is awaited; an "order placed" event is published and the other services handle it at their own pace. We simulate 1,000 orders.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const draw = v => {
+      const lat = { pay: 200, stock: 50, mail: v.slow, loyal: 80 }, fail = { pay: 0.01, stock: 0.005, mail: v.down, loyal: 0.01 };
+      const sync = v.mode === 'sync', r = mulb(99); let ok = 0, tsum = 0, queued = 0;
+      for (let i = 0; i < 1000; i++) { let t = 10, good = true;
+        if (sync) { for (const [k] of SV) { t += lat[k]; if (r() < fail[k]) { good = false; break; } } }
+        else { t += lat.pay + 15; if (r() < fail.pay) good = false; else ['stock', 'mail', 'loyal'].forEach(k => { if (r() < fail[k]) queued++; }); }
+        if (good) ok++; tsum += t; }
+      const W = Math.max(320, svg.clientWidth || 640), narrow = W < 560, H = narrow ? (sync ? 220 : 270) : (sync ? 70 : 210);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const bw = narrow ? (W - 20) / 2 - 6 : sync ? Math.min(150, (W - 130) / 5) : 160, bh = 40;
+      const box = (x, y, t, sub, col) => `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="8" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="1.5"/><text x="${x + bw / 2}" y="${y + 17}" text-anchor="middle" font-size="12.5" font-weight="700" style="fill:var(--ink)">${t}</text><text x="${x + bw / 2}" y="${y + 32}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${sub}</text>`;
+      const arr = (x1, y1, x2, y2, dash, c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c || 'var(--mute)'}" stroke-width="1.6" ${dash ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#arA)"/>`;
+      let g = `<defs><marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>`;
+      const ox = 4, oy = narrow ? 10 : H / 2 - bh / 2;
+      g += box(ox, oy, L('Sipariş servisi', 'Order service'), sync ? L('hepsini bekler', 'waits for all') : L('ödemeyi bekler', 'waits for payment'), '#2a6fdb');
+      if (sync) {
+        SV.forEach(([k, n], i) => { const x = narrow ? (i % 2) * (bw + 12) + 4 : ox + (bw + 30) * (i + 1), y = narrow ? 80 + Math.floor(i / 2) * 60 : oy; const col = k === 'mail' && v.down > 0.15 ? '#e0115f' : '#0a9f6e';
+          g += box(x, y, n, `${lat[k]} ms`, col); if (!narrow) g += arr(x - 30, oy + bh / 2, x - 2, oy + bh / 2); });
+        if (narrow) g += `<text x="4" y="${80 + 2 * 60 + 16}" font-size="11.5" style="fill:var(--mute)">${L('sırayla: ödeme → stok → e-posta → puan', 'in order: payment → stock → email → points')}</text>`;
+      } else {
+        const ex = narrow ? 4 : ox + bw + 30 + bw + 30, ey = narrow ? 140 : oy;
+        const px = narrow ? 4 + bw + 12 : ox + bw + 30, py = narrow ? 10 : oy - 70;
+        g += box(px, Math.max(4, py), L('Ödeme', 'Payment'), '200 ms', '#0a9f6e') + (narrow ? '' : arr(ox + bw, oy + 10, px - 2, Math.max(4, py) + bh / 2));
+        g += `<rect x="${narrow ? 4 : ex}" y="${narrow ? 80 : oy - 6}" width="${narrow ? W - 12 : bw}" height="${narrow ? 44 : bh + 12}" rx="8" fill="#f08c00" fill-opacity=".12" stroke="#f08c00" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${narrow ? W / 2 : ex + bw / 2}" y="${(narrow ? 80 : oy - 6) + 20}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">📨 ${L('SiparisVerildi', 'OrderPlaced')}</text><text x="${narrow ? W / 2 : ex + bw / 2}" y="${(narrow ? 80 : oy - 6) + 36}" text-anchor="middle" font-size="11" style="fill:var(--mute)">${L('kuyruk / Kafka', 'queue / Kafka')}</text>`;
+        if (!narrow) g += arr(ox + bw, oy + bh - 6, ex - 2, oy + bh / 2, true, '#f08c00');
+        SV.slice(1).forEach(([k, n], i) => { const x = narrow ? (i % 2) * (bw + 12) + 4 : ex + bw + 30, y = narrow ? 140 + Math.floor(i / 2) * 60 : oy - 60 + i * 60; const col = k === 'mail' && v.down > 0.15 ? '#e0115f' : '#0a9f6e';
+          g += box(x, y, n, L('kendi hızında', 'at its own pace'), col); if (!narrow) g += arr(ex + bw, oy + bh / 2, x - 2, y + bh / 2, true, '#f08c00'); });
+      }
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`, avg = tsum / 1000;
+      q('kp').innerHTML = tile(ok < 950 ? 'x' : 'a', pct(ok / 1000, 1), L('başarıyla tamamlanan sipariş', 'orders completed successfully')) + tile(avg > 800 ? 'x' : '', fmt(avg, 0) + ' ms', L('müşterinin ortalama bekleme süresi', 'average customer wait')) + (sync ? '' : tile('', queued, L('sonradan yeniden denenen iş (kuyrukta bekledi)', 'jobs retried later (waited in the queue)')));
+      q('t').innerHTML = sync ? L(`Senkron zincirde müşteri bütün servislerin süresini toplamda bekler: 10 + 200 + 50 + ${v.slow} + 80 ≈ ${fmt(340 + v.slow, 0)} ms. Daha kötüsü, zincirin herhangi bir halkası hata verirse sipariş de başarısız olur: e-posta servisi %${fmt(v.down * 100, 0)} hata veriyorsa, siparişlerin yaklaşık bu kadarı sırf bir e-posta yüzünden kaybedilir. Async mimariye geç ve farka bak.`, `In the synchronous chain the customer waits for the sum of all services: 10 + 200 + 50 + ${v.slow} + 80 ≈ ${fmt(340 + v.slow, 0)} ms. Worse, if any link in the chain fails, the order fails too: if the email service fails ${fmt(v.down * 100, 0)}% of the time, about that share of orders is lost just because of an email. Switch to async and compare.`) : L(`Async mimaride müşteri sadece ödemeyi bekler (yaklaşık 225 ms) ve e-posta servisinin hızı ya da hatası siparişi etkilemez. Başarısız e-postalar kuyrukta kalır ve servis düzelince yeniden denenir. Bedeli: müşteri onay e-postasını birkaç saniye, kötü günde birkaç dakika geç alabilir (eventual consistency) ve sistemin izlenmesi daha zordur.`, `In the async design the customer waits only for payment (about 225 ms), and the email service's speed or failures don't affect the order. Failed emails stay in the queue and are retried once the service recovers. The price: the customer may get the confirmation email a few seconds, or on a bad day a few minutes, later (eventual consistency), and the system is harder to monitor.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.chainavail = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Senkron zincirde availability çarpılır', 'In a synchronous chain availability multiplies')}</h3>
+<p class="lead">${L('Bir istek, birbirini senkron çağıran n servisten geçiyor. Her servis ayrı ayrı çok güvenilir olsa bile, hepsinin aynı anda çalışması gerekir.', 'A request passes through n services that call each other synchronously. Even if each service is very reliable on its own, all of them must work at the same time.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('zincirdeki servis sayısı', 'services in the chain')}: <b data-k="nv"></b></span><input type="range" min="1" max="20" value="5" data-k="n"></label><label><span>${L('her servisin availability\'si', 'each service\'s availability')}: <b data-k="av"></b></span><input type="range" min="0" max="3" step="1" value="1" data-k="a"></label></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`), AV = [0.99, 0.999, 0.9995, 0.9999];
+  const draw = () => {
+    const n = +q('n').value, a = AV[+q('a').value]; q('nv').textContent = n; q('av').textContent = pct(a, a === 0.99 ? 0 : a === 0.9995 ? 2 : a === 0.999 ? 1 : 2);
+    const F = frame(q('g'), { x0: 1, x1: 20, y0: Math.min(0.8, a ** 20) - 0.01, y1: 1, h: 230, l: 52, tf: v => fmt(v, 0), yf: v => pct(v, 1), xl: L('servis sayısı', 'number of services'), yl: L('toplam availability', 'overall availability') });
+    let g = F.ax + `<path d="${path(Array.from({ length: 20 }, (_, i) => [i + 1, a ** (i + 1)]), F.X, F.Y)}" fill="none" stroke="#2a6fdb" stroke-width="2.5"/>`;
+    const tot = a ** n; g += `<circle cx="${F.X(n)}" cy="${F.Y(tot)}" r="6" fill="#e0115f"/>`;
+    q('g').innerHTML = g;
+    const down = (1 - tot) * 30 * 24 * 60, d1 = (1 - a) * 30 * 24 * 60, fm = m => m >= 60 ? fmt(m / 60, 1) + L(' saat', ' hours') : fmt(m, 0) + L(' dakika', ' minutes');
+    q('t').innerHTML = L(`Toplam = ${pct(a, 2)}<sup>${n}</sup> = <b>${pct(tot, 2)}</b>. Ayda 30 gün üzerinden: tek servis yaklaşık ${fm(d1)} kapalı kalırken, ${n} servislik zincir yaklaşık <b>${fm(down)}</b> kapalı kalır. Mikroservis sayısı arttıkça senkron çağrılar yerine async iletişim, retry, timeout ve fallback bu yüzden önemlidir.`, `Overall = ${pct(a, 2)}<sup>${n}</sup> = <b>${pct(tot, 2)}</b>. Over a 30-day month, a single service is down about ${fm(d1)}, while a chain of ${n} services is down about <b>${fm(down)}</b>. That's why, as the number of microservices grows, async communication, retries, timeouts and fallbacks matter instead of synchronous calls.`);
+  };
+  q('n').addEventListener('input', draw); q('a').addEventListener('input', draw); new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
