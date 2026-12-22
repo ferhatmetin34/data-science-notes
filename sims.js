@@ -5641,6 +5641,41 @@ FIGS.peeking = el => {
   q('b').addEventListener('click', run); q('s').addEventListener('change', run); run();
 };
 
+SIMS.powerlab = {
+  get title() { return L('Power eğrisi: kaç kişiyle etkiyi yakalarım?', 'Power curve: how many people do I need to catch the effect?'); },
+  mount(el) {
+    const p = 'pl' + (uid++) + '_';
+    const C = [
+      { id: 'd', label: L('effect size (Cohen\'s d)', 'effect size (Cohen\'s d)'), min: 0.1, max: 1.5, step: 0.05, val: 0.5, f: x => fmt(x, 2) },
+      { id: 'n', label: L('grup başına kişi sayısı', 'people per group'), min: 0, max: 80, step: 1, val: 50, f: i => fmt(Math.round(10 ** (0.6 + i * 0.03)), 0) },
+      { id: 'a', label: 'α', opts: [['0.01', L('0,01', '0.01')], ['0.05', L('0,05', '0.05')], ['0.1', L('0,10', '0.10')]], val: '0.05' },
+      { id: 's', label: L('test yönü', 'direction'), opts: [['2', L('two-sided', 'two-sided')], ['1', L('one-sided', 'one-sided')]], val: '2' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İki grubu karşılaştıran bir t-test düşün. Eğri, grup başına kişi sayısı arttıkça power\'ın nasıl yükseldiğini gösteriyor. Effect size\'ı küçült: eğri sağa kayar, yani aynı power için çok daha fazla kişi gerekir. α\'yı büyütmek ya da tek yönlü test seçmek eğriyi sola çeker. Kesikli çizgi %80 hedefi.', 'Think of a t-test comparing two groups. The curve shows how power rises as the number of people per group grows. Shrink the effect size: the curve moves right, so the same power needs far more people. A larger α or a one-sided test pulls the curve left. The dashed line is the 80% target.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, p)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const pw = (d, n, a, s) => { const z = invPhi(1 - a / s), nc = d * Math.sqrt(n / 2); return s === 2 ? Phi(nc - z) + Phi(-nc - z) : Phi(nc - z); };
+    const need = (d, a, s, t) => { const z = invPhi(1 - a / s) + invPhi(t); return Math.ceil(2 * z * z / (d * d)) + 1; };
+    const draw = v => {
+      const d = +v.d, a = +v.a, s = +v.s, n = Math.round(10 ** (0.6 + v.n * 0.03)), P = pw(d, n, a, s), lo = 0.6, hi = 3.0;
+      const svg = q('g'), F = frame(svg, { x0: lo, x1: hi, y0: 0, y1: 1, h: 250, l: 48, tf: x => fmt(10 ** x, 0), yf: y => pct(y, 0), xl: L('grup başına kişi (log ölçek)', 'people per group (log scale)'), yl: 'power' });
+      let g = F.ax + `<line x1="${F.X(lo)}" x2="${F.X(hi)}" y1="${F.Y(0.8)}" y2="${F.Y(0.8)}" stroke="#e0115f" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+      [[0.2, L('küçük', 'small'), 0.25], [0.5, L('orta', 'medium'), 0.45], [0.8, L('büyük', 'large'), 0.65]].forEach(([dd, lb, yl]) => {
+        g += `<path d="${path(curve(x => pw(dd, 10 ** x, a, s), lo, hi, 120), F.X, F.Y)}" fill="none" stroke="var(--mute)" stroke-opacity=".45" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+        const xn = Math.log10(need(dd, a, s, yl)); if (xn > lo && xn < hi - 0.25) g += `<text x="${F.X(xn) + 6}" y="${F.Y(yl) + 4}" font-size="11" style="fill:var(--mute)">d = ${fmt(dd, 1)} (${lb})</text>`;
+      });
+      g += `<path d="${path(curve(x => pw(d, 10 ** x, a, s), lo, hi, 160), F.X, F.Y)}" fill="none" stroke="var(--h0)" stroke-width="2.8"/>`;
+      g += `<circle cx="${F.X(Math.log10(n))}" cy="${F.Y(P)}" r="7" fill="#e0115f"/>`;
+      svg.innerHTML = g;
+      const n80 = need(d, a, s, 0.8), n90 = need(d, a, s, 0.9), tile = (c, x, l) => `<div class="${c}"><b>${x}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(P, 0), L(`grup başına ${fmt(n, 0)} kişiyle power`, `power with ${fmt(n, 0)} per group`)) + tile('', fmt(n80, 0), L('%80 power için grup başına', 'per group for 80% power')) + tile('', fmt(n90, 0), L('%90 power için grup başına', 'per group for 90% power')) + tile('x', pct(1 - P, 0), L('etkiyi kaçırma olasılığı (β)', 'chance of missing the effect (β)'));
+      q('t').innerHTML = P < 0.5 ? L(`Bu çalışma, gerçekten var olan bir etkiyi yarıdan fazla ihtimalle kaçırır. "Fark bulamadık" sonucu burada neredeyse hiçbir şey söylemez.`, `This study misses a real effect more often than not. A "no difference found" result says almost nothing here.`) : P < 0.8 ? L(`Power %80'in altında: etki varsa bile her ${fmt(Math.round(1 / (1 - P)), 0)} çalışmadan yaklaşık 1'i onu kaçırır. %80 için grup başına ${fmt(n80, 0)} kişi gerekir.`, `Power is below 80%: even if the effect is real, about 1 in ${fmt(Math.round(1 / (1 - P)), 0)} studies misses it. 80% needs ${fmt(n80, 0)} per group.`) : L(`Yeterli power: etki gerçekse bu çalışma onu %${Math.round(P * 100)} ihtimalle yakalar.`, `Enough power: if the effect is real, this study catches it ${Math.round(P * 100)}% of the time.`);
+    };
+    wire(el.querySelector('.ctl'), C, p, draw);
+  }
+};
+
 // ---------- graph helpers (graph theory part) ----------
 // nodes: [{x,y,l,c}] in 0..1 coords; edges: [{a,b,w,d (directed),k (curve offset),c (color),sw}]
 let gmk = 0;

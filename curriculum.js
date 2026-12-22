@@ -67,6 +67,7 @@ window.CURRICULUM = [
  { p: ['Hypothesis testing ve experiment design', 'Hypothesis testing and experiment design'], d: ['Karar vermek: p-value, error types, power ve A/B testing.', 'Making decisions: p-values, error types, power and A/B tests.'], topics: [
   { id: 'hipotez-mantigi', t: ['Hypothesis testing mantığı ve p-value', 'The logic of hypothesis testing and the p-value'], n: ['5.1', '5.2'], c: true, sim: 'pvalsim', k: [] },
   { id: 'hata-guc', t: ['Type I error, Type II error ve statistical power', 'Type I error, Type II error and statistical power'], n: ['5.3'], c: true, sim: 'power', k: [] },
+  { id: 'power-analizi', t: ['Power analizi ve sample size', 'Power analysis and sample size'], n: ['5.3'], c: true, sim: 'powerlab', k: [] },
   { id: 'test-secimi', t: ['Parametric testler: z-test, t-test, paired t-test, Welch', 'Parametric tests: z-test, t-test, paired t-test, Welch'], n: ['5.4'], c: true, sim: 'ttestlab', k: [] },
   { id: 'varsayim-testleri', t: ['Varsayım kontrolleri: normality ve equal variance', 'Checking assumptions: normality and equal variance'], n: [], c: true, sim: 'qqlab', k: [] },
   { id: 'nonparametrik', t: ['Non-parametric testler: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman', 'Non-parametric tests: Mann-Whitney U, Wilcoxon, Kruskal-Wallis, Friedman'], n: [], c: true, sim: 'ranklab', k: [] },
