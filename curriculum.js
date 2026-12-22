@@ -247,7 +247,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Privacy ve trustworthy ML', 'Privacy and trustworthy ML'], d: ['Data\'yı korumak, adil ve güvenilir model kurmak.', 'Protecting data and building fair, reliable models.'], topics: [
   { id: 'federated', t: ['Federated learning', 'Federated learning'], n: [], c: true, sim: 'fedlab', k: [] },
-  { id: 'differential-privacy', t: ['Differential privacy', 'Differential privacy'], n: [], k: ['Epsilon and the privacy budget', 'DP-SGD'] },
+  { id: 'differential-privacy', t: ['Differential privacy', 'Differential privacy'], n: [], c: true, sim: 'privlab', k: [] },
   { id: 'confidential', t: ['Confidential computing, homomorphic encryption ve secure multi-party computation', 'Confidential computing, homomorphic encryption and secure multi-party computation'], n: [], k: [] },
   { id: 'fairness', t: ['Fairness ve bias in ML', 'Fairness and bias in ML'], n: [], k: ['Fairness metrics', 'Mitigation'] },
   { id: 'adversarial', t: ['Adversarial robustness', 'Adversarial robustness'], n: [], k: [] },

@@ -15540,6 +15540,55 @@ SIMS.pipelab = {
   }
 };
 
+const EPS = [0.1, 0.2, 0.25, 0.5, 1, 2, 3, 5, 10];
+const lapRand = b => { const u = Math.random() - 0.5; return -b * Math.sign(u) * Math.log(1 - 2 * Math.abs(u)); };
+SIMS.privlab = {
+  get title() { return L('Laplace mechanism: gürültü ne kadar, gizlilik ne kadar?', 'Laplace mechanism: how much noise, how much privacy?'); },
+  mount(el) {
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir hastane "kaç hastamızda diyabet var?" sorusunu cevaplıyor. Gerçek cevap 120. Sen de veri setindeysen gerçek cevap 121 olur. Cevaba gürültü eklenir. Mavi eğri "sen yokken", kırmızı eğri "sen varken" yayınlanabilecek cevapların dağılımı. İki eğri ne kadar üst üste binerse, yayınlanan sayıya bakan biri senin veri setinde olup olmadığını o kadar az anlayabilir.', 'A hospital answers "how many of our patients have diabetes?". The true answer is 120. If you are in the data, the true answer is 121. Noise is added to the answer. The blue curve shows the answers that could be published "without you", the red curve "with you". The more the two curves overlap, the less anyone looking at the published number can tell whether you are in the data.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>ε (epsilon): <b data-k="ev"></b></span><input type="range" min="0" max="8" step="1" value="3" data-k="e"></label><label><span>${L('aynı soru kaç kez soruldu', 'times the same question was asked')}: <b data-k="kv"></b></span><input type="range" min="1" max="50" step="1" value="1" data-k="k"></label></div>
+<div class="btns"><button class="p" data-k="b">${L('Bir cevap yayınla', 'Publish one answer')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`); let pub = [];
+    const draw = () => {
+      const eps = EPS[+q('e').value], k = +q('k').value, b = 1 / eps, bk = b / Math.sqrt(k);
+      q('ev').textContent = fmt(eps, 2); q('kv').textContent = k;
+      const sd = Math.SQRT2 * b / Math.sqrt(k), w = Math.max(4, 5 * sd), x0 = 120.5 - w, x1 = 120.5 + w;
+      const dens = (x, m) => k === 1 ? Math.exp(-Math.abs(x - m) / b) / (2 * b) : pdf((x - m) / sd) / sd;
+      const ymax = dens(120, 120) * 1.15, F = frame(q('g'), { x0, x1, y0: 0, y1: ymax, h: 250, l: 40, tf: v => fmt(v, 0), yf: () => '', xl: L('yayınlanan cevap', 'published answer'), yl: L('olasılık', 'probability') });
+      let s = F.ax + `<path d="${path(curve(x => dens(x, 120), x0, x1, 300), F.X, F.Y)}" fill="var(--h0)" fill-opacity=".18" stroke="var(--h0)" stroke-width="2.5"/><path d="${path(curve(x => dens(x, 121), x0, x1, 300), F.X, F.Y)}" fill="#e0115f" fill-opacity=".12" stroke="#e0115f" stroke-width="2.5"/>`;
+      [120, 121].forEach((m, i) => { s += `<line x1="${F.X(m)}" x2="${F.X(m)}" y1="${F.Y(0)}" y2="${F.Y(ymax * 0.95)}" stroke="${i ? '#e0115f' : 'var(--h0)'}" stroke-dasharray="4 3"/>`; });
+      pub.forEach(v => { if (v > x0 && v < x1) s += `<circle cx="${F.X(v)}" cy="${F.Y(ymax * 0.06)}" r="5" fill="#f08c00" stroke="#fff"/>`; });
+      q('g').innerHTML = s;
+      const tot = eps * k, guess = Math.exp(tot) / (1 + Math.exp(tot)), tile = (c, a, l) => `<div class="${c}"><b>${a}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('', `±${fmt(sd, 1)}`, L('tipik hata (standart sapma)', 'typical error (standard deviation)')) + tile('a', fmt(tot, 2), L('harcanan toplam ε (k × ε)', 'total ε spent (k × ε)')) + tile('', `${fmt(Math.exp(tot), 2)}×`, L('bir sonucun "sen varken" ve "sen yokken" olasılık oranı en fazla', 'at most this ratio between "with you" and "without you" probabilities')) + tile(guess > 0.8 ? 'x' : '', pct(Math.min(guess, 0.9999), 0), L('saldırganın "veri setinde mi?" tahmininin en iyi doğruluğu', 'best accuracy of an attacker guessing "is this person in the data?"'));
+      q('t').innerHTML = (k > 1 ? L(`Aynı soruyu ${k} kez sorup cevapların ortalamasını alan biri gürültüyü √${k} kat azaltır: eğriler ayrışır. Her cevap ε harcar, toplam ${fmt(tot, 2)} olur. Bu yüzden bir "privacy budget" konur ve dolunca yeni soru cevaplanmaz.`, `Someone who asks the same question ${k} times and averages the answers shrinks the noise by a factor of √${k}: the curves separate. Every answer spends ε, so the total becomes ${fmt(tot, 2)}. That's why a "privacy budget" is set, and once it's used up no more questions are answered.`) : L(`ε = ${fmt(eps, 2)}: gürültünün ölçeği 1/ε = ${fmt(b, 2)}. Küçük ε → çok gürültü, güçlü gizlilik, az doğruluk. Büyük ε → az gürültü, zayıf gizlilik. Pratikte ε genelde 0,1 ile 10 arasında seçilir.`, `ε = ${fmt(eps, 2)}: the noise scale is 1/ε = ${fmt(b, 2)}. Small ε → lots of noise, strong privacy, low accuracy. Large ε → little noise, weak privacy. In practice ε is usually chosen between 0.1 and 10.`)) + (pub.length ? ' ' + L(`Turuncu noktalar yayınlanan cevaplar: son cevap ${fmt(pub[pub.length - 1], 1)}.`, `Orange dots are published answers: the last one is ${fmt(pub[pub.length - 1], 1)}.`) : '');
+    };
+    q('b').addEventListener('click', () => { const eps = EPS[+q('e').value], k = +q('k').value; let s = 0; for (let i = 0; i < k; i++) s += 120 + lapRand(1 / eps); pub.push(s / k); if (pub.length > 30) pub.shift(); draw(); });
+    q('e').addEventListener('input', () => { pub = []; draw(); }); q('k').addEventListener('input', () => { pub = []; draw(); }); draw();
+  }
+};
+
+FIGS.randresp = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Randomized response: yazı tura ile dürüst cevap', 'Randomized response: honest answers with a coin')}</h3>
+<p class="lead">${L('Hassas bir soru: "Hiç vergi kaçırdın mı?" Her kişi gizlice yazı tura atar. Yazı gelirse dürüst cevap verir. Tura gelirse bir daha atar ve ikinci atış yazıysa "evet", turaysa "hayır" der. Kimse bir kişinin "evet"inin gerçek mi yoksa paradan mı geldiğini bilemez, ama toplam oran yine de hesaplanabilir.', 'A sensitive question: "Have you ever evaded tax?" Each person secretly flips a coin. Heads: answer honestly. Tails: flip again and say "yes" for heads, "no" for tails. Nobody can tell whether a person\'s "yes" is real or came from the coin, but the overall rate can still be estimated.')}</p>
+<div class="ctl"><label><span>${L('gerçek "evet" oranı', 'true "yes" rate')}: <b data-k="pv"></b></span><input type="range" min="0" max="0.6" step="0.01" value="0.1" data-k="p"></label></div>
+<div class="btns"><button class="p" data-k="b">${L('1000 kişiye sor', 'Ask 1000 people')}</button></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const run = () => {
+    const p = +q('p').value, n = 1000; q('pv').textContent = pct(p, 0);
+    let yes = 0, honest = 0, coinYes = 0; for (let i = 0; i < n; i++) { const truth = Math.random() < p; if (Math.random() < 0.5) { honest++; if (truth) yes++; } else if (Math.random() < 0.5) { yes++; coinYes++; } }
+    const obs = yes / n, est = (obs - 0.25) / 0.5, s = q('g'), W = Math.max(300, s.clientWidth || 600), H = 150;
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const lw = W < 420 ? 105 : 140, bar = (y, a, b, lab, col) => { const X = v => lw + v * (W - lw - 50); return `<text x="0" y="${y + 15}" font-size="12.5" style="fill:var(--ink)">${lab}</text><rect x="${X(0)}" y="${y}" width="${X(a) - X(0)}" height="22" fill="${col}" fill-opacity=".8"/><rect x="${X(a)}" y="${y}" width="${X(a + b) - X(a)}" height="22" fill="#f08c00" fill-opacity=".7"/><text x="${X(a + b) + 6}" y="${y + 15}" font-size="12" style="fill:var(--ink)">${pct(a + b, 1)}</text>`; };
+    s.innerHTML = bar(10, p, 0, L('gerçek oran', 'true rate'), '#2a6fdb') + bar(50, (yes - coinYes) / n, coinYes / n, L('gözlenen "evet"', 'observed "yes"'), '#2a6fdb') + bar(90, Math.max(0, est), 0, L('tahmin', 'estimate'), '#0a9f6e') + `<text x="0" y="140" font-size="11" style="fill:var(--mute)">${L('mavi: dürüst "evet", turuncu: paranın söylettiği "evet"', 'blue: honest "yes", orange: "yes" forced by the coin')}</text>`;
+    q('t').innerHTML = L(`Hesap: gözlenen oran = 0,5 × gerçek oran + 0,25 (çünkü insanların yarısı paraya bakıp, onların da yarısı "evet" diyor). Bu yüzden gerçek oran ≈ (gözlenen − 0,25) / 0,5 = (${fmt(obs, 3)} − 0,25) / 0,5 = <b>${fmt(est, 3)}</b>. Gerçek değer ${fmt(p, 2)}. Tek tek kişiler korunur; bedeli, tahminin daha gürültülü olmasıdır. Bu yöntem ε = ln 3 ≈ 1,1 differential privacy sağlar.`, `Calculation: observed rate = 0.5 × true rate + 0.25 (half the people follow the coin, and half of those say "yes"). So true rate ≈ (observed − 0.25) / 0.5 = (${fmt(obs, 3)} − 0.25) / 0.5 = <b>${fmt(est, 3)}</b>. The true value is ${fmt(p, 2)}. Individuals are protected; the price is a noisier estimate. This method gives differential privacy with ε = ln 3 ≈ 1.1.`);
+  };
+  q('b').addEventListener('click', run); q('p').addEventListener('input', run); run();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
