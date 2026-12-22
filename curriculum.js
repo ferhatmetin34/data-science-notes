@@ -288,7 +288,7 @@ window.CURRICULUM = [
   { id: 'nosql', t: ['NoSQL databases', 'NoSQL databases'], n: [], c: true, sim: 'nosqllab', k: [] },
   { id: 'arama-motorlari', t: ['Elasticsearch ve arama motorları', 'Elasticsearch and search engines'], n: [], c: true, sim: 'esclab', k: [] },
   { id: 'boyutsal-model', t: ['Dimensional modeling: star schema, snowflake, SCD', 'Dimensional modeling: star schema, snowflake, SCDs'], n: [], c: true, sim: 'dimlab', k: [] },
-  { id: 'veri-formatlari', t: ['Data formats: CSV, JSON, Avro, Parquet', 'Data formats: CSV, JSON, Avro, Parquet'], n: [], k: ['Serialization and compression', 'Schema evolution', 'Parquet row groups and predicate pushdown'] },
+  { id: 'veri-formatlari', t: ['Data formats: CSV, JSON, Avro, Parquet', 'Data formats: CSV, JSON, Avro, Parquet'], n: [], c: true, sim: 'fmtlab', k: [] },
  ]},
  { p: ['System design ve distributed systems', 'System design and distributed systems'], d: ['Büyük sistemler nasıl ayakta kalır ve büyür.', 'How large systems stay up and grow.'], topics: [
   { id: 'system-design', t: ['System design temelleri: latency, throughput, scalability, availability', 'System design basics: latency, throughput, scalability, availability'], n: [], k: ['Vertical vs horizontal scaling', 'SLA, SLO, SLI and the nines', 'Back-of-the-envelope estimates'] },

@@ -15370,6 +15370,67 @@ SIMS.dimlab = {
   }
 };
 
+// ---- db:fmtlab ----
+SIMS.fmtlab = {
+  get title() { return L('Veri formatları: Parquet\'ten ne kadar okunur, şema değişince ne olur?', 'Data formats: how much of a Parquet file is read, and what happens when the schema changes?'); },
+  mount(el) {
+    const pre = 'fm' + (uid++) + '_';
+    const COLS = { yolculuk_id: 1.192, baslangic: 1.72, istasyon: 0.204, sure_dk: 0.265, uye_tipi: 0.028, elektrikli: 0.026, ucret: 0.474 };
+    const SEL = [['all', L('bütün sütunlar', 'all columns')], ['iu', L('istasyon + ucret', 'station + fare')], ['bu', L('baslangic + ucret', 'start + fare')], ['ut', L('yalnızca uye_tipi', 'user_type only')]];
+    const SELC = { all: Object.keys(COLS), iu: ['istasyon', 'ucret'], bu: ['baslangic', 'ucret'], ut: ['uye_tipi'] };
+    const CH = [
+      ['addd', L('varsayılanlı alan ekle', 'add a field with a default'), 1, 1, L('Yeni okuyucu eski veride olmayan alanı varsayılanla doldurur; eski okuyucu yeni alanı görmezden gelir.', 'The new reader fills the field missing from old data with the default; the old reader ignores the new field.')],
+      ['add', L('varsayılansız alan ekle', 'add a field without a default'), 0, 1, L('Yeni okuyucu eski veride bu alanı bulamaz ve dolduracak bir değeri yoktur, okuma hata verir.', 'The new reader cannot find this field in old data and has no value to fill it with, so the read fails.')],
+      ['deld', L('varsayılanlı alanı sil', 'remove a field that had a default'), 1, 1, L('Yeni okuyucu eski verideki fazla alanı atlar; eski okuyucu yeni veride eksik olan alanı varsayılanla doldurur.', 'The new reader skips the extra field in old data; the old reader fills the field missing from new data with the default.')],
+      ['del', L('varsayılansız alanı sil', 'remove a field without a default'), 1, 0, L('Eski okuyucu yeni veride bu alanı arar, bulamaz ve varsayılanı olmadığı için hata verir.', 'The old reader looks for this field in new data, cannot find it, and fails because there is no default.')],
+      ['ren', L('alan adını değiştir (alias ile)', 'rename a field (with an alias)'), 1, 0, L('Yeni şemadaki alias eski adı tanır; eski okuyucu yeni adı bilmez.', 'The alias in the new schema recognizes the old name; the old reader does not know the new name.')],
+      ['wid', 'int → long', 1, 0, L('int değeri long okumak güvenli bir genişletmedir (promotion); long değeri int\'e sığmayabileceği için ters yön izinli değildir.', 'Reading an int as long is a safe widening (promotion); the reverse is not allowed because a long may not fit in an int.')],
+      ['str', 'int → string', 0, 0, L('Sayı ile metin arasında otomatik dönüşüm yoktur; iki yön de bozulur.', 'There is no automatic conversion between number and text; both directions break.')],
+      ['enm', L('enum\'a değer ekle', 'add an enum value'), 1, 0, L('Yeni okuyucu eski değerlerin hepsini tanır; eski okuyucu yeni değeri ("kurumsal") tanımaz. Enum\'a varsayılan sembol tanımlamak bu sorunu giderir.', 'The new reader knows all old values; the old reader does not know the new value ("kurumsal"). Defining a default symbol for the enum fixes this.')]];
+    const C = [
+      { id: 'md', label: L('ne incelensin?', 'what to explore?'), opts: [['rg', L('Parquet: sütun seçimi ve row group atlama', 'Parquet: column selection and row group skipping')], ['ev', L('Avro: schema evolution uyumluluğu', 'Avro: schema evolution compatibility')]], val: 'rg' },
+      { id: 'cl', label: L('sorgunun istediği sütunlar', 'columns the query needs'), opts: SEL, val: 'iu' },
+      { id: 'dy', label: L('filtre: ayın son kaç günü', 'filter: last how many days of the month'), min: 1, max: 30, step: 1, val: 6 },
+      { id: 'or', label: L('dosyadaki satır sırası', 'row order in the file'), opts: [['s', L('zamana göre sıralı', 'sorted by time')], ['r', L('karışık', 'shuffled')]], val: 's' },
+      { id: 'gs', label: L('row group boyutu (satır)', 'row group size (rows)'), opts: [['12500', '12.500'], ['25000', '25.000'], ['50000', '50.000'], ['100000', '100.000'], ['200000', '200.000']], val: '50000' },
+      { id: 'ch', label: L('şema değişikliği', 'schema change'), opts: CH.map(c => [c[0], c[1]]), val: 'add' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İlk modda 200.000 satırlık bir bisiklet yolculuğu dosyası (Parquet + snappy, 3,91 MB) üzerinde bir sorgunun diskten ne kadar okuması gerektiğine bakıyoruz: yalnızca istenen sütunlar okunur ve min/max istatistiği filtreye uymayan row group\'lar atlanır. İkinci modda Avro şemasında yapılan bir değişikliğin eski ve yeni okuyucular için ne anlama geldiğini görüyorsun.', 'In the first mode we look at how much a query must read from disk on a 200,000-row bike trip file (Parquet + snappy, 3.91 MB): only the requested columns are read, and row groups whose min/max statistics do not match the filter are skipped. In the second mode you see what a change to an Avro schema means for old and new readers.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="tbl" data-k="tw"><table><thead><tr><th>${L('değişiklik', 'change')}</th><th>backward</th><th>forward</th><th>full</th></tr></thead><tbody data-k="tb"></tbody></table></div>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const yn = v => v ? `<span style="color:#2f9e44;font-weight:700">${L('evet', 'yes')}</span>` : `<span style="color:#c92a2a;font-weight:700">${L('hayır', 'no')}</span>`;
+    const draw = P => {
+      const rg = P.md === 'rg';
+      for (const c of C) if (c.id !== 'md') el.querySelector(`label[for="${pre + c.id}"]`).style.display = ((c.id === 'ch') !== rg) ? '' : 'none';
+      q('tw').style.display = rg ? 'none' : ''; q('g').style.display = rg ? '' : 'none';
+      if (!rg) {
+        q('tb').innerHTML = CH.map(c => `<tr style="${c[0] === P.ch ? 'outline:2px solid var(--acc)' : ''}"><td>${c[1]}</td><td>${yn(c[2])}</td><td>${yn(c[3])}</td><td>${yn(c[2] && c[3])}</td></tr>`).join('');
+        const c = CH.find(x => x[0] === P.ch);
+        q('kp').innerHTML = tile(c[2] ? '' : 'a', c[2] ? L('evet', 'yes') : L('hayır', 'no'), L('backward: yeni şema eski veriyi okur', 'backward: new schema reads old data')) + tile(c[3] ? '' : 'a', c[3] ? L('evet', 'yes') : L('hayır', 'no'), L('forward: eski şema yeni veriyi okur', 'forward: old schema reads new data'));
+        q('t').innerHTML = `<b>${L('Tablo nasıl okunur?', 'How to read the table')}</b> ` + L('Backward uyumluluk, şemayı güncelleyen okuyucunun (örneğin yeni sürüm bir rapor işi) eski dosyaları okuyabilmesidir; forward uyumluluk, henüz güncellenmemiş bir okuyucunun yeni şemayla yazılmış veriyi okuyabilmesidir. Full ikisinin birden sağlanmasıdır. Sonuçlar Python bölümünde fastavro ile her iki yön denenerek elde edildi. ', 'Backward compatibility means a reader that updated the schema (say a new version of a report job) can read old files; forward compatibility means a reader not yet updated can read data written with the new schema. Full means both hold. The results come from trying both directions with fastavro in the Python section. ') + c[4];
+        return; }
+      const N = 200000, gs = +P.gs, G = Math.max(1, Math.round(N / gs)), s = P.dy / 30;
+      const read = P.or === 's' ? Math.min(G, Math.ceil(s * G - 1e-9)) : G * (1 - Math.pow(1 - s, gs));
+      const cols = [...new Set([...SELC[P.cl], 'baslangic'])], total = Object.values(COLS).reduce((a, v) => a + v, 0);
+      const colMB = cols.reduce((a, c) => a + COLS[c], 0), mb = colMB * read / G;
+      const svg = q('g'), W = Math.max(300, svg.clientWidth || 560), H = 140, l = 150, r = 70, t = 24;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const X = v => l + (W - l - r) * v / total;
+      const bars = [[L('bütün dosya', 'whole file'), total, '#adb5bd'], [L('yalnızca sütunlar', 'columns only'), colMB, '#4c6ef5'], [L('sütunlar + row group atlama', 'columns + row group skipping'), mb, '#2f9e44']];
+      let g = `<text x="0" y="14" font-size="12" fill="currentColor">${L('diskten okunan veri (MB)', 'data read from disk (MB)')}</text>`;
+      bars.forEach(([lab, v, col], i) => { const y = t + i * 36; g += `<text x="${l - 6}" y="${y + 19}" font-size="12" text-anchor="end" fill="currentColor">${lab}</text><rect x="${l}" y="${y + 5}" width="${Math.max(2, X(v) - l)}" height="20" rx="3" fill="${col}"/><text x="${X(v) + 5}" y="${y + 20}" font-size="12" fill="currentColor">${fmt(v, 2)}</text>`; });
+      svg.innerHTML = g;
+      q('kp').innerHTML = tile('', `${fmt(read, read % 1 ? 1 : 0)} / ${G}`, L('okunan row group', 'row groups read')) + tile('a', fmt(mb / total * 100, 1) + '%', L('dosyanın okunan payı', 'share of the file read'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Gri çubuk dosyanın tamamı, mavi çubuk yalnızca sorgunun istediği sütunlar (filtre sütunu baslangic da okunmak zorundadır), yeşil çubuk ise filtreye uymayan row group\'lar atlandıktan sonra kalan okumadır. Satırlar zamana göre sıralıysa her row group\'un min/max tarihi dar bir aralıktadır ve filtre çoğunu atlatır; satırlar karışıksa her row group ayın bütün günlerini içerir ve hiçbiri atlanamaz. Sütun sayısının row group atlamadan daha büyük kazanç sağlayabildiğine, küçük row group\'ların daha ince atlamaya izin verdiğine bak.', 'The grey bar is the whole file, the blue bar only the columns the query needs (the filter column start must be read too), and the green bar what remains after skipping row groups that do not match the filter. If rows are sorted by time, each row group\'s min/max date spans a narrow range and the filter skips most of them; if rows are shuffled, every row group covers all days of the month and none can be skipped. Notice that column pruning can save more than row group skipping, and that smaller row groups allow finer skipping.');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
