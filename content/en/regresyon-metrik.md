@@ -17,9 +17,16 @@ $$MAE = \frac{1}{n}\sum|y_i-\hat{y}_i| \qquad RMSE = \sqrt{\frac{1}{n}\sum(y_i-\
 | RMSE | When big errors are very costly |
 | RMSLE | When relative error matters and the target spans a wide range |
 
-**RMSLE is relative:** actual 100 forecast 90 and actual 10,000 forecast 9,000 get almost the same penalty (0.104 and 0.105).
+**RMSLE looks at the percentage of the gap, not the gap itself.** Take two forecasts; both are 10% below the actual value:
 
-**It penalizes under-forecasts more:** with actual 100, saying 90 costs 0.104; saying 110 costs 0.094. Medicine delivery example: promising "arrives in 7 days" and delivering in 10 is far more dangerous than delivering early.
+| | Actual | Forecast | Gap | Gap as a percentage | Error as RMSE sees it | Error as RMSLE sees it |
+|---|---|---|---|---|---|---|
+| Small store | 100 | 90 | 10 | 10% | 10 | 0.104 |
+| Big store | 10,000 | 9,000 | 1,000 | 10% | 1,000 | 0.105 |
+
+For RMSE the big store's error is 100 times larger, because the gap is 1,000. RMSLE penalizes both forecasts almost equally (0.104 and 0.105), because both missed the actual value by the same share, 10%. The calculation: $\ln(100 + 1) - \ln(90 + 1) = 0.104$ and $\ln(10{,}001) - \ln(9{,}001) = 0.105$. That is why, in data with both slow-selling and fast-selling products, RMSLE stops a few fast sellers from deciding the whole error.
+
+**It penalizes an under-forecast a little more than an over-forecast of the same size:** with actual 100, saying 90 (10 too low) costs 0.104, saying 110 (10 too high) costs 0.094. That makes it a good fit where falling short is more expensive. For example, a pharmacy that under-forecasts demand for a medicine and runs out is worse off than one that over-forecasts and keeps a few extra boxes.
 
 Percentage metrics:
 

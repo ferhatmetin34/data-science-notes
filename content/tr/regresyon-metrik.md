@@ -17,9 +17,16 @@ $$MAE = \frac{1}{n}\sum|y_i-\hat{y}_i| \qquad RMSE = \sqrt{\frac{1}{n}\sum(y_i-\
 | RMSE | Büyük hatalar çok pahalıysa |
 | RMSLE | Oransal hata önemliyse, hedef geniş aralıktaysa |
 
-**RMSLE oransaldır:** gerçek 100 tahmin 90 ile gerçek 10.000 tahmin 9.000 neredeyse aynı cezayı alır (0,104 ve 0,105).
+**RMSLE farkın kendisine değil, yüzdesine bakar.** İki tahmin düşünelim; ikisi de gerçek değerin %10 altında kalıyor:
 
-**Düşük tahmini daha çok cezalandırır:** gerçek 100 iken 90 demek 0,104; 110 demek 0,094. İlaç teslimatı örneği: "7 günde gelir" deyip 10 günde getirmek, erken getirmekten çok daha tehlikelidir.
+| | Gerçek | Tahmin | Fark | Yüzde olarak fark | RMSE'nin gördüğü hata | RMSLE'nin gördüğü hata |
+|---|---|---|---|---|---|---|
+| Küçük mağaza | 100 | 90 | 10 | %10 | 10 | 0,104 |
+| Büyük mağaza | 10.000 | 9.000 | 1.000 | %10 | 1.000 | 0,105 |
+
+RMSE'ye göre büyük mağazanın hatası 100 kat daha büyüktür, çünkü aradaki fark 1.000'dir. RMSLE ise iki tahmini neredeyse aynı cezalandırır (0,104 ve 0,105), çünkü ikisi de gerçeği aynı oranda, %10 kaçırmıştır. Hesap: $\ln(100 + 1) - \ln(90 + 1) = 0{,}104$ ve $\ln(10.001) - \ln(9.001) = 0{,}105$. Bu yüzden hem az satan hem çok satan ürünlerin bulunduğu bir veride RMSLE, çok satan birkaç ürünün hatanın tamamını belirlemesini engeller.
+
+**Eksik tahmini, aynı miktardaki fazla tahminden biraz daha çok cezalandırır:** gerçek 100 iken 90 demek (10 eksik) 0,104 ceza alır, 110 demek (10 fazla) 0,094. Bu yüzden eksik kalmanın daha pahalı olduğu işlerde uygundur. Örneğin bir eczanenin ilaç talebini az tahmin edip rafı boş bırakması, biraz fazla tahmin edip birkaç kutu fazla stok tutmasından daha kötüdür.
 
 Yüzdesel metrikler:
 
