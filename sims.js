@@ -17581,6 +17581,66 @@ ${col(L('kullanım', 'use'), [n(L('ciro dashboard\'u', 'revenue dashboard'), L('
 </div>
 <p class="note">${L('Kırmızı kutular açık kişisel veri (PII) taşıyor. Lineage grafiği iki soruyu dakikalar içinde cevaplatır: "Bu raporun bu sayısı hangi kaynaktan geliyor?" ve "Bu kişisel veri hangi tablolara, dosyalara ve modellere yayıldı?" Son kutu, staging\'deki maskelemenin atlandığı ve ham e-postanın bir partnere giden dosyaya sızdığı yeri gösteriyor. Bir müşteri "verimi silin" dediğinde silinmesi gereken her yer de bu grafikten bulunur.', 'Red boxes carry personal data (PII) in the clear. A lineage graph answers two questions in minutes: "Which source does this number in this report come from?" and "Which tables, files and models has this personal data spread to?" The last box shows where the masking in staging was bypassed and raw email leaked into a file sent to a partner. When a customer says "delete my data", every place it must be deleted from is found on this graph too.')}</p></div>`;
 };
+SIMS.billlab = {
+  get title() { return L('Aylık bulut faturasını küçült', 'Shrink the monthly cloud bill'); },
+  mount(el) {
+    const pre = 'bl' + (uid++) + '_';
+    const C = [
+      { id: 'st', label: L('depolama (100 TB, 3 yıllık veri)', 'storage (100 TB, 3 years of data)'), val: 'hot', opts: [['hot', L('hepsi hot', 'all hot')], ['ia', L('30 günden eskisi → infrequent', 'older than 30 days → infrequent')], ['arc', L('+ 180 günden eskisi → archive', '+ older than 180 days → archive')]] },
+      { id: 'pq', label: L('dashboard sorguları (ayda 300)', 'dashboard queries (300 a month)'), val: 'none', opts: [['none', L('partition yok, SELECT *', 'no partitions, SELECT *')], ['part', L('tarihe göre partition', 'partitioned by date')], ['col', L('partition + sadece 3 sütun', 'partition + only 3 columns')]] },
+      { id: 'au', label: L('işlem cluster\'ı', 'compute cluster'), val: 'fix', opts: [['fix', L('sabit 10 node, 7/24', 'fixed 10 nodes, 24/7')], ['auto', L('autoscaling (gündüz 10, gece 2)', 'autoscaling (10 by day, 2 at night)')]] },
+      { id: 'sp', label: L('spot instance payı', 'spot instance share'), min: 0, max: 90, step: 10, val: 0, f: v => '%' + v }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir veri platformunun aylık faturası üç kalemden oluşuyor: depolama, sorgu başına ödenen tarama ücreti ve sürekli çalışan bir Spark cluster\'ı. Fiyatlar yuvarlak örnek fiyatlardır. Her ayarı tek tek değiştir ve hangi kalemin ne kadar düştüğüne bak.', 'A data platform\'s monthly bill has three items: storage, a per-query scan fee and a Spark cluster that runs all the time. Prices are round example prices. Change one setting at a time and watch which item drops and by how much.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<div data-k="bars" style="margin:10px 0"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const COL = ['#4dabf7', '#ffa94d', '#9775fa'];
+    const NM = [L('depolama', 'storage'), L('sorgu taraması', 'query scans'), L('compute', 'compute')];
+    const D = 1095, TB = 100, P = { hot: 23, ia: 12.5, arc: 1 }, SCAN = 5, TBL = 2, NQ = 300, NODE = 0.5, HRS = 730;
+    const calc = v => {
+      const hotTB = v.st === 'hot' ? TB : TB * 30 / D;
+      const iaTB = v.st === 'ia' ? TB - hotTB : v.st === 'arc' ? TB * 150 / D : 0;
+      const arcTB = TB - hotTB - iaTB;
+      const sto = hotTB * P.hot + iaTB * P.ia + arcTB * P.arc;
+      const per = v.pq === 'none' ? TBL : TBL * 7 / D * (v.pq === 'col' ? 0.1 : 1);
+      const qry = per * NQ * SCAN;
+      const nodeH = v.au === 'fix' ? 10 * HRS : (10 * 8 + 2 * 16) * 30;
+      const s = v.sp / 100;
+      const cmp = nodeH * NODE * ((1 - s) + s * 0.3 * 1.1);
+      return { sto, qry, cmp, hotTB, iaTB, arcTB, per, nodeH, tot: sto + qry + cmp };
+    };
+    const draw = v => {
+      const b = calc({ st: 'hot', pq: 'none', au: 'fix', sp: 0 }), c = calc(v), mx = b.tot;
+      const bar = (lab, r) => `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="width:72px;font-size:12px;color:#495057">${lab}</div><div style="flex:1;display:flex;height:26px;background:#f1f3f5;border-radius:6px;overflow:hidden">${[r.sto, r.qry, r.cmp].map((x, i) => `<div title="${NM[i]}: $${fmt(x, 0)}" style="width:${x / mx * 100}%;background:${COL[i]}"></div>`).join('')}</div><div style="width:64px;text-align:right;font-weight:700;font-size:13px">$${fmt(r.tot, 0)}</div></div>`;
+      q('bars').innerHTML = bar(L('başlangıç', 'baseline'), b) + bar(L('şimdi', 'now'), c) + `<div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin-top:4px">${NM.map((n, i) => `<span><span style="display:inline-block;width:10px;height:10px;background:${COL[i]};border-radius:2px;margin-right:4px"></span>${n}: $${fmt([c.sto, c.qry, c.cmp][i], 0)}</span>`).join('')}</div>`;
+      const sav = 1 - c.tot / b.tot;
+      const tile = (cl, a, t) => `<div class="${cl}"><b>${a}</b><span>${t}</span></div>`;
+      q('kp').innerHTML = tile('', '$' + fmt(c.tot, 0), L('aylık fatura', 'monthly bill')) + tile(sav > 0.01 ? 'a' : '', '%' + fmt(sav * 100, 0), L('tasarruf', 'saving')) + tile(sav > 0.01 ? 'a' : '', '$' + fmt((b.tot - c.tot) * 12, 0), L('yıllık tasarruf', 'yearly saving'));
+      const n = [];
+      n.push(L(`Depolama: ${fmt(c.hotTB, 1)} TB hot × $23 + ${fmt(c.iaTB, 1)} TB infrequent × $12,5 + ${fmt(c.arcTB, 1)} TB archive × $1 = $${fmt(c.sto, 0)}.`, `Storage: ${fmt(c.hotTB, 1)} TB hot × $23 + ${fmt(c.iaTB, 1)} TB infrequent × $12.5 + ${fmt(c.arcTB, 1)} TB archive × $1 = $${fmt(c.sto, 0)}.`));
+      n.push(L(`Her sorgu ${c.per >= 1 ? fmt(c.per, 1) + ' TB' : fmt(c.per * 1000, 1) + ' GB'} tarıyor; 300 sorgu × TB başına $5 = $${fmt(c.qry, c.qry < 10 ? 1 : 0)}.`, `Each query scans ${c.per >= 1 ? fmt(c.per, 1) + ' TB' : fmt(c.per * 1000, 1) + ' GB'}; 300 queries × $5 per TB = $${fmt(c.qry, c.qry < 10 ? 1 : 0)}.`));
+      n.push(L(`Compute: ayda ${fmt(c.nodeH, 0)} node-saat × $0,5${v.sp ? `, bunun %${v.sp}'i spot (%70 indirimli, kesintiler yüzünden %10 fazladan iş)` : ''} = $${fmt(c.cmp, 0)}.`, `Compute: ${fmt(c.nodeH, 0)} node-hours a month × $0.5${v.sp ? `, ${v.sp}% of it on spot (70% off, plus 10% extra work because of interruptions)` : ''} = $${fmt(c.cmp, 0)}.`));
+      if (v.st === 'arc') n.push(L('<b>Dikkat:</b> archive\'daki veriye erişmek saatler sürer ve geri getirme ücreti vardır. Sadece neredeyse hiç okunmayan veriyi archive\'a taşı.', '<b>Careful:</b> reading data in archive takes hours and costs a retrieval fee. Only move data that is almost never read.'));
+      if (v.sp >= 70) n.push(L('<b>Dikkat:</b> spot payı çok yüksek. Spot makineler birkaç dakika önceden haber verilerek geri alınabilir; driver ve stateful servisler on-demand makinelerde kalmalı.', '<b>Careful:</b> the spot share is very high. Spot machines can be taken back with a few minutes\' notice; drivers and stateful services should stay on on-demand machines.'));
+      q('t').innerHTML = n.join('<br>');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.finopscycle = el => {
+  const box = (c, h, items) => `<div style="flex:1;min-width:180px;border:2px solid ${c};border-radius:10px;padding:8px 10px;background:#fff"><div style="font-weight:700;color:${c};margin-bottom:4px">${h}</div><ul style="margin:0;padding-left:16px;font-size:12.5px;line-height:1.45">${items.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+  const ar = `<div style="align-self:center;font-size:20px;color:#868e96">→</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('FinOps döngüsü: gör, iyileştir, işlet', 'The FinOps loop: inform, optimize, operate')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+${box('#1c7ed6', L('1. Inform (gör)', '1. Inform'), L('Kaynaklara etiket (team, project, env)|Ekip ve proje bazında fatura|Birim maliyet: 1.000 tahmin başına $', 'Tag resources (team, project, env)|Bill per team and project|Unit cost: $ per 1,000 predictions').split('|'))}${ar}
+${box('#2f9e44', L('2. Optimize (iyileştir)', '2. Optimize'), L('Boşta duran makineleri kapat|Doğru boyut (rightsizing)|Storage tier, partition, spot, reserved', 'Shut down idle machines|Right-size|Storage tiers, partitions, spot, reserved').split('|'))}${ar}
+${box('#e8590c', L('3. Operate (işlet)', '3. Operate'), L('Bütçe ve anomali alarmı|Maliyet kontrolü CI\'da|Her ay gözden geçirme', 'Budget and anomaly alerts|Cost checks in CI|Monthly review').split('|'))}
+</div>
+<p class="note">${L('Döngü bir kere yapılıp bitmez: yeni ekipler, yeni pipeline\'lar ve yeni modeller her ay faturayı yeniden şişirir. Ölçmeden iyileştiremezsin; bu yüzden ilk adım her zaman etiketleme ve görünürlüktür.', 'The loop is never done once and for all: new teams, new pipelines and new models inflate the bill again every month. You cannot improve what you do not measure, so the first step is always tagging and visibility.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;

@@ -324,7 +324,7 @@ window.CURRICULUM = [
   { id: 'ci-cd', t: ['CI/CD ve DataOps', 'CI/CD and DataOps'], n: [], c: true, sim: 'canarylab', k: [] },
   { id: 'kubernetes', t: ['Kubernetes temelleri', 'Kubernetes basics'], n: [], c: true, sim: 'k8slab', k: [] },
   { id: 'governance', t: ['Data governance, security ve compliance', 'Data governance, security and compliance'], n: [], c: true, sim: 'masklab', k: [] },
-  { id: 'finops', t: ['Cost optimization (FinOps)', 'Cost optimization (FinOps)'], n: [], k: ['Storage tiers and partition pruning', 'Autoscaling and spot instances'] },
+  { id: 'finops', t: ['Cost optimization (FinOps)', 'Cost optimization (FinOps)'], n: [], c: true, sim: 'billlab', k: [] },
  ]},
  { p: ['ML system architecture', 'ML system architecture'], d: ['Data engineering ile data science\'ı birleştirmek.', 'Bringing data engineering and data science together.'], topics: [
   { id: 'ml-sistem', t: ['ML system architecture: feature store, batch vs online serving, vector databases', 'ML system architecture: feature stores, batch vs online serving, vector databases'], n: [], k: ['Training vs inference pipelines, training-serving skew', 'Feature store', 'Vector databases and RAG pipelines'] },
