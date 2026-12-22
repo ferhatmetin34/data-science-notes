@@ -17029,6 +17029,73 @@ FIGS.hdfsrep = el => {
   el.addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (!b) return; dead = dead === b.dataset.n ? null : b.dataset.n; draw(); });
   draw();
 };
+SIMS.sparklab = {
+  get title() { return L('Partition sayısı, core sayısı ve skew: bir Spark stage\'i ne kadar sürer?', 'Partitions, cores and skew: how long does a Spark stage take?'); },
+  mount(el) {
+    const pre = 'sp' + (uid++) + '_';
+    const PO = [8, 16, 32, 64, 100, 200, 400, 800, 2000];
+    const C = [
+      { id: 'd', label: L('veri boyutu', 'data size'), min: 10, max: 400, step: 10, val: 100, f: v => v + ' GB' },
+      { id: 'p', label: L('partition sayısı', 'number of partitions'), min: 0, max: PO.length - 1, step: 1, val: 5, f: v => PO[v] },
+      { id: 'e', label: 'executors', min: 1, max: 8, step: 1, val: 4 },
+      { id: 'c', label: L('executor başına core', 'cores per executor'), min: 1, max: 8, step: 1, val: 4 },
+      { id: 's', label: L('veri dağılımı', 'data distribution'), val: 'even', opts: [['even', L('eşit', 'even')], ['skew', L('skew: bir anahtar verinin %20\'si', 'skew: one key is 20% of the data')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Spark veriyi partition\'lara böler; her partition bir task olur ve her core aynı anda bir task çalıştırır. Varsayım: bir core saniyede 50 MB işler ve her task\'ın başlatılması 0,3 saniye sürer. Aşağıdaki çizelgede her satır bir core, her kutu bir task.', 'Spark splits data into partitions; each partition becomes a task, and each core runs one task at a time. Assumptions: a core processes 50 MB per second, and starting each task costs 0.3 seconds. In the chart below each row is a core and each box is a task.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const draw = v => {
+      const P = PO[v.p], S = v.e * v.c, MB = v.d * 1024, thr = 50, ov = 0.3;
+      const sizes = Array(P).fill(MB / P);
+      if (v.s === 'skew' && P > 1) { const hot = Math.floor(P / 3); const rest = MB * 0.8 / (P - 1); sizes.fill(rest); sizes[hot] = MB * 0.2; }
+      const free = Array(S).fill(0), boxes = [];
+      sizes.forEach((sz, i) => { let k = 0; for (let j = 1; j < S; j++) if (free[j] < free[k] - 1e-9) k = j; const t = sz / thr + ov; boxes.push({ k, a: free[k], b: free[k] + t, hot: v.s === 'skew' && sz === Math.max(...sizes) && P > 1 && sz > MB / P * 1.5 }); free[k] += t; });
+      const span = Math.max(...free), work = sizes.reduce((a, s) => a + s / thr + ov, 0), util = work / (S * span);
+      const W = Math.max(320, svg.clientWidth || 640), lw = 34, rh = Math.max(5, Math.min(16, Math.floor(220 / S))), H = S * rh + 36, X = t => lw + (W - lw - 10) * t / span;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      let g = '';
+      const step = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200].find(s => span / s <= 6) || 3000;
+      for (let t = 0; t <= span + 1e-9; t += step) g += `<line x1="${X(t)}" x2="${X(t)}" y1="2" y2="${S * rh + 4}" stroke="#f1f3f5"/><text x="${X(t)}" y="${S * rh + 18}" text-anchor="middle" font-size="10" style="fill:#6c757d">${t}</text>`;
+      g += `<text x="${W - 10}" y="${S * rh + 32}" text-anchor="end" font-size="10" style="fill:#6c757d">${L('saniye', 'seconds')}</text>`;
+      if (S <= 16) for (let k = 0; k < S; k++) g += `<text x="${lw - 4}" y="${3 + k * rh + rh * 0.75}" text-anchor="end" font-size="9" style="fill:#868e96">c${k + 1}</text>`;
+      else g += `<text x="${lw - 4}" y="${S * rh / 2 + 3}" text-anchor="end" font-size="9" style="fill:#868e96">${S} core</text>`;
+      const many = P > 400;
+      boxes.forEach(b => g += `<rect x="${X(b.a)}" y="${3 + b.k * rh}" width="${Math.max(1, X(b.b) - X(b.a) - (many ? 0 : 1))}" height="${rh - 2}" rx="${rh > 8 ? 2 : 0}" fill="${b.hot ? '#e0115f' : '#0b7285'}" fill-opacity="${b.hot ? 0.9 : 0.75}"/>`);
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const per = MB / P, waves = Math.ceil(P / S);
+      q('kp').innerHTML = tile('', fmt(span, 0) + L(' sn', ' s'), L('stage süresi', 'stage time')) + tile(util < 0.6 ? 'x' : util > 0.85 ? 'a' : '', pct(util, 0), L('core\'ların dolu olduğu süre oranı', 'share of time cores are busy')) + tile(per < 32 || per > 1024 ? 'x' : '', per >= 1024 ? fmt(per / 1024, 1) + ' GB' : fmt(per, 0) + ' MB', L('partition başına veri (eşit dağılımda)', 'data per partition (if even)'));
+      const tip = v.s === 'skew' && P > 1 ? L(`Kırmızı task, verinin %20'sini taşıyan "sıcak" anahtarın partition'ı: tek başına ${fmt(MB * 0.2 / thr + ov, 0)} saniye sürüyor ve diğer core'lar işlerini bitirip onu bekliyor. Partition sayısını artırmak bunu çözmez, çünkü aynı anahtar hep aynı partition'a düşer. Çözüm: salting ya da AQE'nin skew join özelliği.`, `The red task is the partition of the "hot" key holding 20% of the data: on its own it takes ${fmt(MB * 0.2 / thr + ov, 0)} seconds, and the other cores finish and wait for it. More partitions don't fix this, because the same key always lands in the same partition. The fix: salting, or AQE's skew join feature.`)
+        : P < S ? L(`Partition sayısı (${P}) core sayısından (${S}) az: ${S - P} core hiç iş almadan boş bekliyor.`, `There are fewer partitions (${P}) than cores (${S}): ${S - P} cores sit idle with no work.`)
+        : per < 32 ? L(`Partition'lar çok küçük (${fmt(per, 0)} MB): her task'ın 0,3 saniyelik başlatma maliyeti, işin kendisine göre büyük kalıyor.`, `The partitions are very small (${fmt(per, 0)} MB): each task's 0.3-second start-up cost is large compared with the work itself.`)
+        : L('Partition boyutu makul. Genel kural: partition başına 100–200 MB civarı ve partition sayısı core sayısının birkaç katı olsun.', 'The partition size is reasonable. A rule of thumb: around 100–200 MB per partition, and several times as many partitions as cores.');
+      q('t').innerHTML = L(`Elle hesap (eşit dağılım): ${fmt(MB, 0)} MB / ${P} partition = ${fmt(per, 1)} MB; bir task ${fmt(per, 1)} / 50 + 0,3 = ${fmt(per / thr + ov, 2)} sn. ${S} core ile ${P} task, ${waves} dalga (wave) halinde çalışır: ${waves} × ${fmt(per / thr + ov, 2)} ≈ ${fmt(waves * (per / thr + ov), 0)} sn. ${tip}`,
+        `By hand (even data): ${fmt(MB, 0)} MB / ${P} partitions = ${fmt(per, 1)} MB; one task takes ${fmt(per, 1)} / 50 + 0.3 = ${fmt(per / thr + ov, 2)} s. With ${S} cores, ${P} tasks run in ${waves} waves: ${waves} × ${fmt(per / thr + ov, 2)} ≈ ${fmt(waves * (per / thr + ov), 0)} s. ${tip}`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.sparkstages = el => {
+  const op = (name, kind, col) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="font-family:monospace;font-size:12px;padding:2px 8px;border-radius:6px;background:${col}18;border:1px solid ${col}">${name}</span><span style="font-size:11px;color:#6c757d">${kind}</span></div>`;
+  const N = L('narrow', 'narrow'), Wd = L('wide → shuffle', 'wide → shuffle'), A = L('action → işi başlatır', 'action → starts the job');
+  const stg = (t, body, col) => `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;flex:1;min-width:200px"><div style="font-weight:700;font-size:13px;color:${col};margin-bottom:4px">${t}</div>${body}</div>`;
+  const arrow = `<div style="align-self:center;font-size:12px;color:#e0115f;text-align:center;min-width:70px">shuffle<br>⟶</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Lazy evaluation: kod satırları, job, stage ve task\'lar', 'Lazy evaluation: lines of code, jobs, stages and tasks')}</h3>
+<pre style="font-size:12px;white-space:pre;overflow-x:auto;margin:6px 0 10px">orders  = spark.read.parquet("s3://lake/orders")        # ${L('hiçbir şey okunmaz', 'nothing is read')}
+paid    = orders.filter(col("status") == "paid")         # ${L('sadece plan', 'just a plan')}
+paid    = paid.withColumn("tl", col("amount") / 100)     # ${L('sadece plan', 'just a plan')}
+${L('ciro   ', 'revenue')} = paid.groupBy("city").agg(sum("tl"))            # ${L('sadece plan', 'just a plan')}
+${L('ciro.write.parquet("s3://lake/revenue_by_city")   ', 'revenue.write.parquet("s3://lake/revenue_by_city")')}      # ${L('ŞİMDİ çalışır', 'runs NOW')}</pre>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+${stg('Stage 1', op('read.parquet', N, '#0b7285') + op('filter', N, '#0b7285') + op('withColumn', N, '#0b7285') + op('groupBy ' + L('(yerel ön toplama)', '(local partial agg)'), N, '#0b7285') + `<div style="font-size:11px;color:#495057;margin-top:4px">${L('her dosya parçası için 1 task, aynı anda', '1 task per file chunk, in parallel')}</div>`, '#0b7285')}
+${arrow}
+${stg('Stage 2', op('agg(sum)', Wd, '#7048e8') + op('write.parquet', A, '#e8590c') + `<div style="font-size:11px;color:#495057;margin-top:4px">${L('her shuffle partition\'ı için 1 task (varsayılan 200)', '1 task per shuffle partition (200 by default)')}</div>`, '#7048e8')}
+</div>
+<p class="note">${L('İlk dört satır çalıştırıldığında Spark sadece bir plan kurar; hiçbir veri okunmaz. <code>write</code> bir <b>action</b>\'dır ve planı bir <b>job</b> olarak başlatır. Spark planı shuffle gereken yerden (<code>groupBy</code>) iki <b>stage</b>\'e böler. Bir stage içindeki <b>narrow</b> işlemler (filter, withColumn) her partition\'da, başka partition\'a bakmadan art arda yapılır. Plan bütün olarak görüldüğü için Spark bunu optimize edebilir: örneğin sadece <code>status</code>, <code>amount</code> ve <code>city</code> sütunlarını okur, <code>status = \'paid\'</code> filtresini dosya okumaya kadar indirir.', 'When the first four lines run, Spark only builds a plan; no data is read. <code>write</code> is an <b>action</b> and launches the plan as a <b>job</b>. Spark splits the plan into two <b>stages</b> where a shuffle is needed (<code>groupBy</code>). The <b>narrow</b> operations in a stage (filter, withColumn) run one after another on each partition without looking at other partitions. Because it sees the whole plan, Spark can optimise it: for example it reads only the <code>status</code>, <code>amount</code> and <code>city</code> columns and pushes the <code>status = \'paid\'</code> filter down into the file read.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;

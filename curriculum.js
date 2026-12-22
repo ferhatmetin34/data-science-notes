@@ -313,7 +313,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Big data ve streaming', 'Big data and streaming'], d: ['Tek makineye sığmayan ve durmadan akan data.', 'Data that does not fit on one machine and never stops flowing.'], topics: [
   { id: 'mapreduce', t: ['Distributed processing: Hadoop, HDFS, MapReduce', 'Distributed processing: Hadoop, HDFS, MapReduce'], n: [], c: true, sim: 'mrlab', k: [] },
-  { id: 'spark', t: ['Apache Spark', 'Apache Spark'], n: [], k: ['Driver, executors, partitions', 'Lazy evaluation, transformations vs actions', 'Shuffle, skew, broadcast join', 'PySpark and Spark SQL'] },
+  { id: 'spark', t: ['Apache Spark', 'Apache Spark'], n: [], c: true, sim: 'sparklab', k: [] },
   { id: 'streaming-temel', t: ['Stream processing kavramları', 'Stream processing concepts'], n: [], k: ['Event time vs processing time', 'Windows and watermarks', 'Delivery semantics'] },
   { id: 'kafka', t: ['Message queues ve Apache Kafka', 'Message queues and Apache Kafka'], n: [], k: ['Topics, partitions, offsets, consumer groups', 'Schema registry', 'Pub/Sub and Kinesis'] },
   { id: 'stream-engine', t: ['Stream processing engines ve real-time analytics', 'Stream processing engines and real-time analytics'], n: [], k: ['Flink and Spark Structured Streaming', 'Real-time OLAP'] },
