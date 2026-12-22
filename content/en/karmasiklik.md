@@ -17,6 +17,8 @@ Order from fastest to slowest:
 
 $$O(1) < O(\log n) < O(n) < O(n \log n) < O(n^2) < O(n^3) < O(2^n)$$
 
+- $n$: the size of the input (e.g. the number of items in a list); $O(\cdot)$: how fast the running time grows as $n$ grows. $O(n^2)$ means that doubling $n$ roughly quadruples the time.
+
 <!-- sim:bigolab -->
 
 ## 2. Counting by hand

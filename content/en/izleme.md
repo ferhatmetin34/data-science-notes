@@ -81,6 +81,8 @@ PSI summarizes in one number how much a variable's distribution has changed rela
 
 $$PSI = \sum_i (a_i - e_i)\,\ln\frac{a_i}{e_i}$$
 
+- $i$: the bin number; $e_i$: the share of the reference (training) data in that bin; $a_i$: the share of live data in that bin.
+
 Each term is always zero or positive: if the live share is larger than the reference, both factors are positive; if smaller, both are negative. If a bin is empty, $\ln 0$ is undefined; so empty bins get a small share such as 0.0001.
 
 **Thresholds:** PSI < 0.10 stable; 0.10–0.25 watch; > 0.25 major shift.
@@ -125,6 +127,9 @@ In this table the problem is clearly in `debt_to_income`: the "feature whose def
 **JS divergence** measures the difference between two distributions; it is **symmetric** and bounded between 0 and 1 (with log base 2):
 
 $$JS(P, Q) = \tfrac{1}{2}KL(P\,\|\,M) + \tfrac{1}{2}KL(Q\,\|\,M), \qquad M = \tfrac{1}{2}(P+Q)$$
+
+- $P$, $Q$: the two distributions being compared (e.g. training and live data); $M$: their average.
+- $KL(P\,\|\,M)$: the Kullback-Leibler divergence, how much $P$ differs from $M$.
 
 It is similar to PSI, but doesn't blow up to infinity when a bin is empty, and it is symmetric in both directions. 0 means the same distribution, 1 means distributions that don't overlap at all. See [Information theory](#bilgi-teorisi).
 

@@ -94,6 +94,9 @@ $$
 V(D^*, G) = -\log 4 + 2\, \mathrm{JSD}\big(p_{\text{data}} \,\|\, p_g\big)
 $$
 
+- $V(D^*, G)$: the value of the game when the discriminator is at its best; $p_{\text{data}}$: the distribution of the real data; $p_g$: the distribution the generator produces.
+- $\mathrm{JSD}$: the Jensen-Shannon divergence, how different the two distributions are (0 if identical).
+
 (Goodfellow et al., 2014). So training the generator minimizes the **Jensen-Shannon divergence** between its distribution and the real one; at the optimum $p_g = p_{\text{data}}$ and $D^* = 1/2$.
 
 **Worked example: a shifting distribution.** Let the real data be $\mathcal{N}(0, 1)$ and the generator's distribution $\mathcal{N}(\text{shift}, 1)$:

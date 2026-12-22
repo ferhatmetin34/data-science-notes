@@ -65,6 +65,9 @@ $$
 \text{PI}(x) = \Phi\!\left(\frac{\mu(x) - f^+ - \xi}{\sigma(x)}\right)
 $$
 
+- $\mu(x)$, $\sigma(x)$: the prediction and the uncertainty at point $x$; $f^+$: the best value so far.
+- $\xi$: a small margin (e.g. 0.01) that encourages exploration. $\Phi$: the cumulative distribution function of the standard normal.
+
 **Expected Improvement (EI)** also accounts for the size of the improvement. The improvement $I(x) = \max(f(x) - f^+, 0)$ is a random variable; under $f(x) \sim \mathcal{N}(\mu, \sigma^2)$ its expectation has a closed form. With $z = (\mu - f^+)/\sigma$,
 
 $$

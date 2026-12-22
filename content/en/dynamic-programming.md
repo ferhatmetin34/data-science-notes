@@ -37,6 +37,8 @@ If the next state is random (tomorrow's demand is unknown), the equation contain
 
 $$V_t(s) = \min_{a}\Big[\, c_t(s, a) + \mathbb{E}\big[V_{t+1}(S')\,\big|\, s, a\big] \Big]$$
 
+- $S'$: the next state after the decision, not yet known (e.g. tomorrow's stock); $\mathbb{E}[\cdot \mid s, a]$: the average over all possible tomorrows, given today's state $s$ and decision $a$.
+
 This is **stochastic dynamic programming**, and the problem is a **Markov decision process (MDP)**. There is an important difference: in a deterministic problem finding a sequence of decisions (a route) is enough; in a stochastic problem we need a policy that says what to do in every possible state, because we do not know in advance which state we will land in.
 
 **In short:** the Bellman equation defines today's best decision by minimizing today's cost plus tomorrow's value function; values are computed from the end backwards, the stochastic version takes the expectation of tomorrow's value, and the result is a state-to-decision policy.

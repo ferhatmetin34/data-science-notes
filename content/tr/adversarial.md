@@ -41,6 +41,9 @@ En basit ve en bilinen yöntem **FGSM** (Fast Gradient Sign Method). Fikir şu: 
 
 $$x' = x + \varepsilon \cdot \text{sign}\big(\nabla_x \text{loss}\big)$$
 
+- $x$: orijinal girdi; $x'$: saldırı için değiştirilmiş girdi; $\varepsilon$: her özelliğe izin verilen en büyük değişiklik.
+- $\nabla_x \text{loss}$: girdideki küçük değişikliklerin loss'u ne yönde değiştirdiği; $\text{sign}$: yalnızca yönünü (+1 ya da −1) alır.
+
 Sade cümleyle: her özelliğe "skoru bozmak için artmalı mı, azalmalı mı?" diye sor, cevaba göre ε kadar artır ya da azalt. `sign` sadece yönü alır (+1 ya da −1), büyüklüğü almaz. Böylece hiçbir özellik ε'dan fazla değişmez.
 
 **Elle çözülmüş örnek: spam filtresi.** Lineer bir spam modeli 4 özelliğe bakıyor:
@@ -94,6 +97,9 @@ Skoru 5,9 kaydırmak, %99 eminlikle verilmiş bir kararı tersine çevirmeye yet
 **1. Adversarial training (en etkili yöntem).** Eğitim sırasında her mini-batch için adversarial example'lar üretilir ve model bunları da doğru sınıflamayı öğrenir. Sade cümleyle: modele "saldırıya uğramış halini de bil" denir.
 
 $$\min_{\theta} \; \mathbb{E}\Big[\max_{\|\delta\| \le \varepsilon} \text{loss}(x + \delta, y; \theta)\Big]$$
+
+- $\theta$: modelin parametreleri; $(x, y)$: bir eğitim örneği ve etiketi.
+- $\delta$: saldırganın girdiye eklediği değişiklik; $\|\delta\| \le \varepsilon$: bu değişikliğin $\varepsilon$'dan büyük olamayacağı; $\mathbb{E}$: bütün örnekler üzerinden ortalama.
 
 Formülü sade dille okursak: içerideki "max", saldırganın en kötü değişikliği bulmasıdır. Dışarıdaki "min", modelin bu en kötü duruma karşı loss'u küçültmesidir.
 

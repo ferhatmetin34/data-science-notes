@@ -94,6 +94,9 @@ $$
 V(D^*, G) = -\log 4 + 2\, \mathrm{JSD}\big(p_{\text{veri}} \,\|\, p_g\big)
 $$
 
+- $V(D^*, G)$: discriminator en iyi hâlindeyken oyunun değeri; $p_{\text{veri}}$: gerçek verinin dağılımı; $p_g$: generator'ın ürettiği dağılım.
+- $\mathrm{JSD}$: Jensen-Shannon divergence, iki dağılımın birbirinden ne kadar farklı olduğu (aynıysa 0).
+
 çıkar (Goodfellow ve ark., 2014). Yani generator'ı eğitmek, ürettiği dağılım ile gerçek dağılım arasındaki **Jensen-Shannon divergence**'ı en küçük yapmaktır; en iyi noktada $p_g = p_{\text{veri}}$ ve $D^* = 1/2$ olur.
 
 **Elle örnek: kayan bir dağılım.** Gerçek veri $\mathcal{N}(0, 1)$, generator'ın dağılımı $\mathcal{N}(\text{kayma}, 1)$ olsun:

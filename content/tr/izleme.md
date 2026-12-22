@@ -81,6 +81,8 @@ PSI, bir değişkenin dağılımının referans döneme göre ne kadar değişti
 
 $$PSI = \sum_i (a_i - e_i)\,\ln\frac{a_i}{e_i}$$
 
+- $i$: bin (aralık) numarası; $e_i$: referans (eğitim) verisinde o bin'e düşen pay; $a_i$: canlı veride o bin'e düşen pay.
+
 Her terim her zaman sıfır ya da pozitiftir: canlı pay referanstan büyükse iki çarpan da pozitif, küçükse ikisi de negatiftir. Bir bin boş kalırsa $\ln 0$ tanımsız olur; bunun için boş binlere 0,0001 gibi küçük bir pay verilir.
 
 **Eşikler:** PSI < 0,10 kararlı; 0,10–0,25 izle; > 0,25 ciddi kayma.
@@ -125,6 +127,9 @@ Bu tabloda sorun açıkça `debt_to_income`'da: yukarıdaki "tanımı sessizce d
 **JS divergence**, iki dağılım arasındaki farkı ölçen, **simetrik** ve 0 ile 1 arasında (log tabanı 2 ile) sınırlı bir ölçüdür:
 
 $$JS(P, Q) = \tfrac{1}{2}KL(P\,\|\,M) + \tfrac{1}{2}KL(Q\,\|\,M), \qquad M = \tfrac{1}{2}(P+Q)$$
+
+- $P$, $Q$: karşılaştırılan iki dağılım (ör. eğitim ve canlı veri); $M$: ikisinin ortalaması.
+- $KL(P\,\|\,M)$: Kullback-Leibler divergence, $P$'nin $M$'den ne kadar farklı olduğu.
 
 PSI'a benzer, ama bir bin boş olduğunda sonsuza gitmez ve iki yöne simetriktir. 0 aynı dağılım, 1 hiç örtüşmeyen dağılımlar demektir. Bkz. [Bilgi teorisi](#bilgi-teorisi).
 

@@ -17,6 +17,8 @@ Hız sıralaması:
 
 $$O(1) < O(\log n) < O(n) < O(n \log n) < O(n^2) < O(n^3) < O(2^n)$$
 
+- $n$: girdinin büyüklüğü (ör. listedeki eleman sayısı); $O(\cdot)$: $n$ büyüdükçe çalışma süresinin hangi hızla arttığı. $O(n^2)$, $n$ iki katına çıkınca sürenin yaklaşık dört katına çıkması demektir.
+
 <!-- sim:bigolab -->
 
 ## 2. Elle sayma

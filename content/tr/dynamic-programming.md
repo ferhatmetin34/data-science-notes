@@ -37,6 +37,8 @@ Sonraki durum rastgeleyse (yarının talebi belli değilse) denklem bir beklenen
 
 $$V_t(s) = \min_{a}\Big[\, c_t(s, a) + \mathbb{E}\big[V_{t+1}(S')\,\big|\, s, a\big] \Big]$$
 
+- $S'$: kararın ardından gelecek, henüz belli olmayan durum (ör. yarınki stok); $\mathbb{E}[\cdot \mid s, a]$: bugünkü durum $s$ ve karar $a$ bilindiğinde, olası bütün yarınlar üzerinden ortalama.
+
 Bu, **stokastik dynamic programmingdır** ve problem bir **Markov karar sürecidir (Markov decision process, MDP)**. Önemli bir fark vardır: deterministik problemde bir karar dizisi (bir yol) bulmak yeterlidir; stokastik problemde ise her olası durum için ne yapılacağını söyleyen bir politika gerekir, çünkü hangi duruma düşeceğimizi önceden bilmeyiz.
 
 **Kısaca:** Bellman denklemi, bugünün en iyi kararını bugünkü maliyet ile yarının değer fonksiyonunun toplamını en küçük yaparak tanımlar; değerler sondan başa hesaplanır, stokastik problemde yarının değerinin beklentisi alınır ve sonuç bir durum-karar politikasıdır.

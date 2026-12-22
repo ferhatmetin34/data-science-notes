@@ -65,6 +65,9 @@ $$
 \text{PI}(x) = \Phi\!\left(\frac{\mu(x) - f^+ - \xi}{\sigma(x)}\right)
 $$
 
+- $\mu(x)$, $\sigma(x)$: $x$ noktasındaki tahmin ve belirsizlik; $f^+$: şimdiye kadarki en iyi değer.
+- $\xi$: küçük bir pay (ör. 0,01); keşfi teşvik eder. $\Phi$: standart normal dağılımın birikimli dağılım fonksiyonu.
+
 **Expected Improvement (EI)**, iyileşmenin büyüklüğünü de hesaba katar. İyileşme $I(x) = \max(f(x) - f^+, 0)$ rastgele bir değişkendir; $f(x) \sim \mathcal{N}(\mu, \sigma^2)$ altında beklenen değeri kapalı biçimde hesaplanır. $z = (\mu - f^+)/\sigma$ ile
 
 $$

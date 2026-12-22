@@ -41,6 +41,9 @@ The simplest and best-known method is **FGSM** (Fast Gradient Sign Method). The 
 
 $$x' = x + \varepsilon \cdot \text{sign}\big(\nabla_x \text{loss}\big)$$
 
+- $x$: the original input; $x'$: the input modified for the attack; $\varepsilon$: the largest change allowed for each feature.
+- $\nabla_x \text{loss}$: which way small changes in the input move the loss; $\text{sign}$: keeps only the direction (+1 or −1).
+
 In plain words: for each feature, ask "should it go up or down to hurt the score?", and move it up or down by ε accordingly. `sign` keeps only the direction (+1 or −1), not the size. So no feature changes by more than ε.
 
 **Worked example: a spam filter.** A linear spam model looks at 4 features:
@@ -94,6 +97,9 @@ Shifting the score by 5.9 is enough to flip a decision made with 99% confidence.
 **1. Adversarial training (the most effective method).** During training, adversarial examples are generated for each mini-batch, and the model learns to classify them correctly too. In plain words: the model is told "know the attacked version as well."
 
 $$\min_{\theta} \; \mathbb{E}\Big[\max_{\|\delta\| \le \varepsilon} \text{loss}(x + \delta, y; \theta)\Big]$$
+
+- $\theta$: the model's parameters; $(x, y)$: a training example and its label.
+- $\delta$: the change the attacker adds to the input; $\|\delta\| \le \varepsilon$: that change cannot exceed $\varepsilon$; $\mathbb{E}$: the average over all examples.
 
 Reading the formula plainly: the inner "max" is the attacker finding the worst change. The outer "min" is the model reducing the loss against that worst case.
 
