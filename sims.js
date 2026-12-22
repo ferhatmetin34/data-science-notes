@@ -17522,6 +17522,65 @@ ${b('ReplicaSet', L('pod sayısını sürekli 3\'te tutar; biri ölünce yenisin
 </div></div>
 <p class="note">${L('Pod\'lar geçicidir: ölünce yerine yeni IP adresli yeni bir pod gelir. Bu yüzden kimse pod\'lara doğrudan bağlanmaz; herkes Service\'in sabit adresini kullanır ve Service, o an hangi pod\'lar ayaktaysa trafiği onlara gönderir. Bağlantıyı kuran şey <b>etiketlerdir (labels)</b>: Service ve ReplicaSet, <code>app=tahmin</code> etiketini taşıyan pod\'ları seçer.', 'Pods are temporary: when one dies, a new pod with a new IP address replaces it. So nobody connects to pods directly; everyone uses the Service\'s stable address, and the Service sends traffic to whichever pods are up at that moment. What ties them together is <b>labels</b>: the Service and the ReplicaSet select the pods carrying the <code>app=predict</code> label.')}</p></div>`;
 };
+SIMS.masklab = {
+  get title() { return L('Kişisel veriyi maskelemek ve k-anonymity', 'Masking personal data and k-anonymity'); },
+  mount(el) {
+    const pre = 'mk' + (uid++) + '_';
+    const C = [
+      { id: 'nm', label: L('ad soyad', 'full name'), val: 'mask', opts: [['show', L('açık', 'shown')], ['mask', L('maskele', 'mask')], ['drop', L('kaldır', 'drop')]] },
+      { id: 'id', label: L('TC kimlik no', 'national ID no'), val: 'hash', opts: [['show', L('açık', 'shown')], ['mask', L('maskele', 'mask')], ['hash', L('hash (tuzsuz)', 'hash (unsalted)')], ['tok', L('token', 'token')]] },
+      { id: 'ag', label: L('yaş', 'age'), val: 'exact', opts: [['exact', L('tam', 'exact')], ['band', L('10 yıllık aralık', '10-year band')], ['hide', L('kaldır', 'drop')]] },
+      { id: 'lc', label: L('konum', 'location'), val: 'dist', opts: [['dist', L('ilçe', 'district')], ['city', L('sadece il', 'city only')], ['hide', L('kaldır', 'drop')]] },
+      { id: 'gd', label: L('cinsiyet', 'gender'), val: 'show', opts: [['show', L('açık', 'shown')], ['hide', L('kaldır', 'drop')]] }
+    ];
+    const R = [['Ayşe Yılmaz', '12345678901', 34, 'Kadıköy', 'İstanbul', 0, 1250], ['Mehmet Kaya', '23456789012', 41, 'Kadıköy', 'İstanbul', 1, 830], ['Zeynep Demir', '34567890123', 37, 'Beşiktaş', 'İstanbul', 0, 2100], ['Ali Çelik', '45678901234', 32, 'Çankaya', 'Ankara', 1, 540], ['Elif Şahin', '56789012345', 33, 'Çankaya', 'Ankara', 0, 975], ['Can Öztürk', '67890123456', 45, 'Kadıköy', 'İstanbul', 1, 1600], ['Selin Aydın', '78901234567', 31, 'Beşiktaş', 'İstanbul', 0, 720], ['Emre Arslan', '89012345678', 38, 'Çankaya', 'Ankara', 1, 1340], ['Deniz Koç', '90123456789', 36, 'Konak', 'İzmir', 0, 880], ['Burak Yıldız', '11223344556', 39, 'Konak', 'İzmir', 1, 1150]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir müşteri tablosu analistlerle paylaşılacak. Her sütun için bir yöntem seç. <b>k-anonymity</b>: yaş, konum ve cinsiyet gibi "dolaylı tanımlayıcılar" aynı olan en küçük grubun büyüklüğü. k = 1 ise en az bir kişi bu sütunlardan tek başına tanınabilir. (Adlar ve numaralar uydurmadır.)', 'A customer table is going to be shared with analysts. Pick a method for each column. <b>k-anonymity</b>: the size of the smallest group sharing the same "quasi-identifiers" such as age, location and gender. If k = 1, at least one person can be singled out from these columns alone. (Names and numbers are made up.)')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<div style="overflow-x:auto"><table class="tbl" data-k="tb" style="font-size:12px;min-width:480px"></table></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const fnv = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, '0'); };
+    const draw = v => {
+      const G = g => L(['K', 'E'][g], ['F', 'M'][g]);
+      const cols = [], rows = R.map(() => []);
+      const add = (h, f) => { cols.push(h); R.forEach((r, i) => rows[i].push(f(r, i))); };
+      if (v.nm !== 'drop') add(L('ad', 'name'), r => v.nm === 'show' ? r[0] : r[0].split(' ').map(w => w[0] + '***').join(' '));
+      add(v.id === 'tok' ? 'customer_token' : L('TC no', 'ID no'), (r, i) => v.id === 'show' ? r[1] : v.id === 'mask' ? r[1].slice(0, 3) + '******' + r[1].slice(9) : v.id === 'hash' ? fnv(r[1]) + '…' : 'tok_' + (1000 + i * 37));
+      if (v.ag !== 'hide') add(L('yaş', 'age'), r => v.ag === 'exact' ? r[2] : `${Math.floor(r[2] / 10) * 10}–${Math.floor(r[2] / 10) * 10 + 9}`);
+      if (v.lc !== 'hide') add(L('konum', 'location'), r => v.lc === 'dist' ? `${r[3]}, ${r[4]}` : r[4]);
+      if (v.gd !== 'hide') add(L('cinsiyet', 'gender'), r => G(r[5]));
+      add(L('aylık harcama', 'monthly spend'), r => fmt(r[6], 0));
+      const key = r => [v.ag === 'hide' ? '' : v.ag === 'exact' ? r[2] : Math.floor(r[2] / 10), v.lc === 'hide' ? '' : v.lc === 'dist' ? r[3] : r[4], v.gd === 'hide' ? '' : r[5]].join('|');
+      const grp = {}; R.forEach(r => { const k = key(r); grp[k] = (grp[k] || 0) + 1; });
+      const k = Math.min(...Object.values(grp)), uniq = R.filter(r => grp[key(r)] === 1).length;
+      q('tb').innerHTML = `<thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((rw, i) => `<tr style="${grp[key(R[i])] === 1 ? 'background:#fff5f5' : ''}">${rw.map(x => `<td style="white-space:nowrap">${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      const direct = (v.nm === 'show' ? 1 : 0) + (v.id === 'show' ? 1 : 0);
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(direct ? 'x' : 'a', direct, L('açık doğrudan tanımlayıcı', 'direct identifiers in the clear')) + tile(k < 2 ? 'x' : k >= 3 ? 'a' : '', 'k = ' + k, 'k-anonymity') + tile(uniq ? 'x' : 'a', uniq + ' / 10', L('tek başına kalan (tanınabilir) kişi', 'people left alone (identifiable)'));
+      const notes = [];
+      if (v.id === 'hash') notes.push(L('<b>Tuzsuz hash dikkat:</b> TC kimlik numarası 11 haneli ve kuralları belli; olası bütün numaraların hash\'i bir saldırgan tarafından önceden hesaplanıp eşleştirilebilir. Hash\'e gizli bir anahtar (salt / HMAC) eklemek ya da token kullanmak daha güvenlidir.', '<b>Careful with unsalted hashes:</b> the national ID has 11 digits and known rules; an attacker can precompute the hashes of every possible number and match them. Adding a secret key (salt / HMAC) or using a token is safer.'));
+      if (v.id === 'tok') notes.push(L('Token, gerçek numarayla eşleşmesi ayrı, sıkı korunan bir tabloda duran rastgele bir değerdir: analist aynı müşteriyi tablolar arasında eşleştirebilir ama kim olduğunu bilemez.', 'A token is a random value whose link to the real number lives in a separate, tightly guarded table: analysts can match the same customer across tables without knowing who it is.'));
+      notes.push(k < 2 ? L(`Kırmızı satırlar, yaş/konum/cinsiyet kombinasyonu tabloda tek olan kişiler. Ad ve numara gizli olsa bile, örneğin "Çankaya'da oturan 33 yaşında kadın" bilgisini bilen biri o kişinin harcamasını bulabilir. Yaşı aralığa çevir, konumu kabalaştır ya da cinsiyeti kaldır.`, `Red rows are people whose age/location/gender combination is unique in the table. Even with name and number hidden, someone who knows, say, "a 33-year-old woman living in Çankaya" can find that person's spend. Turn age into a band, coarsen location or drop gender.`)
+        : L(`Her yaş/konum/cinsiyet kombinasyonunda en az ${k} kişi var: bu sütunlardan biri tek başına seçilemez. Bedeli: analiz için ayrıntı kaybı. Harcama sütunu ise tam olarak kalıyor.`, `Every age/location/gender combination holds at least ${k} people: nobody can be singled out from these columns. The price: less detail for analysis. The spend column stays intact.`));
+      q('t').innerHTML = notes.join(' ');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.lineagefig = el => {
+  const n = (t, s, pii) => `<div style="border:2px solid ${pii ? '#e0115f' : '#adb5bd'};border-radius:9px;padding:6px 9px;background:${pii ? '#fff0f6' : '#fff'};min-width:120px"><div style="font-family:monospace;font-size:12px;font-weight:700">${t}</div><div style="font-size:11px;color:#495057">${s}</div></div>`;
+  const col = (title, items) => `<div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px"><div style="font-size:11px;color:#6c757d;font-weight:700">${title}</div>${items.join('')}</div>`;
+  const a = `<div style="align-self:center;color:#868e96;font-size:18px">→</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Lineage: bir sütun nereden gelip nereye gidiyor?', 'Lineage: where does a column come from, and where does it go?')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+${col(L('kaynak', 'source'), [n('crm.customers', 'email, phone, tc_no', true), n('app.orders', 'order_id, amount')])}${a}
+${col('staging', [n('stg_customers', L('email hash\'lendi', 'email hashed'), false), n('stg_orders', L('temizlendi', 'cleaned'))])}${a}
+${col('marts', [n('dim_customer', 'customer_token, segment'), n('fct_orders', 'customer_token, amount')])}${a}
+${col(L('kullanım', 'use'), [n(L('ciro dashboard\'u', 'revenue dashboard'), L('pazarlama ekibi', 'marketing team')), n('churn_model', L('feature tablosu', 'feature table')), n('export_partner.csv', L('ham email içeriyor!', 'contains raw email!'), true)])}
+</div>
+<p class="note">${L('Kırmızı kutular açık kişisel veri (PII) taşıyor. Lineage grafiği iki soruyu dakikalar içinde cevaplatır: "Bu raporun bu sayısı hangi kaynaktan geliyor?" ve "Bu kişisel veri hangi tablolara, dosyalara ve modellere yayıldı?" Son kutu, staging\'deki maskelemenin atlandığı ve ham e-postanın bir partnere giden dosyaya sızdığı yeri gösteriyor. Bir müşteri "verimi silin" dediğinde silinmesi gereken her yer de bu grafikten bulunur.', 'Red boxes carry personal data (PII) in the clear. A lineage graph answers two questions in minutes: "Which source does this number in this report come from?" and "Which tables, files and models has this personal data spread to?" The last box shows where the masking in staging was bypassed and raw email leaked into a file sent to a partner. When a customer says "delete my data", every place it must be deleted from is found on this graph too.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
