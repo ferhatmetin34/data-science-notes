@@ -16250,6 +16250,56 @@ FIGS.chainavail = el => {
   q('n').addEventListener('input', draw); q('a').addEventListener('input', draw); new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.cachelab = {
+  get title() { return L('Cache: ne kadar büyük olmalı?', 'Cache: how big should it be?'); },
+  mount(el) {
+    const pre = 'cl' + (uid++) + '_';
+    const C = [
+      { id: 'size', label: L('cache\'te tutulabilen ürün sayısı', 'products the cache can hold'), min: 0, max: 200, step: 5, val: 50 },
+      { id: 's', label: L('popülerlik ne kadar dengesiz? (Zipf s)', 'how uneven is popularity? (Zipf s)'), min: 0, max: 1.5, step: 0.1, val: 1.2, f: v => fmt(v, 1) },
+      { id: 'db', label: L('veritabanından okuma süresi', 'database read time'), min: 10, max: 200, step: 10, val: 50, f: v => v + ' ms' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Kahve dükkânında 1.000 ürün var. Ürün sayfası istendiğinde önce cache\'e (1 ms) bakılır, yoksa veritabanından (yavaş) okunup cache\'e konur. Cache dolunca en uzun süredir kullanılmayan ürün çıkarılır (LRU). Ürünlerin popülerliği eşit değil: birkaç ürün çok, çoğu ürün az isteniyor. 20.000 istek simüle ediliyor.', 'The coffee shop has 1,000 products. When a product page is requested, the cache (1 ms) is checked first; if missing, it is read from the database (slow) and put in the cache. When the cache is full, the product unused for the longest time is removed (LRU). Popularity isn\'t equal: a few products are requested a lot, most rarely. 20,000 requests are simulated.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'), memo = {};
+    const stream = s => { const key = fmt(s, 1); if (memo[key]) return memo[key]; const N = 1000, w = Array.from({ length: N }, (_, i) => 1 / (i + 1) ** s), tot = w.reduce((a, b) => a + b), cdf = []; let c = 0; w.forEach(x => { c += x / tot; cdf.push(c); });
+      const r = mulb(5), out = new Int32Array(20000); for (let i = 0; i < 20000; i++) { const u = r(); let lo = 0, hi = N - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < u) lo = m + 1; else hi = m; } out[i] = lo; } return memo[key] = out; };
+    const lru = (st, cap) => { if (!cap) return 0; const m = new Map(); let h = 0; for (const k of st) { if (m.has(k)) { h++; m.delete(k); m.set(k, 1); } else { m.set(k, 1); if (m.size > cap) m.delete(m.keys().next().value); } } return h / st.length; };
+    const draw = v => {
+      const st = stream(v.s), sizes = [0, 5, 10, 20, 30, 50, 75, 100, 150, 200], pts = sizes.map(c => [c, lru(st, c)]), h = lru(st, v.size);
+      const F = frame(svg, { x0: 0, x1: 200, y0: 0, y1: 1, h: 230, l: 44, tf: x => fmt(x, 0), yf: y => pct(y, 0), xl: L('cache boyutu (ürün)', 'cache size (products)'), yl: 'hit ratio' });
+      svg.innerHTML = F.ax + `<path d="${path(pts, F.X, F.Y)}" fill="none" stroke="#2a6fdb" stroke-width="2.5"/><circle cx="${F.X(v.size)}" cy="${F.Y(h)}" r="6" fill="#e0115f"/>`;
+      const avg = h * 1 + (1 - h) * v.db, tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('a', pct(h, 0), 'hit ratio') + tile('', fmt(avg, 1) + ' ms', L('ortalama cevap süresi', 'average response time')) + tile('', pct(1 - h, 0), L('veritabanına giden isteklerin oranı', 'share of requests reaching the database'));
+      q('t').innerHTML = L(`Elle hesap: ortalama süre = hit ratio × 1 ms + (1 − hit ratio) × ${v.db} ms = ${fmt(h, 2)} × 1 + ${fmt(1 - h, 2)} × ${v.db} ≈ <b>${fmt(avg, 1)} ms</b>. Cache olmasa her istek ${v.db} ms sürerdi. Popülerlik dengesizse (s büyükse) ürünlerin küçük bir kısmını tutan bir cache bile isteklerin çoğunu karşılar; eğri hızla yükselip düzleşir. Popülerlik eşitse (s = 0) cache ancak tuttuğu ürün oranı kadar işe yarar: 1.000 üründen 50'sini tutan cache isteklerin sadece yaklaşık %5'ini karşılar.`, `By hand: average time = hit ratio × 1 ms + (1 − hit ratio) × ${v.db} ms = ${fmt(h, 2)} × 1 + ${fmt(1 - h, 2)} × ${v.db} ≈ <b>${fmt(avg, 1)} ms</b>. Without a cache every request would take ${v.db} ms. When popularity is uneven (large s), even a cache holding a small share of products serves most requests; the curve rises fast and then flattens. When popularity is equal (s = 0), a cache helps only as much as the share it holds: a cache of 50 out of 1,000 products serves only about 5% of requests.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.tokenbucket = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Token bucket ile rate limiting', 'Rate limiting with a token bucket')}</h3>
+<p class="lead">${L('Kovada en fazla <b>kapasite</b> kadar token durur ve her saniye <b>dolum hızı</b> kadar token eklenir. Her istek bir token harcar; kova boşsa istek reddedilir (429). Burada bir kullanıcı 0. saniyede 15 istekten oluşan bir patlama yapıyor, sonra saniyede 3 istek göndermeye devam ediyor.', 'The bucket holds at most <b>capacity</b> tokens, and <b>refill rate</b> tokens are added every second. Each request spends a token; if the bucket is empty the request is rejected (429). Here a user sends a burst of 15 requests at second 0, then keeps sending 3 requests per second.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('kapasite', 'capacity')}: <b data-k="cv"></b></span><input type="range" min="1" max="20" value="10" data-k="c"></label><label><span>${L('dolum hızı (token / saniye)', 'refill rate (tokens / second)')}: <b data-k="rv"></b></span><input type="range" min="1" max="5" value="2" data-k="r"></label></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    const cap = +q('c').value, rate = +q('r').value; q('cv').textContent = cap; q('rv').textContent = rate;
+    let tok = cap; const T = 10, rows = [];
+    for (let t = 0; t <= T; t++) { if (t > 0) tok = Math.min(cap, tok + rate); const req = t === 0 ? 15 : 3, okN = Math.min(req, Math.floor(tok)); tok -= okN; rows.push({ t, req, ok: okN, rej: req - okN, left: tok }); }
+    const ymax = Math.max(16, cap + 1), F = frame(q('g'), { x0: -0.5, x1: T + 0.5, y0: 0, y1: ymax, h: 230, l: 30, tf: x => Number.isInteger(x) ? fmt(x, 0) + 's' : '', yf: y => fmt(y, 0), xl: L('saniye', 'second'), yl: L('istek sayısı', 'requests') });
+    const bw = Math.max(6, (F.X(1) - F.X(0)) * 0.55);
+    let g = F.ax; rows.forEach(r => { const x = F.X(r.t) - bw / 2; g += `<rect x="${x}" y="${F.Y(r.ok)}" width="${bw}" height="${F.Y(0) - F.Y(r.ok)}" fill="#0a9f6e"/><rect x="${x}" y="${F.Y(r.ok + r.rej)}" width="${bw}" height="${F.Y(r.ok) - F.Y(r.ok + r.rej)}" fill="#e0115f" fill-opacity=".75"/>`; });
+    g += `<text x="${F.X(1.5)}" y="${F.Y(ymax) + 14}" font-size="12" style="fill:#0a9f6e">■ ${L('kabul', 'accepted')}</text><text x="${F.X(4)}" y="${F.Y(ymax) + 14}" font-size="12" style="fill:#e0115f">■ ${L('reddedildi (429)', 'rejected (429)')}</text>`;
+    q('g').innerHTML = g;
+    const r0 = rows[0], acc = rows.reduce((a, r) => a + r.ok, 0), all = rows.reduce((a, r) => a + r.req, 0);
+    q('t').innerHTML = L(`0. saniyede kovada ${cap} token var: 15 isteğin <b>${r0.ok}</b>'i geçer, <b>${r0.rej}</b>'i reddedilir. Sonraki saniyelerde kovaya saniyede ${rate} token girer ve kullanıcı 3 istek gönderir: ${rate >= 3 ? 'hepsi geçer.' : `sadece ${rate} tanesi geçer.`} Toplam ${all} istekten ${acc}'i kabul edildi. Kapasite kısa patlamalara ne kadar izin verileceğini, dolum hızı uzun vadedeki ortalama hızı belirler.`, `At second 0 the bucket holds ${cap} tokens: <b>${r0.ok}</b> of the 15 requests pass and <b>${r0.rej}</b> are rejected. In the following seconds ${rate} tokens enter per second and the user sends 3 requests: ${rate >= 3 ? 'all pass.' : `only ${rate} pass.`} ${acc} of ${all} requests were accepted in total. Capacity sets how big a short burst may be; the refill rate sets the long-run average speed.`);
+  };
+  q('c').addEventListener('input', draw); q('r').addEventListener('input', draw); new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
