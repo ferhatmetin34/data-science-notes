@@ -93,6 +93,8 @@ Bu, şuna denktir: $P(Y \mid X = x) = P(Y)$, yani X'i bilmek Y hakkındaki inanc
 
 $$\operatorname{Cov}(X, Y) = E\big[(X - \mu_X)(Y - \mu_Y)\big] = E[XY] - E[X]\,E[Y]$$
 
+- $\mu_X$, $\mu_Y$: $X$ ve $Y$'nin ortalamaları; $E[XY]$: iki değişkenin çarpımının ortalaması.
+
 - İkisi birlikte ortalamanın üstündeyse (ya da birlikte altındaysa), çarpım pozitif olur: Cov > 0.
 - Biri üstte, diğeri alttaysa çarpım negatif: Cov < 0.
 
@@ -141,6 +143,8 @@ Kafe için: $0{,}49 + 0{,}56 + 2 \times 0{,}288 = 1{,}626$. Bağımsız olsalard
 **Dağılımın şekli:** bağımsız iki discrete değişkenin toplamının PMF'si, olası bütün yolların toplanmasıyla bulunur (buna **convolution** denir):
 
 $$P(X + Y = s) = \sum_x P(X = x)\, P(Y = s - x)$$
+
+- $s$: ulaşmak istediğimiz toplam; $x$: birinci değişkenin değeri. İkinci değişkenin o zaman tam $s - x$ olması gerekir; bütün $x$'ler üzerinden toplanır.
 
 İki zarın toplamının üçgen şeklindeki dağılımı tam olarak böyle oluşur: 7'ye ulaşmanın 6 yolu var, 2'ye ulaşmanın sadece 1. Çok sayıda değişken toplandığında bu şekil giderek **çan eğrisine** benzer: bu, ileride göreceğimiz central limit theorem'in ön habercisidir.
 

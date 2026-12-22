@@ -12,6 +12,8 @@ When an event with probability $p$ happens, the **surprise** (or amount of infor
 
 $$I(x) = -\log_2 p(x) \quad \text{bits}$$
 
+- $p(x)$: the probability of the event; $\log_2$: the base-2 logarithm. The smaller the probability, the bigger the surprise; the unit is "bits".
+
 | Event | Probability | Surprise |
 |---|---|---|
 | A fair coin lands heads | 1/2 | 1 bit |
@@ -28,6 +30,8 @@ What is **one bit**? The answer to one yes/no question. In the "20 questions" ga
 **Entropy** is the **average** surprise of a distribution: how much information do we gain on average when we observe an outcome? Or, equivalently: how much **uncertainty** is there before observing it?
 
 $$H(p) = -\sum_x p(x) \log_2 p(x)$$
+
+- $p(x)$: the probability of outcome $x$; $-\log_2 p(x)$: its surprise. The sum is the probability-weighted average of the surprises.
 
 - When all outcomes are equally likely, entropy is largest (the most uncertain case): $\log_2 k$ for $k$ outcomes.
 - When one outcome is certain, entropy is 0.
@@ -115,6 +119,9 @@ At each step a decision tree asks: "If I split on which feature does the uncerta
 
 $$\text{IG} = H(\text{before}) - \sum_{\text{branch}} \frac{n_{\text{branch}}}{n} H(\text{branch})$$
 
+- $H(\text{before})$: the entropy of the target before the split; $H(\text{branch})$: the entropy in one branch.
+- $n_{\text{branch}}$: the number of examples in the branch; $n$: the total number of examples. Branch entropies are weighted by their size.
+
 ### Worked example: churn
 
 100 customers, 50 of whom churned. Initial entropy $H = 1$ bit (full uncertainty).
@@ -135,6 +142,9 @@ The tree splits on contract type. (**Gini impurity** $1 - \sum p_i^2$, scikit-le
 **Mutual information** is how much knowing $X$ reduces the uncertainty about $Y$:
 
 $$I(X; Y) = H(Y) - H(Y \mid X) = D_{\mathrm{KL}}\big(p(x, y) \,\|\, p(x)\,p(y)\big)$$
+
+- $H(Y)$: the uncertainty about $Y$; $H(Y \mid X)$: the uncertainty left after learning $X$.
+- $p(x, y)$: the joint distribution; $p(x)\,p(y)$: what the joint distribution would be if the two were independent.
 
 - If $X$ and $Y$ are independent, $I = 0$.
 - Information gain is really the mutual information between the target and a feature.

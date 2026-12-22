@@ -8,6 +8,9 @@ This topic underpins many parts of the site, from the confusion matrix and Naive
 
 $$P(A \mid B) = \frac{P(A \cap B)}{P(B)}$$
 
+- $P(A \mid B)$: "the probability of A given that B happened" (the vertical bar reads "given").
+- $A \cap B$: A and B happening together; $P(B)$: the probability of B, the size of the new universe.
+
 "The probability of A, given that we know B happened." The intuition: delete every outcome outside B; the universe is now just B. What share of this new universe is A?
 
 **By hand:** two dice were rolled, and someone says "the sum is 8 or more" (B). What is the probability the first die is 6 (A)? B has 15 outcomes. In 5 of them the first die is 6: (6,2), (6,3), (6,4), (6,5), (6,6). $P(A \mid B) = 5/15 = 1/3$. Before the information it was 1/6; "the sum is large" doubled it.
@@ -23,6 +26,9 @@ $$P(A \cap B) = P(A \mid B)\,P(B) = P(B \mid A)\,P(A)$$
 We can compute an event's probability by going through different "routes" and adding them:
 
 $$P(B) = \sum_i P(B \mid A_i)\,P(A_i)$$
+
+- $A_1, A_2, \dots$: the routes through which the event can happen, mutually exclusive and together covering every case (e.g. the machines).
+- $P(A_i)$: each route's share; $P(B \mid A_i)$: the probability of B along that route; $\sum_i$: add over all routes.
 
 **By hand (a factory):** a factory has three machines. A makes 50% of the output and 1% of it is defective. B makes 30% with 2% defective. C makes 20% with 3% defective.
 

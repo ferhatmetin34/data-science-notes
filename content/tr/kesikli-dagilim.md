@@ -26,6 +26,9 @@ Aşağıdaki simülasyonda **Bernoulli**'yi seç ve p'yi oynat: iki bar boy değ
 
 $$P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}, \qquad E[X] = np, \qquad \operatorname{Var}(X) = np(1-p)$$
 
+- $n$: deneme sayısı; $k$: başarı sayısı; $p$: tek denemede başarı olasılığı.
+- $\binom{n}{k}$: $n$ denemeden $k$ tanesini seçmenin yol sayısı ("n'den k seçme").
+
 Formülün okunuşu: "$k$ başarı ve $n-k$ başarısızlığın belli bir sırası $p^k(1-p)^{n-k}$ olasılıklıdır; bu sıralardan $\binom{n}{k}$ tane vardır."
 
 Ortalama ve variance formülleri, önceki konudaki toplam kurallarından doğrudan çıkar: binomial, $n$ bağımsız Bernoulli'nin **toplamıdır**. Her birinin ortalaması $p$ ve variance'ı $p(1-p)$; toplarsak $np$ ve $np(1-p)$.
@@ -49,6 +52,9 @@ Yani bir gün 20 gösterimden 10 tıklama alırsan, bu "%30 oranlı bir reklam i
 **Hikâye:** olaylar rastgele, birbirinden bağımsız ve sabit bir ortalama hızla gerçekleşiyor. $X$ = belli bir zaman aralığında (ya da alanda) olan olay sayısı. Tek parametre $\lambda$: aralık başına ortalama olay sayısı.
 
 $$P(X = k) = \frac{e^{-\lambda} \lambda^k}{k!}, \qquad E[X] = \lambda, \qquad \operatorname{Var}(X) = \lambda$$
+
+- $\lambda$: aralıktaki ortalama olay sayısı; $k$: olasılığını sorduğumuz olay sayısı.
+- $e \approx 2{,}718$; $k!$: $k$ faktöriyel ($1 \cdot 2 \cdots k$).
 
 Poisson'ın imzası: **ortalama ve variance eşittir**.
 
@@ -90,6 +96,8 @@ Bir satış temsilcisinin her aramada satış yapma olasılığı %10 ise, ilk s
 Geometric dağılımın özel bir özelliği vardır:
 
 $$P(X > s + t \mid X > s) = P(X > t)$$
+
+- $s$: şimdiye kadar başarısız geçen deneme sayısı; $t$: bundan sonra beklenecek ek deneme sayısı.
 
 Yani 20 arama başarısız geçtiyse, "artık sıra bende, satış yakındır" diye düşünmek yanlıştır. Kalan arama sayısının dağılımı, sıfırdan başlamakla aynıdır. Rulette 10 kez kırmızı geldi diye siyahın "gelmesi gerekmez": buna **gambler's fallacy** denir. Discrete dağılımlar içinde memoryless olan tek dağılım Geometric'tir. (Continuous karşılığı exponential dağılımdır; bir sonraki konuda göreceğiz.)
 

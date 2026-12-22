@@ -40,6 +40,9 @@ Galeride **Exponential**'ı seç: en yüksek yoğunluk 0'da, kısa beklemeler en
 
 $$f(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right), \qquad E[X] = \mu, \qquad \operatorname{Var}(X) = \sigma^2$$
 
+- $x$: bakılan değer; $\mu$: ortalama; $\sigma$: standard deviation.
+- $\pi \approx 3{,}14$; $\exp(\cdot)$: $e$ üzeri (e tabanlı üstel fonksiyon). Önündeki kesir, eğrinin altındaki alanın 1 olmasını sağlar.
+
 İki parametre: $\mu$ merkezi, $\sigma$ genişliği belirler. Simetriktir: mean = median = mode.
 
 ### 68-95-99,7 kuralı
@@ -156,6 +159,9 @@ Beta, Bayesian istatistiğin ve **Bayesian A/B testing**'in temel taşıdır (bi
 
 $$P(X > x) = \left(\frac{x_m}{x}\right)^{\alpha}, \qquad E[X] = \frac{\alpha x_m}{\alpha - 1}\ (\alpha > 1)$$
 
+- $x_m$: dağılımın başladığı en küçük değer; $x$: bakılan eşik.
+- $\alpha$: kuyruk üssü; küçükse kuyruk kalın, yani çok büyük değerler daha sık görülür.
+
 Kuyruk $x$'in bir kuvveti gibi düşer, normal'in ya da exponential'ın kuyruğundan çok daha yavaş. **Log-log grafikte** kuyruk eğimi −α olan düz bir çizgidir; onu böyle tanırsın. α ≤ 2 iken variance sonsuzdur; α ≤ 1 iken mean bile yoktur.
 
 **Çözümlü örnek.** 20 bin TL'nin üstündeki gelirler α = 2,5 olan bir Pareto'ya uyuyor.
@@ -219,6 +225,9 @@ Bir dağılımı birkaç sayıyla özetleriz. Bunlara **moment** denir:
 Boy ve kiloyu birlikte düşün. İkisi de normal, ama aralarında pozitif correlation var. **Multivariate normal**, bir ortalama vektörü $\boldsymbol{\mu}$ ve bir covariance matrix $\Sigma$ ile tanımlanır:
 
 $$f(\mathbf{x}) = \frac{1}{(2\pi)^{d/2}|\Sigma|^{1/2}} \exp\!\left(-\tfrac{1}{2}(\mathbf{x} - \boldsymbol{\mu})^\top \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu})\right)$$
+
+- $\mathbf{x}$: $d$ değişkenli bir nokta (ör. boy ve kilo, $d = 2$); $\boldsymbol{\mu}$: ortalama vektörü.
+- $\Sigma$: covariance matrix; $|\Sigma|$: onun determinant'ı; $\Sigma^{-1}$: inverse'ü. Üstteki ifade, noktanın ortalamadan correlation'ı da hesaba katan uzaklığıdır (Mahalanobis distance).
 
 Geometrik olarak: eş-yoğunluk eğrileri **elips**tir. Elipsin eksenleri $\Sigma$'nın eigenvector'larıdır (PCA tam olarak bunları bulur), uzunlukları eigenvalue'ların karekökü ile orantılıdır. Exponent'teki ifade, **Mahalanobis distance**'ın karesidir: correlation'ı hesaba katan bir uzaklık.
 

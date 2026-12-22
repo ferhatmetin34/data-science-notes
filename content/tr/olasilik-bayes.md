@@ -8,6 +8,9 @@ Bu konu, confusion matrix'ten Naive Bayes'e, fraud modellerinin düşük precisi
 
 $$P(A \mid B) = \frac{P(A \cap B)}{P(B)}$$
 
+- $P(A \mid B)$: "B olduğu biliniyorken A'nın olasılığı" (dikey çizgi "bilindiğinde" diye okunur).
+- $A \cap B$: A ve B'nin birlikte olması; $P(B)$: B'nin olasılığı, yani yeni evrenin büyüklüğü.
+
 "B olduğunu biliyorsak A'nın olasılığı." Sezgisi şudur: B'nin dışındaki bütün sonuçları sil; artık evren sadece B'dir. Bu yeni evrende A'nın payı nedir?
 
 **Elle örnek:** İki zar atıldı, birisi "toplam 8'den büyük ya da eşit" dedi (B). İlk zarın 6 olma olasılığı (A) nedir? B'de 15 sonuç var. Bunların 5'inde ilk zar 6: (6,2), (6,3), (6,4), (6,5), (6,6). $P(A \mid B) = 5/15 = 1/3$. Bilgi gelmeden önce bu olasılık 1/6 idi; "toplam büyük" bilgisi onu ikiye katladı.
@@ -23,6 +26,9 @@ $$P(A \cap B) = P(A \mid B)\,P(B) = P(B \mid A)\,P(A)$$
 Bir olayın olasılığını, onu farklı "yollar" üzerinden hesaplayıp toplayabiliriz:
 
 $$P(B) = \sum_i P(B \mid A_i)\,P(A_i)$$
+
+- $A_1, A_2, \dots$: olayın gerçekleşebileceği, birbirini dışlayan ve hepsi birlikte bütün durumları kapsayan yollar (ör. makineler).
+- $P(A_i)$: her yolun payı; $P(B \mid A_i)$: o yoldan gidildiğinde B'nin olasılığı; $\sum_i$: bütün yolları topla.
 
 **Elle örnek (fabrika):** Bir fabrikada üç makine var. A üretimin %50'sini yapıyor ve %1'i hatalı. B %30 ve %2 hatalı. C %20 ve %3 hatalı.
 

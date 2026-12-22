@@ -12,6 +12,8 @@ Olasılığı $p$ olan bir olay gerçekleştiğinde yaşadığımız **sürpriz*
 
 $$I(x) = -\log_2 p(x) \quad \text{bit}$$
 
+- $p(x)$: olayın olasılığı; $\log_2$: 2 tabanında logaritma. Olasılık küçüldükçe sürpriz büyür; sonuç "bit" birimindedir.
+
 | Olay | Olasılık | Sürpriz |
 |---|---|---|
 | Adil paranın tura gelmesi | 1/2 | 1 bit |
@@ -28,6 +30,8 @@ Neden logaritma? Çünkü bağımsız olayların bilgileri **toplanmalı**: iki 
 **Entropy**, bir dağılımın **ortalama** sürprizidir: bir sonuç gözlemlediğimizde ortalama ne kadar bilgi kazanırız? Ya da eşdeğeri: sonucu gözlemlemeden önce ne kadar **belirsizlik** vardır?
 
 $$H(p) = -\sum_x p(x) \log_2 p(x)$$
+
+- $p(x)$: $x$ sonucunun olasılığı; $-\log_2 p(x)$: o sonucun sürprizi. Toplam, sürprizlerin olasılıkla ağırlıklı ortalamasıdır.
 
 - Bütün sonuçlar eşit olasılıklıysa entropy en büyüktür (en belirsiz durum). $k$ sonuç için $\log_2 k$.
 - Bir sonuç kesinse entropy 0'dır.
@@ -115,6 +119,9 @@ Bir decision tree her adımda şunu sorar: "Hangi feature'a göre bölersem, tar
 
 $$\text{IG} = H(\text{önce}) - \sum_{\text{dal}} \frac{n_{\text{dal}}}{n} H(\text{dal})$$
 
+- $H(\text{önce})$: bölmeden önce target'ın entropy'si; $H(\text{dal})$: bir daldaki entropy.
+- $n_{\text{dal}}$: daldaki örnek sayısı; $n$: toplam örnek sayısı. Dalların entropy'leri büyüklükleriyle ağırlıklandırılır.
+
 ### Worked example: churn
 
 100 müşteri, 50'si churn etmiş. Başlangıç entropy'si $H = 1$ bit (tam belirsizlik).
@@ -135,6 +142,9 @@ Ağaç, sözleşme tipiyle böler. (Scikit-learn'ün varsayılanı olan **Gini i
 **Mutual information**, $X$'i bilmenin $Y$ hakkındaki belirsizliği ne kadar azalttığıdır:
 
 $$I(X; Y) = H(Y) - H(Y \mid X) = D_{\mathrm{KL}}\big(p(x, y) \,\|\, p(x)\,p(y)\big)$$
+
+- $H(Y)$: $Y$ hakkındaki belirsizlik; $H(Y \mid X)$: $X$'i öğrendikten sonra kalan belirsizlik.
+- $p(x, y)$: joint dağılım; $p(x)\,p(y)$: iki değişken bağımsız olsaydı joint dağılım ne olurdu.
 
 - $X$ ve $Y$ bağımsızsa $I = 0$.
 - Information gain, aslında target ile bir feature arasındaki mutual information'dır.

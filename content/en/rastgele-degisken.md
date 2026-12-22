@@ -10,6 +10,9 @@ The name is misleading: a random variable is neither "random" nor a "variable". 
 
 $$X: \Omega \to \mathbb{R}$$
 
+- $X$: the random variable; $\Omega$: the sample space, the set of all possible outcomes; $\mathbb{R}$: the real numbers.
+- The arrow says "each outcome is mapped to a number".
+
 Example: roll two dice. The sample space has 36 outcomes: (1,1), (1,2), …, (6,6). On top of it we can define different random variables:
 
 | Random variable | Value for the outcome (2,5) | Possible values |
@@ -35,6 +38,9 @@ A **probability mass function (PMF)** gives each value a probability:
 
 $$p(x) = P(X = x), \qquad p(x) \ge 0, \qquad \sum_x p(x) = 1$$
 
+- $X$: the random variable itself (capital letter); $x$: a specific value it can take (small letter).
+- $p(x)$: the probability that $X$ equals exactly $x$; $\sum_x$: the sum over all possible values.
+
 For the sum of two dice we count the 36 outcomes: 6 of them give a sum of 7 ((1,6), (2,5), …, (6,1)), so $p(7) = 6/36$. Only (1,1) gives a sum of 2, so $p(2) = 1/36$.
 
 > **In real life:** A pizza shop's "how many pizzas per order" distribution is a PMF: 1 pizza 55%, 2 pizzas 30%, 3 pizzas 10%, 4+ pizzas 5%. The owner plans dough stock from this table.
@@ -52,6 +58,9 @@ A sanity check in practice: if the probabilities in your model add up to 0.9 or 
 For a continuous variable **the probability of a single point is zero**. The probability that someone is *exactly* 170.000000… cm tall is 0. So we only talk about the probability of **intervals**, and we use a **probability density function (PDF)**:
 
 $$P(a < X \le b) = \int_a^b f(x)\,dx, \qquad f(x) \ge 0, \qquad \int_{-\infty}^{\infty} f(x)\,dx = 1$$
+
+- $f(x)$: the probability density function (PDF), the height of the curve at $x$.
+- $a, b$: the two ends of the interval; $\int_a^b f(x)\,dx$: the area under the curve between $a$ and $b$.
 
 Probability is the **area** under the curve. The height of the PDF is not a probability but a **density**: "how much probability per unit width in this region". That is why it can exceed 1. For example, a uniform variable between 0 and 0.5 has density 2 everywhere; the area is still $0.5 \times 2 = 1$.
 
@@ -130,6 +139,9 @@ The same logic is everywhere in machine learning:
 Consider two investments. The first returns exactly 5% every year. The second returns +30% with probability 50% and −20% with probability 50%. Both have an expected return of 5%. But the second is much "bumpier". **Variance** measures that difference:
 
 $$\operatorname{Var}(X) = E\big[(X - \mu)^2\big] = E[X^2] - (E[X])^2, \qquad \operatorname{SD}(X) = \sqrt{\operatorname{Var}(X)}$$
+
+- $E[\cdot]$: the expected value (long-run average); $\mu = E[X]$: the mean of $X$.
+- $(X - \mu)^2$: the squared distance of an outcome from the mean; $\operatorname{SD}$: the standard deviation.
 
 Variance is the average squared distance from the mean. Its unit is squared (TL²), so to interpret it we use its square root, the **standard deviation**, which has the same unit as the variable.
 

@@ -88,6 +88,9 @@ Eşit olasılıklı sonuçlarda olasılık bir sayma problemidir.
 
 $$P(\text{herkes farklı}) = \frac{365}{365} \cdot \frac{364}{365} \cdots \frac{365-n+1}{365}$$
 
+- $n$: odadaki kişi sayısı; 365: yıldaki gün sayısı.
+- Her kesir, sıradaki kişinin öncekilerden farklı bir günde doğma olasılığıdır: ilk kişi için 365 günün hepsi boş, ikincisi için 364, ...
+
 23 kişide bu yaklaşık 0,493'tür; yani en az iki kişinin aynı gün doğmuş olma olasılığı **%50,7**.
 
 <!-- fig:birthday -->
@@ -97,6 +100,8 @@ $$P(\text{herkes farklı}) = \frac{365}{365} \cdot \frac{364}{365} \cdots \frac{
 İki event **bağımsızdır** eğer birinin olması öbürünün olasılığını değiştirmiyorsa:
 
 $$P(A \cap B) = P(A) \cdot P(B)$$
+
+- $A \cap B$: "A **ve** B ikisi birden olur"; $P(A)$, $P(B)$: tek tek olasılıkları.
 
 Bir yazı-tura ile bir zar bağımsızdır. Ama "bugün yağmur yağıyor" ile "şemsiye satışları yüksek" bağımsız değildir.
 

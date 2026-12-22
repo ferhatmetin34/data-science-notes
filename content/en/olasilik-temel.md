@@ -88,6 +88,9 @@ Counting "at least two people share a birthday" directly is hard. Its opposite, 
 
 $$P(\text{all different}) = \frac{365}{365} \cdot \frac{364}{365} \cdots \frac{365-n+1}{365}$$
 
+- $n$: the number of people in the room; 365: the number of days in a year.
+- Each fraction is the probability that the next person is born on a day not yet taken: all 365 days are free for the first person, 364 for the second, ...
+
 With 23 people this is about 0.493, so the probability that at least two share a birthday is **50.7%**.
 
 <!-- fig:birthday -->
@@ -97,6 +100,8 @@ With 23 people this is about 0.493, so the probability that at least two share a
 Two events are **independent** if one happening does not change the probability of the other:
 
 $$P(A \cap B) = P(A) \cdot P(B)$$
+
+- $A \cap B$: "A **and** B both happen"; $P(A)$, $P(B)$: their separate probabilities.
 
 A coin flip and a die roll are independent. But "it's raining today" and "umbrella sales are high" are not.
 

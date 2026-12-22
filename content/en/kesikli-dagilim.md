@@ -26,6 +26,9 @@ In the simulation below, choose **Bernoulli** and move p: the two bars trade hei
 
 $$P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}, \qquad E[X] = np, \qquad \operatorname{Var}(X) = np(1-p)$$
 
+- $n$: the number of trials; $k$: the number of successes; $p$: the probability of success in one trial.
+- $\binom{n}{k}$: the number of ways to choose $k$ of the $n$ trials ("n choose k").
+
 How to read the formula: "one particular order of $k$ successes and $n-k$ failures has probability $p^k(1-p)^{n-k}$; there are $\binom{n}{k}$ such orders."
 
 The mean and variance follow directly from the rules for sums in the previous topic: a binomial is the **sum** of $n$ independent Bernoullis. Each has mean $p$ and variance $p(1-p)$; add them up and you get $np$ and $np(1-p)$.
@@ -49,6 +52,9 @@ So if one day you get 10 clicks from 20 impressions, that happens only 5% of the
 **Story:** events happen randomly, independently of each other, at a constant average rate. $X$ = the number of events in a fixed time interval (or area). One parameter, $\lambda$: the average number of events per interval.
 
 $$P(X = k) = \frac{e^{-\lambda} \lambda^k}{k!}, \qquad E[X] = \lambda, \qquad \operatorname{Var}(X) = \lambda$$
+
+- $\lambda$: the average number of events in the interval; $k$: the number of events whose probability we want.
+- $e \approx 2.718$; $k!$: $k$ factorial ($1 \cdot 2 \cdots k$).
 
 Poisson's signature: **the mean and the variance are equal**.
 
@@ -90,6 +96,8 @@ If a salesperson closes a sale on each call with probability 10%, the first sale
 The geometric distribution has a special property:
 
 $$P(X > s + t \mid X > s) = P(X > t)$$
+
+- $s$: the number of trials that have failed so far; $t$: the number of further trials we wait.
 
 So if 20 calls have failed, thinking "it's my turn now, a sale must be close" is wrong. The distribution of the remaining number of calls is the same as starting from zero. Ten reds in a row at roulette don't make black "due": this is the **gambler's fallacy**. Among discrete distributions, the geometric is the only memoryless one. (Its continuous counterpart is the exponential distribution, which we'll see in the next topic.)
 

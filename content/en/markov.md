@@ -20,6 +20,8 @@ A process has the **Markov property** if the future depends **only on the curren
 
 $$P(X_{t+1} \mid X_t, X_{t-1}, \dots, X_0) = P(X_{t+1} \mid X_t)$$
 
+- $X_t$: the state of the process at time $t$; $X_{t+1}$: the state at the next step; $X_0, \dots, X_{t-1}$: the past states.
+
 Example: you play heads or tails, winning 1 TL on heads and losing 1 TL on tails. If you have 13 TL, next step you'll have 14 or 12. How you got to 13 (winning all along, or losing and recovering) changes nothing.
 
 This is an **assumption** and may not be exactly true in reality. But it works surprisingly well. If the past matters, you can enlarge the state: instead of "today's weather", use the pair "today's and yesterday's weather" as the state.
@@ -43,6 +45,9 @@ The weather example (row: today, column: tomorrow):
 If today is rainy, we write the state as a row vector: $\pi_0 = (0, 0, 1)$. One step later: $\pi_1 = \pi_0 P$. Two steps later: $\pi_2 = \pi_1 P = \pi_0 P^2$. In general:
 
 $$\pi_n = \pi_0 P^n$$
+
+- $\pi_0$: the starting state probabilities (a row vector); $\pi_n$: the probabilities after $n$ steps.
+- $P$: the transition matrix; $P_{ij}$ is the probability of moving from state $i$ to state $j$. $P^n$: $P$ multiplied by itself $n$ times.
 
 ### Worked example: the weather in 2 days
 

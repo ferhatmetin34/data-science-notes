@@ -93,6 +93,8 @@ Equivalently, $P(Y \mid X = x) = P(Y)$: knowing X doesn't change your belief abo
 
 $$\operatorname{Cov}(X, Y) = E\big[(X - \mu_X)(Y - \mu_Y)\big] = E[XY] - E[X]\,E[Y]$$
 
+- $\mu_X$, $\mu_Y$: the means of $X$ and $Y$; $E[XY]$: the mean of the product of the two variables.
+
 - If both are above their means together (or below together), the product is positive: Cov > 0.
 - If one is above and the other below, the product is negative: Cov < 0.
 
@@ -141,6 +143,8 @@ For the café: $0.49 + 0.56 + 2 \times 0.288 = 1.626$. If they were independent 
 **The shape of the distribution:** the PMF of the sum of two independent discrete variables is found by adding up all possible ways (this is called **convolution**):
 
 $$P(X + Y = s) = \sum_x P(X = x)\, P(Y = s - x)$$
+
+- $s$: the total we want to reach; $x$: the value of the first variable. The second variable then has to be exactly $s - x$; we add over all $x$.
 
 The triangular distribution of the sum of two dice forms exactly this way: there are 6 ways to reach 7 and only 1 way to reach 2. When many variables are added, the shape looks more and more like a **bell curve**: a preview of the central limit theorem we'll meet later.
 

@@ -10,6 +10,9 @@ Adı yanıltıcıdır: random variable ne "random"dır ne de bir "variable". Asl
 
 $$X: \Omega \to \mathbb{R}$$
 
+- $X$: random variable; $\Omega$: sample space, yani olası bütün sonuçların kümesi; $\mathbb{R}$: gerçek sayılar.
+- Ok, "her sonuca bir sayı karşılık gelir" demektir.
+
 Örnek: iki zar atılıyor. Sample space 36 sonuçtan oluşur: (1,1), (1,2), …, (6,6). Bunun üzerine farklı random variable'lar tanımlayabiliriz:
 
 | Random variable | (2,5) sonucu için değeri | Alabileceği değerler |
@@ -35,6 +38,9 @@ Bu ayrım önemlidir, çünkü olasılığı nasıl tarif ettiğimizi değiştir
 
 $$p(x) = P(X = x), \qquad p(x) \ge 0, \qquad \sum_x p(x) = 1$$
 
+- $X$: random variable'ın kendisi (büyük harf); $x$: alabileceği belirli bir değer (küçük harf).
+- $p(x)$: $X$'in tam olarak $x$ olma olasılığı; $\sum_x$: bütün olası değerler üzerinden toplam.
+
 İki zarın toplamı için 36 sonucu sayarız: 7 toplamını veren 6 sonuç vardır ((1,6), (2,5), …, (6,1)), dolayısıyla $p(7) = 6/36$. 2 toplamını veren tek sonuç (1,1) vardır: $p(2) = 1/36$.
 
 > **Gerçek hayatta:** Bir pizza dükkanının "bir siparişte kaç pizza var" dağılımı bir PMF'dir: 1 pizza %55, 2 pizza %30, 3 pizza %10, 4+ pizza %5. Dükkan sahibi hamur stoğunu bu tabloya göre planlar.
@@ -52,6 +58,9 @@ Pratikte bir sağlık kontrolü: modelindeki olasılıkların toplamı 0,9 ya da
 Continuous bir değişkende **tek bir noktanın olasılığı sıfırdır**. Birinin boyunun *tam olarak* 170,000000… cm olma olasılığı 0'dır. Bu yüzden olasılığı sadece **aralıklar** için konuşuruz ve bir **probability density function (PDF)** kullanırız:
 
 $$P(a < X \le b) = \int_a^b f(x)\,dx, \qquad f(x) \ge 0, \qquad \int_{-\infty}^{\infty} f(x)\,dx = 1$$
+
+- $f(x)$: probability density function (PDF), eğrinin $x$'teki yüksekliği.
+- $a, b$: aralığın iki ucu; $\int_a^b f(x)\,dx$: eğrinin $a$ ile $b$ arasındaki alanı.
 
 Olasılık, eğrinin altındaki **alandır**. PDF'nin yüksekliği bir olasılık değil, bir **yoğunluktur**: "bu bölgede birim genişlik başına ne kadar olasılık var". Bu yüzden 1'den büyük olabilir. Örneğin 0 ile 0,5 arasında uniform bir değişkenin yoğunluğu her yerde 2'dir; alan yine $0{,}5 \times 2 = 1$ eder.
 
@@ -130,6 +139,9 @@ Machine learning'de aynı mantık her yerdedir:
 İki yatırım düşün. Birincisi her yıl kesin %5 getiriyor. İkincisi %50 ihtimalle +%30, %50 ihtimalle −%20 getiriyor. İkisinin de beklenen getirisi %5'tir. Ama ikincisi çok daha "sarsıntılı". Bu farkı **variance** ölçer:
 
 $$\operatorname{Var}(X) = E\big[(X - \mu)^2\big] = E[X^2] - (E[X])^2, \qquad \operatorname{SD}(X) = \sqrt{\operatorname{Var}(X)}$$
+
+- $E[\cdot]$: beklenen değer (uzun vadeli ortalama); $\mu = E[X]$: $X$'in ortalaması.
+- $(X - \mu)^2$: bir sonucun ortalamadan uzaklığının karesi; $\operatorname{SD}$: standard deviation.
 
 Variance, ortalamadan uzaklıkların karelerinin ortalamasıdır. Birimi karedir (TL²), bu yüzden yorumlamak için karekökünü, yani **standard deviation**'ı kullanırız. SD, değişkenle aynı birimdedir.
 

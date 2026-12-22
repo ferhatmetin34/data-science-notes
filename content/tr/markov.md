@@ -20,6 +20,8 @@ Bir süreç, geleceği **sadece şimdiki duruma** bağlıysa (geçmişin geri ka
 
 $$P(X_{t+1} \mid X_t, X_{t-1}, \dots, X_0) = P(X_{t+1} \mid X_t)$$
 
+- $X_t$: sürecin $t$ anındaki durumu; $X_{t+1}$: bir sonraki adımdaki durumu; $X_0, \dots, X_{t-1}$: geçmiş durumlar.
+
 Örnek: yazı-tura oynuyorsun, yazı gelirse 1 TL kazanıyor, tura gelirse 1 TL kaybediyorsun. Cebinde 13 TL varsa bir sonraki adımda 14 ya da 12 TL olacak. 13 TL'ye nasıl geldiğin (hep kazanarak mı, kaybedip toparlanarak mı) hiçbir şeyi değiştirmez.
 
 Bu bir **varsayımdır** ve gerçekte tam doğru olmayabilir. Ama şaşırtıcı derecede işe yarar. Eğer geçmiş önemliyse, durumu genişletebilirsin: "bugünün havası" yerine "bugün ve dünün havası" çiftini durum olarak kullanırsın.
@@ -43,6 +45,9 @@ Her **satırın toplamı 1**'dir, çünkü bir sonraki adımda mutlaka bir yere 
 Bugün yağmurluysa, durumu bir satır vektörüyle yazarız: $\pi_0 = (0, 0, 1)$. Bir adım sonra: $\pi_1 = \pi_0 P$. İki adım sonra: $\pi_2 = \pi_1 P = \pi_0 P^2$. Genel olarak:
 
 $$\pi_n = \pi_0 P^n$$
+
+- $\pi_0$: başlangıçtaki durum olasılıkları (satır vektörü); $\pi_n$: $n$ adım sonraki olasılıklar.
+- $P$: transition matrix; $P_{ij}$, $i$ durumundan $j$ durumuna geçme olasılığıdır. $P^n$: $P$'nin kendisiyle $n$ kez çarpımı.
 
 ### Worked example: 2 gün sonra hava
 

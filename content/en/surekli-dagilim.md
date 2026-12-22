@@ -40,6 +40,9 @@ In the gallery, choose **Exponential**: the highest density is at 0, short waits
 
 $$f(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right), \qquad E[X] = \mu, \qquad \operatorname{Var}(X) = \sigma^2$$
 
+- $x$: the value we look at; $\mu$: the mean; $\sigma$: the standard deviation.
+- $\pi \approx 3.14$; $\exp(\cdot)$: $e$ to the power of (the exponential function). The fraction in front makes the area under the curve equal 1.
+
 Two parameters: $\mu$ sets the centre, $\sigma$ the width. It is symmetric: mean = median = mode.
 
 ### The 68-95-99.7 rule
@@ -156,6 +159,9 @@ The beta is the cornerstone of Bayesian statistics and **Bayesian A/B testing** 
 
 $$P(X > x) = \left(\frac{x_m}{x}\right)^{\alpha}, \qquad E[X] = \frac{\alpha x_m}{\alpha - 1}\ (\alpha > 1)$$
 
+- $x_m$: the smallest value, where the distribution starts; $x$: the threshold we look at.
+- $\alpha$: the tail exponent; when it is small the tail is heavy, so huge values show up more often.
+
 The tail falls like a power of $x$, far more slowly than the normal's or exponential's. On a **log-log plot** the tail is a straight line with slope −α, which is how you spot it. For α ≤ 2 the variance is infinite; for α ≤ 1 even the mean doesn't exist.
 
 **Worked example.** Incomes above 20 thousand TL follow a Pareto with α = 2.5.
@@ -219,6 +225,9 @@ We summarize a distribution with a few numbers called **moments**:
 Think of height and weight together. Both are normal, but they are positively correlated. A **multivariate normal** is defined by a mean vector $\boldsymbol{\mu}$ and a covariance matrix $\Sigma$:
 
 $$f(\mathbf{x}) = \frac{1}{(2\pi)^{d/2}|\Sigma|^{1/2}} \exp\!\left(-\tfrac{1}{2}(\mathbf{x} - \boldsymbol{\mu})^\top \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu})\right)$$
+
+- $\mathbf{x}$: a point with $d$ variables (e.g. height and weight, $d = 2$); $\boldsymbol{\mu}$: the mean vector.
+- $\Sigma$: the covariance matrix; $|\Sigma|$: its determinant; $\Sigma^{-1}$: its inverse. The expression in the exponent is the distance of the point from the mean, taking correlation into account (Mahalanobis distance).
 
 Geometrically: the equal-density curves are **ellipses**. The ellipse's axes are the eigenvectors of $\Sigma$ (exactly what PCA finds), and their lengths are proportional to the square roots of the eigenvalues. The expression in the exponent is the squared **Mahalanobis distance**: a distance that takes correlation into account.
 
