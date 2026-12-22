@@ -302,7 +302,7 @@ window.CURRICULUM = [
   { id: 'trino-mpp', t: ['Trino/Presto ve MPP mimarisi', 'Trino/Presto and the MPP architecture'], n: [], c: true, sim: 'mpplab', k: [] },
   { id: 'data-lake', t: ['Data lake ve object storage', 'Data lakes and object storage'], n: [], c: true, sim: 'lifecyclelab', k: [] },
   { id: 'lakehouse', t: ['Lakehouse, open table formats ve medallion architecture', 'Lakehouses, open table formats and the medallion architecture'], n: [], c: true, sim: 'txlog', k: [] },
-  { id: 'veri-mimarileri', t: ['Data architecture patterns: Lambda, Kappa, data mesh, data fabric', 'Data architecture patterns: Lambda, Kappa, data mesh, data fabric'], n: [], k: ['Lambda vs Kappa', 'Data mesh and data as a product', 'The modern data stack'] },
+  { id: 'veri-mimarileri', t: ['Data architecture patterns: Lambda, Kappa, data mesh, data fabric', 'Data architecture patterns: Lambda, Kappa, data mesh, data fabric'], n: [], c: true, sim: 'meshlab', k: [] },
  ]},
  { p: ['Data pipelines', 'Data pipelines'], d: ['Data\'yı kaynaktan alıp kullanılır hale getirmek.', 'Taking data from its source and making it usable.'], topics: [
   { id: 'etl-elt', t: ['ETL vs ELT ve pipeline patterns', 'ETL vs ELT and pipeline patterns'], n: [], c: true, sim: 'pipelab', k: [] },

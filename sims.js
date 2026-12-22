@@ -16667,6 +16667,87 @@ ${box('#d4a017', 'Gold', L('iş için özet', 'business-ready summary'), gold, L
 </div></div>`;
 };
 
+SIMS.meshlab = {
+  get title() { return L('Merkezi veri ekibi bir darboğaza dönüşünce', 'When the central data team becomes a bottleneck'); },
+  mount(el) {
+    const pre = 'ms' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('veri isteyen domain ekibi sayısı', 'domain teams asking for data work'), min: 1, max: 12, step: 1, val: 6 },
+      { id: 'r', label: L('ekip başına haftalık istek', 'requests per team per week'), min: 0.5, max: 3, step: 0.1, val: 1.5, f: v => fmt(v, 1) },
+      { id: 'mu', label: L('merkezi ekibin haftada bitirebildiği iş', 'jobs the central team finishes per week'), min: 4, max: 30, step: 1, val: 10 }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Şirketteki bütün veri işleri (yeni tablo, yeni pipeline, rapor değişikliği) tek bir merkezi veri ekibine gidiyor. İstekler rastgele zamanlarda geliyor ve sıraya giriyor. Bir isteğin bitmesi ortalama ne kadar sürer? Kesikli çizgi, her domain ekibinin kendi verisinden sorumlu olduğu (data mesh) durumu gösteriyor: her ekip kendi işlerinin haftada 2,5 tanesini kendisi bitirebiliyor.', 'All data work in the company (new tables, new pipelines, report changes) goes to one central data team. Requests arrive at random times and queue up. How long does a request take to finish on average? The dashed line shows the case where each domain team owns its own data (data mesh): each team can finish 2.5 of its own jobs per week.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const W = (lam, mu) => lam < mu ? 1 / (mu - lam) : Infinity;
+    const draw = v => {
+      const cap = 8, F = frame(svg, { x0: 1, x1: 12, y0: 0, y1: cap, h: 240, l: 44, tf: x => fmt(x, 0), yf: y => fmt(y, 0), xl: L('domain ekibi sayısı', 'number of domain teams'), yl: L('ortalama bekleme + iş süresi (hafta)', 'average wait + work time (weeks)') });
+      const pts = [], mpts = []; for (let n = 1; n <= 12; n += 0.05) { const w = W(n * v.r, v.mu); if (w <= cap) pts.push([n, w]); const m = W(v.r, 2.5); if (m <= cap) mpts.push([n, m]); }
+      let g = F.ax; if (pts.length > 1) g += `<path d="${path(pts, F.X, F.Y)}" fill="none" stroke="#e0115f" stroke-width="2.5"/>`;
+      if (mpts.length > 1) g += `<path d="${path(mpts, F.X, F.Y)}" fill="none" stroke="#0a9f6e" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+      const nmax = v.mu / v.r; if (nmax <= 12) g += `<line x1="${F.X(nmax)}" x2="${F.X(nmax)}" y1="${F.Y(0)}" y2="${F.Y(cap)}" stroke="#e0115f" stroke-dasharray="3 3" stroke-opacity=".6"/><text x="${F.X(nmax) + 4}" y="${F.Y(cap) + 12}" font-size="11" style="fill:#e0115f">${L('kapasite doldu', 'capacity reached')}</text>`;
+      const wc = W(v.n * v.r, v.mu); if (wc <= cap) g += `<circle cx="${F.X(v.n)}" cy="${F.Y(wc)}" r="6" fill="#e0115f"/>`;
+      g += `<text x="${F.X(1) + 6}" y="${F.Y(cap) + 14}" font-size="11" style="fill:#e0115f">— ${L('merkezi ekip', 'central team')}</text><text x="${F.X(1) + 6}" y="${F.Y(cap) + 30}" font-size="11" style="fill:#0a9f6e">- - ${L('data mesh (her ekip kendi işini yapar)', 'data mesh (each team does its own work)')}</text>`;
+      svg.innerHTML = g;
+      const lam = v.n * v.r, rho = lam / v.mu, wm = W(v.r, 2.5), tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      const wtxt = w => Number.isFinite(w) ? fmt(w * 5, 1) + L(' iş günü', ' working days') : '∞';
+      q('kp').innerHTML = tile(rho >= 0.9 ? 'x' : '', pct(Math.min(rho, 9.99), 0), L('merkezi ekibin doluluk oranı', 'central team utilisation')) + tile(Number.isFinite(wc) && wc < 1 ? 'a' : 'x', wtxt(wc), L('merkezi ekipte bir isteğin süresi', 'time per request with the central team')) + tile(Number.isFinite(wm) ? 'a' : 'x', wtxt(wm), L('data mesh ile', 'with data mesh'));
+      q('t').innerHTML = Number.isFinite(wc) ? L(`Elle hesap (M/M/1 kuyruğu): haftada λ = ${v.n} × ${fmt(v.r, 1)} = ${fmt(lam, 1)} istek geliyor, ekip haftada μ = ${v.mu} iş bitiriyor. Ortalama süre = 1 / (μ − λ) = 1 / ${fmt(v.mu - lam, 1)} = <b>${fmt(wc, 2)} hafta</b>. Doluluk %100'e yaklaştıkça süre patlar: ekip "neredeyse yetişiyor" gibi görünür ama istekler haftalarca bekler. Bir ekip daha eklemeyi dene. Not: ekip sayısı azken merkezi ekip daha hızlıdır, çünkü tek ortak kuyruk boşlukları daha iyi doldurur (pooling). Data mesh\'in kazancı, kapasitenin ekip sayısıyla birlikte büyümesidir.`, `By hand (M/M/1 queue): λ = ${v.n} × ${fmt(v.r, 1)} = ${fmt(lam, 1)} requests arrive per week; the team finishes μ = ${v.mu} jobs per week. Average time = 1 / (μ − λ) = 1 / ${fmt(v.mu - lam, 1)} = <b>${fmt(wc, 2)} weeks</b>. As utilisation nears 100% the time explodes: the team looks like it is "almost keeping up", yet requests wait for weeks. Try adding one more team. Note: with few teams the central team is faster, because one shared queue fills idle gaps better (pooling). Data mesh\'s gain is that capacity grows with the number of teams.`)
+        : L(`Haftada ${fmt(lam, 1)} istek geliyor ama ekip sadece ${v.mu} iş bitirebiliyor. Kuyruk her hafta ${fmt(lam - v.mu, 1)} iş uzar ve hiç bitmez. Merkezi ekibe kişi eklemek bir çözümdür; diğeri işin bir kısmını domain ekiplerine devretmektir (data mesh).`, `${fmt(lam, 1)} requests arrive per week but the team can finish only ${v.mu}. The queue grows by ${fmt(lam - v.mu, 1)} jobs every week and never clears. Adding people to the central team is one fix; another is handing part of the work to the domain teams (data mesh).`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.lambdakappa = el => {
+  const id = 'lk' + (uid++);
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Lambda ve Kappa mimarileri', 'Lambda vs Kappa architectures')}</h3><svg class="ch" id="${id}"></svg></div>`;
+  const svg = el.querySelector('#' + id);
+  const draw = () => {
+    const W = Math.max(320, svg.clientWidth || 640), narrow = W < 600, bh = 40;
+    const bx = (x, y, w, t, s, c) => `<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="8" fill="${c}" fill-opacity=".12" stroke="${c}"/><text x="${x + w / 2}" y="${y + 17}" text-anchor="middle" font-size="${narrow ? 11 : 12}" font-weight="600">${t}</text><text x="${x + w / 2}" y="${y + 32}" text-anchor="middle" font-size="10.5" style="fill:#495057">${s}</text>`;
+    const ar = (x1, y1, x2, y2) => `<path d="M${x1},${y1} L${x2},${y2}" stroke="#495057" stroke-width="1.6" marker-end="url(#a${id})"/>`;
+    let g = `<defs><marker id="a${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#495057"/></marker></defs>`, H;
+    if (!narrow) {
+    const w = (W - 60) / 4, gx = 20;
+    const X = i => i * (w + gx);
+    g += `<text x="0" y="16" font-size="13" font-weight="700">Lambda</text>`;
+    const y1 = 28, y2 = 88, ym = (y1 + y2) / 2;
+    g += bx(X(0), ym, w, L('Kaynak', 'Source'), L('event\'ler', 'events'), '#868e96');
+    g += bx(X(1), y1, w, 'Batch layer', L('Spark, gecelik', 'Spark, nightly'), '#2a6fdb') + bx(X(1), y2, w, 'Speed layer', L('Flink, anlık', 'Flink, real time'), '#e0115f');
+    g += bx(X(2), y1, w, 'Batch view', L('doğru, geç', 'correct, late'), '#2a6fdb') + bx(X(2), y2, w, 'Real-time view', L('hızlı, yaklaşık', 'fast, approximate'), '#e0115f');
+    g += bx(X(3), ym, w, 'Serving', L('ikisini birleştirir', 'merges both'), '#0a9f6e');
+    g += ar(X(0) + w, ym + 14, X(1), y1 + 22) + ar(X(0) + w, ym + 26, X(1), y2 + 18) + ar(X(1) + w, y1 + 20, X(2), y1 + 20) + ar(X(1) + w, y2 + 20, X(2), y2 + 20) + ar(X(2) + w, y1 + 22, X(3), ym + 14) + ar(X(2) + w, y2 + 18, X(3), ym + 26);
+    const k0 = 160, ky = k0 + 22;
+    g += `<text x="0" y="${k0 + 6}" font-size="13" font-weight="700">Kappa</text>`;
+    g += bx(X(0), ky, w, L('Kaynak', 'Source'), L('event\'ler', 'events'), '#868e96') + bx(X(1), ky, w, 'Log (Kafka)', L('tekrar oynatılabilir', 'replayable'), '#f08c00') + bx(X(2), ky, w, L('Stream işleme', 'Stream processing'), L('tek kod', 'one codebase'), '#e0115f') + bx(X(3), ky, w, 'Serving', L('tek görünüm', 'one view'), '#0a9f6e');
+    g += ar(X(0) + w, ky + 20, X(1), ky + 20) + ar(X(1) + w, ky + 20, X(2), ky + 20) + ar(X(2) + w, ky + 20, X(3), ky + 20);
+    g += `<path d="M${X(2) + w / 2},${ky + bh} C${X(2) + w / 2},${ky + bh + 26} ${X(1) + w / 2},${ky + bh + 26} ${X(1) + w / 2},${ky + bh + 4}" fill="none" stroke="#f08c00" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a${id})"/><text x="${X(1) + w}" y="${ky + bh + 36}" text-anchor="middle" font-size="11" style="fill:#f08c00">${L('kod değişince log baştan tekrar oynatılır', 'when the code changes, the log is replayed')}</text>`;
+    H = ky + bh + 46;
+    } else {
+    const cw = (W - 12) / 2, gy = 18, full = W;
+    let y = 22; g += `<text x="0" y="14" font-size="13" font-weight="700">Lambda</text>`;
+    g += bx(0, y, full, L('Kaynak', 'Source'), L('event\'ler', 'events'), '#868e96'); const yA = y + bh + gy;
+    g += ar(W * 0.25, y + bh, W * 0.25, yA - 2) + ar(W * 0.75, y + bh, W * 0.75, yA - 2);
+    g += bx(0, yA, cw, 'Batch layer', L('Spark, gecelik', 'Spark, nightly'), '#2a6fdb') + bx(cw + 12, yA, cw, 'Speed layer', L('Flink, anlık', 'Flink, real time'), '#e0115f');
+    const yB = yA + bh + gy; g += ar(cw / 2, yA + bh, cw / 2, yB - 2) + ar(cw + 12 + cw / 2, yA + bh, cw + 12 + cw / 2, yB - 2);
+    g += bx(0, yB, cw, 'Batch view', L('doğru, geç', 'correct, late'), '#2a6fdb') + bx(cw + 12, yB, cw, 'Real-time view', L('hızlı, yaklaşık', 'fast, approx.'), '#e0115f');
+    const yC = yB + bh + gy; g += ar(cw / 2, yB + bh, W * 0.4, yC - 2) + ar(cw + 12 + cw / 2, yB + bh, W * 0.6, yC - 2);
+    g += bx(0, yC, full, 'Serving', L('ikisini birleştirir', 'merges both'), '#0a9f6e');
+    let k = yC + bh + 34; g += `<text x="0" y="${k - 8}" font-size="13" font-weight="700">Kappa</text>`;
+    const names = [[L('Kaynak', 'Source'), L('event\'ler', 'events'), '#868e96'], ['Log (Kafka)', L('tekrar oynatılabilir', 'replayable'), '#f08c00'], [L('Stream işleme', 'Stream processing'), L('tek kod', 'one codebase'), '#e0115f'], ['Serving', L('tek görünüm', 'one view'), '#0a9f6e']];
+    const kw = W - 70; names.forEach((n, i) => { const yy = k + i * (bh + gy); g += bx(0, yy, kw, n[0], n[1], n[2]); if (i < 3) g += ar(kw / 2, yy + bh, kw / 2, yy + bh + gy - 2); });
+    const yl = k + bh / 2, ys = k + 2 * (bh + gy) + bh / 2;
+    g += `<path d="M${kw},${ys} C${W - 8},${ys} ${W - 8},${k + (bh + gy) + bh / 2} ${kw + 4},${k + (bh + gy) + bh / 2}" fill="none" stroke="#f08c00" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a${id})"/>`;
+    H = k + 4 * (bh + gy) + 20; g += `<text x="0" y="${H - 6}" font-size="11" style="fill:#f08c00">↺ ${L('kod değişince log tekrar oynatılır', 'when the code changes, the log is replayed')}</text>`;
+    }
+ svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = g;
+  };
+  new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
