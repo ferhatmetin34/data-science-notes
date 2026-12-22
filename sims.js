@@ -18065,6 +18065,32 @@ FIGS.cursefig = el => {
 ${rows.map(r => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><div style="width:80px;font-size:12.5px">${r[0]} ${L('boyut', 'dim')}</div><div style="flex:1;background:#f1f3f5;border-radius:5px;height:18px;overflow:hidden"><div style="width:${r[1] * 100}%;height:100%;background:${r[1] > 0.7 ? '#e0115f' : '#4dabf7'}"></div></div><div style="width:52px;text-align:right;font-weight:700;font-size:13px">%${fmt(r[1] * 100, 0)}</div></div>`).join('')}
 <p class="note">${L('Kenar uzunluğu = 0,1^(1/d). 1 boyutta aralığın %10\'u yeter; 10 boyutta her eksenin %79\'u, 100 boyutta %98\'i gerekir. Yani yüksek boyutta "yakın komşu" aslında neredeyse bütün aralığa yayılmış noktalardır. KNN gibi mesafeye dayanan yöntemler bu yüzden çok boyutta zorlanır.', 'Edge length = 0.1^(1/d). In 1 dimension 10% of the range is enough; in 10 dimensions you need 79% of each axis, in 100 dimensions 98%. So in high dimensions a "nearest neighbour" is spread over almost the whole range. That is why distance-based methods like KNN struggle in many dimensions.')}</p></div>`;
 };
+SIMS.bigolab = {
+  get title() { return L('n büyüdükçe ne olur? Büyüme sınıfları', 'What happens as n grows? Growth classes'); },
+  mount(el) {
+    const pre = 'bo' + (uid++) + '_';
+    const C = [{ id: 'e', label: L('veri boyutu n = 10^x', 'data size n = 10^x'), min: 1, max: 9, step: 1, val: 4, f: v => fmt(Math.pow(10, v), 0) }];
+    const K = [['O(1)', n => 1, '#2f9e44', L('dict\'te anahtar bulmak', 'dict key lookup')], ['O(log n)', n => Math.log2(n), '#37b24d', L('sıralı listede binary search', 'binary search in a sorted list')], ['O(n)', n => n, '#1c7ed6', L('listeyi bir kez gezmek', 'one pass over a list')], ['O(n log n)', n => n * Math.log2(n), '#7048e8', L('iyi bir sıralama (merge sort)', 'a good sort (merge sort)')], ['O(n²)', n => n * n, '#f08c00', L('iç içe iki döngü: her çift', 'two nested loops: every pair')], ['O(n³)', n => n ** 3, '#e8590c', L('matris çarpımı (naif)', 'matrix multiplication (naive)')], ['O(2ⁿ)', n => Math.pow(2, n), '#e0115f', L('bütün alt kümeleri denemek', 'trying every subset')]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bilgisayarın saniyede 100 milyon (10⁸) basit işlem yaptığını varsayalım. n\'yi büyüt ve her sınıftaki bir algoritmanın ne kadar süreceğine bak. Grafiğin dikey ekseni logaritmik: her çizgi 10 kat demek.', 'Assume the computer does 100 million (10⁸) simple operations a second. Grow n and see how long an algorithm in each class takes. The chart\'s vertical axis is logarithmic: each gridline is 10 times more.')}</p>
+<div class="ctl">${controls(C, pre)}</div>
+<svg data-k="s" viewBox="0 0 640 260" style="width:100%;height:auto"></svg>
+<div style="overflow-x:auto"><table class="tbl" data-k="tb" style="font-size:13px"></table></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const dur = ops => { const s = ops / 1e8; if (!isFinite(s) || s > 3.15e16) return L('evrenin yaşından uzun', 'longer than the age of the universe'); if (s < 1e-3) return L('< 1 milisaniye', '< 1 millisecond'); if (s < 1) return fmt(s * 1000, 0) + ' ms'; if (s < 60) return fmt(s, 1) + L(' saniye', ' seconds'); if (s < 3600) return fmt(s / 60, 1) + L(' dakika', ' minutes'); if (s < 86400) return fmt(s / 3600, 1) + L(' saat', ' hours'); if (s < 3.15e7) return fmt(s / 86400, 1) + L(' gün', ' days'); return fmt(s / 3.15e7, 0) + L(' yıl', ' years'); };
+    const draw = v => {
+      const n = Math.pow(10, v.e);
+      const F = frame(q('s'), { x0: 0, x1: 9, y0: 0, y1: 30, h: 260, xl: 'log₁₀ n', yl: 'log₁₀ ' + L('işlem', 'operations'), l: 58, yf: y => '10^' + y, tf: x => '10^' + x });
+      let g = '';
+      K.forEach(k => { const pts = []; for (let x = 0; x <= 9.001; x += 0.05) { const val = Math.log10(Math.max(1, k[1](Math.pow(10, x)))); if (val <= 30) pts.push([x, val]); } g += `<path d="${path(pts, F.X, F.Y)}" fill="none" stroke="${k[2]}" stroke-width="2.2"/>`; const last = pts[pts.length - 1]; g += `<text x="${Math.min(F.X(last[0]) + 3, F.X(9) - 40)}" y="${F.Y(last[1]) - 3}" font-size="11" fill="${k[2]}" font-weight="700">${k[0]}</text>`; });
+      g += `<line x1="${F.X(v.e)}" x2="${F.X(v.e)}" y1="${F.Y(0)}" y2="${F.Y(30)}" stroke="#868e96" stroke-dasharray="4 3"/><line x1="${F.X(0)}" x2="${F.X(9)}" y1="${F.Y(8)}" y2="${F.Y(8)}" stroke="#e0115f" stroke-dasharray="3 3"/><text x="${F.X(0) + 4}" y="${F.Y(8) - 4}" font-size="10.5" fill="#e0115f">${L('1 saniyelik iş (10⁸ işlem)', '1 second of work (10⁸ ops)')}</text>`;
+      q('s').innerHTML = F.ax + g;
+      q('tb').innerHTML = `<thead><tr><th>${L('sınıf', 'class')}</th><th>${L('örnek', 'example')}</th><th>${L('işlem sayısı', 'operations')}</th><th>${L('süre', 'time')}</th></tr></thead><tbody>${K.map(k => { const ops = k[1](n); const d = dur(ops); const bad = ops / 1e8 > 3600; return `<tr><td style="font-weight:700;color:${k[2]};white-space:nowrap">${k[0]}</td><td>${k[3]}</td><td style="white-space:nowrap">${isFinite(ops) && ops < 1e15 ? fmt(ops, 0) : '≈ 10^' + String(Math.round(isFinite(ops) ? Math.log10(ops) : n * Math.log10(2)))}</td><td style="white-space:nowrap;${bad ? 'color:#e0115f;font-weight:700' : ''}">${d}</td></tr>`; }).join('')}</tbody>`;
+      q('t').innerHTML = L(`n = ${fmt(n, 0)}. n'yi 10 katına çıkarınca O(n) iş 10 kat, O(n²) iş 100 kat, O(n³) iş 1.000 kat uzar; O(log n) ise sadece yaklaşık 3,3 işlem artar. Bu yüzden büyük veride önce algoritmanın sınıfına bakılır, sonra makinenin hızına.`, `n = ${fmt(n, 0)}. Multiplying n by 10 makes O(n) work 10 times longer, O(n²) 100 times, O(n³) 1,000 times; O(log n) grows by only about 3.3 operations. That is why with big data you look at the algorithm's class first, then at the machine's speed.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;

@@ -338,7 +338,7 @@ window.CURRICULUM = [
  ]},
  { p: ['Araçlar ve tekrar', 'Tools and review'], d: ['Günlük işte gereken teknik notlar ve kendini sınama.', 'Technical notes for daily work, and self-testing.'], topics: [
   { id: 'kavramlar', t: ['Temel kavramlar sözlüğü', 'Glossary of core concepts'], n: [], c: true, sim: 'glosslab', k: [] },
-  { id: 'karmasiklik', t: ['Time complexity ve Big-O', 'Time complexity and Big-O'], n: ['18.2'], k: [] },
+  { id: 'karmasiklik', t: ['Time complexity ve Big-O', 'Time complexity and Big-O'], n: ['18.2'], c: true, sim: 'bigolab', k: [] },
   { id: 'tekrar', t: ['Hızlı tekrar soruları', 'Quick review questions'], n: ['19'], k: [] },
   { id: 'kaynaklar', t: ['Kaynaklar ve ileri okuma', 'Sources and further reading'], n: [], k: ['One page at the very end listing the books, lecture notes and courses used as background, grouped by part', 'Topic pages themselves stay free of source names'] },
  ]},
