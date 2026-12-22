@@ -308,7 +308,7 @@ window.CURRICULUM = [
   { id: 'etl-elt', t: ['ETL vs ELT ve pipeline patterns', 'ETL vs ELT and pipeline patterns'], n: [], c: true, sim: 'pipelab', k: [] },
   { id: 'ingestion', t: ['Data ingestion ve Change Data Capture (CDC)', 'Data ingestion and Change Data Capture (CDC)'], n: [], c: true, sim: 'cdclab', k: [] },
   { id: 'dbt', t: ['Analytics engineering ve dbt', 'Analytics engineering and dbt'], n: [], c: true, sim: 'dbtdag', k: [] },
-  { id: 'orchestration', t: ['Workflow orchestration: DAG ve Airflow', 'Workflow orchestration: DAGs and Airflow'], n: [], k: ['Dependencies, scheduling, retries, sensors', 'Alerting', 'Dagster, Prefect, Kestra'] },
+  { id: 'orchestration', t: ['Workflow orchestration: DAG ve Airflow', 'Workflow orchestration: DAGs and Airflow'], n: [], c: true, sim: 'airflowlab', k: [] },
   { id: 'data-quality', t: ['Data quality, observability ve data contracts', 'Data quality, observability and data contracts'], n: [], k: ['Quality dimensions', 'Tests and quarantine tables', 'Data contracts'] },
  ]},
  { p: ['Big data ve streaming', 'Big data and streaming'], d: ['Tek makineye sığmayan ve durmadan akan data.', 'Data that does not fit on one machine and never stops flowing.'], topics: [

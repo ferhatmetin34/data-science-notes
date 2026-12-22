@@ -16849,6 +16849,60 @@ SIMS.dbtdag = {
   }
 };
 
+SIMS.airflowlab = {
+  get title() { return L('Bir DAG çalıştırması: retry, sensor ve bağımlılıklar', 'A DAG run: retries, sensors and dependencies'); },
+  mount(el) {
+    const pre = 'af' + (uid++) + '_';
+    const C = [
+      { id: 'p', label: L('extract_api görevinin geçici hata olasılığı', 'chance extract_api hits a transient error'), min: 0, max: 0.6, step: 0.05, val: 0.3, f: v => pct(v, 0) },
+      { id: 'r', label: L('retries', 'retries'), min: 0, max: 4, step: 1, val: 2 },
+      { id: 'd', label: L('retry_delay', 'retry_delay'), min: 1, max: 10, step: 1, val: 3, f: v => v + L(' dk', ' min') },
+      { id: 'f', label: L('partner dosyasının geliş zamanı', 'partner file arrives at'), min: 0, max: 60, step: 5, val: 25, f: v => v + L('. dk', ' min') },
+      { id: 'm', label: L('sensor modu', 'sensor mode'), val: 'poke', opts: [['poke', 'poke'], ['reschedule', 'reschedule']] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Günlük bir DAG: iki kaynaktan veri çekiliyor, bir partnerin dosyası bekleniyor (sensor), sonra dönüşüm, dbt ve model eğitimi çalışıyor. <code>extract_api</code> bazen geçici hata veriyor. Her "Yeni çalıştırma" farklı bir gün gibi düşün.', 'A daily DAG: data is pulled from two sources, a partner\'s file is awaited (a sensor), then transformation, dbt and model training run. <code>extract_api</code> sometimes hits a transient error. Think of each "New run" as a different day.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<div class="btns"><button class="p" data-k="new">${L('Yeni çalıştırma', 'New run')}</button></div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g'); let seed = 3, ctl;
+    const T = [
+      { id: 'extract_db', d: [], t: 8 }, { id: 'extract_api', d: [], t: 6, flaky: true }, { id: 'wait_for_file', d: [], sensor: true },
+      { id: 'transform', d: ['extract_db', 'extract_api', 'wait_for_file'], t: 8 }, { id: 'dbt_build', d: ['transform'], t: 12 },
+      { id: 'train_model', d: ['dbt_build'], t: 15 }, { id: 'notify', d: ['train_model'], t: 1, rule: 'all_done' }
+    ];
+    const draw = v => {
+      const r = mulb(seed), S = {}, bars = []; let slot = 0;
+      const end = id => S[id].end, ok = id => S[id].ok;
+      T.forEach(tk => {
+        const ready = Math.max(0, ...tk.d.map(end)), upOk = tk.d.every(ok);
+        if (!upOk && tk.rule !== 'all_done') { S[tk.id] = { end: ready, ok: false, skip: true }; bars.push({ id: tk.id, a: ready, b: ready, k: 'skip' }); return; }
+        if (tk.sensor) { const arrive = v.f; if (v.m === 'poke') { bars.push({ id: tk.id, a: 0, b: arrive, k: 'sensor' }); slot += arrive; } else { for (let x = 0; x < arrive; x += 5) { bars.push({ id: tk.id, a: x, b: x + 0.4, k: 'sensor' }); slot += 0.4; } bars.push({ id: tk.id, a: arrive, b: arrive + 0.4, k: 'ok' }); slot += 0.4; } S[tk.id] = { end: arrive + 0.4, ok: true }; return; }
+        let t = ready, okk = false;
+        for (let a = 0; a <= (tk.flaky ? v.r : 0); a++) { const fail = tk.flaky && r() < v.p; const dur = fail ? Math.max(1, tk.t * 0.4) : tk.t; bars.push({ id: tk.id, a: t, b: t + dur, k: fail ? 'fail' : 'ok' }); slot += dur; t += dur; if (!fail) { okk = true; break; } if (a < v.r) { bars.push({ id: tk.id, a: t, b: t + v.d, k: 'wait' }); t += v.d; } }
+        S[tk.id] = { end: t, ok: okk };
+      });
+      const total = Math.max(...T.map(tk => end(tk.id))), success = T.filter(tk => tk.id !== 'notify').every(tk => ok(tk.id));
+      const W = Math.max(320, svg.clientWidth || 640), lw = W < 500 ? 96 : 120, rh = 26, H = T.length * rh + 40, x0 = lw, x1 = W - 10, mx = Math.max(60, Math.ceil(total / 10) * 10), X = t => x0 + (x1 - x0) * t / mx;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      const col = { ok: '#0a9f6e', fail: '#e0115f', wait: '#f08c00', sensor: '#7b3fe4', skip: '#adb5bd' };
+      let g = ''; for (let t = 0; t <= mx; t += mx > 80 ? 20 : 10) g += `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${T.length * rh + 6}" stroke="#f1f3f5"/><text x="${X(t)}" y="${T.length * rh + 20}" text-anchor="middle" font-size="10" style="fill:#6c757d">${t}</text>`;
+      g += `<text x="${x1}" y="${T.length * rh + 34}" text-anchor="end" font-size="10" style="fill:#6c757d">${L('dakika', 'minutes')}</text>`;
+      T.forEach((tk, i) => { const y = 6 + i * rh; g += `<text x="${lw - 6}" y="${y + 16}" text-anchor="end" font-size="${W < 500 ? 10 : 11.5}" style="font-family:monospace;fill:${S[tk.id].skip ? '#adb5bd' : '#212529'}">${tk.id}</text>`; });
+      bars.forEach(b => { const i = T.findIndex(tk => tk.id === b.id), y = 6 + i * rh + 4; if (b.k === 'skip') { g += `<text x="${X(b.a) + 4}" y="${y + 13}" font-size="11" style="fill:#868e96">upstream_failed</text>`; return; }
+        g += `<rect x="${X(b.a)}" y="${y + (b.k === 'wait' ? 6 : 0)}" width="${Math.max(2, X(b.b) - X(b.a))}" height="${b.k === 'wait' ? 6 : 18}" rx="3" fill="${col[b.k]}" fill-opacity="${b.k === 'sensor' ? 0.55 : 0.85}"/>`; });
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(success ? 'a' : 'x', success ? L('başarılı', 'success') : L('başarısız', 'failed'), L('DAG run sonucu', 'DAG run result')) + tile('', fmt(total, 0) + L(' dk', ' min'), L('toplam süre', 'total time')) + tile(v.m === 'poke' && v.f > 20 ? 'x' : '', fmt(slot, 0) + L(' dk', ' min'), L('worker slot\'u meşgul edilen süre', 'worker slot time used'));
+      const pFail = v.p ** (v.r + 1);
+      q('t').innerHTML = L(`<span style="color:#0a9f6e">■</span> başarılı deneme <span style="color:#e0115f">■</span> hata <span style="color:#f08c00">▬</span> retry bekleme <span style="color:#7b3fe4">■</span> sensor. Elle hesap: bir denemenin hata olasılığı ${pct(v.p, 0)}; ${v.r} retry ile görevin tamamen başarısız olma olasılığı ${pct(v.p, 0)}<sup>${v.r + 1}</sup> = <b>${pct(pFail, 2)}</b>. Yani DAG 100 günde ortalama ${fmt(100 * pFail, 1)} kez kırılır. ${v.m === 'poke' ? `Sensor <b>poke</b> modunda dosya gelene kadar ${v.f} dakika boyunca bir worker slot'unu boşuna tutuyor. Aynı anda 30 DAG böyle beklerse 30 slot kilitlenir ve başka işler çalışamaz.` : `Sensor <b>reschedule</b> modunda 5 dakikada bir birkaç saniyeliğine kontrol edip slot'u bırakıyor; bekleme sırasında worker'lar başka işler çalıştırabilir.`} transform, üç upstream görevin hepsi bitmeden başlamaz. notify ise <code>trigger_rule="all_done"</code> ile, önceki görevler başarısız olsa bile çalışıp haber verir.`,
+        `<span style="color:#0a9f6e">■</span> successful try <span style="color:#e0115f">■</span> failure <span style="color:#f08c00">▬</span> retry wait <span style="color:#7b3fe4">■</span> sensor. By hand: each try fails with probability ${pct(v.p, 0)}; with ${v.r} retries the chance the task fails completely is ${pct(v.p, 0)}<sup>${v.r + 1}</sup> = <b>${pct(pFail, 2)}</b>. So the DAG breaks on average ${fmt(100 * pFail, 1)} times in 100 days. ${v.m === 'poke' ? `In <b>poke</b> mode the sensor holds a worker slot for ${v.f} minutes until the file arrives, doing nothing. If 30 DAGs wait like this at once, 30 slots are locked and other work can't run.` : `In <b>reschedule</b> mode the sensor checks for a few seconds every 5 minutes and releases the slot; workers can run other jobs while it waits.`} transform doesn't start until all three upstream tasks have finished. notify, with <code>trigger_rule="all_done"</code>, runs and reports even if earlier tasks failed.`);
+    };
+    ctl = wire(el, C, pre, draw);
+    q('new').addEventListener('click', () => { seed++; draw(ctl.read()); });
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
