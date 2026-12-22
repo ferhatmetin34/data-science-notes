@@ -16,6 +16,9 @@ Bazı verilerde **sıra** anlamın kendisidir:
 
 $$h_t = \tanh(W_x x_t + W_h h_{t-1} + b), \qquad \hat y_t = W_y h_t$$
 
+- $h_t$: $t$ adımındaki gizli durum (hafıza); $\hat y_t$: o adımın çıktısı; $b$: bias.
+- $W_x$: girdiye, $W_h$: önceki hafızaya, $W_y$: çıktıya verilen ağırlıklar. Aynı ağırlıklar her adımda tekrar kullanılır.
+
 $x_t$ o adımın girdisi, $h_{t-1}$ önceki adımdan gelen hafıza. $\tanh$ değerleri −1 ile 1 arasında tutar.
 
 ### Açılmış (unrolled) hâli
@@ -50,6 +53,9 @@ Eğitim, açılmış ağda normal [backpropagation](#backprop)'tır; adı BPTT. 
 
 $$\frac{\partial h_T}{\partial h_1} = \prod_{t=2}^{T} w_h \cdot \tanh'(\cdot) = \prod_{t=2}^{T} w_h (1 - h_t^2)$$
 
+- $T$: dizinin uzunluğu; $w_h$: hafızanın kendine bağlanan ağırlığı; $\tanh'$: tanh'ın türevi, $1 - h_t^2$.
+- Her çarpan 1'den küçükse çarpım hızla sıfıra iner (vanishing gradient), büyükse patlar.
+
 Yukarıdaki örnekte $\partial h_4 / \partial h_1 = 0{,}8 (1 - 0{,}354^2) \cdot 0{,}8 (1 - 0{,}276^2) \cdot 0{,}8 (1 - 0{,}840^2) = $ **0,122**. Sadece 3 adımda gradient 8'e bölündü.
 
 Bu, [Normalizasyon](#normalizasyon) sayfasındaki derin ağ sorununun ta kendisi, ama burada "katman sayısı" dizinin uzunluğu:
@@ -76,6 +82,10 @@ c_t &= f_t \odot c_{t-1} + i_t \odot g_t\\
 h_t &= o_t \odot \tanh(c_t)
 \end{aligned}$$
 
+- $\sigma$: sigmoid, 0 ile 1 arasında bir "ne kadar açık" değeri verir; $W$ ve $b$: her kapının kendi ağırlıkları ve bias'ı.
+- $[h_{t-1}, x_t]$: önceki gizli durum ile yeni girdinin yan yana konmuş hali; $\odot$: eleman eleman çarpım.
+- $c_t$: hücre durumu (uzun hafıza); $h_t$: gizli durum (o adımın çıktısı).
+
 **Çözümlü örnek:** $c_{t-1} = 2$, $f_t = 0{,}9$, $i_t = 0{,}1$, $g_t = 0{,}5$, $o_t = 0{,}6$.
 
 - $c_t = 0{,}9 \times 2 + 0{,}1 \times 0{,}5 = $ **1,85**: eski hafızanın %90'ı korundu, yeni bilgiden azıcık eklendi.
@@ -92,6 +102,9 @@ Forget gate 0,98 civarındaysa 50 adımda $0{,}98^{50} = $ **0,36**: sade RNN'de
 **Gated Recurrent Unit** (2014) LSTM'i sadeleştirir: hücre durumu ile gizli durumu birleştirir, iki kapı kullanır:
 
 $$z_t = \sigma(\cdot), \quad r_t = \sigma(\cdot), \quad \tilde h_t = \tanh(W [r_t \odot h_{t-1}, x_t]), \quad h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t$$
+
+- $z_t$: update gate, eski hafızanın ne kadar yenisiyle değişeceği; $r_t$: reset gate, aday hesaplanırken eski hafızanın ne kadarının kullanılacağı.
+- $\tilde h_t$: aday yeni hafıza; $h_t$: eskisi ile adayın $z_t$ oranında karışımı.
 
 Update gate $z_t$ hem "unut" hem "ekle" rolünü üstlenir. Daha az parametre, çoğu görevde LSTM'e yakın sonuç.
 

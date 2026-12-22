@@ -22,6 +22,9 @@ $$\text{iterasyon / epoch} = \lceil \text{satır} / \text{batch size} \rceil$$
 
 $$v_t = \beta v_{t-1} + (1 - \beta)\nabla L \qquad w \leftarrow w - \eta v_t$$
 
+- $\nabla L$: loss'un gradient'i; $v_t$: gradient'lerin üstel ortalaması (hız); $\beta$: eski adımlara verilen ağırlık.
+- $w$: ağırlıklar; $\eta$: learning rate.
+
 $\beta$ genelde 0,9 civarıdır. **Örnek:** gradient her adımda yön değiştiriyor (+1, −1, +1, ...; zikzak). $\beta = 0{,}9$ ile $v$: 0,1; −0,01; 0,091; −0,018; ... sıfır civarında kalır: zikzak bastırılır. Gradient hep +1 ise $v$: 0,1; 0,19; 0,27; ...; 10 adımda 0,65 ve 1'e yaklaşır: tutarlı yönde hız birikir. Adam gibi uyarlamalı optimizer'lar bunu her parametre için ayrı ölçeklemeyle birleştirir ([SGD, momentum, Adam](#sgd)).
 
 **Ağırlık başlatma:** hepsi sıfır (ya da eşit) olursa aynı katmandaki nöronlar aynı gradient'i alır ve hep aynı şeyi öğrenir (**simetri sorunu**). Çok küçük ya da çok büyük değerler gradient'i söndürür ya da patlatır. Pratikte Xavier (tanh/sigmoid) ya da He (ReLU) kullanılır; diğer seçenek önceden eğitilmiş ağırlıklardır. Ayrıntı ve simülasyon: [Başlatma ve normalization](#normalizasyon).
@@ -29,6 +32,9 @@ $\beta$ genelde 0,9 civarıdır. **Örnek:** gradient her adımda yön değişti
 **Learning rate schedule:** learning rate eğitim boyunca sabit kalmak zorunda değil. Yaygın desen: ilk birkaç yüz adımda sıfırdan hedef değere **warmup** (Transformer'larda standart, başta büyük adımların ağı bozmasını engeller), sonra **cosine decay**:
 
 $$\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi t}{T}\right)$$
+
+- $\eta_t$: $t$'inci adımdaki learning rate; $T$: toplam adım sayısı.
+- $\eta_{\max}$, $\eta_{\min}$: başlangıçtaki en büyük ve sondaki en küçük learning rate.
 
 $\eta_{\max} = 0{,}001$, $\eta_{\min} = 0$ ise eğitimin yarısında $\eta = 0{,}0005$, sonunda 0. Başta büyük adımlarla hızlı ilerleme, sonda küçük adımlarla ince ayar.
 
@@ -63,6 +69,9 @@ Eğitimde her adımda her nöron $p$ olasılıkla **kapatılır** (çıktısı 0
 Ağırlıkların büyümesini cezalandırır: büyük ağırlıklar keskin, dalgalı fonksiyonlar demektir. L2 ceza ($\frac{\lambda}{2}\lVert w \rVert^2$) eklenince güncelleme:
 
 $$w \leftarrow w(1 - \eta\lambda) - \eta \nabla L$$
+
+- $w$: bir ağırlık; $\eta$: learning rate; $\lambda$: weight decay gücü; $\nabla L$: loss'un gradient'i.
+- $(1 - \eta\lambda)$: her adımda ağırlığı küçülten çarpan (ör. 0,999).
 
 Her adımda ağırlık önce biraz **küçültülür** ("decay"), sonra normal gradient adımı atılır. **Örnek:** $w = 2$, $\eta = 0{,}1$, $\lambda = 0{,}01$, loss'un gradient'i 0 olsun. Her adımda $w \times 0{,}999$; 1.000 adım sonra $2 \times 0{,}999^{1000} = $ **0,735**. Loss'a katkısı olmayan bir ağırlık yavaşça sıfıra çekilir; işe yarayan ağırlık ise gradient'le ayakta kalır. Klasik modellerdeki Ridge'in aynısı ([Regularization](#regularization)).
 

@@ -70,6 +70,8 @@ If the norm of the gradient vector exceeds a threshold, keep its direction and s
 
 $$g \leftarrow g \cdot \min\left(1, \frac{c}{\lVert g \rVert}\right)$$
 
+- $g$: the gradient vector; $\lVert g \rVert$: its length (norm); $c$: the largest length allowed.
+
 **Example:** $g = (30, 40)$, norm $\sqrt{30^2 + 40^2} = 50$. Threshold $c = 5$ → $g \cdot 5/50 = $ **(3, 4)**. Same direction, a step 10 times smaller. Standard in RNN and Transformer training (typical threshold 1). But if clipping kicks in all the time, the real problem is elsewhere (learning rate, initialization).
 
 ## Batch Normalization
@@ -93,6 +95,9 @@ $$\hat z = \frac{z - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}, \qquad y = \gamma \ha
 At prediction time a single example may arrive; there are no batch statistics. So during training a **running mean / running variance** (moving average) is kept and used at prediction time:
 
 $$\mu_{\text{run}} \leftarrow 0.9 \cdot \mu_{\text{run}} + 0.1 \cdot \mu_B$$
+
+- $\mu_{\text{run}}$: the running mean used at prediction time; $\mu_B$: the mean of the latest batch.
+- 0.9 and 0.1: 90% weight on the old value, 10% on the new batch (the momentum).
 
 Example: start with $\mu_{\text{run}} = 0$; first batch mean 5 → $\mu_{\text{run}} = 0.5$; second batch 7 → $0.9 \times 0.5 + 0.1 \times 7 = 1.15$. Over thousands of steps it converges to the true mean.
 
@@ -142,6 +147,9 @@ Also, **a zero block is easy to learn:** if a layer is useless, setting $F(x) = 
 **Careful (see it in the simulation):** a residual on its own grows the variance at every block ($F(x)$ is added on top of $x$). So it is always paired with normalization or a small-scale initialization. The standard Transformer block (**pre-LN**):
 
 $$x \leftarrow x + \text{Attention}(\text{LayerNorm}(x)), \qquad x \leftarrow x + \text{MLP}(\text{LayerNorm}(x))$$
+
+- $x$: the representation entering the block; $\text{LayerNorm}$: rescales each example to mean 0 and variance 1.
+- $\text{Attention}$ and $\text{MLP}$: the block's two sub-layers. Their outputs are added to $x$ (residual), so $x$ is never lost.
 
 (see [Transformer](#transformer)).
 

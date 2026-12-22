@@ -22,6 +22,9 @@ $$\text{iterations / epoch} = \lceil \text{rows} / \text{batch size} \rceil$$
 
 $$v_t = \beta v_{t-1} + (1 - \beta)\nabla L \qquad w \leftarrow w - \eta v_t$$
 
+- $\nabla L$: the gradient of the loss; $v_t$: the exponential average of the gradients (the velocity); $\beta$: the weight on past steps.
+- $w$: the weights; $\eta$: the learning rate.
+
 $\beta$ is usually around 0.9. **Example:** the gradient changes direction every step (+1, −1, +1, ...; a zigzag). With $\beta = 0.9$, $v$ goes 0.1, −0.01, 0.091, −0.018, ... and stays near zero: the zigzag is damped. If the gradient is always +1, $v$ goes 0.1, 0.19, 0.27, ...; 0.65 after 10 steps, approaching 1: speed builds up in a consistent direction. Adaptive optimizers such as Adam combine this with a separate scale for each parameter ([SGD, momentum, Adam](#sgd)).
 
 **Weight initialization:** if all weights are zero (or equal), neurons in the same layer get the same gradient and always learn the same thing (**the symmetry problem**). Values that are too small or too large make the gradient vanish or explode. In practice Xavier (tanh/sigmoid) or He (ReLU) is used; the other option is pretrained weights. Details and simulation: [Initialization and normalization](#normalizasyon).
@@ -29,6 +32,9 @@ $\beta$ is usually around 0.9. **Example:** the gradient changes direction every
 **Learning rate schedule:** the learning rate need not stay constant during training. A common pattern: a **warmup** from zero to the target value over the first few hundred steps (standard in Transformers; it keeps large early steps from wrecking the network), then **cosine decay**:
 
 $$\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi t}{T}\right)$$
+
+- $\eta_t$: the learning rate at step $t$; $T$: the total number of steps.
+- $\eta_{\max}$, $\eta_{\min}$: the largest learning rate at the start and the smallest at the end.
 
 With $\eta_{\max} = 0.001$ and $\eta_{\min} = 0$, $\eta = 0.0005$ halfway through training and 0 at the end. Fast progress with large steps at first, fine-tuning with small steps at the end.
 
@@ -63,6 +69,9 @@ During training, at every step each neuron is **switched off** (its output set t
 Penalizes large weights: large weights mean sharp, wiggly functions. Adding an L2 penalty ($\frac{\lambda}{2}\lVert w \rVert^2$) gives the update:
 
 $$w \leftarrow w(1 - \eta\lambda) - \eta \nabla L$$
+
+- $w$: a weight; $\eta$: the learning rate; $\lambda$: the weight decay strength; $\nabla L$: the gradient of the loss.
+- $(1 - \eta\lambda)$: the factor that shrinks the weight at each step (e.g. 0.999).
 
 At every step the weight is first **shrunk** a little ("decay"), then the normal gradient step is taken. **Example:** $w = 2$, $\eta = 0.1$, $\lambda = 0.01$, and the loss gradient is 0. Each step multiplies $w$ by 0.999; after 1,000 steps $2 \times 0.999^{1000} = $ **0.735**. A weight that doesn't help the loss is slowly pulled to zero; a useful weight is held up by the gradient. The same as Ridge in classical models ([Regularization](#regularization)).
 

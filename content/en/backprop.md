@@ -43,6 +43,9 @@ $\hat y = \sigma(w_1 x_1 + w_2 x_2 + b)$, with binary cross-entropy loss. The ch
 
 $$\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial \hat y} \cdot \frac{\partial \hat y}{\partial s} \cdot \frac{\partial s}{\partial w_1}$$
 
+- $L$: the loss; $\hat y$: the model's probability; $s = w_1 x_1 + w_2 x_2 + b$: the weighted sum that goes into the sigmoid.
+- Each fraction is a local derivative: "if this intermediate value changes a little, how much does the next one change?" Their product gives the total effect of $w_1$ on the loss.
+
 With a sigmoid and cross-entropy together, the middle two factors simplify neatly:
 
 $$\frac{\partial L}{\partial \hat y} = -\frac{y}{\hat y} + \frac{1-y}{1-\hat y}, \quad \frac{\partial \hat y}{\partial s} = \hat y (1 - \hat y) \quad \Rightarrow \quad \frac{\partial L}{\partial s} = \hat y - y$$
@@ -97,6 +100,9 @@ For any layer $\ell$:
 
 $$\delta^{(\ell)} = \left(W^{(\ell+1)\top} \delta^{(\ell+1)}\right) \odot f'\!\left(z^{(\ell)}\right), \qquad \frac{\partial L}{\partial W^{(\ell)}} = \delta^{(\ell)}\, a^{(\ell-1)\top}, \qquad \frac{\partial L}{\partial b^{(\ell)}} = \delta^{(\ell)}$$
 
+- $\ell$: the layer number; $W^{(\ell)}$: that layer's weight matrix; $z^{(\ell)}$: the values before the activation; $a^{(\ell-1)}$: the output of the previous layer.
+- $\delta^{(\ell)}$: the layer's error signal, i.e. the derivative of the loss with respect to $z^{(\ell)}$; $f'$: the derivative of the activation function; $\odot$: element-wise product.
+
 The error signal $\delta$ is carried backwards through the transpose of the weight matrix and "filtered" by the activation's derivative at each layer. In a batch these products become matrix multiplications; the backward pass does the same kind of work as the forward pass.
 
 ### A first look at vanishing gradients
@@ -108,6 +114,8 @@ In the backward pass every layer multiplies by $f'(z)$. The sigmoid's derivative
 If you wrote your own backprop code (or a custom layer), compare its derivatives with numerical ones:
 
 $$\frac{\partial L}{\partial w} \approx \frac{L(w + \epsilon) - L(w - \epsilon)}{2\epsilon}, \qquad \epsilon \approx 10^{-5}$$
+
+- $L(w + \epsilon)$, $L(w - \epsilon)$: the loss after nudging $w$ up and down a tiny bit; $\epsilon$: the size of that nudge. The slope between them is a numerical estimate of the derivative.
 
 In the network above, the numerical derivative for $W^{(1)}_{21}$ is **1.6351** and the analytic one **1.6351**. The usual measure is the **relative error**: $|g_a - g_n| / \max(|g_a|, |g_n|)$; around $10^{-7}$ is excellent, $10^{-4}$ suspicious, $10^{-2}$ a bug. Small differences near ReLU's kink ($z = 0$) are normal. Gradient checking is slow (two forward passes per parameter); use it only when debugging, on a small network.
 

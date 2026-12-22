@@ -54,6 +54,9 @@ For $K$ classes, $K$ logits ($z_k$) are turned into a probability distribution:
 
 $$\text{softmax}(z)_k = \frac{e^{z_k}}{\sum_{j=1}^K e^{z_j}}$$
 
+- $z_k$: the logit of class $k$ (the network's raw score); $K$: the number of classes; $e^{z_k}$: turns the score into a positive number.
+- The denominator is the sum over all classes, so the outputs lie between 0 and 1 and add up to 1.
+
 **Worked example:** logits $z = (2,\ 1,\ 0.1)$ (cat, dog, bird).
 
 - Exponentials: $e^2 = 7.389$, $e^1 = 2.718$, $e^{0.1} = 1.105$. Sum $11.212$.
@@ -75,6 +78,9 @@ Softmax "softly picks the largest": as the logit gaps grow, the probability of t
 
 $$\text{MSE} = \frac1n \sum (y_i - \hat y_i)^2, \qquad \text{MAE} = \frac1n \sum |y_i - \hat y_i|, \qquad \text{Huber}_\delta(r) = \begin{cases} \tfrac12 r^2 & |r| \le \delta \\ \delta\left(|r| - \tfrac12\delta\right) & |r| > \delta \end{cases}$$
 
+- $y_i$: the true value; $\hat y_i$: the prediction; $n$: the number of examples; $r = y - \hat y$: the error.
+- $\delta$: Huber's threshold. Below $\delta$ the error is squared as in MSE; above it the loss grows linearly as in MAE.
+
 **Which loss predicts what?** Data: 10, 11, 12, 13, 14 and one outlier: **60**. Predict with a single constant $c$:
 
 - The $c$ that minimizes **MSE**: the **mean** = $120 / 6 = $ **20**. None of the five points is near 20; one outlier dragged the prediction.
@@ -88,6 +94,9 @@ On gradients: the MSE gradient is proportional to the error (big error, big corr
 ### Binary classification: binary cross-entropy
 
 $$\text{BCE} = -\big[y \log \hat p + (1 - y)\log(1 - \hat p)\big]$$
+
+- $y$: the true label (1 or 0); $\hat p$: the probability the model gives to class 1.
+- When $y = 1$ only $\log \hat p$ remains; when $y = 0$ only $\log(1 - \hat p)$ remains.
 
 Loss when $y = 1$, depending on the probability the model gives:
 
@@ -103,6 +112,8 @@ Another view: BCE is the **negative log-likelihood** of a Bernoulli distribution
 
 $$\text{CE} = -\sum_{k=1}^K y_k \log \hat p_k = -\log \hat p_{\text{true class}}$$
 
+- $K$: the number of classes; $y_k$: 1 for the correct class, 0 for the others; $\hat p_k$: the probability the model gives to class $k$.
+
 In the softmax example above, if the true class is cat: $-\log 0.659 = $ **0.417**. If it is bird: $-\log 0.099 = $ **2.31**.
 
 With softmax the gradient is again simple: $\partial L / \partial z = \hat p - y$ (a vector). If cat is the true class, $\hat p - y = (0.659 - 1,\ 0.242,\ 0.099) = (-0.341,\ 0.242,\ 0.099)$: the cat logit goes up, the others go down.
@@ -114,6 +125,8 @@ With softmax the gradient is again simple: $\partial L / \partial z = \hat p - y
 In imbalanced data (see [Imbalanced data](#dengesiz-veri)) easy examples (the model is already right and sure) dominate the total loss. Focal loss suppresses them:
 
 $$\text{FL} = -(1 - \hat p)^\gamma \log \hat p$$
+
+- $\hat p$: the probability the model gives to the correct class; $\gamma$: how strongly easy examples are suppressed ($\gamma = 0$ gives plain cross-entropy).
 
 With $\gamma = 2$:
 - Easy example, $\hat p = 0.9$: factor $0.1^2 = 0.01$, loss $0.105 \to $ **0.00105** (100 times smaller).

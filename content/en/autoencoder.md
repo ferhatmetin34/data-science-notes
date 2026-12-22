@@ -4,6 +4,9 @@ No labels, only data. Can a neural network still learn something useful from it?
 
 $$x \xrightarrow{\text{encoder } f} z \xrightarrow{\text{decoder } g} \hat x, \qquad \text{loss} = \lVert x - \hat x \rVert^2$$
 
+- $x$: the input; $f$: the encoder; $z$: the compressed code; $g$: the decoder; $\hat x$: the reconstructed input.
+- $\lVert x - \hat x \rVert^2$: the sum of squared differences between the input and its reconstruction (the reconstruction error).
+
 If the code $z$ is **smaller** than the input (a bottleneck), the network can't copy everything. To rebuild the input it has to learn the data's most important structure, i.e. how many "degrees of freedom" there really are. Because the data itself serves as the target, no labels are needed: this is called **self-supervised** learning.
 
 That code ($z$) is an **embedding**: it summarizes the data in a short, dense, meaningful vector. Similar inputs get codes that lie close together.
@@ -96,6 +99,9 @@ A plain autoencoder's latent space is "full of holes": the codes of the training
 A **Variational Autoencoder (VAE)** makes the encoder output a **distribution** instead of a single code: a mean $\mu$ and a standard deviation $\sigma$. The code is sampled from this distribution, $z = \mu + \sigma \varepsilon$ ($\varepsilon \sim N(0, 1)$), and a second term is added to the loss:
 
 $$\text{loss} = \text{reconstruction error} + \text{KL}\big(N(\mu, \sigma^2)\ \|\ N(0, 1)\big)$$
+
+- $\mu$, $\sigma$: the mean and standard deviation the encoder produces for an input; $N(0, 1)$: the standard normal distribution.
+- $\text{KL}$: the difference between two distributions; it measures how far the codes' distribution strays from the standard normal.
 
 The KL term keeps each code's distribution close to the standard normal; in one dimension $\text{KL} = \tfrac12(\sigma^2 + \mu^2 - 1 - \ln\sigma^2)$. With $\mu = 0$, $\sigma = 1$ it is **0**; with $\mu = 1$, $\sigma = 1$ it is **0.5**; with $\mu = 0$, $\sigma = 2$ it is **0.81**. The result: the latent space becomes continuous and orderly; draw a random $z$ from $N(0, 1)$, decode it, and you get a new, plausible example. Details: [Generative models: VAE, GAN, diffusion](#generative).
 

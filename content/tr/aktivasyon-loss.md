@@ -54,6 +54,9 @@ $K$ sınıf için $K$ tane logit ($z_k$) olasılık dağılımına çevrilir:
 
 $$\text{softmax}(z)_k = \frac{e^{z_k}}{\sum_{j=1}^K e^{z_j}}$$
 
+- $z_k$: $k$ sınıfının logit'i (ağın ham puanı); $K$: sınıf sayısı; $e^{z_k}$: puanı pozitif bir sayıya çevirir.
+- Payda bütün sınıfların toplamıdır, bu yüzden çıktılar 0 ile 1 arasında olur ve toplamları 1'dir.
+
 **Çözümlü örnek:** logit'ler $z = (2;\ 1;\ 0{,}1)$ (kedi, köpek, kuş).
 
 - Üsler: $e^2 = 7{,}389$, $e^1 = 2{,}718$, $e^{0{,}1} = 1{,}105$. Toplam $11{,}212$.
@@ -75,6 +78,9 @@ Softmax "en büyüğü yumuşak biçimde seçer": logit farkları büyüdükçe 
 
 $$\text{MSE} = \frac1n \sum (y_i - \hat y_i)^2, \qquad \text{MAE} = \frac1n \sum |y_i - \hat y_i|, \qquad \text{Huber}_\delta(r) = \begin{cases} \tfrac12 r^2 & |r| \le \delta \\ \delta\left(|r| - \tfrac12\delta\right) & |r| > \delta \end{cases}$$
 
+- $y_i$: gerçek değer; $\hat y_i$: tahmin; $n$: örnek sayısı; $r = y - \hat y$: hata.
+- $\delta$: Huber'in eşiği. Hata $\delta$'dan küçükse MSE gibi kare alınır, büyükse MAE gibi doğrusal büyür.
+
 **Hangi loss neyi tahmin eder?** Veri: 10, 11, 12, 13, 14 ve bir aykırı değer: **60**. Tek bir sabit $c$ ile tahmin yapalım:
 
 - **MSE**'yi en küçük yapan $c$: **ortalama** = $120 / 6 = $ **20**. Beş noktanın hiçbiri 20'ye yakın değil; tek aykırı değer tahmini sürükledi.
@@ -88,6 +94,9 @@ Gradient açısından: MSE'nin gradient'i hatayla orantılı (büyük hata, büy
 ### İkili sınıflandırma: binary cross-entropy
 
 $$\text{BCE} = -\big[y \log \hat p + (1 - y)\log(1 - \hat p)\big]$$
+
+- $y$: gerçek etiket (1 ya da 0); $\hat p$: modelin "sınıf 1" için verdiği olasılık.
+- $y = 1$ iken yalnızca $\log \hat p$, $y = 0$ iken yalnızca $\log(1 - \hat p)$ terimi kalır.
 
 $y = 1$ iken modelin verdiği olasılığa göre loss:
 
@@ -103,6 +112,8 @@ Bir başka bakış: BCE, Bernoulli dağılımının **negative log-likelihood**'
 
 $$\text{CE} = -\sum_{k=1}^K y_k \log \hat p_k = -\log \hat p_{\text{doğru sınıf}}$$
 
+- $K$: sınıf sayısı; $y_k$: doğru sınıf için 1, diğerleri için 0; $\hat p_k$: modelin $k$ sınıfına verdiği olasılık.
+
 Yukarıdaki softmax örneğinde doğru sınıf kediyse: $-\log 0{,}659 = $ **0,417**. Doğru sınıf kuşsa: $-\log 0{,}099 = $ **2,31**.
 
 Softmax ile birlikte gradient yine sade: $\partial L / \partial z = \hat p - y$ (vektör). Kedi doğru sınıfsa $\hat p - y = (0{,}659 - 1;\ 0{,}242;\ 0{,}099) = (-0{,}341;\ 0{,}242;\ 0{,}099)$: kedinin logit'i artar, diğerleri azalır.
@@ -114,6 +125,8 @@ Softmax ile birlikte gradient yine sade: $\partial L / \partial z = \hat p - y$ 
 Dengesiz veride (bkz. [Dengesiz veri](#dengesiz-veri)) kolay örnekler (model zaten doğru ve emin) toplam loss'u domine eder. Focal loss bunları bastırır:
 
 $$\text{FL} = -(1 - \hat p)^\gamma \log \hat p$$
+
+- $\hat p$: modelin doğru sınıfa verdiği olasılık; $\gamma$: kolay örnekleri ne kadar bastıracağımız ($\gamma = 0$ ise sıradan cross-entropy).
 
 $\gamma = 2$ ile:
 - Kolay örnek, $\hat p = 0{,}9$: çarpan $0{,}1^2 = 0{,}01$, loss $0{,}105 \to $ **0,00105** (100 kat azaldı).

@@ -16,6 +16,9 @@ A **Recurrent Neural Network (RNN)** reads the sequence step by step and carries
 
 $$h_t = \tanh(W_x x_t + W_h h_{t-1} + b), \qquad \hat y_t = W_y h_t$$
 
+- $h_t$: the hidden state (memory) at step $t$; $\hat y_t$: that step's output; $b$: the bias.
+- $W_x$: the weights on the input, $W_h$: on the previous memory, $W_y$: on the output. The same weights are reused at every step.
+
 $x_t$ is that step's input, $h_{t-1}$ the memory coming from the previous step. $\tanh$ keeps values between −1 and 1.
 
 ### The unrolled view
@@ -50,6 +53,9 @@ Training is ordinary [backpropagation](#backprop) on the unrolled network; it's 
 
 $$\frac{\partial h_T}{\partial h_1} = \prod_{t=2}^{T} w_h \cdot \tanh'(\cdot) = \prod_{t=2}^{T} w_h (1 - h_t^2)$$
 
+- $T$: the length of the sequence; $w_h$: the weight connecting the memory to itself; $\tanh'$: the derivative of tanh, $1 - h_t^2$.
+- If every factor is below 1 the product quickly shrinks to zero (vanishing gradient); if above 1 it explodes.
+
 In the example above, $\partial h_4 / \partial h_1 = 0.8 (1 - 0.354^2) \cdot 0.8 (1 - 0.276^2) \cdot 0.8 (1 - 0.840^2) = $ **0.122**. In just 3 steps the gradient was divided by 8.
 
 This is exactly the deep-network problem from the [Normalization](#normalizasyon) page, except that here the "number of layers" is the length of the sequence:
@@ -76,6 +82,10 @@ c_t &= f_t \odot c_{t-1} + i_t \odot g_t\\
 h_t &= o_t \odot \tanh(c_t)
 \end{aligned}$$
 
+- $\sigma$: the sigmoid, which gives a "how open" value between 0 and 1; $W$ and $b$: each gate's own weights and bias.
+- $[h_{t-1}, x_t]$: the previous hidden state and the new input placed side by side; $\odot$: element-wise product.
+- $c_t$: the cell state (long memory); $h_t$: the hidden state (that step's output).
+
 **Worked example:** $c_{t-1} = 2$, $f_t = 0.9$, $i_t = 0.1$, $g_t = 0.5$, $o_t = 0.6$.
 
 - $c_t = 0.9 \times 2 + 0.1 \times 0.5 = $ **1.85**: 90% of the old memory was kept and a little new information was added.
@@ -92,6 +102,9 @@ With a forget gate around 0.98, after 50 steps $0.98^{50} = $ **0.36**, versus 0
 The **Gated Recurrent Unit** (2014) simplifies the LSTM: it merges the cell state and the hidden state and uses two gates:
 
 $$z_t = \sigma(\cdot), \quad r_t = \sigma(\cdot), \quad \tilde h_t = \tanh(W [r_t \odot h_{t-1}, x_t]), \quad h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde h_t$$
+
+- $z_t$: the update gate, how much of the old memory is replaced by the new one; $r_t$: the reset gate, how much of the old memory is used when computing the candidate.
+- $\tilde h_t$: the candidate new memory; $h_t$: a mix of the old one and the candidate, in proportion $z_t$.
 
 The update gate $z_t$ plays both the "forget" and the "add" role. Fewer parameters, results close to LSTM on most tasks.
 

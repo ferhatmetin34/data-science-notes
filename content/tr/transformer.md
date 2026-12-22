@@ -29,6 +29,9 @@ Bir kelimenin query'si her kelimenin key'iyle karşılaştırılır (nokta çarp
 
 $$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V$$
 
+- $Q$ (query): "ne arıyorum?"; $K$ (key): "bende ne var?"; $V$ (value): "seçilirsem ne veririm?". Her kelime için bir satır.
+- $QK^\top$: her kelime çiftinin benzerlik puanı; $d_k$: key vektörlerinin boyutu. $\sqrt{d_k}$'ya bölmek puanların aşırı büyümesini önler.
+
 $Q = XW_Q$, $K = XW_K$, $V = XW_V$: $X$ kelimelerin embedding'leri, üç $W$ matrisi öğrenilen ağırlıklar.
 
 ## Elle self-attention: "kedi süt içti"
@@ -76,6 +79,9 @@ Yukarıdaki hesapta kelimelerin sırası hiç kullanılmadı. "Süt kedi içti" 
 
 $$PE_{(pos,\ 2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos,\ 2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)$$
 
+- $pos$: kelimenin cümledeki sırası (0, 1, 2, ...); $d$: embedding boyutu; $i$: embedding içindeki boyut çiftinin numarası.
+- Çift boyutlar sinüs, tek boyutlar kosinüs alır; $10000^{2i/d}$, her boyut çiftine farklı bir dalga boyu verir.
+
 **Örnek:** $d = 4$, 1. konum: $(\sin 1;\ \cos 1;\ \sin 0{,}01;\ \cos 0{,}01) = $ **(0,841; 0,540; 0,010; 1,000)**. İlk boyutlar hızlı salınır (yakın konumları ayırır), son boyutlar yavaş salınır (uzak konumları ayırır); saatin saniye ve akrep kolları gibi.
 
 Alternatifler: **öğrenilen pozisyon embedding'leri** (BERT, GPT-2: her konum için ayrı bir öğrenilen vektör; en fazla 512 ya da 1.024 konum) ve modern LLM'lerde **RoPE** (query ve key'i konuma göre döndürerek göreli konumu doğrudan skora katar).
@@ -85,6 +91,9 @@ Alternatifler: **öğrenilen pozisyon embedding'leri** (BERT, GPT-2: her konum i
 Tek bir attention bir tür ilişkiye odaklanır. Ama bir kelimenin aynı anda birçok ilişkisi vardır: zamirin gösterdiği isim, fiilin öznesi, yan yana duran kelime, aynı cümlede geçen sayı... **Multi-head attention** aynı işlemi $h$ kez, her biri kendi $W_Q, W_K, W_V$ matrisleriyle paralel yapar, sonuçları yan yana koyup bir $W_O$ ile karıştırır:
 
 $$\text{MultiHead}(X) = \text{Concat}(\text{head}_1, \ldots, \text{head}_h)\, W_O$$
+
+- $\text{head}_1, \ldots, \text{head}_h$: kendi $W_Q$, $W_K$, $W_V$ ağırlıklarıyla ayrı ayrı çalışan $h$ tane attention.
+- $\text{Concat}$: head çıktılarını yan yana eklemek; $W_O$: birleşik sonucu tekrar $d_{\text{model}}$ boyutuna indiren ağırlık matrisi.
 
 BERT-base'de $d_{\text{model}} = 768$, $h = 12$ head, her head $768 / 12 = 64$ boyutlu. Eğitilmiş modellerde bazı head'lerin zamirleri isimlere bağladığı, bazılarının bir sonraki kelimeye baktığı, bazılarının sözdizimini izlediği görülür.
 

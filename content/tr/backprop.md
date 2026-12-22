@@ -43,6 +43,9 @@ $\hat y = \sigma(w_1 x_1 + w_2 x_2 + b)$, loss binary cross-entropy. Zincir:
 
 $$\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial \hat y} \cdot \frac{\partial \hat y}{\partial s} \cdot \frac{\partial s}{\partial w_1}$$
 
+- $L$: loss; $\hat y$: modelin olasılık tahmini; $s = w_1 x_1 + w_2 x_2 + b$: sigmoid'e giren ağırlıklı toplam.
+- Her kesir bir yerel türev: "bu ara değer biraz değişirse sonraki ne kadar değişir?" Çarpımları $w_1$'in loss'a toplam etkisini verir.
+
 Sigmoid ve cross-entropy birlikte kullanıldığında ortadaki iki çarpım güzel biçimde sadeleşir:
 
 $$\frac{\partial L}{\partial \hat y} = -\frac{y}{\hat y} + \frac{1-y}{1-\hat y}, \quad \frac{\partial \hat y}{\partial s} = \hat y (1 - \hat y) \quad \Rightarrow \quad \frac{\partial L}{\partial s} = \hat y - y$$
@@ -97,6 +100,9 @@ Herhangi bir katman $\ell$ için:
 
 $$\delta^{(\ell)} = \left(W^{(\ell+1)\top} \delta^{(\ell+1)}\right) \odot f'\!\left(z^{(\ell)}\right), \qquad \frac{\partial L}{\partial W^{(\ell)}} = \delta^{(\ell)}\, a^{(\ell-1)\top}, \qquad \frac{\partial L}{\partial b^{(\ell)}} = \delta^{(\ell)}$$
 
+- $\ell$: katman numarası; $W^{(\ell)}$: o katmanın ağırlık matrisi; $z^{(\ell)}$: aktivasyondan önceki değerler; $a^{(\ell-1)}$: önceki katmanın çıktısı.
+- $\delta^{(\ell)}$: katmanın hata sinyali, yani loss'un $z^{(\ell)}$'ye göre türevi; $f'$: aktivasyon fonksiyonunun türevi; $\odot$: eleman eleman çarpım.
+
 Hata sinyali $\delta$, ağırlık matrisinin transpozuyla geri taşınır ve her katmanda aktivasyonun türeviyle "filtrelenir". Batch'te bu çarpımlar matris çarpımı olur; geri geçiş, ileri geçişle aynı tür işlemleri yapar.
 
 ### Vanishing gradient'e ilk bakış
@@ -108,6 +114,8 @@ Geri geçişte her katmanda $f'(z)$ ile çarpılıyor. Sigmoid'in türevi en faz
 Kendi backprop kodunu yazdıysan (ya da özel bir katman), türevlerini sayısal türevle karşılaştır:
 
 $$\frac{\partial L}{\partial w} \approx \frac{L(w + \epsilon) - L(w - \epsilon)}{2\epsilon}, \qquad \epsilon \approx 10^{-5}$$
+
+- $L(w + \epsilon)$, $L(w - \epsilon)$: $w$ çok az artırılıp azaltılınca hesaplanan loss; $\epsilon$: bu küçük oynatma miktarı. İkisinin farkının eğimi, türevin sayısal tahminidir.
 
 Yukarıdaki ağda $W^{(1)}_{21}$ için sayısal türev **1,6351**, analitik **1,6351**. Ölçü olarak **relative error** kullanılır: $|g_a - g_n| / \max(|g_a|, |g_n|)$; $10^{-7}$ civarı mükemmel, $10^{-4}$ şüpheli, $10^{-2}$ hata. ReLU'nun kırılma noktası ($z = 0$) yakınında küçük farklar normaldir. Gradient checking yavaştır (parametre başına iki ileri geçiş); sadece hata ayıklarken, küçük bir ağda kullanılır.
 

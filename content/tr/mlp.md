@@ -10,6 +10,9 @@ Bir nöron, girdilerin ağırlıklı toplamını alır, bir bias ekler ve bir **
 
 $$z = w_1 x_1 + w_2 x_2 + \dots + w_n x_n + b = w^\top x + b, \qquad \hat y = \text{step}(z) = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}$$
 
+- $x_1, \dots, x_n$: girdiler (ör. bir müşterinin özellikleri); $w_1, \dots, w_n$: her girdinin ağırlığı, yani ne kadar önemsendiği.
+- $b$: bias, eşiği kaydıran sabit; $z$: ağırlıklı toplam; $\hat y$: nöronun çıktısı (1 ya da 0).
+
 Geometrik olarak: $w^\top x + b = 0$ bir doğrudur, perceptron bir tarafa 1 diğer tarafa 0 der. Step yerine sigmoid koyarsan bu tam olarak **lojistik regression**'dır.
 
 ### Perceptron öğrenme kuralı
@@ -17,6 +20,9 @@ Geometrik olarak: $w^\top x + b = 0$ bir doğrudur, perceptron bir tarafa 1 diğ
 Her örnek için tahmin yap; yanlışsa ağırlıkları hatanın yönünde düzelt:
 
 $$w \leftarrow w + \eta\,(y - \hat y)\,x, \qquad b \leftarrow b + \eta\,(y - \hat y)$$
+
+- $y$: gerçek etiket; $\hat y$: tahmin; $y - \hat y$: hata (0, +1 ya da −1).
+- $\eta$: learning rate, her düzeltmenin büyüklüğü (ör. 0,1); $x$: o örneğin girdileri.
 
 Doğru tahminde $y - \hat y = 0$, hiçbir şey değişmez. Gerçek 1 iken 0 dendiyse ağırlıklar $x$ yönünde artar (bir dahaki sefere $z$ daha büyük olsun); tersinde azalır.
 
@@ -106,6 +112,8 @@ Bir dense katman: girdi sayısı × çıktı sayısı ağırlık + çıktı say�
 Sezgisi ReLU ile kolay görülür. Üç ReLU nöronuyla bir "tümsek" yapalım:
 
 $$f(x) = \text{ReLU}(x - 1) - 2\,\text{ReLU}(x - 2) + \text{ReLU}(x - 3)$$
+
+- $\text{ReLU}(u) = \max(0, u)$: negatif değerleri 0 yapar, pozitifleri olduğu gibi bırakır. $\text{ReLU}(x - 1)$, $x$ 1'i geçince yükselmeye başlayan bir rampadır.
 
 | $x$ | 0 | 1 | 1,5 | 2 | 2,5 | 3 | 4 |
 |---|---|---|---|---|---|---|---|

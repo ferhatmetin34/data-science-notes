@@ -10,6 +10,9 @@ A neuron takes the weighted sum of its inputs, adds a bias, and passes the resul
 
 $$z = w_1 x_1 + w_2 x_2 + \dots + w_n x_n + b = w^\top x + b, \qquad \hat y = \text{step}(z) = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}$$
 
+- $x_1, \dots, x_n$: the inputs (e.g. a customer's features); $w_1, \dots, w_n$: the weight of each input, i.e. how much it matters.
+- $b$: the bias, a constant that shifts the threshold; $z$: the weighted sum; $\hat y$: the neuron's output (1 or 0).
+
 Geometrically: $w^\top x + b = 0$ is a line, and the perceptron says 1 on one side and 0 on the other. Replace the step with a sigmoid and this is exactly **logistic regression**.
 
 ### The perceptron learning rule
@@ -17,6 +20,9 @@ Geometrically: $w^\top x + b = 0$ is a line, and the perceptron says 1 on one si
 Predict for each example; if wrong, nudge the weights in the direction of the error:
 
 $$w \leftarrow w + \eta\,(y - \hat y)\,x, \qquad b \leftarrow b + \eta\,(y - \hat y)$$
+
+- $y$: the true label; $\hat y$: the prediction; $y - \hat y$: the error (0, +1 or −1).
+- $\eta$: the learning rate, the size of each correction (e.g. 0.1); $x$: the inputs of that example.
 
 When the prediction is right, $y - \hat y = 0$ and nothing changes. If the truth was 1 and it said 0, the weights grow in the direction of $x$ (so that next time $z$ is larger); the other way round, they shrink.
 
@@ -106,6 +112,8 @@ The first layer holds 92% of the parameters. For images, CNNs cut this waste (se
 The intuition is easy to see with ReLU. Build a "bump" from three ReLU neurons:
 
 $$f(x) = \text{ReLU}(x - 1) - 2\,\text{ReLU}(x - 2) + \text{ReLU}(x - 3)$$
+
+- $\text{ReLU}(u) = \max(0, u)$: turns negative values into 0 and keeps positive ones. $\text{ReLU}(x - 1)$ is a ramp that starts rising once $x$ passes 1.
 
 | $x$ | 0 | 1 | 1.5 | 2 | 2.5 | 3 | 4 |
 |---|---|---|---|---|---|---|---|

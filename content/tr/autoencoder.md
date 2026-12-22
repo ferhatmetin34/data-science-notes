@@ -4,6 +4,9 @@ Etiket yok, sadece veri var. Yine de bir sinir ağı bu veriden faydalı bir şe
 
 $$x \xrightarrow{\text{encoder } f} z \xrightarrow{\text{decoder } g} \hat x, \qquad \text{loss} = \lVert x - \hat x \rVert^2$$
 
+- $x$: girdi; $f$: encoder; $z$: sıkıştırılmış kod; $g$: decoder; $\hat x$: geri kurulan girdi.
+- $\lVert x - \hat x \rVert^2$: girdi ile geri kurulan hali arasındaki farkların kareler toplamı (yeniden kurma hatası).
+
 Kod $z$ girdiden **küçükse** (darboğaz, bottleneck), ağ her şeyi kopyalayamaz. Girdiyi geri kurabilmek için verinin en önemli yapısını, yani gerçekten kaç "serbestlik derecesi" olduğunu öğrenmek zorundadır. Hedef olarak verinin kendisi kullanıldığı için etiket gerekmez: buna **self-supervised** öğrenme denir.
 
 Bu kod ($z$) bir **embedding**'dir: veriyi kısa, yoğun ve anlamlı bir vektörle özetler. Benzer girdilerin kodları birbirine yakın düşer.
@@ -96,6 +99,9 @@ Düz bir autoencoder'ın gizli uzayı "delikli"dir: eğitim noktalarının kodla
 **Variational Autoencoder (VAE)** encoder'a tek bir kod yerine bir **dağılım** ürettirir: ortalama $\mu$ ve standart sapma $\sigma$. Kod bu dağılımdan örneklenir, $z = \mu + \sigma \varepsilon$ ($\varepsilon \sim N(0, 1)$), ve loss'a ikinci bir terim eklenir:
 
 $$\text{loss} = \text{yeniden kurma hatası} + \text{KL}\big(N(\mu, \sigma^2)\ \|\ N(0, 1)\big)$$
+
+- $\mu$, $\sigma$: encoder'ın bir girdi için ürettiği ortalama ve standart sapma; $N(0, 1)$: standart normal dağılım.
+- $\text{KL}$: iki dağılım arasındaki fark; kodların dağılımının standart normalden ne kadar uzaklaştığını ölçer.
 
 KL terimi her kodun dağılımını standart normale yakın tutar; tek boyutta $\text{KL} = \tfrac12(\sigma^2 + \mu^2 - 1 - \ln\sigma^2)$. $\mu = 0$, $\sigma = 1$ ise **0**; $\mu = 1$, $\sigma = 1$ ise **0,5**; $\mu = 0$, $\sigma = 2$ ise **0,81**. Sonuç: gizli uzay sürekli ve düzenli olur; $N(0, 1)$'den rastgele bir $z$ çekip decode edince yeni ve makul bir örnek üretilir. Ayrıntı: [Generative modeller: VAE, GAN, diffusion](#generative).
 

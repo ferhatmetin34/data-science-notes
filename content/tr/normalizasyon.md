@@ -70,6 +70,8 @@ Gradient vektörünün normu bir eşiği aşarsa, yönünü koruyup boyunu eşi�
 
 $$g \leftarrow g \cdot \min\left(1, \frac{c}{\lVert g \rVert}\right)$$
 
+- $g$: gradient vektörü; $\lVert g \rVert$: uzunluğu (normu); $c$: izin verilen en büyük uzunluk.
+
 **Örnek:** $g = (30, 40)$, normu $\sqrt{30^2 + 40^2} = 50$. Eşik $c = 5$ → $g \cdot 5/50 = $ **(3, 4)**. Yön aynı, adım 10 kat küçük. RNN ve Transformer eğitimlerinde standarttır (tipik eşik 1). Ama clipping sık devreye giriyorsa asıl sorun başka yerdedir (learning rate, başlatma).
 
 ## Batch Normalization
@@ -93,6 +95,9 @@ $$\hat z = \frac{z - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}, \qquad y = \gamma \ha
 Tahmin sırasında tek bir örnek gelebilir; batch istatistiği yoktur. Bu yüzden eğitimde **running mean / running variance** (hareketli ortalama) tutulur, tahminde onlar kullanılır:
 
 $$\mu_{\text{run}} \leftarrow 0{,}9 \cdot \mu_{\text{run}} + 0{,}1 \cdot \mu_B$$
+
+- $\mu_{\text{run}}$: tahminde kullanılacak hareketli ortalama; $\mu_B$: son batch'in ortalaması.
+- 0,9 ve 0,1: eski bilgiye %90, yeni batch'e %10 ağırlık (momentum).
 
 Örnek: $\mu_{\text{run}} = 0$ ile başla; ilk batch ortalaması 5 → $\mu_{\text{run}} = 0{,}5$; ikinci batch 7 → $0{,}9 \times 0{,}5 + 0{,}1 \times 7 = 1{,}15$. Binlerce adımda gerçek ortalamaya yakınsar.
 
@@ -142,6 +147,9 @@ Ayrıca **sıfır blok kolay öğrenilir:** bir katmanın işe yaramadığı dur
 **Dikkat (simülasyonda gör):** residual tek başına varyansı her blokta büyütür ($x$'in üstüne $F(x)$ eklenir). Bu yüzden her zaman normalization ya da küçük ölçekli başlatma ile birlikte kullanılır. Transformer'daki standart blok (**pre-LN**):
 
 $$x \leftarrow x + \text{Attention}(\text{LayerNorm}(x)), \qquad x \leftarrow x + \text{MLP}(\text{LayerNorm}(x))$$
+
+- $x$: bloğa giren temsil; $\text{LayerNorm}$: her örneği kendi içinde ortalaması 0, varyansı 1 olacak şekilde ölçekler.
+- $\text{Attention}$ ve $\text{MLP}$: bloğun iki alt katmanı. Çıktıları $x$'e eklenir (residual), yani $x$ hiç kaybolmaz.
 
 (bkz. [Transformer](#transformer)).
 

@@ -29,6 +29,9 @@ A word's query is compared with every word's key (dot product); the more similar
 
 $$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V$$
 
+- $Q$ (query): "what am I looking for?"; $K$ (key): "what do I have?"; $V$ (value): "what do I give if chosen?". One row per word.
+- $QK^\top$: the similarity score of every word pair; $d_k$: the size of the key vectors. Dividing by $\sqrt{d_k}$ keeps the scores from growing too large.
+
 $Q = XW_Q$, $K = XW_K$, $V = XW_V$: $X$ holds the word embeddings, and the three $W$ matrices are learned weights.
 
 ## Self-attention by hand: "cat drank milk"
@@ -76,6 +79,9 @@ The computation above never used the order of the words. Had we written "milk dr
 
 $$PE_{(pos,\ 2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos,\ 2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)$$
 
+- $pos$: the word's position in the sentence (0, 1, 2, ...); $d$: the embedding size; $i$: the index of the dimension pair inside the embedding.
+- Even dimensions get a sine, odd ones a cosine; $10000^{2i/d}$ gives each dimension pair a different wavelength.
+
 **Example:** $d = 4$, position 1: $(\sin 1,\ \cos 1,\ \sin 0.01,\ \cos 0.01) = $ **(0.841, 0.540, 0.010, 1.000)**. The first dimensions oscillate fast (telling nearby positions apart), the last ones slowly (telling distant positions apart); like the second hand and the hour hand of a clock.
 
 Alternatives: **learned position embeddings** (BERT, GPT-2: a separate learned vector for each position; at most 512 or 1,024 positions) and, in modern LLMs, **RoPE** (rotates queries and keys by position so that relative position enters the score directly).
@@ -85,6 +91,9 @@ Alternatives: **learned position embeddings** (BERT, GPT-2: a separate learned v
 A single attention focuses on one kind of relationship. But a word has many relationships at once: the noun a pronoun refers to, the subject of a verb, the word right next to it, a number in the same sentence... **Multi-head attention** does the same operation $h$ times in parallel, each with its own $W_Q, W_K, W_V$ matrices, places the results side by side and mixes them with a $W_O$:
 
 $$\text{MultiHead}(X) = \text{Concat}(\text{head}_1, \ldots, \text{head}_h)\, W_O$$
+
+- $\text{head}_1, \ldots, \text{head}_h$: $h$ separate attentions, each with its own $W_Q$, $W_K$, $W_V$ weights.
+- $\text{Concat}$: placing the head outputs side by side; $W_O$: the weight matrix that brings the combined result back to size $d_{\text{model}}$.
 
 In BERT-base $d_{\text{model}} = 768$ with $h = 12$ heads, each $768 / 12 = 64$-dimensional. In trained models some heads are seen linking pronouns to nouns, some looking at the next word, some tracking syntax.
 
