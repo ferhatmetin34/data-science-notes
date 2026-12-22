@@ -334,7 +334,7 @@ window.CURRICULUM = [
   { id: 'mlops', t: ['MLOps nedir, ML lifecycle', 'What MLOps is, the ML lifecycle'], n: ['16.1'], c: true, sim: 'mlloop', k: [] },
   { id: 'reproducibility', t: ['Reproducibility, versioning ve experiment tracking (MLflow)', 'Reproducibility, versioning and experiment tracking (MLflow)'], n: ['16.2'], c: true, sim: 'seedlab', k: [] },
   { id: 'deployment', t: ['Deployment architectures, Docker ve cloud', 'Deployment architectures, Docker and the cloud'], n: ['16.3', '16.5', '16.6'], c: true, sim: 'archpick', k: [] },
-  { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], k: ['Data drift and concept drift', 'PSI (Population Stability Index): binning, formula, 0.1 / 0.25 thresholds, worked example and a drift sim', 'CSI per feature, KS statistic and Jensen-Shannon divergence', 'Retraining'] },
+  { id: 'izleme', t: ['Testing, monitoring ve drift', 'Testing, monitoring and drift'], n: ['16.4'], c: true, sim: 'psilab', k: [] },
  ]},
  { p: ['Araçlar ve tekrar', 'Tools and review'], d: ['Günlük işte gereken teknik notlar ve kendini sınama.', 'Technical notes for daily work, and self-testing.'], topics: [
   { id: 'kavramlar', t: ['Temel kavramlar sözlüğü', 'Glossary of core concepts'], n: [], k: ['Short, plain definitions with a real-life example and a link to the full topic', 'Sparsity and density, dimensionality and the curse of dimensionality', 'Bias, variance, overfitting, underfitting, generalization', 'i.i.d., distribution shift, data leakage, class imbalance', 'Convexity, smoothness, regularization, inductive bias', 'Embedding, latent variable, feature space, manifold', 'Searchable list, TR and EN'] },

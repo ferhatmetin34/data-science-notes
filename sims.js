@@ -17937,6 +17937,63 @@ FIGS.deploylayers = el => {
 <div style="display:flex;flex-direction:column;gap:6px">${ly.map(l => `<div style="border-left:6px solid ${l[0]};background:#f8f9fa;border-radius:6px;padding:7px 10px"><div style="font-weight:700;color:${l[0]};font-size:13px">${l[1]}</div><div style="font-size:12.5px;color:#343a40">${l[2]}</div></div>`).join('')}</div>
 <p class="note">${L('Çoğu canlı hatası 3. katmanda değil, 1. ve 2. katmanda çıkar: model doğrudur ama ona yanlış girdi verilmiştir. 4. katman olmazsa da bu hatalar hiç fark edilmez.', 'Most production bugs come from layers 1 and 2, not layer 3: the model is right but it is given the wrong input. And without layer 4, these bugs are never noticed.')}</p></div>`;
 };
+SIMS.psilab = {
+  get title() { return L('Drift ölçmek: PSI, KS ve Jensen-Shannon', 'Measuring drift: PSI, KS and Jensen-Shannon'); },
+  mount(el) {
+    const pre = 'ps' + (uid++) + '_';
+    const C = [
+      { id: 'mu', label: L('canlı ortalamayı kaydır (skor puanı)', 'shift the live mean (score points)'), min: -15, max: 15, step: 1, val: 0, f: v => (v > 0 ? '+' : '') + v * 5 },
+      { id: 'sd', label: L('canlı verinin yayılımı (× referans)', 'live spread (× reference)'), min: 0.6, max: 1.6, step: 0.1, val: 1, f: v => '×' + fmt(v, 1) },
+      { id: 'n', label: L('canlı örnek sayısı', 'live sample size'), val: '2000', opts: [['200', '200'], ['2000', '2.000'], ['50000', '50.000']] },
+      { id: 'b', label: L('bin sayısı (referansın quantile\'larına göre)', 'number of bins (reference quantiles)'), val: '10', opts: [['5', '5'], ['10', '10'], ['20', '20']] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Referans: modelin eğitildiği dönemdeki 5.000 müşterinin kredi skoru (ortalama 600, standart sapma 50). Canlı: bu ay gelen başvurular. Canlı dağılımı kaydır ya da genişlet; üç drift ölçüsünün nasıl tepki verdiğine bak. Gri çubuklar referans, turuncu çubuklar canlı verinin her bindeki payı.', 'Reference: credit scores of the 5,000 customers from the period the model was trained on (mean 600, standard deviation 50). Live: this month\'s applications. Shift or widen the live distribution and watch how the three drift measures react. Grey bars are the reference share in each bin, orange bars the live share.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px">${controls(C, pre)}</div>
+<svg data-k="s" viewBox="0 0 640 240" style="width:100%;height:auto"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const gauss = R => () => { const u = R() || 1e-9, v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    const g0 = gauss(mulb(101)), REF = Array.from({ length: 5000 }, () => 600 + 50 * g0()).sort((a, b) => a - b);
+    const ksP = (D, n1, n2) => { const ne = n1 * n2 / (n1 + n2), lam = (Math.sqrt(ne) + 0.12 + 0.11 / Math.sqrt(ne)) * D; let s = 0; for (let k = 1; k <= 100; k++) s += 2 * (k % 2 ? 1 : -1) * Math.exp(-2 * k * k * lam * lam); return Math.max(0, Math.min(1, s)); };
+    const draw = v => {
+      const n = +v.n, B = +v.b, g = gauss(mulb(202 + n)), LIVE = Array.from({ length: n }, () => 600 + v.mu * 5 + 50 * v.sd * g()).sort((a, b) => a - b);
+      const cuts = []; for (let i = 1; i < B; i++) cuts.push(REF[Math.floor(i * REF.length / B)]);
+      const bin = x => { let i = 0; while (i < cuts.length && x >= cuts[i]) i++; return i; };
+      const e = Array(B).fill(0), a = Array(B).fill(0);
+      REF.forEach(x => e[bin(x)]++); LIVE.forEach(x => a[bin(x)]++);
+      const E = e.map(c => Math.max(c / REF.length, 1e-4)), A = a.map(c => Math.max(c / n, 1e-4));
+      const contrib = E.map((ei, i) => (A[i] - ei) * Math.log(A[i] / ei)), psi = contrib.reduce((s, x) => s + x, 0);
+      const M = E.map((ei, i) => (ei + A[i]) / 2), kl = (P, Q) => P.reduce((s, p, i) => s + p * Math.log2(p / Q[i]), 0), js = (kl(E, M) + kl(A, M)) / 2;
+      let i = 0, j = 0, D = 0; while (i < REF.length && j < n) { if (REF[i] <= LIVE[j]) i++; else j++; D = Math.max(D, Math.abs(i / REF.length - j / n)); }
+      const p = ksP(D, REF.length, n);
+      const mx = Math.max(...E, ...A) * 1.15;
+      const F = frame(q('s'), { x0: 0, x1: B, y0: 0, y1: mx, h: 240, xl: L('bin (düşük skor → yüksek skor)', 'bin (low score → high score)'), yl: L('pay', 'share'), yf: y => Math.round(y * 100) + '%', tf: () => '' });
+      const w = (F.X(1) - F.X(0)) * 0.38;
+      let s = '';
+      E.forEach((ei, k) => { const c = F.X(k + 0.5); s += `<rect x="${c - w}" y="${F.Y(ei)}" width="${w}" height="${F.Y(0) - F.Y(ei)}" fill="#adb5bd"/><rect x="${c}" y="${F.Y(A[k])}" width="${w}" height="${F.Y(0) - F.Y(A[k])}" fill="#fd7e14"/>`; if (contrib[k] > 0.02) s += `<text x="${c}" y="${F.Y(Math.max(ei, A[k])) - 4}" text-anchor="middle" font-size="10" fill="#e0115f">+${fmt(contrib[k], 2)}</text>`; });
+      q('s').innerHTML = F.ax + s;
+      const lvl = psi < 0.1 ? ['a', L('kararlı', 'stable')] : psi < 0.25 ? ['', L('izle', 'watch')] : ['x', L('ciddi kayma', 'major shift')];
+      const tile = (c, x, y) => `<div class="${c}"><b>${x}</b><span>${y}</span></div>`;
+      q('kp').innerHTML = tile(lvl[0], fmt(psi, 3), 'PSI: ' + lvl[1]) + tile(p < 0.05 ? 'x' : 'a', 'D = ' + fmt(D, 3), 'KS p ' + (p < 0.0001 ? '< 0,0001' : '= ' + fmt(p, 4))) + tile(js > 0.05 ? 'x' : js > 0.01 ? '' : 'a', fmt(js, 4), L('Jensen-Shannon (0–1)', 'Jensen-Shannon (0–1)'));
+      const small = Math.abs(v.mu) <= 2 && Math.abs(v.sd - 1) < 0.15;
+      q('t').innerHTML = (small && n >= 50000 && p < 0.05 ? L('<b>Dikkat:</b> kayma çok küçük ama 50.000 örnekte KS testi yine de "anlamlı" diyor. Büyük örneklerde KS her küçük farkı yakalar; bu yüzden pratikte p-değerine değil, D\'nin ve PSI\'ın büyüklüğüne bakılır. ', '<b>Careful:</b> the shift is tiny, but with 50,000 samples the KS test still says "significant". With large samples KS catches every tiny difference; that is why in practice people look at the size of D and PSI, not at the p-value. ') : '')
+        + (n <= 200 && small && psi > 0.03 ? L('200 örnekte, hiç kayma yokken bile binler rastgele dalgalanır ve PSI sıfır çıkmaz. Az veriyle bin sayısını artırmak bu gürültüyü büyütür. ', 'With 200 samples, bins wobble randomly even without any shift, so PSI isn\'t zero. More bins with little data amplify this noise. ') : '')
+        + L(`PSI = Σ (canlı − referans) × ln(canlı / referans). Kırmızı sayılar en çok katkı veren binler. Eşikler: 0,10'un altı kararlı, 0,10–0,25 izle, 0,25'in üstü ciddi kayma (modeli incele, gerekirse yeniden eğit).`, `PSI = Σ (live − reference) × ln(live / reference). Red numbers are the bins contributing most. Thresholds: below 0.10 stable, 0.10–0.25 watch, above 0.25 major shift (investigate the model, retrain if needed).`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.driftkinds = el => {
+  const card = (c, h, f, ex, act) => `<div style="flex:1;min-width:190px;border:2px solid ${c};border-radius:10px;padding:8px 10px"><div style="font-weight:700;color:${c}">${h}</div><div style="font-family:monospace;font-size:12px;margin:3px 0">${f}</div><div style="font-size:12.5px;color:#343a40">${ex}</div><div style="font-size:12px;color:#495057;margin-top:4px"><b>${L('Nasıl görülür', 'How it shows')}:</b> ${act}</div></div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Üç tür kayma', 'Three kinds of shift')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+${card('#1c7ed6', 'data drift (covariate shift)', L('P(X) değişir, P(y|X) aynı', 'P(X) changes, P(y|X) stays'), L('Kampanya yüzünden başvuranlar gençleşti. Gençler için kural aynı, sadece oranları arttı.', 'A campaign made applicants younger. The rule for young people is the same; there are just more of them.'), L('girdilerde PSI / KS; etiket beklemeden', 'PSI / KS on inputs; no need to wait for labels'))}
+${card('#e8590c', 'concept drift', L('P(y|X) değişir', 'P(y|X) changes'), L('Faizler yükseldi: aynı gelir ve borçla olan müşteri artık daha sık temerrüde düşüyor.', 'Interest rates rose: a customer with the same income and debt now defaults more often.'), L('girdiler aynı görünebilir; sadece etiketler gelince performans düşüşüyle', 'inputs may look the same; only shows as a performance drop once labels arrive'))}
+${card('#7048e8', 'label / prior shift', L('P(y) değişir', 'P(y) changes'), L('Kriz döneminde fraud oranı %0,5\'ten %2\'ye çıktı.', 'During a crisis the fraud rate rose from 0.5% to 2%.'), L('skor dağılımında ve tahmin edilen pozitif oranında', 'in the score distribution and the predicted positive rate'))}
+</div>
+<p class="note">${L('Data drift her zaman kötü değildir: model o bölgeyi eğitimde iyi öğrendiyse performans aynı kalabilir. Concept drift ise neredeyse her zaman kötüdür, ama en geç fark edilendir çünkü gerçek etiketleri beklemek gerekir.', 'Data drift isn\'t always bad: if the model learned that region well in training, performance may stay the same. Concept drift is almost always bad, but it is noticed last, because you have to wait for the true labels.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
