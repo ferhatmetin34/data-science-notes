@@ -72,6 +72,32 @@ Neden derin ağaçlar? Bagging varyansı azaltır ama bias'ı (modelin sistemati
 | Fazla ağaç | Overfit riski düşük | Overfit olabilir, early stopping gerekir |
 | Örnek | Random Forest | AdaBoost, GBM, XGBoost, LightGBM |
 
+**Baştan sona el örneği.** Altı haftalık reklam bütçesi ($x$, bin TL) ve satış ($y$, yüz adet) şöyle olsun: bütçe 1, 2, 3, 4, 5, 6 iken satış 3, 5, 4, 8, 7, 11. Gerçek bagging'de derin ağaçlar ve yüzlerce ağaç kullanılır. Burada her adım elle izlenebilsin diye 3 ağaç ve tek bölmeli ağaç (stump) kullanıyoruz. Her ağaç, kendi örneklemindeki hatayı en çok azaltan tek bir bölme noktası seçer; her yaprağın tahmini, o yaprağa düşen satışların ortalamasıdır.
+
+**1. adım: üç bootstrap örneklemi çek ve her birine bir ağaç kur.**
+
+| Ağaç | Örneklemdeki bütçeler | Hiç seçilmeyenler (OOB) | Bölme noktası | Sol yaprak | Sağ yaprak |
+|---|---|---|---|---|---|
+| 1 | 1, 4, 4, 5, 6, 6 | 2, 3 | 2,5 | $3$ | $(8 + 8 + 7 + 11 + 11)/5 = 9$ |
+| 2 | 1, 2, 3, 3, 6, 6 | 4, 5 | 4,5 | $(3 + 5 + 4 + 4)/4 = 4$ | $11$ |
+| 3 | 1, 2, 5, 5, 6, 6 | 3, 4 | 5,5 | $(3 + 5 + 7 + 7)/4 = 5{,}5$ | $11$ |
+
+Üç ağaç aynı veriden geldiği hâlde üç farklı yerden bölüyor, çünkü her biri verinin farklı bir parçasını gördü. Örneğin 1. ağaç 2 ve 3 bütçeli haftaları hiç görmedi.
+
+**2. adım: her ağaçla bütün haftaları tahmin et ve ortalamayı al.**
+
+| Bütçe $x$ | Gerçek satış $y$ | Ağaç 1 | Ağaç 2 | Ağaç 3 | Bagging (ortalama) |
+|---|---|---|---|---|---|
+| 1 | 3 | 3 | 4 | 5,5 | $12{,}5/3 = 4{,}17$ |
+| 2 | 5 | 3 | 4 | 5,5 | 4,17 |
+| 3 | 4 | 9 | 4 | 5,5 | $18{,}5/3 = 6{,}17$ |
+| 4 | 8 | 9 | 4 | 5,5 | 6,17 |
+| 5 | 7 | 9 | 11 | 5,5 | $25{,}5/3 = 8{,}5$ |
+| 6 | 11 | 9 | 11 | 11 | $31/3 = 10{,}33$ |
+| **SSE** | | 38 | 34 | 17,25 | **12,81** |
+
+**Ne oldu?** Her ağaç tek başına kaba bir "iki basamaklı merdiven" çiziyor ve hatası büyük (SSE 38, 34 ve 17,25). Ortalama ise dört basamaklı, daha yumuşak bir merdiven: bütçe arttıkça tahmin de adım adım artıyor ve hata 12,81'e düşüyor. Bu, üç ağacın en iyisinden bile düşük. Ağaçların hataları farklı yerlerde olduğu için ortalama alınınca kısmen birbirini götürür. Bagging'in bütün fikri budur.
+
 **Kısaca:** bagging, bootstrap örneklemleriyle derin ağaçlar eğitip tahminlerinin ortalamasını alır; derin ağaçların yüksek varyansını azaltır, ama bias'ı azaltmaz.
 
 ## Simülasyon: ağaçları üst üste koy

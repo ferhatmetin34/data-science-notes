@@ -22,6 +22,20 @@ Why does this work? The best picture of the population we have is the sample its
 
 **Worked example.** Support tickets on 10 days: 12, 15, 9, 22, 17, 14, 30, 11, 16, 13. Mean = 15.9.
 
+**A few resamples by hand.** Let's draw 10 values from these 10, with replacement. In each draw some days come up twice and some not at all:
+
+| Resample | The 10 values drawn (sorted) | Values never drawn | Mean | Median |
+|---|---|---|---|---|
+| 1 | 9, 11, 12, 13, 14, 16, 16, 22, 30, 30 | 15, 17 | 17.3 | 15 |
+| 2 | 9, 11, 12, 13, 15, 15, 16, 16, 17, 17 | 14, 22, 30 | 14.1 | 15 |
+| 3 | 9, 9, 11, 13, 14, 16, 17, 17, 22, 22 | 12, 15, 30 | 15.0 | 15 |
+| 4 | 11, 11, 13, 13, 14, 14, 14, 16, 22, 30 | 9, 12, 15, 17 | 15.8 | 14 |
+| 5 | 9, 12, 12, 15, 15, 16, 16, 17, 17, 30 | 11, 13, 14, 22 | 15.9 | 15.5 |
+
+The five means move between 14.1 and 17.3, with a standard deviation of 1.19. This movement is a rough answer to "how much would the mean change if we had observed another 10 days?". The value that moves it most is 30: resample 1, where it comes up twice, has a mean of 17.3; resample 2, where it never comes up, has 14.1.
+
+Five repeats are far too few. If we do the same 10,000 times and sort the 10,000 means, their standard deviation gives the **bootstrap SE** (≈ 1.83). The range between the 250th value (2.5%) and the 9,750th value (97.5%) of the sorted list is the **95% percentile interval**. The results are in the table below:
+
 | Method | SE | 95% interval |
 |---|---|---|
 | Formula + t ($s/\sqrt{n}$, $t^{*}_9$ = 2.262) | 1.93 | [11.5, 20.3] |

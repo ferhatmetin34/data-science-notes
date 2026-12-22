@@ -72,6 +72,32 @@ Why deep trees? Bagging reduces variance but not bias (the model's systematic er
 | Too many trees | Low risk of overfitting | Can overfit, needs early stopping |
 | Example | Random Forest | AdaBoost, GBM, XGBoost, LightGBM |
 
+**End-to-end hand example.** Let six weeks of ad budget ($x$, thousand TL) and sales ($y$, hundreds of units) be: with budgets 1, 2, 3, 4, 5, 6 sales were 3, 5, 4, 8, 7, 11. Real bagging uses deep trees and hundreds of them. Here we use 3 trees with a single split each (stumps) so every step can be followed by hand. Each tree picks the one split point that reduces the error in its own sample the most; each leaf predicts the mean of the sales that fall into it.
+
+**Step 1: draw three bootstrap samples and fit a tree to each.**
+
+| Tree | Budgets in the sample | Never drawn (OOB) | Split point | Left leaf | Right leaf |
+|---|---|---|---|---|---|
+| 1 | 1, 4, 4, 5, 6, 6 | 2, 3 | 2.5 | $3$ | $(8 + 8 + 7 + 11 + 11)/5 = 9$ |
+| 2 | 1, 2, 3, 3, 6, 6 | 4, 5 | 4.5 | $(3 + 5 + 4 + 4)/4 = 4$ | $11$ |
+| 3 | 1, 2, 5, 5, 6, 6 | 3, 4 | 5.5 | $(3 + 5 + 7 + 7)/4 = 5.5$ | $11$ |
+
+Although the three trees come from the same data, they split in three different places, because each saw a different part of it. Tree 1, for example, never saw the weeks with budgets 2 and 3.
+
+**Step 2: predict every week with each tree and take the average.**
+
+| Budget $x$ | Actual sales $y$ | Tree 1 | Tree 2 | Tree 3 | Bagging (average) |
+|---|---|---|---|---|---|
+| 1 | 3 | 3 | 4 | 5.5 | $12.5/3 = 4.17$ |
+| 2 | 5 | 3 | 4 | 5.5 | 4.17 |
+| 3 | 4 | 9 | 4 | 5.5 | $18.5/3 = 6.17$ |
+| 4 | 8 | 9 | 4 | 5.5 | 6.17 |
+| 5 | 7 | 9 | 11 | 5.5 | $25.5/3 = 8.5$ |
+| 6 | 11 | 9 | 11 | 11 | $31/3 = 10.33$ |
+| **SSE** | | 38 | 34 | 17.25 | **12.81** |
+
+**What happened?** Each tree on its own draws a rough "two-step staircase" with a large error (SSE 38, 34 and 17.25). The average is a smoother four-step staircase: the prediction rises step by step with the budget, and the error drops to 12.81. That is lower than even the best of the three trees. Because the trees make their errors in different places, averaging partly cancels them out. That is the whole idea of bagging.
+
 **In short:** bagging trains deep trees on bootstrap samples and averages their predictions; it reduces the high variance of deep trees, but not their bias.
 
 ## Simulation: stack the trees

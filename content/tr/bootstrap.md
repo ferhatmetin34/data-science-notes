@@ -22,6 +22,20 @@ Bu neden çalışıyor? Population hakkında elimizdeki en iyi resim örneklemin
 
 **Çözümlü örnek.** 10 günün destek talebi sayısı: 12, 15, 9, 22, 17, 14, 30, 11, 16, 13. Mean = 15,9.
 
+**Elle birkaç resample.** Bu 10 değerden, yerine koyarak 10'ar değer çekelim. Her çekilişte bazı günler iki kez gelir, bazıları hiç gelmez:
+
+| Resample | Çekilen 10 değer (sıralı) | Hiç gelmeyen değerler | Mean | Median |
+|---|---|---|---|---|
+| 1 | 9, 11, 12, 13, 14, 16, 16, 22, 30, 30 | 15, 17 | 17,3 | 15 |
+| 2 | 9, 11, 12, 13, 15, 15, 16, 16, 17, 17 | 14, 22, 30 | 14,1 | 15 |
+| 3 | 9, 9, 11, 13, 14, 16, 17, 17, 22, 22 | 12, 15, 30 | 15,0 | 15 |
+| 4 | 11, 11, 13, 13, 14, 14, 14, 16, 22, 30 | 9, 12, 15, 17 | 15,8 | 14 |
+| 5 | 9, 12, 12, 15, 15, 16, 16, 17, 17, 30 | 11, 13, 14, 22 | 15,9 | 15,5 |
+
+Beş mean 14,1 ile 17,3 arasında oynuyor ve standart sapmaları 1,19. Bu oynama, "başka 10 gün gözleseydik ortalama ne kadar değişirdi?" sorusunun kaba bir cevabıdır. En çok oynatan değer 30: iki kez gelen 1. resample'da mean 17,3'e çıkıyor, hiç gelmeyen 2.'de 14,1'e iniyor.
+
+Beş tekrar çok az. Aynı işi 10.000 kez yapıp 10.000 mean'i sıralarsak, standart sapmaları **bootstrap SE**'yi (≈ 1,83) verir. Sıralı listede 250'nci değer (%2,5) ile 9.750'nci değer (%97,5) arasında kalan bölge de **%95 percentile interval**'dır. Sonuç aşağıdaki tabloda:
+
 | Yöntem | SE | %95 aralık |
 |---|---|---|
 | Formül + t ($s/\sqrt{n}$, $t^{*}_9$ = 2,262) | 1,93 | [11,5 ; 20,3] |

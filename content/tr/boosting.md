@@ -33,11 +33,34 @@ $$r_i = y_i - F_{m-1}(x_i), \qquad F_m(x) = F_{m-1}(x) + \eta\, h_m(x)$$
 
 **El örneği: ev fiyatları.** Altı evin metrekaresi ve fiyatı (bin TL) şöyle olsun: 90 m² 480, 160 m² 1.090, 70 m² 350, 180 m² 1.310, 80 m² 400, 100 m² 500.
 
-1. **Başlangıç tahmini ortalamadır:** $F_0 = (480 + 1090 + 350 + 1310 + 400 + 500)/6 \approx 688{,}3$. Her ev için tahmin aynıdır ve karesel hata toplamı (SSE) 824.283'tür.
-2. **Artıkları hesapla:** $480 - 688{,}3 = -208{,}3$; sırasıyla −208,3, 401,7, −338,3, 621,7, −288,3, −188,3. Büyük evler az, küçük evler fazla tahmin ediliyor.
-3. **Artıklara derinliği 2 olan bir ağaç kur.** Ağaç önce 130 m²'den, sonra küçüklerde 85 m²'den, büyüklerde 170 m²'den böler. Yapraklar ve değerleri (o yapraktaki artıkların ortalaması): 85 m² ve altı (70 ve 80 m²) için $(-338{,}3 - 288{,}3)/2 = -313{,}3$; 85 ile 130 arası (90 ve 100 m²) için −198,3; 130 ile 170 arası (160 m²) için 401,7; 170 üstü (180 m²) için 621,7.
-4. **Modeli güncelle** ($\eta = 0{,}1$): 70 m²'lik ev için $688{,}3 + 0{,}1 \times (-313{,}3) \approx 657{,}0$; 180 m²'lik ev için $688{,}3 + 0{,}1 \times 621{,}7 \approx 750{,}5$. Yeni tahminler: 668,5, 728,5, 657,0, 750,5, 657,0, 668,5. SSE 667.945'e düştü. (Yuvarlanmış hesapta çıkan 656,7 değeri, $F_0$'ın 688'e yuvarlanmasından gelir.)
-5. **Yeni artıklarla tekrarla.** 70 m²'lik evin artığı artık $350 - 657{,}0 = -307{,}0$; önceki −338,3'ten küçük. İkinci ağaçtan sonra SSE 541.311, üçüncüden sonra 438.737. Üç ağaçtan sonra tahminler 634,6, 797,2, 603,4, 856,8, 603,4, 634,6; bu değerler scikit-learn'ün `GradientBoostingRegressor`'ı ile birebir aynıdır.
+Altı evi metrekareye göre sıralayıp her adımı tabloda izleyelim. Başlangıç tahmini bütün fiyatların ortalamasıdır: $F_0 = (350 + 400 + 480 + 500 + 1090 + 1310)/6 \approx 688{,}3$. Bu tahminin karesel hata toplamı (SSE) 824.283'tür.
+
+**İlk ağaç.** Önce her evin artığı hesaplanır ($r_1 = y - F_0$). Derinliği 2 olan bir ağaç bu artıklara kurulur: önce 130 m²'den, sonra küçüklerde 85 m²'den, büyüklerde 170 m²'den böler. Her yaprağın değeri, o yaprağa düşen artıkların ortalamasıdır; örneğin 85 m² ve altı için $(-338{,}3 - 288{,}3)/2 = -313{,}3$. Sonra her eve ağacın değerinin onda biri eklenir ($\eta = 0{,}1$).
+
+| m² | Fiyat $y$ | $F_0$ | Artık $r_1$ | Yaprak | Ağacın değeri $h_1$ | $F_1 = F_0 + 0{,}1 \cdot h_1$ | Yeni artık $r_2$ |
+|---|---|---|---|---|---|---|---|
+| 70 | 350 | 688,3 | −338,3 | ≤ 85 | −313,3 | 657,0 | −307,0 |
+| 80 | 400 | 688,3 | −288,3 | ≤ 85 | −313,3 | 657,0 | −257,0 |
+| 90 | 480 | 688,3 | −208,3 | 85–130 | −198,3 | 668,5 | −188,5 |
+| 100 | 500 | 688,3 | −188,3 | 85–130 | −198,3 | 668,5 | −168,5 |
+| 160 | 1.090 | 688,3 | 401,7 | 130–170 | 401,7 | 728,5 | 361,5 |
+| 180 | 1.310 | 688,3 | 621,7 | > 170 | 621,7 | 750,5 | 559,5 |
+
+Bütün artıklar sıfıra doğru küçüldü: 70 m²'lik evin artığı −338,3'ten −307,0'a indi. SSE 824.283'ten 667.945'e düştü. (Elle yuvarlanmış hesapta 657,0 yerine 656,7 çıkabilir; fark $F_0$'ın 688'e yuvarlanmasından gelir.)
+
+**Üç ağaç.** Aynı işlem yeni artıklarla tekrarlanır. Ağaçların bölme noktaları aynı kalır, sadece yaprak değerleri küçülür. Her sütun bir ağaç daha eklenmiş modeldir:
+
+| m² | Fiyat $y$ | $F_0$ | $F_1$ (1 ağaç) | $F_2$ (2 ağaç) | $F_3$ (3 ağaç) |
+|---|---|---|---|---|---|
+| 70 | 350 | 688,3 | 657,0 | 628,8 | 603,4 |
+| 80 | 400 | 688,3 | 657,0 | 628,8 | 603,4 |
+| 90 | 480 | 688,3 | 668,5 | 650,6 | 634,6 |
+| 100 | 500 | 688,3 | 668,5 | 650,6 | 634,6 |
+| 160 | 1.090 | 688,3 | 728,5 | 764,6 | 797,2 |
+| 180 | 1.310 | 688,3 | 750,5 | 806,4 | 856,8 |
+| **SSE** | | 824.283 | 667.945 | 541.311 | 438.737 |
+
+Tahminler her ağaçta gerçek fiyatlara biraz daha yaklaşıyor ve SSE düzenli olarak azalıyor. Üç ağaçtan sonraki tahminler scikit-learn'ün `GradientBoostingRegressor`'ı ile birebir aynıdır.
 
 **Neden küçük adımlar?** Aynı örnekte $\eta = 1$ kullansaydık, ilk ağaçtan sonra tahminler 490, 1.090, 375, 1.310, 375, 490 olurdu ve SSE 1.450'ye düşerdi: model tek adımda eğitim verisini neredeyse ezberlerdi. Bu, yeni evlerde kötü sonuç verebilecek aşırı uyuma (overfitting) giden yoldur. Küçük bir learning rate, her ağacın sadece biraz düzeltme yapmasını sağlar; daha fazla ağaç gerekir ama model verideki gürültüyü değil, genel yapıyı öğrenir. Friedman bu tekniğe **shrinkage** (büzme) adını vermiştir.
 

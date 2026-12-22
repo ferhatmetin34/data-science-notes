@@ -33,11 +33,34 @@ $$r_i = y_i - F_{m-1}(x_i), \qquad F_m(x) = F_{m-1}(x) + \eta\, h_m(x)$$
 
 **Hand example: house prices.** Let six houses have these floor areas and prices (thousand TL): 90 m² 480, 160 m² 1,090, 70 m² 350, 180 m² 1,310, 80 m² 400, 100 m² 500.
 
-1. **The initial prediction is the mean:** $F_0 = (480 + 1090 + 350 + 1310 + 400 + 500)/6 \approx 688.3$. The prediction is the same for every house, and the sum of squared errors (SSE) is 824,283.
-2. **Compute the residuals:** $480 - 688.3 = -208.3$; in order −208.3, 401.7, −338.3, 621.7, −288.3, −188.3. Big houses are predicted too low, small ones too high.
-3. **Fit a tree of depth 2 to the residuals.** The tree first splits at 130 m², then at 85 m² among the small ones and at 170 m² among the big ones. The leaves and their values (the mean of the residuals in each leaf): up to 85 m² (70 and 80 m²) $(-338.3 - 288.3)/2 = -313.3$; between 85 and 130 (90 and 100 m²) −198.3; between 130 and 170 (160 m²) 401.7; above 170 (180 m²) 621.7.
-4. **Update the model** ($\eta = 0.1$): for the 70 m² house $688.3 + 0.1 \times (-313.3) \approx 657.0$; for the 180 m² house $688.3 + 0.1 \times 621.7 \approx 750.5$. New predictions: 668.5, 728.5, 657.0, 750.5, 657.0, 668.5. SSE fell to 667,945. (The value 656.7 in a rounded calculation comes from rounding $F_0$ to 688.)
-5. **Repeat with the new residuals.** The 70 m² house's residual is now $350 - 657.0 = -307.0$; smaller than the previous −338.3. After the second tree SSE is 541,311, after the third 438,737. After three trees the predictions are 634.6, 797.2, 603.4, 856.8, 603.4, 634.6; these match scikit-learn's `GradientBoostingRegressor` exactly.
+Let's sort the six houses by floor area and follow each step in a table. The initial prediction is the mean of all prices: $F_0 = (350 + 400 + 480 + 500 + 1090 + 1310)/6 \approx 688.3$. Its sum of squared errors (SSE) is 824,283.
+
+**First tree.** First each house's residual is computed ($r_1 = y - F_0$). A tree of depth 2 is fitted to these residuals: it splits first at 130 m², then at 85 m² among the small houses and at 170 m² among the big ones. Each leaf's value is the mean of the residuals in that leaf; for example, up to 85 m² it is $(-338.3 - 288.3)/2 = -313.3$. Then one tenth of the tree's value is added to each house ($\eta = 0.1$).
+
+| m² | Price $y$ | $F_0$ | Residual $r_1$ | Leaf | Tree value $h_1$ | $F_1 = F_0 + 0.1 \cdot h_1$ | New residual $r_2$ |
+|---|---|---|---|---|---|---|---|
+| 70 | 350 | 688.3 | −338.3 | ≤ 85 | −313.3 | 657.0 | −307.0 |
+| 80 | 400 | 688.3 | −288.3 | ≤ 85 | −313.3 | 657.0 | −257.0 |
+| 90 | 480 | 688.3 | −208.3 | 85–130 | −198.3 | 668.5 | −188.5 |
+| 100 | 500 | 688.3 | −188.3 | 85–130 | −198.3 | 668.5 | −168.5 |
+| 160 | 1,090 | 688.3 | 401.7 | 130–170 | 401.7 | 728.5 | 361.5 |
+| 180 | 1,310 | 688.3 | 621.7 | > 170 | 621.7 | 750.5 | 559.5 |
+
+All residuals shrank toward zero: the 70 m² house's residual went from −338.3 to −307.0. SSE fell from 824,283 to 667,945. (A rounded hand calculation may give 656.7 instead of 657.0; the gap comes from rounding $F_0$ to 688.)
+
+**Three trees.** The same step is repeated with the new residuals. The trees keep the same split points; only the leaf values shrink. Each column is the model with one more tree:
+
+| m² | Price $y$ | $F_0$ | $F_1$ (1 tree) | $F_2$ (2 trees) | $F_3$ (3 trees) |
+|---|---|---|---|---|---|
+| 70 | 350 | 688.3 | 657.0 | 628.8 | 603.4 |
+| 80 | 400 | 688.3 | 657.0 | 628.8 | 603.4 |
+| 90 | 480 | 688.3 | 668.5 | 650.6 | 634.6 |
+| 100 | 500 | 688.3 | 668.5 | 650.6 | 634.6 |
+| 160 | 1,090 | 688.3 | 728.5 | 764.6 | 797.2 |
+| 180 | 1,310 | 688.3 | 750.5 | 806.4 | 856.8 |
+| **SSE** | | 824,283 | 667,945 | 541,311 | 438,737 |
+
+The predictions move a little closer to the real prices with every tree, and SSE falls steadily. The predictions after three trees match scikit-learn's `GradientBoostingRegressor` exactly.
 
 **Why small steps?** Had we used $\eta = 1$ in the same example, after the first tree the predictions would be 490, 1,090, 375, 1,310, 375, 490 and SSE would fall to 1,450: the model would almost memorise the training data in one step. That's the road to overfitting, which can give poor results on new houses. A small learning rate makes each tree correct only a little; more trees are needed, but the model learns the general structure in the data rather than the noise. Friedman called this technique **shrinkage**.
 
