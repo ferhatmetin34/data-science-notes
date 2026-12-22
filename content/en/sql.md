@@ -150,7 +150,7 @@ The same SQL standard (ANSI SQL) underlies all these tools, but each speaks a **
 | Value in place of NULL | `NVL`, `COALESCE` | `COALESCE` | `COALESCE` | `COALESCE` is the portable one |
 | Adding to dates | `ADD_MONTHS`, date + number | `date_add('month', 1, d)` | `d + INTERVAL '1 month'` | Month-end behaviour can differ |
 | Integer division | `5/2 = 2.5` | `5/2 = 2` | `5/2 = 2` | Ratio calculations change silently |
-| String concatenation | `||`, `CONCAT` (2 arguments) | `||`, `concat` | `||`, `concat` | In Oracle `NULL || 'a' = 'a'`, in the standard NULL |
+| String concatenation | `\|\|`, `CONCAT` (2 arguments) | `\|\|`, `concat` | `\|\|`, `concat` | In Oracle `NULL \|\| 'a' = 'a'`, in the standard NULL |
 
 **In short:** OLTP databases (Oracle, PostgreSQL, MySQL, SQL Server) are designed for many small, safe transactions; OLAP tools (Snowflake, BigQuery, ClickHouse, DuckDB) and query engines (Trino) for large analytical queries. They all speak SQL, but dialect differences, especially in NULL, division and date handling, can silently change results when queries are migrated.
 

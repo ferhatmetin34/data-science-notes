@@ -94,7 +94,7 @@ flowchart TD
 
 | Yer | Test |
 |---|---|
-| Regression çıktısı: coefficient başına `t` ve `P>|t|` | Her coefficient üzerinde one-sample t ($H_0$: β = 0) |
+| Regression çıktısı: coefficient başına `t` ve `P>\|t\|` | Her coefficient üzerinde one-sample t ($H_0$: β = 0) |
 | İki modeli k-fold CV ile karşılaştırmak | Fold skorları üzerinde paired t (ikisi için aynı fold'lar); daha iyisi: corrected resampled t-test ya da 5×2 cv, çünkü fold'lar üst üste biner |
 | Kullanıcı başına ciro, sitede kalma süresi üzerine A/B test | Welch t (veri çoğu zaman çok çarpık; kontrol et ya da bootstrap kullan) |
 | Conversion üzerine A/B test | İki proportion için z-test |

@@ -101,7 +101,7 @@ $$P(X > s + t \mid X > s) = P(X > t)$$
 
 So if 20 calls have failed, thinking "it's my turn now, a sale must be close" is wrong. The distribution of the remaining number of calls is the same as starting from zero. Ten reds in a row at roulette don't make black "due": this is the **gambler's fallacy**. Among discrete distributions, the geometric is the only memoryless one. (Its continuous counterpart is the exponential distribution, which we'll see in the next topic.)
 
-> **In real life:** A flaky API call succeeds 80% of the time, so your code retries until it works. The number of attempts is Geometric(0.8): on average $1/0.8 = 1.25$ attempts, and the chance of needing more than 3 attempts is $0.2^3 = 0.008$. If you allow at most 3 retries, about 1 call in 125 still fails: that's how you choose the retry limit.
+> **In real life:** A flaky API call succeeds 80% of the time, so your code retries until it works. The number of attempts is Geometric(0.8): on average $1/0.8 = 1.25$ attempts, and the chance of needing more than 3 attempts is $0.2^3 = 0.008$. If you allow at most 3 attempts, about 1 call in 125 still fails: that's how you choose the limit.
 
 **Worked example (a 17th-century gambling bet).** Bet: "in 24 throws of two dice, at least one double six". Each throw gives a double six with $p = 1/36$. P(no double six in 24 throws) $= (35/36)^{24} = 0.509$, so the bet wins only **49.1%** of the time and loses money in the long run, even though it "feels" favorable.
 

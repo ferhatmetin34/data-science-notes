@@ -99,7 +99,7 @@ Hypotheses for all three:
 
 | Test | Idea | When to use | Example |
 |---|---|---|---|
-| **Levene** (mean-centred) | Take each value's distance from **its group mean**, $|x - \bar x_g|$, then run a one-way ANOVA on those distances. Bigger average distance = bigger spread. | Roughly symmetric data | Fill volumes of three bottling lines |
+| **Levene** (mean-centred) | Take each value's distance from **its group mean**, $\lvert x - \bar x_g\rvert$, then run a one-way ANOVA on those distances. Bigger average distance = bigger spread. | Roughly symmetric data | Fill volumes of three bottling lines |
 | **Brown-Forsythe** (Levene with the median) | Same, but distances from the **group median**. Robust to skewness and outliers. | **Default choice** for real data | Waiting times at three branches (skewed, some long waits) |
 | **Bartlett** | Compares the log of each group's variance with the log of the pooled variance; the statistic is chi-square. | Only if the data is truly normal: then it's the most powerful | Calibrated instruments with Gaussian noise |
 | **F-test for two variances** | $F = s_1^2 / s_2^2$ | Two groups and truly normal data; very fragile otherwise | Textbook exercises; in practice prefer Brown-Forsythe |

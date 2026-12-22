@@ -238,7 +238,7 @@ def boot_diff(a, b, R=10000, rng=np.random.default_rng(0)):
 p-value'ya bakıp erken durmak false positive'leri şişirir; ilk günler ayrıca novelty effect'ten ve haftanın başında hangi tür kullanıcıların geldiğinden en çok etkilenen günlerdir. Test durmaya izin veren bir sequential sınırla tasarlanmadıysa planlanan 14 gün boyunca çalışsın. Beklemek pahalıysa gelecekteki testler için düzgün bir sequential yöntemde anlaşın.
 </details>
 
-<details><summary><b>2. Grup başına 3 milyon kullanıcıyla B'nin conversion'ı %5,30, A'nınki %5,25, p = 0,01. Yayınlansın mı?</b></summary>
+<details><summary><b>2. Grup başına 3 milyon kullanıcıyla B'nin conversion'ı %5,30, A'nınki %5,25, p = 0,006. Yayınlansın mı?</b></summary>
 
 İstatistiksel olarak anlamlı ama çok küçük: +0,05 puan (yaklaşık +%1 göreli). CI'yı belirlediğin MDE ve B'yi sürdürmenin maliyetiyle karşılaştır. CI'nın alt ucu mühendislik maliyetinden daha az değerliyse yayınlama; ya da sadece B bedavaysa ve guardrail'lerde bir dezavantajı yoksa yayınla.
 </details>

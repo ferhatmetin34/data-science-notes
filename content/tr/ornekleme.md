@@ -52,7 +52,7 @@ $$\bar{x}_{st} = \sum_h W_h \, \bar{x}_h, \qquad W_h = \frac{N_h}{N}$$
 - $h$: stratum (katman) numarası; $\bar{x}_h$: o katmandaki örneklem ortalaması.
 - $N_h$: katmanın population'daki büyüklüğü; $N$: toplam population; $W_h$: katmanın population içindeki payı.
 
-**Çözümlü örnek.** Bir şehir: hanelerin %40'ı batıda, %35'i ortada, %25'i doğuda. Örneklemdeki gelir ortalamaları: 20, 33 ve 61 bin TL. Stratified tahmin: $0.40 \times 20 + 0.35 \times 33 + 0.25 \times 61 = 8 + 11.55 + 15.25 = $ **34.8** bin TL. Örneklemdeki hanelerin yarısı kazara doğudan gelseydi, düz örneklem ortalaması çok yüksek çıkardı; ağırlıklar bunu düzeltir.
+**Çözümlü örnek.** Bir şehir: hanelerin %40'ı batıda, %35'i ortada, %25'i doğuda. Örneklemdeki gelir ortalamaları: 20, 33 ve 61 bin TL. Stratified tahmin: $0{,}40 \times 20 + 0{,}35 \times 33 + 0{,}25 \times 61 = 8 + 11{,}55 + 15{,}25 = $ **34,8** bin TL. Örneklemdeki hanelerin yarısı kazara doğudan gelseydi, düz örneklem ortalaması çok yüksek çıkardı; ağırlıklar bunu düzeltir.
 
 > **Gerçek hayatta:** Bir anket şirketi seçim sonuçlarını tahmin etmek istiyor. 81 ilin her birinden seçmen sayısıyla orantılı örneklem alıyor, böylece rastgele bir çekiliş kazara koca bir bölgeyi dışarıda bırakamıyor.
 
@@ -67,7 +67,7 @@ Kayıp **design effect** ile ölçülür:
 
 $$\text{DEFF} = 1 + (m - 1)\,\rho$$
 
-Burada $m$ cluster büyüklüğü, $\rho$ ise **intraclass correlation** (bir cluster'ın üyelerinin birbirine ne kadar benzediği). $m = 25$ ve $\rho = 0.1$ ile: DEFF = 3.4. 100 kişilik bir cluster örneklemi, sadece 100 / 3.4 ≈ **29** kişilik bir simple random sample kadar isabetlidir.
+Burada $m$ cluster büyüklüğü, $\rho$ ise **intraclass correlation** (bir cluster'ın üyelerinin birbirine ne kadar benzediği). $m = 25$ ve $\rho = 0{,}1$ ile: DEFF = 3,4. 100 kişilik bir cluster örneklemi, sadece 100 / 3,4 ≈ **29** kişilik bir simple random sample kadar isabetlidir.
 
 | | Stratified | Cluster |
 |---|---|---|
@@ -120,7 +120,7 @@ $\sqrt{n}$ yüzünden isabet pahalıdır: hatayı yarıya indirmek için **4 kat
 
 **Nasıl düzeltilir:** tasarımı düzelt (daha iyi bir frame, cevap vermeyenlere tekrar ulaşma, rastgele seçim); olaydan sonra örneklemi population'a uyacak şekilde **ağırlıklandır** (**post-stratification**, **raking**). Ağırlıklandırma sadece ağırlıklandırdığın değişkenleri düzeltir.
 
-- *Örnek:* bir ankette kadınlar %60, population'da %50. Her kadını 0.50 / 0.60 = 0.83, her erkeği 0.50 / 0.40 = 1.25 ile ağırlıklandır. Memnuniyet kadınlarda %80, erkeklerde %60 ise ham tahmin %72, ağırlıklı tahmin %70.
+- *Örnek:* bir ankette kadınlar %60, population'da %50. Her kadını 0,50 / 0,60 = 0,83, her erkeği 0,50 / 0,40 = 1,25 ile ağırlıklandır. Memnuniyet kadınlarda %80, erkeklerde %60 ise ham tahmin %72, ağırlıklı tahmin %70.
 
 ## ML'de nerede çıkar?
 
@@ -188,12 +188,12 @@ print(pop_share / sample_share)                # F 0.83, M 1.25
 A **cluster** sampling (bölümler cluster). B **stratified** sampling (bölümler strata). Bölümler birbirinden çok farklı olduğu için (ve bir bölümün öğrencileri birbirine benzediği için) B çok daha isabetlidir: A'nın sonucu büyük ölçüde hangi 5 bölümün seçildiğine bağlıdır. A'yı organize etmek daha ucuz olabilir.
 </details>
 
-<details><summary><b>2. 400 kişilik bir anket ±5 puanlık bir hata payı veriyor. Müşteri ±2.5 istiyor. Kaç kişi gerekir? Ülkenin nüfusu 10 kat fazla olsaydı cevap değişir miydi?</b></summary>
+<details><summary><b>2. 400 kişilik bir anket ±5 puanlık bir hata payı veriyor. Müşteri ±2,5 istiyor. Kaç kişi gerekir? Ülkenin nüfusu 10 kat fazla olsaydı cevap değişir miydi?</b></summary>
 
 Hata payı $1/\sqrt{n}$ ile orantılıdır. Yarıya indirmek 4 kat örneklem gerektirir: **1.600** kişi. Örneklem population'ın küçük bir kısmı olduğu sürece population büyüklüğü neredeyse önemsizdir (finite population correction ≈ 1), yani 10 kat büyük bir ülke de yaklaşık aynı 1.600 kişiyi gerektirir.
 </details>
 
-<details><summary><b>3. Bir fraud veri setinde %0.2 fraud var. Stratify etmeden rastgele 80/20 split yapıyorsun, ve test set'te fraud %0.13 çıkıyor. Bu neden önemli, ne yapmalısın? Aynı kart birçok kez geçiyorsa ne olur?</b></summary>
+<details><summary><b>3. Bir fraud veri setinde %0,2 fraud var. Stratify etmeden rastgele 80/20 split yapıyorsun, ve test set'te fraud %0,13 çıkıyor. Bu neden önemli, ne yapmalısın? Aynı kart birçok kez geçiyorsa ne olur?</b></summary>
 
-Bu kadar az pozitifle, rastgele bir split test set'e kolayca belirgin şekilde daha az (ya da daha çok) fraud verebilir; recall ve precision tahminleri kararsız olur ve training ile karşılaştırılamaz. İki tarafın da %0.2'yi koruması için **stratified** split kullan (`stratify=y`). Aynı kartın birçok işlemi varsa bu satırlar bir cluster'dır: karta göre split et (`GroupShuffleSplit`/`StratifiedGroupKFold`), böylece model training'de gördüğü kartlar üzerinde test edilmez; yoksa test skoru çok iyimser çıkar.
+Bu kadar az pozitifle, rastgele bir split test set'e kolayca belirgin şekilde daha az (ya da daha çok) fraud verebilir; recall ve precision tahminleri kararsız olur ve training ile karşılaştırılamaz. İki tarafın da %0,2'yi koruması için **stratified** split kullan (`stratify=y`). Aynı kartın birçok işlemi varsa bu satırlar bir cluster'dır: karta göre split et (`GroupShuffleSplit`/`StratifiedGroupKFold`), böylece model training'de gördüğü kartlar üzerinde test edilmez; yoksa test skoru çok iyimser çıkar.
 </details>

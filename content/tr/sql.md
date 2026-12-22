@@ -150,7 +150,7 @@ Aynı SQL standardı (ANSI SQL) bütün bu araçların temelidir, ama her biri b
 | NULL yerine değer | `NVL`, `COALESCE` | `COALESCE` | `COALESCE` | `COALESCE` taşınabilir olandır |
 | Tarih ekleme | `ADD_MONTHS`, tarih + sayı | `date_add('month', 1, d)` | `d + INTERVAL '1 month'` | Ay sonu davranışları farklı olabilir |
 | Tam sayı bölme | `5/2 = 2,5` | `5/2 = 2` | `5/2 = 2` | Oran hesaplarında sessizce sonuç değişir |
-| Metin birleştirme | `||`, `CONCAT` (2 argüman) | `||`, `concat` | `||`, `concat` | Oracle'da `NULL || 'a' = 'a'`, standartta NULL |
+| Metin birleştirme | `\|\|`, `CONCAT` (2 argüman) | `\|\|`, `concat` | `\|\|`, `concat` | Oracle'da `NULL \|\| 'a' = 'a'`, standartta NULL |
 
 **Kısaca:** OLTP veritabanları (Oracle, PostgreSQL, MySQL, SQL Server) çok sayıda küçük ve güvenli işlem için, OLAP araçları (Snowflake, BigQuery, ClickHouse, DuckDB) ve sorgu motorları (Trino) büyük analitik sorgular için tasarlanır. Hepsi SQL konuşur ama dialect farkları, özellikle NULL, bölme ve tarih işlemlerinde, sorgu taşırken sonuçları sessizce değiştirebilir.
 

@@ -66,7 +66,11 @@ $$t^{*} = \frac{C_{FP} - C_{TN}}{(C_{FP} - C_{TN}) + (C_{FN} - C_{TP})}$$
 - $C_{FN} - C_{TP}$: bir pozitif için "işlem yapmamanın" ek maliyeti, yani işlem yapmanın kazandırdığı.
 - $C_{TP} = C_{TN} = 0$ iken temel eşik formülüne döner.
 
-**El örneği: hasar incelemesi.** İnceleme 150 TL. İncelenen bir dolandırıcılık dosyasında tutarın %70'i geri kazanılıyor; tutar 1.337 TL ise geri kazanılan 936 TL. Maliyetler: $C_{FP} = 150$ (gereksiz inceleme), $C_{TN} = 0$, $C_{FN} = 1.337$ (bütün tutar kaybedilir), $C_{TP} = 150 - 936 = -786$ (inceleme ücreti eksi geri kazanılan; negatif, yani kazanç). Basit formül $150/(150 + 1.337) = 0{,}101$ verir; genel formül $150/(150 + 1.337 + 786) = 0{,}066$ verir. İncelemenin bir de geri kazandırdığı para olduğu için, eşik daha da düşer.
+**El örneği: hasar incelemesi.** İnceleme 150 TL. İncelenen bir dolandırıcılık dosyasında tutarın %70'i geri kazanılıyor; tutar 1.337 TL ise geri kazanılan 936 TL. Maliyetler: $C_{FP} = 150$ (gereksiz inceleme), $C_{TN} = 0$, $C_{FN} = 1.337$ (bütün tutar kaybedilir), $C_{TP} = 150 + (1.337 - 936) = 551$ (inceleme ücreti artı geri kazanılamayan %30). Demek ki bir dolandırıcılığı yakalamak $C_{FN} - C_{TP} = 1.337 - 551 = 786$ TL kazandırır. Basit formül $150/(150 + 1.337) = 0{,}101$ verir; genel formül $150/(150 + 786) = 0{,}160$ verir. Yakalanan dolandırıcılığın da bir maliyeti olduğu için inceleme, basit formülün varsaydığından daha az kazandırır ve eşik yükselir.
+
+**Kontrol edelim:** $p = 0{,}16$ iken beklenen geri kazanım $0{,}16 \times 936 \approx 150$ TL'dir, yani tam inceleme ücreti kadar. Bu olasılığın altında inceleme ortalamada zarar ettirir.
+
+**Dört hücre için aynı başlangıç noktasını kullan.** Sık yapılan bir hata, $C_{FN}$ için bütün kaybı (1.337) yazarken $C_{TP}$'yi kazanç olarak ($150 - 936 = -786$) yazmaktır. O zaman 1.337 TL'lik kayıp bir hücrede sayılır, diğerinde sayılmaz ve eşik yanlışlıkla $150/(150 + 1.337 + 786) = 0{,}066$ çıkar.
 
 **Kısaca:** kalibre olasılıklarla en iyi karar beklenen maliyeti küçük olan karardır; doğru kararların maliyeti sıfırsa eşik $C_{FP}/(C_{FP}+C_{FN})$'dir, değilse dört hücrenin hepsini kullanan genel formül gerekir.
 
@@ -96,19 +100,19 @@ Notlar iki yaklaşımı ayırır: **doğrudan** (maliyeti kayıp fonksiyonuna ko
 
 ## Deney: hasar dosyaları
 
-Python bölümündeki kod 30.000 sentetik sigorta hasar dosyası üretiyor; dosyaların yaklaşık %5'i dolandırıcılık ve her dosyanın kendi tutarı var (medyan 1.337 TL). Bir boosting modeli eğitildi ve test kümesindeki 15.000 dosyada yedi karar kuralının toplam maliyeti hesaplandı. Maliyet modeli: her inceleme 150 TL, incelenen dolandırıcılıkta tutarın %70'i geri kazanılır, incelenmeyen dolandırıcılıkta tutarın tamamı kaybedilir.
+Python bölümündeki kod 30.000 sentetik sigorta hasar dosyası üretiyor; dosyaların yaklaşık %5'i dolandırıcılık ve her dosyanın kendi tutarı var (medyan 1.337 TL). Bir boosting modeli eğitildi ve test kümesindeki 15.000 dosyada yedi karar kuralının toplam maliyeti hesaplandı. Maliyet modeli: her inceleme 150 TL'dir, incelenen dolandırıcılıkta tutarın %30'u yine kaybedilir (%70'i geri kazanılır), incelenmeyen dolandırıcılıkta tutarın tamamı kaybedilir. İki eşik, eğitim verisindeki dolandırıcılık dosyalarının ortalama tutarıyla (2.218 TL) hesaplandı; birkaç çok büyük dosya ortalamayı yukarı çektiği için bu sayı medyandan yüksektir.
 
 | Kural | İncelenen | Yakalanan dolandırıcılık | Toplam maliyet (TL) |
 |---|---|---|---|
 | Hiçbir dosyayı inceleme | 0 | 0 | 1.786.731 |
-| Her dosyayı incele | 15.000 | 762 | 999.288 |
-| Eşik 0,5 | 52 | 17 | 1.709.440 |
-| Eşik 0,100 (temel eşik formülü) | 1.904 | 360 | 493.041 |
-| Eşik 0,065 (dört hücreli formül) | 3.161 | 480 | 235.759 |
-| Sınıf ağırlığı 1:9, eşik 0,5 | 1.671 | 346 | 564.745 |
-| Dosyaya özgü kural: p × 0,7 × tutar > 150 | 1.687 | 307 | 194.747 |
+| Her dosyayı incele | 15.000 | 762 | 2.786.019 |
+| Eşik 0,5 | 52 | 17 | 1.759.493 |
+| Eşik 0,063 (temel eşik formülü) | 3.235 | 484 | 1.432.821 |
+| Eşik 0,097 (dört hücreli formül) | 1.979 | 367 | 1.421.470 |
+| Sınıf ağırlığı 1:9, eşik 0,5 | 1.671 | 346 | 1.431.001 |
+| Dosyaya özgü kural: p × 0,7 × tutar > 150 | 1.687 | 307 | 1.280.061 |
 
-Tablo nasıl okunur: her satır bir karar kuralıdır; son sütun düşükse iyidir. Varsayılan 0,5 eşiği neredeyse hiçbir şey yapmamakla aynı sonucu veriyor (52 inceleme, 1,71 milyon TL); "herkesi incele" kuralı bile ondan çok daha ucuz. Temel eşik formülü maliyeti 493 bin TL'ye, geri kazanımı da hesaba katan dört hücreli formül 236 bin TL'ye indiriyor. Sınıf ağırlığı (1:9) formüle yakın bir sonuç veriyor (565 bin TL), ama bu yolla elde edilen olasılıklar artık kalibre değil. En ucuz kural dosyaya özgü olanı: daha az dolandırıcılık yakalıyor (307), ama **büyük tutarlı** dosyalara odaklandığı için maliyet 195 bin TL'ye iniyor. Doğru soru "kaç dolandırıcılık yakaladık?" değil, "kaç lira kurtardık?" sorusudur.
+Tablo nasıl okunur: her satır bir karar kuralıdır; son sütun düşükse iyidir. Varsayılan 0,5 eşiği neredeyse hiçbir şey yapmamakla aynı sonucu veriyor (52 inceleme, 1,79 milyon yerine 1,76 milyon TL). En pahalı kural "her dosyayı incele": 15.000 inceleme 2,25 milyon TL tutuyor, geri kazandırdığı ise 1,25 milyon TL. Temel eşik formülü maliyeti 1,43 milyon TL'ye indiriyor. Geri kazanılamayan kısmı da hesaba katan dört hücreli formül, 1.256 daha az incelemeyle biraz daha düşük bir maliyete (1,42 milyon TL) ulaşıyor. Sınıf ağırlığı (1:9) benzer bir sonuç veriyor (1,43 milyon TL), ama bu yolla elde edilen olasılıklar artık kalibre değil. En ucuz kural dosyaya özgü olanı: daha az dolandırıcılık yakalıyor (307), ama **büyük tutarlı** dosyalara odaklandığı için maliyet 1,28 milyon TL'ye iniyor. Bu, hiçbir şey yapmamaktan 507 bin TL daha az. Hiçbir kural maliyeti sıfıra indiremez, çünkü yakalanan dolandırıcılıkta bile tutarın %30'u kaybediliyor. Doğru soru "kaç dolandırıcılık yakaladık?" değil, "kaç lira kurtardık?" sorusudur.
 
 ## Python ile
 
@@ -130,14 +134,14 @@ print("fraud share:", round(y_te.mean(), 4), "| test claims:", len(y_te), "| med
 
 C_INV, RECOVER = 150, 0.7                                               # inceleme maliyeti, geri kazanılan oran
 def cost(flag, y, a):
-    """İnceleme 150 TL; incelenen dolandırıcılıkta tutarın %70'i geri gelir; kaçırılan dolandırıcılıkta hepsi kaybolur."""
-    return (flag * C_INV).sum() - (flag * y * RECOVER * a).sum() + ((1 - flag) * y * a).sum()
+    """İnceleme 150 TL; incelenen dolandırıcılıkta tutarın %30'u yine kaybolur; kaçırılan dolandırıcılıkta hepsi kaybolur."""
+    return (flag * C_INV).sum() + (y * a).sum() - (flag * y * RECOVER * a).sum()
 
 p = HistGradientBoostingClassifier(random_state=0).fit(F_tr, y_tr).predict_proba(F_te)[:, 1]
 pw = HistGradientBoostingClassifier(random_state=0, class_weight={0: 1, 1: 9}).fit(F_tr, y_tr).predict_proba(F_te)[:, 1]
-avg = np.median(a_tr)
-t_simple = C_INV / (C_INV + avg)                                        # notlar: C_FP / (C_FP + C_FN), FN = medyan tutar
-t_elkan = C_INV / (C_INV + avg - (C_INV - RECOVER * avg))               # dört hücreli maliyet matrisi (Elkan)
+avg = a_tr[y_tr == 1].mean()                                            # eğitimdeki dolandırıcılık dosyalarının ortalama tutarı: 2.218 TL
+t_simple = C_INV / (C_INV + avg)                                        # C_FP / (C_FP + C_FN), FN = ortalama dolandırıcılık tutarı
+t_elkan = C_INV / (C_INV + avg - (C_INV + (1 - RECOVER) * avg))            # dört hücreli maliyet matrisi (Elkan)
 rules = {
     "investigate nothing": np.zeros_like(y_te),
     "investigate everything": np.ones_like(y_te),
@@ -160,15 +164,15 @@ print(pd.DataFrame(rows).to_string(index=False))
 fraud share: 0.0508 | test claims: 15000 | median amount: 1337
                               rule  investigated  frauds_caught  total_cost_TL
                investigate nothing             0              0        1786731
-            investigate everything         15000            762         999288
-                     threshold 0.5            52             17        1709440
-threshold 0.100 (C_FP/(C_FP+C_FN))          1904            360         493041
-threshold 0.065 (full cost matrix)          3161            480         235759
-   class_weight 1:9, threshold 0.5          1671            346         564745
-per-claim rule: p*0.7*amount > 150          1687            307         194747
+            investigate everything         15000            762        2786019
+                     threshold 0.5            52             17        1759493
+threshold 0.063 (C_FP/(C_FP+C_FN))          3235            484        1432821
+threshold 0.097 (full cost matrix)          1979            367        1421470
+   class_weight 1:9, threshold 0.5          1671            346        1431001
+per-claim rule: p*0.7*amount > 150          1687            307        1280061
 ```
 
-Kodun önemli noktaları: `cost` fonksiyonu iş kuralını açıkça yazıyor; maliyete duyarlı öğrenmenin ilk adımı bu fonksiyonu iş birimiyle birlikte yazmaktır. Dosyaya özgü kural, olasılığı her dosyanın kendi tutarıyla çarpıyor. Eşikler eğitim verisinin medyan tutarından hesaplandı, test verisine bakılmadı. Gerçek bir projede eşik ya da kural ayrı bir doğrulama kümesinde seçilmeli ve olasılıkların kalibrasyonu kontrol edilmelidir.
+Kodun önemli noktaları: `cost` fonksiyonu iş kuralını açıkça yazıyor; maliyete duyarlı öğrenmenin ilk adımı bu fonksiyonu iş birimiyle birlikte yazmaktır. Dosyaya özgü kural, olasılığı her dosyanın kendi tutarıyla çarpıyor. Eşikler eğitim verisindeki ortalama dolandırıcılık tutarından hesaplandı, test verisine bakılmadı. Gerçek bir projede eşik ya da kural ayrı bir doğrulama kümesinde seçilmeli ve olasılıkların kalibrasyonu kontrol edilmelidir.
 
 ## Sık görülen sorunlar ve nasıl çözülür?
 
@@ -178,9 +182,9 @@ Kodun önemli noktaları: `cost` fonksiyonu iş kuralını açıkça yazıyor; m
 
 **Ağırlıklandırdıktan sonra eşiği de düşürmek.** Sınıf ağırlığı zaten eşiği kaydırır; üstüne bir de düşük eşik koymak maliyeti iki kez saymaktır. *Çözüm:* ya ağırlık ya eşik; ikisi birlikte kullanılacaksa eşik doğrulama verisinde maliyetle yeniden seçilmeli.
 
-**Gözleme göre değişen maliyeti tek bir eşikle yönetmek.** Deneyde dosyaya özgü kural, en iyi tek eşikten %17 daha ucuzdu. *Çözüm:* beklenen faydayı gözlem düzeyinde hesaplamak.
+**Gözleme göre değişen maliyeti tek bir eşikle yönetmek.** Deneyde dosyaya özgü kural, tablodaki en iyi tek eşikten %10 daha ucuzdu. *Çözüm:* beklenen faydayı gözlem düzeyinde hesaplamak.
 
-**Kapasite kısıtını unutmak.** Formül 3.161 dosyanın incelenmesini isteyebilir, ama ekip ayda 2.000 dosyaya bakabiliyorsa bu bir hayaldir. *Çözüm:* beklenen faydaya göre sıralayıp kapasite kadarını seçmek (top-k); kapasiteyi artırmanın marjinal değerini de bu sıralamadan okumak.
+**Kapasite kısıtını unutmak.** Formül 1.979 dosyanın incelenmesini isteyebilir, ama ekip ayda 1.000 dosyaya bakabiliyorsa bu bir hayaldir. *Çözüm:* beklenen faydaya göre sıralayıp kapasite kadarını seçmek (top-k); kapasiteyi artırmanın marjinal değerini de bu sıralamadan okumak.
 
 **Davranış değişikliğini hesaba katmamak.** Dolandırıcılar inceleme kuralını öğrenip davranışlarını değiştirebilir; ya da çok sık inceleme dürüst müşterileri kaçırabilir. *Çözüm:* maliyetleri ve eşiği düzenli gözden geçirmek, müşteri deneyimi maliyetini de matrise eklemek.
 

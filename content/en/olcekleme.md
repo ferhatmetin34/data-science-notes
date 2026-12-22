@@ -56,7 +56,7 @@ Reading it:
 | **StandardScaler** | The default choice: linear models, logistic regression, SVM, PCA, neural networks |
 | **MinMaxScaler** | When a bounded range is needed: image pixels (0-255 → 0-1), some neural network inputs. If there are no outliers |
 | **RobustScaler** | There are outliers and they will not be removed |
-| **MaxAbsScaler** | Sparse data (like TF-IDF): $x / \max|x|$ without breaking the zeros |
+| **MaxAbsScaler** | Sparse data (like TF-IDF): $x / \max\lvert x\rvert$ without breaking the zeros |
 | **Normalizer** | **Row**-wise: turns each example into a vector of length 1. For cosine similarity on text vectors. Unlike the others it works on rows, not columns |
 
 ### Which models need scaling?

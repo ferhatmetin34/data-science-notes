@@ -66,7 +66,11 @@ $$t^{*} = \frac{C_{FP} - C_{TN}}{(C_{FP} - C_{TN}) + (C_{FN} - C_{TP})}$$
 - $C_{FN} - C_{TP}$: the extra cost of "not acting" on a positive, i.e. what acting saves.
 - With $C_{TP} = C_{TN} = 0$ it reduces to the basic threshold formula.
 
-**Hand example: claims review.** An investigation costs 150 TL. In an investigated fraudulent claim, 70% of the amount is recovered; for an amount of 1,337 TL that is 936 TL. Costs: $C_{FP} = 150$ (an unnecessary investigation), $C_{TN} = 0$, $C_{FN} = 1{,}337$ (the whole amount is lost), $C_{TP} = 150 - 936 = -786$ (investigation fee minus the recovery; negative, i.e. a gain). The simple formula gives $150/(150 + 1{,}337) = 0.101$; the general formula $150/(150 + 1{,}337 + 786) = 0.066$. Because an investigation also recovers money, the threshold drops further.
+**Hand example: claims review.** An investigation costs 150 TL. In an investigated fraudulent claim, 70% of the amount is recovered; for an amount of 1,337 TL that is 936 TL. Costs: $C_{FP} = 150$ (an unnecessary investigation), $C_{TN} = 0$, $C_{FN} = 1{,}337$ (the whole amount is lost), $C_{TP} = 150 + (1{,}337 - 936) = 551$ (the investigation fee plus the 30% that can't be recovered). Catching a fraud therefore saves $C_{FN} - C_{TP} = 1{,}337 - 551 = 786$ TL. The simple formula gives $150/(150 + 1{,}337) = 0.101$; the general formula $150/(150 + 786) = 0.160$. Because even a caught fraud costs something, investigating pays off less than the simple formula assumes, and the threshold rises.
+
+**Check:** at $p = 0.16$ the expected recovery is $0.16 \times 936 \approx 150$ TL, exactly the investigation fee. Below this probability an investigation loses money on average.
+
+**Use one starting point for all four cells.** A common slip is to write $C_{TP}$ as a gain ($150 - 936 = -786$) while $C_{FN}$ is still the full loss (1,337). Then the 1,337 TL loss is missing from one cell and present in the other, and the threshold wrongly comes out as $150/(150 + 1{,}337 + 786) = 0.066$.
 
 **In short:** with calibrated probabilities the best decision is the one with the smaller expected cost; if correct decisions cost nothing the threshold is $C_{FP}/(C_{FP}+C_{FN})$, otherwise the general formula using all four cells is needed.
 
@@ -96,19 +100,19 @@ There are two approaches: **direct** (putting the cost in the loss function) and
 
 ## Experiment: insurance claims
 
-The code in the Python section generates 30,000 synthetic insurance claims; about 5% are fraudulent and each has its own amount (median 1,337 TL). A boosting model was trained and the total cost of seven decision rules was computed on the 15,000 test claims. The cost model: each investigation costs 150 TL, 70% of the amount is recovered from an investigated fraud, and the whole amount is lost on an uninvestigated fraud.
+The code in the Python section generates 30,000 synthetic insurance claims; about 5% are fraudulent and each has its own amount (median 1,337 TL). A boosting model was trained and the total cost of seven decision rules was computed on the 15,000 test claims. The cost model: each investigation costs 150 TL, an investigated fraud still loses 30% of its amount (70% is recovered), and an uninvestigated fraud loses the whole amount. The two thresholds use the average amount of the fraudulent claims in the training data, 2,218 TL; it is higher than the median because a few very large claims pull the average up.
 
 | Rule | Investigated | Frauds caught | Total cost (TL) |
 |---|---|---|---|
 | Investigate nothing | 0 | 0 | 1,786,731 |
-| Investigate everything | 15,000 | 762 | 999,288 |
-| Threshold 0.5 | 52 | 17 | 1,709,440 |
-| Threshold 0.100 (basic threshold formula) | 1,904 | 360 | 493,041 |
-| Threshold 0.065 (four-cell formula) | 3,161 | 480 | 235,759 |
-| Class weight 1:9, threshold 0.5 | 1,671 | 346 | 564,745 |
-| Per-claim rule: p × 0.7 × amount > 150 | 1,687 | 307 | 194,747 |
+| Investigate everything | 15,000 | 762 | 2,786,019 |
+| Threshold 0.5 | 52 | 17 | 1,759,493 |
+| Threshold 0.063 (basic threshold formula) | 3,235 | 484 | 1,432,821 |
+| Threshold 0.097 (four-cell formula) | 1,979 | 367 | 1,421,470 |
+| Class weight 1:9, threshold 0.5 | 1,671 | 346 | 1,431,001 |
+| Per-claim rule: p × 0.7 × amount > 150 | 1,687 | 307 | 1,280,061 |
 
-How to read the table: each row is a decision rule; a low last column is good. The default threshold 0.5 gives almost the same result as doing nothing (52 investigations, 1.71 million TL); even "investigate everything" is far cheaper. The basic threshold formula cuts the cost to 493 thousand TL, and the four-cell formula, which also counts the recovery, to 236 thousand TL. The class weight (1:9) gives a result close to the formula (565 thousand TL), but the probabilities obtained this way are no longer calibrated. The cheapest rule is the per-claim one: it catches fewer frauds (307), but because it focuses on **large** claims, the cost falls to 195 thousand TL. The right question isn't "how many frauds did we catch?" but "how much money did we save?".
+How to read the table: each row is a decision rule; a low last column is good. The default threshold 0.5 gives almost the same result as doing nothing (52 investigations, 1.76 million TL against 1.79 million). "Investigate everything" is the most expensive rule: 15,000 investigations cost 2.25 million TL, more than the 1.25 million TL they recover. The basic threshold formula cuts the cost to 1.43 million TL. The four-cell formula, which also counts the part that can't be recovered, reaches a slightly lower cost (1.42 million TL) with 1,256 fewer investigations. The class weight (1:9) gives a similar result (1.43 million TL), but the probabilities obtained this way are no longer calibrated. The cheapest rule is the per-claim one: it catches fewer frauds (307), but because it focuses on **large** claims, the cost falls to 1.28 million TL. That is 507 thousand TL less than doing nothing. No rule can bring the cost to zero, because 30% of every fraud is lost even when it is caught. The right question isn't "how many frauds did we catch?" but "how much money did we save?".
 
 ## In Python
 
@@ -130,14 +134,14 @@ print("fraud share:", round(y_te.mean(), 4), "| test claims:", len(y_te), "| med
 
 C_INV, RECOVER = 150, 0.7                                               # cost of an investigation, share recovered
 def cost(flag, y, a):
-    """Investigating costs 150 TL; an investigated fraud recovers 70% of the amount; a missed fraud loses all of it."""
-    return (flag * C_INV).sum() - (flag * y * RECOVER * a).sum() + ((1 - flag) * y * a).sum()
+    """Investigating costs 150 TL; an investigated fraud still loses 30% of the amount; a missed fraud loses all of it."""
+    return (flag * C_INV).sum() + (y * a).sum() - (flag * y * RECOVER * a).sum()
 
 p = HistGradientBoostingClassifier(random_state=0).fit(F_tr, y_tr).predict_proba(F_te)[:, 1]
 pw = HistGradientBoostingClassifier(random_state=0, class_weight={0: 1, 1: 9}).fit(F_tr, y_tr).predict_proba(F_te)[:, 1]
-avg = np.median(a_tr)
-t_simple = C_INV / (C_INV + avg)                                        # notes: C_FP / (C_FP + C_FN), FN = median amount
-t_elkan = C_INV / (C_INV + avg - (C_INV - RECOVER * avg))               # full cost matrix (Elkan)
+avg = a_tr[y_tr == 1].mean()                                            # average fraudulent claim in training: 2,218 TL
+t_simple = C_INV / (C_INV + avg)                                        # C_FP / (C_FP + C_FN), FN = average fraud amount
+t_elkan = C_INV / (C_INV + avg - (C_INV + (1 - RECOVER) * avg))            # full cost matrix (Elkan)
 rules = {
     "investigate nothing": np.zeros_like(y_te),
     "investigate everything": np.ones_like(y_te),
@@ -160,15 +164,15 @@ Output:
 fraud share: 0.0508 | test claims: 15000 | median amount: 1337
                               rule  investigated  frauds_caught  total_cost_TL
                investigate nothing             0              0        1786731
-            investigate everything         15000            762         999288
-                     threshold 0.5            52             17        1709440
-threshold 0.100 (C_FP/(C_FP+C_FN))          1904            360         493041
-threshold 0.065 (full cost matrix)          3161            480         235759
-   class_weight 1:9, threshold 0.5          1671            346         564745
-per-claim rule: p*0.7*amount > 150          1687            307         194747
+            investigate everything         15000            762        2786019
+                     threshold 0.5            52             17        1759493
+threshold 0.063 (C_FP/(C_FP+C_FN))          3235            484        1432821
+threshold 0.097 (full cost matrix)          1979            367        1421470
+   class_weight 1:9, threshold 0.5          1671            346        1431001
+per-claim rule: p*0.7*amount > 150          1687            307        1280061
 ```
 
-Key points of the code: the `cost` function spells out the business rule; the first step of cost-sensitive learning is writing this function together with the business unit. The per-claim rule multiplies the probability by each claim's own amount. The thresholds were computed from the median amount in the training data, without looking at the test data. In a real project the threshold or rule should be chosen on a separate validation set and the calibration of the probabilities checked.
+Key points of the code: the `cost` function spells out the business rule; the first step of cost-sensitive learning is writing this function together with the business unit. The per-claim rule multiplies the probability by each claim's own amount. The thresholds were computed from the average fraudulent claim in the training data, without looking at the test data. In a real project the threshold or rule should be chosen on a separate validation set and the calibration of the probabilities checked.
 
 ## Common problems and how to fix them
 
@@ -178,9 +182,9 @@ Key points of the code: the `cost` function spells out the business rule; the fi
 
 **Weighting and then lowering the threshold too.** A class weight already shifts the threshold; adding a low threshold on top counts the cost twice. *Fix:* either the weight or the threshold; if both are used, re-choose the threshold by cost on validation data.
 
-**Managing observation-specific cost with a single threshold.** In the experiment the per-claim rule was 17% cheaper than the best single threshold. *Fix:* compute the expected benefit at the observation level.
+**Managing observation-specific cost with a single threshold.** In the experiment the per-claim rule was 10% cheaper than the best single threshold in the table. *Fix:* compute the expected benefit at the observation level.
 
-**Forgetting the capacity constraint.** The formula may ask for 3,161 claims to be investigated, but if the team can handle 2,000 a month, that is a fantasy. *Fix:* rank by expected benefit and take as many as capacity allows (top-k); read the marginal value of more capacity off the same ranking.
+**Forgetting the capacity constraint.** The formula may ask for 1,979 claims to be investigated, but if the team can handle 1,000 a month, that is a fantasy. *Fix:* rank by expected benefit and take as many as capacity allows (top-k); read the marginal value of more capacity off the same ranking.
 
 **Ignoring behavioural change.** Fraudsters may learn the investigation rule and change their behaviour; or too many investigations may drive honest customers away. *Fix:* review costs and the threshold regularly, and add the customer experience cost to the matrix.
 

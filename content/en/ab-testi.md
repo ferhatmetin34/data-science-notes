@@ -238,7 +238,7 @@ def boot_diff(a, b, R=10000, rng=np.random.default_rng(0)):
 Early stopping on a p-value inflates false positives, and the first days are also most affected by novelty effects and by which kinds of users happen to come early in the week. Unless the test was designed with a sequential boundary that allows stopping, let it run the planned 14 days. If waiting is costly, agree on a proper sequential method for future tests.
 </details>
 
-<details><summary><b>2. B's conversion is 5.30% vs A's 5.25% with 3 million users per group, p = 0.01. Ship?</b></summary>
+<details><summary><b>2. B's conversion is 5.30% vs A's 5.25% with 3 million users per group, p = 0.006. Ship?</b></summary>
 
 It's statistically significant but tiny: +0.05 points (about +1% relative). Compare the CI with the MDE you set and with the cost of maintaining B. If the lower end of the CI is worth less than the engineering cost, don't ship, or ship only if B is free and has no downside on guardrails.
 </details>

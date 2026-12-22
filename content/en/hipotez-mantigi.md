@@ -149,7 +149,7 @@ A good conclusion reads like: "B increased conversion by 0.8 points (95% CI 0.2 
 |---|---|
 | A/B testing a new model in production | $H_0$: same conversion / revenue as the old model |
 | "Is model B better than model A on the test set?" | Paired test (McNemar, paired bootstrap, 5×2 cv t-test) |
-| Regression output (`P>|t|`) | $H_0$: this coefficient is 0 |
+| Regression output (`P>\|t\|`) | $H_0$: this coefficient is 0 |
 | Feature selection with univariate tests (`f_classif`, `chi2`) | $H_0$: the feature is unrelated to the target; many tests → multiple-comparison problem |
 | Drift detection (KS test, PSI thresholds) | $H_0$: today's data comes from the training distribution; with huge n, tiny harmless drifts become "significant" |
 | Hyperparameter search reported on the test set | A forking path: trying many configs and reporting the best on the same data is p-hacking for ML |

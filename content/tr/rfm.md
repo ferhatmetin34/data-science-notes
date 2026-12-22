@@ -38,7 +38,7 @@ $$R_i = t_{\text{analiz}} - t_{i,\text{son}}, \qquad F_i = \text{alışveriş sa
 | C5 | 1 Eki 2025: 90 | 273 | 1 | 90 | 90 |
 | C6 | 20 Nis: 300, 5 Oca: 260 | 72 | 2 | 560 | 280 |
 
-Tablo, tek tek işlemlere bakarak göremeyeceğimiz şeyleri hemen gösteriyor. C3 en çok harcayan müşteri ama son alışverişi 141 gün önce; eskiden değerli olan bir müşteri uzaklaşıyor olabilir. C4 en sık gelen müşteri ama sepetleri küçük. C2 dün gibi gelmiş ama yalnızca bir kez; yeni bir müşteri mi, tek seferlik bir alıcı mı henüz bilinmez.
+Tablo, tek tek işlemlere bakarak göremeyeceğimiz şeyleri hemen gösteriyor. C3 en çok harcayan müşteri ama son alışverişi 141 gün önce; eskiden değerli olan bir müşteri uzaklaşıyor olabilir. C4 en sık gelen müşteri ama sepetleri küçük. C2 daha 3 gün önce gelmiş ama yalnızca bir kez; yeni bir müşteri mi, tek seferlik bir alıcı mı henüz bilinmez.
 
 **Toplam mı, ortalama mı?** Kaynaklar monetary'yi farklı tanımlar. Klasik doğrudan pazarlama yaklaşımı toplam harcamayı kullanır. Fader, Hardie ve Lee'nin CLV çalışmaları ise ortalama sepet tutarını kullanır, çünkü toplam harcama zaten frequency'yi içerir: çok sık gelen bir müşterinin toplamı, sepetleri küçük olsa bile büyük çıkar. Örneğimizde F ile toplam M arasındaki korelasyon 0,60'tır; yani toplam M'nin bilgisinin bir kısmı F'nin tekrarıdır. Ortalama sepet ise farklı bir şey söyler: C3'ün sepeti (800 TL) C4'ünkünün (200 TL) dört katıdır. Hangisinin kullanılacağı amaca bağlıdır: "kim bize en çok para kazandırdı?" sorusu için toplam, "kim pahalı ürün alıyor?" sorusu için ortalama daha anlamlıdır. CLV modellerinde ortalama tercih edilir.
 

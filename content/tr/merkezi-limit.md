@@ -22,7 +22,7 @@ $$\bar{X}_n = \frac{1}{n}\sum_{i=1}^{n} X_i \;\longrightarrow\; \mu \quad (n \to
 
 Ve sonlu bir mean ister. Cauchy dağılımının (sağ panel) mean'i yoktur, ve koşan ortalaması asla oturmaz.
 
-> **Gerçek hayatta:** Bir kumarhane bazı geceler para kaybeder. Milyonlarca bahisli bir yılda bahis başına kârı neredeyse tam olarak kasa avantajıdır (ör. Avrupa ruletinde %2.7). Kumarhane için LLN bir garantidir; tek bir oyuncu için birkaç düzine bahis saf şanstır.
+> **Gerçek hayatta:** Bir kumarhane bazı geceler para kaybeder. Milyonlarca bahisli bir yılda bahis başına kârı neredeyse tam olarak kasa avantajıdır (ör. Avrupa ruletinde %2,7). Kumarhane için LLN bir garantidir; tek bir oyuncu için birkaç düzine bahis saf şanstır.
 
 ## Sampling distribution
 
@@ -55,7 +55,7 @@ Aynısı **toplamlar** ($\sum X_i \approx N(n\mu, n\sigma^2)$) ve **oranlar** i�
 Denemen gerekenler:
 - "Bekleme süresi", n = 1: ortalamalar tıpatıp çarpık population'a benziyor. n = 5: hâlâ çarpık. n = 30: neredeyse çan.
 - "Zar": n = 5'te bile çan şeklinde, çünkü uniform simetrik.
-- "Tıklama (p = 0.1)", n = 10: kesik kesik (sadece 11 olası ortalama). n = 100: pürüzsüz çan.
+- "Tıklama (p = 0,1)", n = 10: kesik kesik (sadece 11 olası ortalama). n = 100: pürüzsüz çan.
 - "Sepet tutarı (lognormal)": n = 30 bile gözle görülür çarpıklık bırakıyor. Yaygın "n ≥ 30" kuralı kaba bir rehber, kanun değil.
 
 > **Gerçek hayatta:** Her müşterinin sepet tutarı çok çarpık (çoğu az alır, birkaçı çok). Ama günde 5.000 sipariş alan bir online mağazanın **günlük ortalama sepeti** dar, çan şeklinde bir bantta hareket eder. Bu yüzden günlük ortalamalar basit kontrol sınırlarıyla (mean ± 3 SE) izlenebilir, tek tek siparişler izlenemez.
@@ -64,25 +64,25 @@ Denemen gerekenler:
 
 **1. Teslimat süreleri.** Teslimat süreleri μ = 5 gün ve σ = 5 gün olan exponential dağılıyor (çok çarpık). 50 teslimatlık bir örneklem alıyoruz. Örneklem ortalamasının 6 günün üstünde olma olasılığı nedir?
 
-- CLT ile: $\bar{X} \approx N(5,\; 5^2/50)$, yani $SE = 5/\sqrt{50} = 0.707$.
-- $z = (6 - 5)/0.707 = 1.41$.
-- $P(\bar{X} > 6) = P(Z > 1.41) \approx$ **0.079**.
+- CLT ile: $\bar{X} \approx N(5,\; 5^2/50)$, yani $SE = 5/\sqrt{50} = 0{,}707$.
+- $z = (6 - 5)/0{,}707 = 1{,}41$.
+- $P(\bar{X} > 6) = P(Z > 1{,}41) \approx$ **0,079**.
 
-**Tek** bir teslimatın 6 günden uzun sürme olasılığı $e^{-6/5} = 0.30$. 50 teslimatın ortalaması ise bunu sadece %8 ihtimalle yapar: ortalamalar tek tek değerlerden çok daha sakindir.
+**Tek** bir teslimatın 6 günden uzun sürme olasılığı $e^{-6/5} = 0{,}30$. 50 teslimatın ortalaması ise bunu sadece %8 ihtimalle yapar: ortalamalar tek tek değerlerden çok daha sakindir.
 
-**2. Conversion rate.** Gerçek conversion rate p = 0.10. Bir günde n = 400 ziyaretçi var. Gözlenen oran ne kadar oynayabilir?
+**2. Conversion rate.** Gerçek conversion rate p = 0,10. Bir günde n = 400 ziyaretçi var. Gözlenen oran ne kadar oynayabilir?
 
-- Bir ziyaretçi σ = $\sqrt{p(1-p)} = 0.3$ olan bir 0/1 değişkendir.
-- $SE = 0.3/\sqrt{400} = 0.015$.
-- Günlerin yaklaşık %95'i $0.10 \pm 1.96 \times 0.015$ aralığına, yani **%7.1 ile %12.9** arasına düşer. %12'lik bir gün "başarı" değil; normal gürültü.
+- Bir ziyaretçi σ = $\sqrt{p(1-p)} = 0{,}3$ olan bir 0/1 değişkendir.
+- $SE = 0{,}3/\sqrt{400} = 0{,}015$.
+- Günlerin yaklaşık %95'i $0{,}10 \pm 1{,}96 \times 0{,}015$ aralığına, yani **%7,1 ile %12,9** arasına düşer. %12'lik bir gün "başarı" değil; normal gürültü.
 
-**3. Toplam sigorta talepleri.** 10.000 poliçe, her talebin mean'i 300 TL ve SD'si 2.000 TL. Toplamın mean'i 3.000.000 TL, SD'si $2.000 \times \sqrt{10.000} = 200.000$ TL. Sigortacı toplamı ~%99 olasılıkla karşılamak için 3.000.000 + 2.33 × 200.000 ≈ **3.47 milyon** TL ayırır.
+**3. Toplam sigorta talepleri.** 10.000 poliçe, her talebin mean'i 300 TL ve SD'si 2.000 TL. Toplamın mean'i 3.000.000 TL, SD'si $2.000 \times \sqrt{10.000} = 200.000$ TL. Sigortacı toplamı ~%99 olasılıkla karşılamak için 3.000.000 + 2,33 × 200.000 ≈ **3,47 milyon** TL ayırır.
 
 ## ML'de nerede çıkar?
 
 | Yer | LLN / CLT'nin rolü |
 |---|---|
-| Confidence interval'lar ve testler | $\bar{x} \pm 1.96\,SE$ ve z/t testleri, ortalamanın yaklaşık normal olduğunu varsayar |
+| Confidence interval'lar ve testler | $\bar{x} \pm 1{,}96\,SE$ ve z/t testleri, ortalamanın yaklaşık normal olduğunu varsayar |
 | A/B testing | İki conversion rate'in farkı yaklaşık normaldir → oranlar için z-test |
 | Model değerlendirme | Test set'teki accuracy, 0/1 değerlerin ortalamasıdır: SE'si $\sqrt{acc(1-acc)/n}$. 200 test satırında %90 accuracy ±4 puandır |
 | Cross-validation | K fold skorunun ortalaması tek bir split'ten daha az gürültülüdür |
@@ -151,15 +151,15 @@ print(acc - 1.96 * se_acc, acc + 1.96 * se_acc)            # ~0.858 ile 0.942
 
 <details><summary><b>1. Kullanıcı başına günlük uygulama oturumu çok sağa çarpık (mean 4, SD 8). Rastgele 1.600 kullanıcının ortalamasını alıyorsun. Bu ortalamanın yaklaşık dağılımı ve %95 aralığı nedir?</b></summary>
 
-CLT ile: $\bar{X} \approx N(4,\; 8^2/1600)$, yani SE = 8/40 = 0.2. %95 aralığı: 4 ± 1.96 × 0.2 = **3.61 ile 4.39** oturum. Tek tek kullanıcılar çarpık, ama n = 1.600 ile ortalama normal'e çok yakın (ortalamanın çarpıklığı $1/\sqrt{n}$ gibi küçülür).
+CLT ile: $\bar{X} \approx N(4,\; 8^2/1600)$, yani SE = 8/40 = 0,2. %95 aralığı: 4 ± 1,96 × 0,2 = **3,61 ile 4,39** oturum. Tek tek kullanıcılar çarpık, ama n = 1.600 ile ortalama normal'e çok yakın (ortalamanın çarpıklığı $1/\sqrt{n}$ gibi küçülür).
 </details>
 
 <details><summary><b>2. Bir model 150 satırlık bir test set'te %92 accuracy'ye ulaşıyor; ikinci bir model aynı satırlarda %89. Birincinin daha iyi olduğunu söyleyebilir misin?</b></summary>
 
-n = 150 ile 0.9 civarındaki bir accuracy'nin SE'si $\sqrt{0.9 \times 0.1/150} \approx 0.024$, yani her accuracy yaklaşık ±5 puan belirsiz (%95). 3 puanlık bir fark gürültünün rahatça içinde. (İki model **aynı** satırlarda değerlendirildiği için McNemar test gibi eşleştirilmiş bir karşılaştırma daha güçlüdür, ama 150 satırla 3 puanlık bir farkın ikna edici olması yine pek olası değil.) Daha büyük bir test set ya da cross-validation kullan.
+n = 150 ile 0,9 civarındaki bir accuracy'nin SE'si $\sqrt{0{,}9 \times 0{,}1/150} \approx 0{,}024$, yani her accuracy yaklaşık ±5 puan belirsiz (%95). 3 puanlık bir fark gürültünün rahatça içinde. (İki model **aynı** satırlarda değerlendirildiği için McNemar test gibi eşleştirilmiş bir karşılaştırma daha güçlüdür, ama 150 satırla 3 puanlık bir farkın ikna edici olması yine pek olası değil.) Daha büyük bir test set ya da cross-validation kullan.
 </details>
 
 <details><summary><b>3. Bir rulet oyuncusu "kırmızı"da üst üste 8 kez kaybetmiş. Arkadaşı: "Büyük sayılar yasasına göre kırmızı yakında gelmek zorunda." diyor. Yanlış olan ne?</b></summary>
 
-Dönüşler bağımsızdır: bir sonraki dönüşte kırmızı olasılığı her zamanki gibidir (Avrupa ruletinde 18/37). LLN, çok uzun vadede kırmızıların **payının** 18/37'ye yaklaştığını söyler, **seyrelme** yoluyla (8 kayıp binlerce dönüş içinde önemsizleşir), telafi yoluyla değil. Bu gambler's fallacy. Ve her bahsin beklenen değeri negatif olduğu için LLN aslında uzun süre oynayan bir oyuncunun yatırdığı her şeyin yaklaşık %2.7'sini kaybedeceğini garanti eder.
+Dönüşler bağımsızdır: bir sonraki dönüşte kırmızı olasılığı her zamanki gibidir (Avrupa ruletinde 18/37). LLN, çok uzun vadede kırmızıların **payının** 18/37'ye yaklaştığını söyler, **seyrelme** yoluyla (8 kayıp binlerce dönüş içinde önemsizleşir), telafi yoluyla değil. Bu gambler's fallacy. Ve her bahsin beklenen değeri negatif olduğu için LLN aslında uzun süre oynayan bir oyuncunun yatırdığı her şeyin yaklaşık %2,7'sini kaybedeceğini garanti eder.
 </details>

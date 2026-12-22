@@ -149,7 +149,7 @@ Simülatörden üç ders:
 |---|---|
 | Production'da yeni bir modeli A/B test etmek | $H_0$: eski modelle aynı conversion / ciro |
 | "Model B test set'te model A'dan daha mı iyi?" | Paired test (McNemar, paired bootstrap, 5×2 cv t-test) |
-| Regression çıktısı (`P>|t|`) | $H_0$: bu coefficient 0 |
+| Regression çıktısı (`P>\|t\|`) | $H_0$: bu coefficient 0 |
 | Univariate test'lerle feature selection (`f_classif`, `chi2`) | $H_0$: feature target ile ilgisiz; çok test → multiple comparison problemi |
 | Drift tespiti (KS test, PSI eşikleri) | $H_0$: bugünkü veri training dağılımından geliyor; devasa n ile zararsız minik drift'ler "significant" olur |
 | Test set üzerinde raporlanan hyperparameter araması | Çatallanan bir yol: birçok ayarı deneyip aynı veride en iyisini raporlamak ML için p-hacking'tir |

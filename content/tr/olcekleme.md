@@ -56,7 +56,7 @@ Okuma:
 | **StandardScaler** | Varsayılan seçim: lineer modeller, lojistik regression, SVM, PCA, sinir ağları |
 | **MinMaxScaler** | Sınırlı bir aralık gerektiğinde: görüntü pikselleri (0-255 → 0-1), bazı sinir ağı girdileri. Aykırı değer yoksa |
 | **RobustScaler** | Aykırı değerler var ve silinmeyecek |
-| **MaxAbsScaler** | Sparse veri (TF-IDF gibi): sıfırları bozmadan $x / \max|x|$ |
+| **MaxAbsScaler** | Sparse veri (TF-IDF gibi): sıfırları bozmadan $x / \max\lvert x\rvert$ |
 | **Normalizer** | **Satır** bazında: her örneği uzunluğu 1 olan bir vektöre çevirir. Metin vektörlerinde cosine benzerliği için. Diğerlerinden farklı olarak kolonlara değil satırlara uygulanır |
 
 ### Hangi modellerin ölçeklemeye ihtiyacı var?

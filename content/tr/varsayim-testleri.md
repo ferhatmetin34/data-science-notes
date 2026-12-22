@@ -99,7 +99,7 @@ Yani test, ona en az ihtiyaç duyduğun anda en hassastır. Bu yüzden dikkatli 
 
 | Test | Fikir | Ne zaman | Örnek |
 |---|---|---|---|
-| **Levene** (mean merkezli) | Her değerin **kendi grup ortalamasına** uzaklığını al, $|x - \bar x_g|$, sonra bu uzaklıklar üzerinde one-way ANOVA yap. Ortalama uzaklık büyükse yayılım büyüktür. | Kabaca simetrik veri | Üç dolum hattının şişe hacimleri |
+| **Levene** (mean merkezli) | Her değerin **kendi grup ortalamasına** uzaklığını al, $\lvert x - \bar x_g\rvert$, sonra bu uzaklıklar üzerinde one-way ANOVA yap. Ortalama uzaklık büyükse yayılım büyüktür. | Kabaca simetrik veri | Üç dolum hattının şişe hacimleri |
 | **Brown-Forsythe** (median ile Levene) | Aynısı, ama **grup median**'ına uzaklık. Çarpıklığa ve outlier'lara dayanıklı. | Gerçek veride **varsayılan seçim** | Üç şubedeki bekleme süreleri (çarpık, bazı uzun beklemeler) |
 | **Bartlett** | Her grubun variance'ının log'unu pooled variance'ın log'u ile karşılaştırır; istatistik chi-square dağılır. | Sadece veri gerçekten normalse: o zaman en güçlüsüdür | Gaussian gürültülü kalibre cihazlar |
 | **İki variance için F-test** | $F = s_1^2 / s_2^2$ | İki grup ve gerçekten normal veri; aksi halde çok kırılgan | Ders kitabı alıştırmaları; pratikte Brown-Forsythe'ı tercih et |

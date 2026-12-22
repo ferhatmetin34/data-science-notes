@@ -45,7 +45,7 @@ $$\chi^2 = \frac{(|b-c|-1)^2}{b+c}$$
 
 **Grafik nasıl okunur?** Yatay eksen test kümesindeki örnek sayısı, dikey eksen gerçekte var olan bir doğruluk farkını testin %5 düzeyinde yakalama olasılığıdır (testin **gücü**). Mavi eğri McNemar testi, sarı kesikli eğri eşleştirilmemiş iki oran testidir; gri kesikli çizgi geleneksel %80 güç hedefidir; turuncu dikey çizgi seçtiğin test kümesi büyüklüğüdür. Tablo, o büyüklükte beklenen 2×2 tabloyu gösterir. Kutucuklar iki testin gücünü, %80 güce ulaşmak için gereken örnek sayısını ve beklenen $b$ ile $c$'yi verir.
 
-Varsayılan ayarlarda (doğruluklar %85 ve %87, aynı örneklerde yanılma korelasyonu 0,6) 1.000 örnekle McNemar'ın gücü %53, eşleştirilmemiş testinki %25'tir. %80 güç için McNemar'a 1.900, eşleştirilmemiş teste 4.750 örnek gerekir. Korelasyonu 0,9'a çıkarınca McNemar'ın ihtiyacı 500 örneğe iner: modeller çoğunlukla aynı örneklerde yanıldığında, ayrıştıkları az sayıdaki örnek çok şey söyler. Korelasyonu 0'a indirince iki test eşitlenir. İki doğruluğu eşitleyince güç %2,5'e iner: fark yokken testin "anlamlı" demesi bu kadar nadir olmalıdır.
+Varsayılan ayarlarda (doğruluklar %85 ve %87, aynı örneklerde yanılma korelasyonu 0,6) 1.000 örnekle McNemar'ın gücü %53, eşleştirilmemiş testinki %25'tir. %80 güç için McNemar'a 1.900, eşleştirilmemiş teste 4.750 örnek gerekir. Korelasyonu 0,9'a çıkarınca McNemar'ın ihtiyacı 500 örneğe iner: modeller çoğunlukla aynı örneklerde yanıldığında, ayrıştıkları az sayıdaki örnek çok şey söyler. Korelasyonu 0'a indirince iki test eşitlenir. İki doğruluğu eşitleyince güç %5'e iner: fark yokken test yine de şans eseri %5 ihtimalle "anlamlı" der; bu, seçtiğimiz anlamlılık düzeyinin kendisidir.
 
 ## İkiden fazla model: Cochran's Q testi
 

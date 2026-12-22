@@ -94,7 +94,7 @@ flowchart TD
 
 | Place | Test |
 |---|---|
-| Regression output: `t` and `P>|t|` per coefficient | One-sample t on each coefficient ($H_0$: β = 0) |
+| Regression output: `t` and `P>\|t\|` per coefficient | One-sample t on each coefficient ($H_0$: β = 0) |
 | Comparing two models with k-fold CV | Paired t on the fold scores (same folds for both); better: corrected resampled t-test or 5×2 cv, because folds overlap |
 | A/B tests on revenue per user, time on site | Welch t (often with very skewed data, so check or bootstrap) |
 | A/B tests on conversion | z-test for two proportions |

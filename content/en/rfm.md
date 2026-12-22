@@ -38,7 +38,7 @@ $$R_i = t_{\text{analysis}} - t_{i,\text{last}}, \qquad F_i = \text{number of pu
 | C5 | 1 Oct 2025: 90 | 273 | 1 | 90 | 90 |
 | C6 | 20 Apr: 300, 5 Jan: 260 | 72 | 2 | 560 | 280 |
 
-The table immediately shows things you can't see by looking at individual transactions. C3 is the biggest spender, but their last purchase was 141 days ago; a once-valuable customer may be drifting away. C4 comes most often, but with small baskets. C2 came only yesterday, but just once; whether they're a new customer or a one-off buyer isn't yet known.
+The table immediately shows things you can't see by looking at individual transactions. C3 is the biggest spender, but their last purchase was 141 days ago; a once-valuable customer may be drifting away. C4 comes most often, but with small baskets. C2 came only 3 days ago, but just once; whether they're a new customer or a one-off buyer isn't yet known.
 
 **Total or average?** Sources define monetary differently. The classic direct-marketing approach uses total spend. The CLV work of Fader, Hardie and Lee uses the average order value instead, because total spend already contains frequency: a customer who comes very often has a large total even with small baskets. In our example the correlation between F and total M is 0.60; part of total M's information is a repeat of F. The average order says something different: C3's basket (800 TL) is four times C4's (200 TL). Which to use depends on the purpose: total makes more sense for "who earned us the most money?", the average for "who buys expensive products?". CLV models prefer the average.
 
