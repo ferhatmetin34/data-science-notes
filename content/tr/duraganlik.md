@@ -141,6 +141,16 @@ Buradan birinci gecikmedeki otokorelasyon $-\sigma^2 / 2\sigma^2 = -0{,}5$ bulun
 
 **Kısaca:** fark alma stokastik trendi, mevsimsel fark sabit mevsim desenini, log ise büyüyen varyansı giderir; gereksiz fark alma gürültüyü ikiye katlar ve birinci gecikmede −0,5'lik yapay bir korelasyon yaratır.
 
+## Testten önce: üç basit göz kontrolü
+
+Bir test çalıştırmadan önce seriye bakmak çoğu zaman cevabın yarısını verir. Bu kontroller hem hızlıdır hem de testin neden o sonucu verdiğini anlamayı kolaylaştırır.
+
+1. **Seriyi zamana göre çiz (run-sequence plot).** Yatay eksende zaman, dikey eksende değer. Durağan bir seri hep aynı düzeyin etrafında, hep benzer genişlikte dalgalanır. Yukarı ya da aşağı kayan bir düzey (trend), zamanla genişleyen dalgalar (artan varyans) ya da tekrarlayan desenler (mevsimsellik) durağan olmadığının işaretidir.
+2. **Seriyi parçalara böl, ortalama ve varyansı karşılaştır.** Örnek: 12 haftalık satış 10, 12, 11, 14, 15, 17 | 18, 21, 20, 23, 25, 24. İlk yarının ortalaması 13,2, ikinci yarınınki 21,8. Varyanslar ise ikisinde de yaklaşık 7,0. Varyans aynı ama ortalama belirgin biçimde kaymış: seri ortalama açısından durağan değil. Durağan bir seride parçaların ortalamaları ve varyansları birbirine yakın çıkar.
+3. **Histograma bak.** Durağan bir serinin histogramı genellikle tek tepeli ve derli topludur. İki tepeli bir histogram, serinin bir düzeyden başka bir düzeye geçtiğini (kırılma) gösterebilir.
+
+Bu kontroller testin yerine geçmez, ama ondan önce yapılır. Göz bir trend görüyorsa ve ADF "durağan" diyorsa, önce testin ayarlarını (trend terimi, gecikme sayısı) kontrol etmek gerekir.
+
 ## Dickey-Fuller testi
 
 Bir serinin birim kök taşıyıp taşımadığını grafikten anlamak zordur; $\phi = 0{,}95$ olan bir AR(1) ile rastgele yürüyüş 100 gözlemde neredeyse aynı görünür. **Dickey-Fuller (DF) testi**, bu soruyu bir hipotez testiyle cevaplayan, sıfır hipotezi "seride birim kök var" olan bir testtir.

@@ -56,6 +56,18 @@ Split the data into $k$ equal parts. In each round use one part for validation a
 - **TimeSeriesSplit:** 12 months of data, 3 splits: train on months 1-6, predict 7-8; train on 1-8, predict 9-10; train on 1-10, predict 11-12. The future never enters training ([Time series backtesting](#ts-backtest)).
 - **Repeated K-Fold:** repeats K-fold several times with different shuffles; it reduces how much the estimate depends on the split, especially on small data.
 
+### LOOCV, leave-one-group-out and leave-p-out
+
+**Leave-one-out (LOOCV)** leaves out a single observation in each round. With 20 observations, 20 models are trained. For errors like MSE or MAE this is fine: each round gives one error and the 20 errors are averaged.
+
+But classification metrics can't be computed on a single observation. On a one-observation fold, accuracy is either 0 or 1. If the model called that observation "negative", there is no positive prediction at all and precision is undefined. ROC-AUC needs at least one positive and one negative.
+
+- **Fix:** don't compute the metric per fold. Collect the predictions of all rounds (out-of-fold predictions, `cross_val_predict` in scikit-learn), then compute precision, recall or AUC once over all 20 predictions.
+
+**Leave-one-group-out** leaves out a whole group in each round. With data from 8 hospitals there are 8 rounds: in each, all patients of one hospital are the test set and the other 7 hospitals are the training set. If the question is "how good is the model in a hospital it has never seen?", this is the right split.
+
+**Leave-p-out** tries **every** possible test set of $p$ observations. The numbers explode fast: with 20 observations, $p = 2$ needs $\binom{20}{2} = 190$ models and $p = 5$ needs 15,504; with 100 observations, $p = 5$ needs about 75 million. So it is used only on very small data; in practice repeated k-fold is preferred.
+
 ## Nested cross-validation
 
 If you choose hyperparameters with CV and report **the same** CV score, the score is optimistic: you chose the best setting by looking at those folds. **Nested CV** uses two loops:
@@ -64,6 +76,11 @@ If you choose hyperparameters with CV and report **the same** CV score, the scor
 - **Outer loop:** measures the model trained with the chosen setting on the outer validation part, which the inner loop never saw.
 
 The cost: 5 outer × 3 inner folds × 20 hyperparameter combinations = 300 fits (+ 5 refits). Expensive, but on small data it is the right way to both tune and get an honest performance estimate. On big data, keeping a separate test set is more practical.
+
+**It is normal for each outer round to pick different hyperparameters.** Over 5 outer rounds, the inner loop might pick 4, 6, 4, 5, 4 for `max_depth`. This isn't a bug: nested CV measures not one fixed model but **the whole "tune and train" procedure**. The score you report estimates what to expect if you apply that procedure to new data.
+
+- **How is the final model built?** Run the inner tuning search once more on all the training data and train the final model with the chosen setting.
+- **Warning sign:** if the chosen values differ a lot from round to round (2, 15, 4, 30) and the scores also swing, either the data is small or the result isn't very sensitive to this hyperparameter. In the second case, picking the simplest (smallest) value makes sense.
 
 ## Practical rules
 

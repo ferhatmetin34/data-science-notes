@@ -98,6 +98,16 @@ The first stump gets point 5 wrong; in the second round that point's weight rise
 
 **In short:** AdaBoost raises the weight of misclassified observations each round and lets learners vote according to their success; because it uses the exponential loss it's sensitive to wrong labels, in which case log-loss gradient boosting is more robust.
 
+### The base learner doesn't have to be a tree
+
+The small model fitted to the residuals at each boosting step is called the **base learner**. In practice it is almost always a small tree, but the method works with other models too:
+
+- **Linear model:** at each step a line is fitted to the residuals. Example: $x = 1, 2, 3$ and $y = 2, 4, 6$. The starting prediction is the mean, 4; the residuals are $-2, 0, 2$. The line fitting the residuals is $h_1(x) = 2x - 4$. With learning rate 0.5 the new model is $F_1(x) = 4 + 0.5(2x - 4) = x + 2$, and the residuals drop to $-1, 0, 1$. One more step: $F_2(x) = 1.5x + 1$, residuals $-0.5, 0, 0.5$. The residuals halve at each step and the model approaches $y = 2x$. Since a sum of linear models is still linear, the end result is an ordinary linear regression; with early stopping the coefficients are shrunk towards zero (regularized). In XGBoost this option is `booster='gblinear'`.
+- **Single-variable (componentwise) base learner:** at each step only the **one variable** that best explains the residual is chosen. Variables never chosen keep a coefficient of zero, so boosting also does variable selection; the result is very similar to the lasso.
+- **Spline:** at each step a flexible curve (spline) is fitted to a single variable. The result is an interpretable additive model (GAM) that shows each variable's effect with its own curve.
+
+Trees are usually the best choice because they pick up interactions between variables and threshold effects on their own. If interpretability comes first, a linear or spline base learner is worth considering.
+
 ## Hyperparameters and overfitting
 
 In bagging, adding trees hardly ever hurts; in boosting each tree fits the training data a bit more, and beyond some point starts learning the noise. That's why boosting's settings matter.

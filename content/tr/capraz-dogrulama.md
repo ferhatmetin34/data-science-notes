@@ -56,6 +56,18 @@ Veriyi $k$ eşit parçaya böl. Her turda bir parçayı validation, kalan $k - 1
 - **TimeSeriesSplit:** 12 aylık veri, 3 bölme: aylar 1-6 ile eğit, 7-8'i tahmin et; 1-8 ile eğit, 9-10'u tahmin et; 1-10 ile eğit, 11-12'yi tahmin et. Gelecek asla eğitime girmez ([Zaman serisi backtest](#ts-backtest)).
 - **Repeated K-Fold:** K-fold'u farklı karıştırmalarla birkaç kez tekrarlar; özellikle küçük veride tahminin bölmeye bağlı oynaklığını azaltır.
 
+### LOOCV, leave-one-group-out ve leave-p-out
+
+**Leave-one-out (LOOCV)** her turda tek bir gözlemi dışarıda bırakır. 20 gözlemde 20 model eğitilir. MSE ya da MAE gibi hatalar için sorun yoktur: her turda tek bir hata çıkar, 20 hatanın ortalaması alınır.
+
+Ama sınıflandırma metrikleri tek gözlemde hesaplanamaz. Tek gözlemlik bir fold'da doğruluk ya 0 ya 1'dir. Model o gözleme "negatif" dediyse hiç pozitif tahmin yoktur ve precision tanımsızdır. ROC-AUC için en az bir pozitif ve bir negatif gerekir.
+
+- **Çöz:** fold başına metrik hesaplama. Bütün turların tahminlerini topla (out-of-fold tahminler, scikit-learn'de `cross_val_predict`), sonra precision, recall ya da AUC'yi bu 20 tahminin hepsi üzerinde bir kez hesapla.
+
+**Leave-one-group-out**, her turda bir grubun tamamını dışarıda bırakır. 8 hastaneden gelen veride 8 tur yapılır: her turda bir hastanenin bütün hastaları test, kalan 7 hastane eğitim olur. Soru "model hiç görmediği bir hastanede ne kadar iyi?" ise doğru bölme budur.
+
+**Leave-p-out**, $p$ gözlemden oluşan **bütün** olası test kümelerini dener. Sayıları hızla patlar: 20 gözlemde $p = 2$ için $\binom{20}{2} = 190$, $p = 5$ için 15.504 model gerekir; 100 gözlemde $p = 5$ için yaklaşık 75 milyon model. Bu yüzden yalnızca çok küçük verilerde kullanılır; pratikte yerine repeated k-fold tercih edilir.
+
 ## Nested cross-validation
 
 Hiperparametreleri CV ile seçip **aynı** CV skorunu rapor edersen, skor iyimserdir: en iyi ayarı o fold'lara bakarak seçtin. **Nested CV** iki döngü kullanır:
@@ -64,6 +76,11 @@ Hiperparametreleri CV ile seçip **aynı** CV skorunu rapor edersen, skor iyimse
 - **Dış döngü:** seçilen ayarla eğitilen modeli, iç döngünün hiç görmediği dış validation parçasında ölçer.
 
 Maliyet: 5 dış × 3 iç fold × 20 hiperparametre kombinasyonu = 300 eğitim (+ 5 yeniden eğitim). Pahalı, ama küçük veride hem ayar yapıp hem dürüst bir performans tahmini istiyorsan doğru yol bu. Büyük veride ayrı bir test seti tutmak daha pratik.
+
+**Her dış turda farklı hiperparametre seçilmesi normaldir.** 5 dış turda iç döngü örneğin `max_depth` için 4, 6, 4, 5, 4 seçebilir. Bu bir hata değildir: nested CV tek bir sabit modeli değil, **"ayar yap ve eğit" sürecinin tamamını** ölçer. Raporladığın skor, bu süreci yeni veride uygularsan ne bekleyeceğinin tahminidir.
+
+- **Son model nasıl kurulur?** İç döngüdeki ayar aramasını bütün eğitim verisinde bir kez daha çalıştır, seçilen ayarla son modeli eğit.
+- **Uyarı işareti:** seçilen değerler turdan tura çok farklıysa (2, 15, 4, 30 gibi) ve skorlar da çok oynuyorsa, ya veri az ya da sonuç bu hiperparametreye pek duyarlı değildir. İkinci durumda en basit (küçük) değeri seçmek mantıklıdır.
 
 ## Pratik kurallar
 

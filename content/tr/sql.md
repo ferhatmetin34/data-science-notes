@@ -91,6 +91,32 @@ Bu kuralların pratikte üç önemli sonucu vardır. Birincisi, aggregate fonksi
 
 **Kısaca:** NULL bilinmeyen demektir ve onunla yapılan karşılaştırmalar UNKNOWN verir; aggregate fonksiyonlar NULL'ları atlar, eşitsizlik koşulları NULL satırları dışarıda bırakır ve alt sorguda tek bir NULL `NOT IN`'i boşaltır.
 
+### LIKE ile metin arama
+
+Bir sütunda tam eşleşme değil de bir **kalıp** aramak istediğinde `LIKE` kullanılır. İki joker karakter vardır: `%` "herhangi sayıda karakter (hiç olmaması da dahil)", `_` ise "tam bir karakter" demektir. `LIKE` her zaman `WHERE` içinde, bir sütunla birlikte yazılır.
+
+Örnek tablo `Customers`, `ad` sütunu: Ali, Ayşe, Selin, Fatma, Deniz, Burak, Arda.
+
+| Sorgu | Anlamı | Sonuç |
+|---|---|---|
+| `WHERE ad LIKE 'A%'` | A ile başlayan | Ali, Ayşe, Arda |
+| `WHERE ad LIKE '%a'` | a ile biten | Fatma, Arda |
+| `WHERE ad LIKE '%e%'` | içinde e geçen | Ayşe, Selin, Deniz |
+| `WHERE ad LIKE '_e%'` | ikinci harfi e olan | Selin, Deniz |
+| `WHERE ad LIKE '[ASF]%'` | A, S ya da F ile başlayan (SQL Server) | Ali, Ayşe, Arda, Selin, Fatma |
+| `WHERE ad LIKE '[A-F]%'` | A ile F arası bir harfle başlayan (SQL Server) | Ali, Ayşe, Arda, Fatma, Deniz, Burak |
+
+```sql
+SELECT ad FROM Customers WHERE ad LIKE 'A%';     -- doğru
+-- SELECT ad FROM Customers LIKE 'A%';           -- hatalı: WHERE ve sütun adı eksik
+```
+
+Dikkat edilecek üç nokta:
+
+- **Köşeli parantez her veritabanında çalışmaz.** `[ASF]` ve `[A-F]` SQL Server'a özgüdür. PostgreSQL'de aynı iş `ad ~ '^[ASF]'` (regular expression) ya da `ad SIMILAR TO '[ASF]%'` ile yapılır.
+- **Büyük-küçük harf:** PostgreSQL'de `LIKE` büyük-küçük harfe duyarlıdır, `ILIKE` duyarsızdır. MySQL ve SQL Server'da sonuç, sütunun collation ayarına bağlıdır.
+- **Hız:** `'A%'` gibi başı sabit bir kalıp index kullanabilir, çünkü rehberde A ile başlayanların yeri bellidir. `'%a'` ya da `'%e%'` gibi başı joker olan kalıp her satırı tek tek okur (full table scan). Büyük tablolarda bu tür aramalar için full-text search kullanılır.
+
 ## GROUP BY ve window function
 
 İki yapı, SQL'de analitik soruların çoğunu çözer. **GROUP BY** satırları gruplara ayırır ve her gruptan **tek bir satır** döndürür: kanal başına işlem sayısı ve ortalama tutar gibi. **Window function** ise hesaplamayı bir grup (pencere) üzerinde yapar ama **satırları korur**: her işlemin yanına o müşterinin ortalama harcamasını ya da işlemin müşterinin işlemleri arasındaki sırasını yazmak gibi. `OVER (PARTITION BY ... ORDER BY ...)` ifadesi pencereyi tanımlar: `PARTITION BY` hangi satırların birlikte değerlendirileceğini, `ORDER BY` pencere içindeki sırayı belirler.

@@ -46,6 +46,21 @@ Daily sales and forecasts for 5 stores:
 | R² | $1 - 725 / 5{,}800$ | 0.875 | 87.5% better than saying the mean |
 | Mean error | $\sum(\hat y - y)/5$ | 0 | Errors are balanced, no direction |
 
+**RMSLE step by step.** Add 1 to each value, take the natural logarithm, then treat the difference of the two logarithms like RMSE. Adding 1 makes sure $\ln 0$ isn't undefined on zero-sales days.
+
+| Store | $\ln(y+1)$ | $\ln(\hat y+1)$ | Difference | Squared difference |
+|---|---|---|---|---|
+| A | $\ln 101 = 4.615$ | $\ln 111 = 4.710$ | 0.094 | 0.0089 |
+| B | $\ln 81 = 4.394$ | $\ln 71 = 4.263$ | −0.132 | 0.0174 |
+| C | $\ln 121 = 4.796$ | $\ln 126 = 4.836$ | 0.040 | 0.0016 |
+| D | $\ln 51 = 3.932$ | $\ln 61 = 4.111$ | 0.179 | 0.0321 |
+| E | $\ln 151 = 5.017$ | $\ln 131 = 4.875$ | −0.142 | 0.0202 |
+
+- Sum of squares: $0.0802$. Mean: $0.0802 / 5 = 0.0160$.
+- Square root: $\sqrt{0.0160} = $ **0.127**.
+
+**How to read it?** The difference of two logarithms is the logarithm of the ratio: $\ln(\hat y + 1) - \ln(y + 1) = \ln\frac{\hat y + 1}{y + 1}$. For store A, $111/101 = 1.099$, so the forecast is 9.9% too high. RMSLE is the quadratic mean of these relative errors: $e^{0.127} = 1.135$, so forecasts are typically about 13% above or below the truth.
+
 **One big miss:** let store E's forecast be 80 instead of 130 (error 70). MAE 11 → **21**, RMSE 12.0 → **32.3**, MedAE 10 → **10**, R² 0.875 → **0.10**. RMSE nearly triples while MedAE doesn't move at all. Which one is "right" depends on how expensive that single big miss is for you.
 
 ## MAE looks for the median, RMSE for the mean

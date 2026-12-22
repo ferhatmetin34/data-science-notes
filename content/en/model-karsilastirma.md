@@ -47,6 +47,48 @@ All three say A is better at the 5% level. Had we compared the same two accuraci
 
 With the default settings (accuracies 85% and 87%, error correlation on the same examples 0.6), with 1,000 examples McNemar has 53% power and the unpaired test 25%. For 80% power McNemar needs 1,900 examples and the unpaired test 4,750. Raising the correlation to 0.9 brings McNemar's need down to 500 examples: when the models mostly fail on the same examples, the few examples where they disagree say a lot. Lowering the correlation to 0 makes the two tests equal. Making the two accuracies equal drops the power to 2.5%: when there is no difference, the test should call it "significant" that rarely.
 
+## More than two models: Cochran's Q test
+
+McNemar compares two models. If there are three or more models on the same test set, first use **Cochran's Q test**, which tests them all together. The logic is the same as McNemar's: only the examples where the models give **different** results carry information.
+
+- $H_0$: all models have the same accuracy ($p_A = p_B = p_C$).
+- $H_1$: at least one model's accuracy differs from the others.
+
+The test statistic, with $k$ models and $R_i$ = "how many models got example $i$ right":
+
+$$Q = (k-1)\,\frac{k\sum_j C_j^2 - N^2}{kN - \sum_i R_i^2}$$
+
+- $C_j$: the number of examples model $j$ got right.
+- $N$: the total of all correct answers ($\sum_j C_j$).
+- $R_i$: the number of models that got example $i$ right (0 to $k$).
+
+If $H_0$ is true, $Q$ approximately follows a chi-square distribution with $k - 1$ degrees of freedom.
+
+**Worked example:** 12 test examples, 3 models (1 = correct).
+
+| Example type | A | B | C | How many | $R_i$ |
+|---|---|---|---|---|---|
+| All correct | 1 | 1 | 1 | 5 | 3 |
+| All wrong | 0 | 0 | 0 | 1 | 0 |
+| A and B correct | 1 | 1 | 0 | 2 | 2 |
+| Only A correct | 1 | 0 | 0 | 2 | 1 |
+| A and C correct | 1 | 0 | 1 | 1 | 2 |
+| Only B correct | 0 | 1 | 0 | 1 | 1 |
+
+- Correct counts: $C_A = 10$, $C_B = 8$, $C_C = 6$ (accuracy 83%, 67%, 50%). $N = 24$.
+- $\sum C_j^2 = 100 + 64 + 36 = 200$.
+- $\sum R_i^2 = 5 \cdot 9 + 1 \cdot 0 + 2 \cdot 4 + 2 \cdot 1 + 1 \cdot 4 + 1 \cdot 1 = 60$.
+- $Q = 2 \cdot \dfrac{3 \cdot 200 - 576}{3 \cdot 24 - 60} = 2 \cdot \dfrac{24}{12} = 4.0$.
+- For a chi-square with 2 degrees of freedom, the p-value $= e^{-4/2} \approx 0.135$.
+
+**Decision:** $0.135 > 0.05$, so $H_0$ can't be rejected. **Conclusion:** although accuracies of 83%, 67% and 50% look very different, 12 examples aren't enough to show the difference isn't chance. If the same table were 5 times larger (60 examples), $Q = 20$ and the p-value 0.00005: the difference would be real.
+
+**What if $H_0$ is rejected?** Cochran's Q only says "at least one differs", not which. Next, compare the models in pairs with McNemar and correct for multiple comparisons (Bonferroni: with 3 comparisons the threshold for each is $0.05/3 = 0.017$).
+
+**The F-test alternative:** there is also an F-test that asks the same question with the F distribution instead of chi-square; on small samples it is a little more accurate. In Python, the `mlxtend.evaluate` module computes both with `cochrans_q` and `ftest`.
+
+**How it differs from the Friedman test:** Cochran's Q looks at example-by-example right/wrong results on **one test set**. The Friedman test compares models by the ranks of their scores on **several data sets**.
+
 ## When one test set isn't enough: comparing with cross-validation
 
 The McNemar test assumes a single training set and a single test set. Since each model is trained once, it ignores the randomness in training (which examples landed in training, the random seed). When data are small, comparing the two models on every fold of a cross-validation looks attractive. But there is a common and dangerous mistake here.

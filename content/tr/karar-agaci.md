@@ -232,6 +232,20 @@ $$R_\alpha(T) = R(T) + \alpha\,|T|$$
 
 **Kısaca:** budama, ağacı önce sonuna kadar büyütüp sonra hatayı fazla artırmayan alt ağaçları keser; cost-complexity yönteminde her yaprak için $\alpha$ kadar ceza ödenir.
 
+### C4.5'in budaması ve eksik veri
+
+C4.5 ağacı önce tam büyütür, sonra iki işlemle budar:
+
+- **Subtree replacement (alt ağacı yaprakla değiştirmek):** bir alt ağaç tek bir yaprakla değiştirilir ve yaprak çoğunluk sınıfını tahmin eder. Örnek: "Gelir" düğümünün altındaki üç yapraklı alt ağaç, kendisine düşen 40 örnekten 6'sını yanlış biliyor. Yerine tek bir "onay" yaprağı koyulursa yanlış sayısı 5 olacak. Daha basit ve daha az hatalı olduğu için alt ağaç kesilir.
+- **Subtree raising (alt ağacı yukarı taşımak):** bir düğümün en kalabalık dalı, düğümün kendi yerine taşınır. Örnek: "Yaş" düğümüne gelen 100 örneğin 90'ı "Yaş < 40" dalına gidiyor. Bu dalın alt ağacı bir üst seviyeye çıkarılır, diğer daldaki 10 örnek de yeni alt ağaca yeniden dağıtılır. Böylece az kullanılan bir dal ortadan kalkar.
+
+C4.5 bu kararları ayrı bir validation seti yerine eğitim verisinden hesapladığı karamsar (pessimistic) bir hata tahminiyle verir. Ayrı bir validation seti varsa aynı kararlar onunla da verilebilir.
+
+**C4.5 eksik veriyi nasıl işler?** İki yerde:
+
+- **Soru seçerken:** information gain yalnızca o değişkeni bilinen satırlarla hesaplanır, sonra bilinen satırların payıyla çarpılır. Değişkenin satırlarının %20'si eksikse ve bilinen satırlarda gain 0,30 ise, kullanılan değer $0{,}30 \times 0{,}8 = 0{,}24$ olur. Çok eksik olan bir değişken böylece cezalandırılır.
+- **Satırı dala gönderirken:** değeri eksik olan bir satır **parçalanır**. Dalların %70'i sola, %30'u sağa gidiyorsa, bu satır 0,7 ağırlıkla sola, 0,3 ağırlıkla sağa gider. Tahminde de iki yaprağın sınıf olasılıkları bu ağırlıklarla birleştirilir.
+
 ## Güçlü ve zayıf yanlar
 
 Karar ağaçlarının güçlü yanları onları hem öğretimde hem de iş dünyasında popüler kılar. Kurallar doğrudan okunabilir ve iş birimleriyle paylaşılabilir. Özelliklerin [ölçeklenmesine](#olcekleme) gerek yoktur, çünkü bir eşik sorusu ölçekten etkilenmez: ücret TL ya da dolar cinsinden olsa da aynı müşteriler aynı tarafa düşer. Aykırı değerler bölme noktalarını pek etkilemez. Değişkenler arasındaki etkileşimler ve doğrusal olmayan ilişkiler ayrıca tanımlanmadan yakalanır. Hangi değişkenin toplamda ne kadar safsızlık azalttığı toplanarak bir değişken önem sıralaması da elde edilebilir (bu sıralamanın sınırlarını [permutation importance](#feature-importance) sayfasında ele alıyoruz).

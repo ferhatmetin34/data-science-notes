@@ -232,6 +232,20 @@ $$R_\alpha(T) = R(T) + \alpha\,|T|$$
 
 **In short:** pruning grows the tree all the way first, then cuts the subtrees that don't raise the error much; in cost-complexity pruning each leaf costs a penalty of $\alpha$.
 
+### C4.5's pruning and missing data
+
+C4.5 first grows the tree fully and then prunes it with two operations:
+
+- **Subtree replacement:** a subtree is replaced by a single leaf that predicts the majority class. Example: the three-leaf subtree under the "Income" node gets 6 of its 40 examples wrong. A single "approve" leaf in its place would get 5 wrong. Since it is simpler and makes fewer errors, the subtree is cut.
+- **Subtree raising:** a node's busiest branch is moved up to take the node's own place. Example: of the 100 examples reaching the "Age" node, 90 go to the "Age < 40" branch. That branch's subtree is raised one level, and the 10 examples of the other branch are redistributed into the new subtree. A rarely used branch disappears this way.
+
+C4.5 makes these decisions with a pessimistic error estimate computed from the training data instead of a separate validation set. If a separate validation set exists, the same decisions can be made with it.
+
+**How does C4.5 handle missing data?** In two places:
+
+- **When choosing a question:** information gain is computed only on the rows where the variable is known, then multiplied by the known share. If 20% of the variable's rows are missing and the gain on the known rows is 0.30, the value used is $0.30 \times 0.8 = 0.24$. A variable with many missing values is penalised this way.
+- **When sending a row down a branch:** a row with a missing value is **split**. If 70% of the rows go left and 30% right, this row goes left with weight 0.7 and right with weight 0.3. At prediction time the class probabilities of the two leaves are combined with these weights.
+
 ## Strengths and weaknesses
 
 The strengths of decision trees make them popular both in teaching and in business. The rules can be read directly and shared with business teams. Features don't need [scaling](#olcekleme), because a threshold question isn't affected by scale: whether the fee is in TL or dollars, the same customers fall on the same side. Outliers barely affect split points. Interactions between variables and nonlinear relationships are captured without being specified. Adding up how much impurity each variable removes in total also gives a variable importance ranking (we discuss the limits of this ranking on the [permutation importance](#feature-importance) page).

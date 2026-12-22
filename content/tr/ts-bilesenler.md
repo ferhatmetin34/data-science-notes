@@ -26,6 +26,26 @@ Yukarıdaki görselde en üstte gözlenen seri, altında sırasıyla trend, mevs
 
 **Kısaca:** trend yavaş değişen seviye, mevsimsellik sabit periyotlu tekrar, döngü periyodu belirsiz uzun dalgalanma, artık ise geriye kalan düzensiz kısımdır; döngü pratikte trendin içinde bırakılır.
 
+### Mevsimselliği gözle görmek: seasonal subseries plot
+
+Mevsimselliği görmenin en basit yolu **seasonal subseries plot** grafiğidir. Her mevsimin (ayın ya da çeyreğin) değerleri **ayrı bir küçük grafikte**, yıllara göre sırayla çizilir ve her birinin ortalaması yatay bir çizgiyle gösterilir.
+
+Örnek: bir dondurmacının 3 yıllık çeyrek satışları (bin adet).
+
+| Çeyrek | 1. yıl | 2. yıl | 3. yıl | Ortalama |
+|---|---|---|---|---|
+| Q1 | 20 | 22 | 24 | 22,0 |
+| Q2 | 40 | 43 | 46 | 43,0 |
+| Q3 | 70 | 72 | 75 | 72,3 |
+| Q4 | 30 | 31 | 33 | 31,3 |
+
+Grafikte dört küçük çizgi yan yana durur. İki şey hemen okunur:
+
+- **Ortalama çizgileri farklı yüksekliktedir:** Q3 (yaz) 72, Q1 (kış) 22. Bu, mevsimselliğin kendisidir.
+- **Her küçük çizgi kendi içinde yükselir:** her çeyrek bir öncekinden biraz daha iyi. Bu da trenddir. Bir çeyreğin çizgisi diğerlerinden farklı davranıyorsa (örneğin yalnızca Q3 düşüyorsa), mevsim deseni zamanla değişiyordur.
+
+Python'da `statsmodels.graphics.tsaplots.month_plot` (aylık veri) ve `quarter_plot` (çeyrek veri) bu grafiği çizer.
+
 ## Toplamsal ve çarpımsal model
 
 Bileşenlerin birbirine nasıl bağlandığı iki temel modelle ifade edilir. **Toplamsal (additive) model**, mevsim etkisinin ve artığın serinin seviyesinden bağımsız, sabit büyüklükte olduğunu varsayar. **Çarpımsal (multiplicative) model** ise mevsim etkisinin seviyeyle orantılı büyüdüğünü, yani yüzde olarak sabit kaldığını varsayar.

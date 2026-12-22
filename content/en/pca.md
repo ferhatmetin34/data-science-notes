@@ -293,6 +293,13 @@ There are two common types. In **Gaussian** random projection each element of th
 
 **In short:** random projection quickly reduces data to a low dimension while approximately preserving distances; the Johnson-Lindenstrauss lemma shows that the dimension needed depends only on the number of points and the tolerance.
 
+**Why can random projection work without looking at the data?** The random matrix is generated once, before the data arrives. This gives two practical advantages:
+
+- **Streaming data:** each new row can be multiplied by the same matrix and shrunk the moment it arrives. PCA first needs the covariance of all the data.
+- **Few observations, many variables:** with 10,000 gene measurements for 50 patients, a 10,000 × 10,000 covariance matrix can't be estimated reliably from 50 observations. Random projection doesn't compute a covariance, so it isn't affected.
+
+Different systems that use the matrix generated from the same seed also produce compatible data that lands in the same small space.
+
 ## Where do the sources differ?
 
 | Topic | Difference | What to do |

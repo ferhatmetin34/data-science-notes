@@ -110,6 +110,22 @@ XGBoost, LightGBM and sklearn's `HistGradientBoosting` models work directly with
 - **Categorical:** opening a separate "Unknown" or "Missing" category is often the best fix; the information in the missingness is kept.
 - **Time series:** fill with the previous value (forward fill), interpolation or a seasonal average. Filling with a future value (backward fill) is **leakage**: at prediction time you cannot know that value.
 
+### Three practical traps
+
+**1. Training on rows with missing values deleted causes trouble in production.** In training you deleted the 15% of rows with an empty income column, and the model worked well. In production, about 15% of applications also arrive without income. The model never learned to see a missing value, so it either throws an error or can't score these records.
+
+- **Detect:** compare the missing share in live data with the share in training; put a few rows with missing values into the test set on purpose and check that the pipeline still runs.
+- **Fix:** put the imputer inside the model, in the same pipeline, so the same step runs in training and in production. Tree models that handle missing values themselves are another option.
+
+**2. Filling an integer variable with the mean gives meaningless values.** Let the numbers of children be 0, 1, 1, 2, 5. The mean is $9/5 = 1.8$; no family has "1.8 children". On top of that, the single family with 5 children pulls the mean up. The median is 1: a real value, and not affected by the extreme one.
+
+- **Fix:** for count variables (number of children, number of rooms) use the median or the most frequent value (mode). If the model uses the variable and many values are missing, add a missing indicator next to it.
+
+**3. The indicators of variables that go missing together are copies of each other.** In a survey, those who skip the second page leave income, job and education empty together. If you add a separate missing indicator for each, the three columns are identical (correlation 1). In a linear model this is [multicollinearity](#model-secimi): the coefficients become unstable and can't be interpreted.
+
+- **Detect:** look at the correlation matrix of the indicator columns; above 0.9 is a warning.
+- **Fix:** use one shared indicator ("page 2 empty") for columns that go missing together and drop the copies.
+
 ## The golden rule: imputation values are learned from train only
 
 If the train median is 70, the blanks in test and in production are filled with **70** too, not with the test set's own median. Regression and kNN imputers are also fit on train only. Otherwise test information leaks into training (see [Data leakage](#leakage)). Putting the imputer inside an sklearn `Pipeline` guarantees this automatically.

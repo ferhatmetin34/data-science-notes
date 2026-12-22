@@ -141,6 +141,16 @@ This gives a lag-one autocorrelation of $-\sigma^2 / 2\sigma^2 = -0.5$; in Pytho
 
 **In short:** differencing removes a stochastic trend, seasonal differencing removes a fixed seasonal pattern and the log removes growing variance; unnecessary differencing doubles the noise and creates an artificial correlation of −0.5 at lag one.
 
+## Before the test: three simple visual checks
+
+Looking at the series before running a test often gives half the answer. These checks are quick and make it easier to understand why the test says what it says.
+
+1. **Plot the series against time (run-sequence plot).** Time on the horizontal axis, value on the vertical. A stationary series always moves around the same level, with waves of similar width. A level drifting up or down (trend), waves widening over time (growing variance) or repeating patterns (seasonality) are signs that it isn't stationary.
+2. **Split the series into parts and compare mean and variance.** Example: 12 weeks of sales 10, 12, 11, 14, 15, 17 | 18, 21, 20, 23, 25, 24. The first half has mean 13.2, the second 21.8. The variances are about 7.0 in both. The variance is the same but the mean has clearly shifted: the series isn't stationary in its mean. In a stationary series, the parts have similar means and variances.
+3. **Look at the histogram.** The histogram of a stationary series is usually single-peaked and compact. A two-peaked histogram can show that the series moved from one level to another (a break).
+
+These checks don't replace the test, but they come before it. If your eye sees a trend and ADF says "stationary", first check the test's settings (trend term, number of lags).
+
 ## The Dickey-Fuller test
 
 Telling from a plot whether a series has a unit root is hard; an AR(1) with $\phi = 0.95$ and a random walk look almost the same over 100 observations. The **Dickey-Fuller (DF) test** answers this question with a hypothesis test whose null hypothesis is "the series has a unit root".

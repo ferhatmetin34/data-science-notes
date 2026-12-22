@@ -98,6 +98,16 @@ $$\text{err}_m = \sum_{i:\ h_m(x_i) \neq y_i} w_i, \qquad \alpha_m = \log\frac{1
 
 **Kısaca:** AdaBoost her turda yanlış sınıflandırılan gözlemlerin ağırlığını artırır ve öğrenicileri başarılarına göre oylatır; üstel kayıp kullandığı için yanlış etiketlere duyarlıdır, bu durumda log-loss tabanlı gradient boosting daha sağlamdır.
 
+### Base learner ağaç olmak zorunda değil
+
+Boosting'in her adımında artıklara uydurulan küçük modele **base learner** (temel öğrenici) denir. Pratikte neredeyse hep küçük ağaçlar kullanılır, ama yöntem başka modellerle de çalışır:
+
+- **Lineer model:** her adımda artıklara bir doğru uydurulur. Örnek: $x = 1, 2, 3$ ve $y = 2, 4, 6$. Başlangıç tahmini ortalama, yani 4; artıklar $-2, 0, 2$. Artıklara uyan doğru $h_1(x) = 2x - 4$. Learning rate 0,5 ile yeni model $F_1(x) = 4 + 0{,}5(2x - 4) = x + 2$ olur ve artıklar $-1, 0, 1$'e iner. Bir adım daha: $F_2(x) = 1{,}5x + 1$, artıklar $-0{,}5, 0, 0{,}5$. Her adımda artıklar yarıya iner ve model $y = 2x$'e yaklaşır. Lineer modellerin toplamı yine lineer olduğu için sonuç sonunda sıradan bir lineer regresyondur; erken durdurulursa katsayılar sıfıra doğru küçülmüş (regularize edilmiş) olur. XGBoost'ta `booster='gblinear'` bu seçenektir.
+- **Tek değişkenli (componentwise) base learner:** her adımda yalnızca artığı en iyi açıklayan **tek bir değişken** seçilir. Hiç seçilmeyen değişkenlerin katsayısı sıfır kalır, yani boosting aynı zamanda değişken seçimi yapar; sonuç lasso'ya çok benzer.
+- **Spline:** her adımda tek bir değişkene esnek bir eğri (spline) uydurulur. Sonuç, her değişkenin etkisini ayrı bir eğriyle gösteren, yorumlanabilir bir toplamsal modeldir (GAM).
+
+Ağaçlar çoğu zaman en iyi seçenektir, çünkü değişkenler arasındaki etkileşimleri ve eşik etkilerini kendiliğinden yakalar. Yorumlanabilirlik ön plandaysa lineer ya da spline base learner düşünülebilir.
+
 ## Hiperparametreler ve aşırı uyum
 
 Bagging'de ağaç eklemek neredeyse hiç zarar vermez; boosting'de ise her ağaç eğitim verisine biraz daha uyar ve bir noktadan sonra gürültüyü öğrenmeye başlar. Bu yüzden boosting'in ayarları önemlidir.

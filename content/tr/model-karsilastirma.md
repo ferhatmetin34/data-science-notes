@@ -47,6 +47,48 @@ $$\chi^2 = \frac{(|b-c|-1)^2}{b+c}$$
 
 Varsayılan ayarlarda (doğruluklar %85 ve %87, aynı örneklerde yanılma korelasyonu 0,6) 1.000 örnekle McNemar'ın gücü %53, eşleştirilmemiş testinki %25'tir. %80 güç için McNemar'a 1.900, eşleştirilmemiş teste 4.750 örnek gerekir. Korelasyonu 0,9'a çıkarınca McNemar'ın ihtiyacı 500 örneğe iner: modeller çoğunlukla aynı örneklerde yanıldığında, ayrıştıkları az sayıdaki örnek çok şey söyler. Korelasyonu 0'a indirince iki test eşitlenir. İki doğruluğu eşitleyince güç %2,5'e iner: fark yokken testin "anlamlı" demesi bu kadar nadir olmalıdır.
 
+## İkiden fazla model: Cochran's Q testi
+
+McNemar iki modeli karşılaştırır. Aynı test setinde üç ya da daha fazla model varsa, önce hepsini birlikte sınayan **Cochran's Q testi** kullanılır. Mantık McNemar'la aynıdır: yalnızca modellerin **farklı** sonuç verdiği örnekler bilgi taşır.
+
+- $H_0$: bütün modellerin doğruluk oranı aynıdır ($p_A = p_B = p_C$).
+- $H_1$: en az bir modelin doğruluk oranı diğerlerinden farklıdır.
+
+Test istatistiği, $k$ model ve her örnek için "kaç model doğru bildi" sayısı $R_i$ ile:
+
+$$Q = (k-1)\,\frac{k\sum_j C_j^2 - N^2}{kN - \sum_i R_i^2}$$
+
+- $C_j$: model $j$'nin doğru bildiği örnek sayısı.
+- $N$: bütün doğru cevapların toplamı ($\sum_j C_j$).
+- $R_i$: örnek $i$'yi doğru bilen model sayısı (0 ile $k$ arası).
+
+$H_0$ doğruysa $Q$ yaklaşık $k - 1$ serbestlik dereceli chi-square dağılır.
+
+**Çözümlü örnek:** 12 test örneği, 3 model (1 = doğru).
+
+| Örnek türü | A | B | C | Kaç örnek | $R_i$ |
+|---|---|---|---|---|---|
+| Hepsi doğru | 1 | 1 | 1 | 5 | 3 |
+| Hepsi yanlış | 0 | 0 | 0 | 1 | 0 |
+| A ve B doğru | 1 | 1 | 0 | 2 | 2 |
+| Sadece A doğru | 1 | 0 | 0 | 2 | 1 |
+| A ve C doğru | 1 | 0 | 1 | 1 | 2 |
+| Sadece B doğru | 0 | 1 | 0 | 1 | 1 |
+
+- Doğru sayıları: $C_A = 10$, $C_B = 8$, $C_C = 6$ (doğruluk %83, %67, %50). $N = 24$.
+- $\sum C_j^2 = 100 + 64 + 36 = 200$.
+- $\sum R_i^2 = 5 \cdot 9 + 1 \cdot 0 + 2 \cdot 4 + 2 \cdot 1 + 1 \cdot 4 + 1 \cdot 1 = 60$.
+- $Q = 2 \cdot \dfrac{3 \cdot 200 - 576}{3 \cdot 24 - 60} = 2 \cdot \dfrac{24}{12} = 4{,}0$.
+- 2 serbestlik dereceli chi-square'de p-value $= e^{-4/2} \approx 0{,}135$.
+
+**Karar:** $0{,}135 > 0{,}05$, $H_0$ reddedilemez. **Sonuç:** doğruluklar %83, %67 ve %50 gibi çok farklı görünse de 12 örnek, farkın şanstan kaynaklanmadığını göstermeye yetmez. Aynı tablo 5 kat büyük olsaydı (60 örnek) $Q = 20$ ve p-value 0,00005 çıkardı: fark gerçek olurdu.
+
+**$H_0$ reddedilirse ne yapılır?** Cochran's Q sadece "en az biri farklı" der, hangisi olduğunu söylemez. Ardından modeller ikişer ikişer McNemar ile karşılaştırılır ve çoklu karşılaştırma için düzeltme yapılır (Bonferroni: 3 karşılaştırmada her biri için eşik $0{,}05/3 = 0{,}017$).
+
+**F-test alternatifi:** aynı soruyu chi-square yerine F dağılımıyla soran bir F-test de vardır; küçük örneklerde biraz daha doğru sonuç verir. Python'da `mlxtend.evaluate` modülünde `cochrans_q` ve `ftest` fonksiyonları ikisini de hesaplar.
+
+**Friedman testinden farkı:** Cochran's Q, **tek bir test setinde** örnek örnek doğru/yanlış sonuçlarına bakar. Friedman testi ise modelleri **birden çok veri setindeki** skorlarının sıralarıyla karşılaştırır.
+
 ## Tek bir test kümesi yetmezse: çapraz doğrulama ile karşılaştırma
 
 McNemar testi tek bir eğitim ve tek bir test kümesi varsayar. Model bir kez eğitildiği için, eğitim verisindeki rastlantısallığı (hangi örneklerin eğitime düştüğü, rastgele tohum) hesaba katmaz. Veri küçükse, iki modeli çapraz doğrulamada her katta karşılaştırmak daha cazip görünür. Ama burada yaygın ve tehlikeli bir hata vardır.

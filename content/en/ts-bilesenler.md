@@ -26,6 +26,26 @@ In the figure above the observed series is at the top, followed by the trend, th
 
 **In short:** the trend is the slowly changing level, seasonality is a repetition with a fixed period, a cycle is a long fluctuation with no fixed period, and the remainder is the irregular part left over; in practice the cycle is left inside the trend.
 
+### Seeing seasonality: the seasonal subseries plot
+
+The simplest way to see seasonality is the **seasonal subseries plot**. The values of each season (month or quarter) are drawn **in a separate small chart**, in order of year, and the mean of each is shown with a horizontal line.
+
+Example: an ice cream shop's quarterly sales over 3 years (thousand units).
+
+| Quarter | Year 1 | Year 2 | Year 3 | Mean |
+|---|---|---|---|---|
+| Q1 | 20 | 22 | 24 | 22.0 |
+| Q2 | 40 | 43 | 46 | 43.0 |
+| Q3 | 70 | 72 | 75 | 72.3 |
+| Q4 | 30 | 31 | 33 | 31.3 |
+
+In the chart, four small lines sit side by side. Two things can be read at once:
+
+- **The mean lines sit at different heights:** Q3 (summer) 72, Q1 (winter) 22. This is the seasonality itself.
+- **Each small line rises on its own:** every quarter is a little better than the year before. That is the trend. If one quarter's line behaves differently from the others (say only Q3 falls), the seasonal pattern is changing over time.
+
+In Python, `statsmodels.graphics.tsaplots.month_plot` (monthly data) and `quarter_plot` (quarterly data) draw this chart.
+
 ## Additive and multiplicative models
 
 How the components combine is expressed by two basic models. The **additive model** assumes that the seasonal effect and the remainder have a constant size, independent of the level of the series. The **multiplicative model** assumes that the seasonal effect grows in proportion to the level, that is, it stays constant as a percentage.

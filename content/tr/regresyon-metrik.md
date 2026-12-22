@@ -46,6 +46,21 @@ $$MAPE = \frac{100}{n}\sum\frac{|y_i-\hat y_i|}{|y_i|} \qquad WAPE = 100 \cdot \
 | R² | $1 - 725 / 5.800$ | 0,875 | Ortalamayı söylemekten %87,5 iyi |
 | Ortalama sapma | $\sum(\hat y - y)/5$ | 0 | Hatalar dengeli, yön yok |
 
+**RMSLE adım adım.** Her değere 1 eklenir, doğal logaritması alınır, sonra iki logaritmanın farkı RMSE gibi işlenir. 1 eklemek, sıfır satışlı günlerde $\ln 0$ tanımsız olmasın diyedir.
+
+| Mağaza | $\ln(y+1)$ | $\ln(\hat y+1)$ | Fark | Farkın karesi |
+|---|---|---|---|---|
+| A | $\ln 101 = 4{,}615$ | $\ln 111 = 4{,}710$ | 0,094 | 0,0089 |
+| B | $\ln 81 = 4{,}394$ | $\ln 71 = 4{,}263$ | −0,132 | 0,0174 |
+| C | $\ln 121 = 4{,}796$ | $\ln 126 = 4{,}836$ | 0,040 | 0,0016 |
+| D | $\ln 51 = 3{,}932$ | $\ln 61 = 4{,}111$ | 0,179 | 0,0321 |
+| E | $\ln 151 = 5{,}017$ | $\ln 131 = 4{,}875$ | −0,142 | 0,0202 |
+
+- Kareler toplamı: $0{,}0802$. Ortalaması: $0{,}0802 / 5 = 0{,}0160$.
+- Karekökü: $\sqrt{0{,}0160} = $ **0,127**.
+
+**Nasıl okunur?** İki logaritmanın farkı, oranın logaritmasıdır: $\ln(\hat y + 1) - \ln(y + 1) = \ln\frac{\hat y + 1}{y + 1}$. A mağazasında $111/101 = 1{,}099$, yani tahmin %9,9 fazla. RMSLE de bu oransal hataların karesel ortalamasıdır: $e^{0{,}127} = 1{,}135$, tahminler tipik olarak gerçeğin yaklaşık %13 üstünde ya da altında.
+
 **Bir mağazada büyük hata:** E'nin tahmini 130 yerine 80 olsun (hata 70). MAE 11 → **21**, RMSE 12,0 → **32,3**, MedAE 10 → **10**, R² 0,875 → **0,10**. RMSE neredeyse üç katına çıkarken MedAE hiç kıpırdamıyor. Hangisinin "doğru" olduğu, o tek büyük hatanın senin için ne kadar pahalı olduğuna bağlı.
 
 ## MAE medyanı, RMSE ortalamayı arar

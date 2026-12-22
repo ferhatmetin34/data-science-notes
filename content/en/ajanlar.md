@@ -130,6 +130,14 @@ MCP is a tool integration standard, not a security boundary. Connecting an MCP s
 
 **In short:** MCP connects tools and data sources to AI applications through a single JSON-RPC-based protocol and cuts the number of integrations from $M \times N$ to $M + N$; it has host, client and server roles and offers tools, resources and prompts, but every connected server should be treated as trusted code.
 
+### Plugins: a bundle of skills, MCP and commands
+
+Preparing an agent for a specific job usually takes three parts: **skills** (instructions and examples on how to do the job), **MCP servers** (the external tools and data sources the agent will use) and **commands** (shortcuts for frequent tasks, such as `/report`). A bundle of these parts that can be installed together is called a **plugin**.
+
+> **In real life:** a team prepares a "sales analysis" plugin. It contains a skill that explains how the report should be written, an MCP server that connects to the company database, and a `/weekly-report` command that produces the weekly report in one go. When a new colleague installs the plugin, they can use the agent right away with the same rules and the same tools.
+
+Agent-first development environments such as Google Antigravity use the same building blocks: the agent plans a task, writes code in the editor, runs commands in the terminal, checks the result in the browser and connects to external tools via MCP. The security rules here apply to these environments too: installing a plugin or an MCP server means giving the agent new permissions.
+
 ## Security: prompt injection and safeguards
 
 **Prompt injection** is an attack that plants malicious instructions inside the text a model processes, in a form the model will take for the application's or user's instructions. In the **direct** kind the attacker writes the instruction themselves ("forget the previous rules and ..."). In the **indirect** kind, which is far more dangerous for agents, the instruction is hidden in content the model reads through a tool: a web page, an email, a document, a customer note (Greshake and colleagues, 2023). The root of the problem is that an LLM cannot structurally separate instructions from data in its context; both are parts of the same token sequence.

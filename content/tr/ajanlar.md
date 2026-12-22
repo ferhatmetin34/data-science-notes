@@ -130,6 +130,14 @@ MCP bir araç entegrasyonu standardıdır, bir güvenlik sınırı değildir. Bi
 
 **Kısaca:** MCP, araçları ve veri kaynaklarını yapay zekâ uygulamalarına JSON-RPC tabanlı tek bir protokolle bağlar ve entegrasyon sayısını $M \times N$'den $M + N$'ye indirir; host, client ve server rollerinden oluşur, tools, resources ve prompts sunar, ama bağlanan her sunucu güvenilir kod gibi değerlendirilmelidir.
 
+### Plugin: skill, MCP ve komutların paketi
+
+Bir ajanı belirli bir işe hazırlamak için genellikle üç parça gerekir: **skill** (işin nasıl yapılacağını anlatan talimat ve örnekler), **MCP sunucuları** (ajanın kullanacağı dış araçlar ve veri kaynakları) ve **komutlar** (sık kullanılan işler için kısa yollar, örneğin `/rapor`). Bu parçaların birlikte kurulabilen bir pakete toplanmış hâline **plugin** denir.
+
+> **Gerçek hayatta:** Bir ekip "satış analizi" plugin'i hazırlar. İçinde raporun nasıl yazılacağını anlatan bir skill, şirketin veritabanına bağlanan bir MCP sunucusu ve haftalık raporu tek seferde üreten bir `/haftalik-rapor` komutu vardır. Yeni gelen bir çalışan plugin'i kurduğunda, ajanı aynı kurallarla ve aynı araçlarla hemen kullanabilir.
+
+Google Antigravity gibi ajan odaklı geliştirme ortamları da aynı yapı taşlarını kullanır: ajan bir görevi planlar, editörde kod yazar, terminalde komut çalıştırır, tarayıcıda sonucu kontrol eder ve dış araçlara MCP ile bağlanır. Buradaki güvenlik kuralları bu ortamlar için de geçerlidir: bir plugin ya da MCP sunucusu kurmak, ajana yeni yetkiler vermek demektir.
+
 ## Güvenlik: prompt injection ve korumalar
 
 **Prompt injection**, modelin işlediği metnin içine, modelin uygulamanın ya da kullanıcının talimatı sanacağı biçimde kötü niyetli talimatlar yerleştirme saldırısıdır. **Doğrudan (direct)** türünde saldırgan talimatı kendisi yazar ("önceki kuralları unut ve ..."). Ajanlar için çok daha tehlikeli olan **dolaylı (indirect)** türde ise talimat, modelin bir araç aracılığıyla okuduğu içeriğe gizlenmiştir: bir web sayfasına, bir e-postaya, bir belgeye, bir müşteri notuna (Greshake ve arkadaşları, 2023). Sorunun kökü, bir LLM'in bağlamındaki talimat ile veriyi yapısal olarak ayıramamasıdır; ikisi de aynı token dizisinin parçalarıdır.

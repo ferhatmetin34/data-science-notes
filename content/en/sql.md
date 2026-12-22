@@ -91,6 +91,32 @@ These rules have three important practical consequences. First, aggregate functi
 
 **In short:** NULL means unknown and comparisons with it give UNKNOWN; aggregate functions skip NULLs, inequality conditions leave NULL rows out, and a single NULL in a subquery empties `NOT IN`.
 
+### Searching text with LIKE
+
+When you want to search a column for a **pattern** rather than an exact match, use `LIKE`. There are two wildcards: `%` means "any number of characters (including none)" and `_` means "exactly one character". `LIKE` always goes inside `WHERE`, together with a column.
+
+Example table `Customers`, column `name`: Ali, Ayşe, Selin, Fatma, Deniz, Burak, Arda.
+
+| Query | Meaning | Result |
+|---|---|---|
+| `WHERE name LIKE 'A%'` | starts with A | Ali, Ayşe, Arda |
+| `WHERE name LIKE '%a'` | ends with a | Fatma, Arda |
+| `WHERE name LIKE '%e%'` | contains e | Ayşe, Selin, Deniz |
+| `WHERE name LIKE '_e%'` | second letter is e | Selin, Deniz |
+| `WHERE name LIKE '[ASF]%'` | starts with A, S or F (SQL Server) | Ali, Ayşe, Arda, Selin, Fatma |
+| `WHERE name LIKE '[A-F]%'` | starts with a letter from A to F (SQL Server) | Ali, Ayşe, Arda, Fatma, Deniz, Burak |
+
+```sql
+SELECT name FROM Customers WHERE name LIKE 'A%';     -- correct
+-- SELECT name FROM Customers LIKE 'A%';             -- wrong: WHERE and the column name are missing
+```
+
+Three things to watch:
+
+- **Square brackets don't work everywhere.** `[ASF]` and `[A-F]` are specific to SQL Server. In PostgreSQL the same job is done with `name ~ '^[ASF]'` (a regular expression) or `name SIMILAR TO '[ASF]%'`.
+- **Upper and lower case:** in PostgreSQL `LIKE` is case-sensitive and `ILIKE` is not. In MySQL and SQL Server the result depends on the column's collation.
+- **Speed:** a pattern with a fixed start such as `'A%'` can use an index, because the place of the names starting with A in the phone book is known. A pattern starting with a wildcard such as `'%a'` or `'%e%'` reads every row one by one (full table scan). On large tables, full-text search is used for such searches.
+
 ## GROUP BY and window functions
 
 Two constructs solve most analytical questions in SQL. **GROUP BY** splits rows into groups and returns **one row** per group: number of transactions and average amount per channel, for instance. A **window function** computes over a group (a window) but **keeps the rows**: writing next to each transaction that customer's average spending, or the transaction's rank among the customer's transactions. The clause `OVER (PARTITION BY ... ORDER BY ...)` defines the window: `PARTITION BY` sets which rows are considered together, `ORDER BY` the order within the window.

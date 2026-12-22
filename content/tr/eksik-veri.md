@@ -110,6 +110,22 @@ XGBoost, LightGBM ve sklearn'in `HistGradientBoosting` modelleri boş değerle d
 - **Kategorik:** "Bilinmiyor" ya da "Eksik" diye ayrı bir kategori açmak çoğu zaman en iyi çözümdür; eksikliğin bilgisi korunur.
 - **Zaman serisi:** önceki değerle doldurma (forward fill), interpolasyon ya da mevsimsel ortalama. Gelecekteki değerle doldurmak (backward fill) **leakage**'dır: tahmin anında o değeri bilemezsin.
 
+### Üç pratik tuzak
+
+**1. Eksik satırları silip eğitmek, canlıda sorun çıkarır.** Eğitimde gelir sütunu boş olan %15'lik satırları sildin ve model güzel çalıştı. Canlıda da başvuruların yaklaşık %15'i gelir bilgisi olmadan gelir. Model eksik değer görmeyi hiç öğrenmediği için ya hata verir ya da bu kayıtlar için tahmin üretemez.
+
+- **Fark et:** canlı verideki eksik oranını eğitimdeki oranla karşılaştır; test setine bilerek eksik değerli birkaç satır koy ve pipeline'ın çalışıp çalışmadığına bak.
+- **Çöz:** doldurmayı (imputer) modelin içine, aynı pipeline'a koy; böylece eğitimde ve canlıda aynı adım çalışır. Eksik değeri kendisi işleyebilen ağaç modelleri de bir seçenektir.
+
+**2. Tam sayılı bir değişkeni ortalamayla doldurmak anlamsız değer üretir.** Çocuk sayıları 0, 1, 1, 2, 5 olsun. Ortalama $9/5 = 1{,}8$'dir; "1,8 çocuk" diye bir aile yoktur. Üstelik 5 çocuklu tek aile ortalamayı yukarı çeker. Medyan ise 1'dir: hem gerçek bir değer hem de uç değerden etkilenmez.
+
+- **Çöz:** sayma değişkenlerinde (çocuk sayısı, oda sayısı) medyanı ya da en sık değeri (mode) kullan. Model tahmin için kullanıyorsa ve değer çok eksikse, yanına bir missing indicator ekle.
+
+**3. Birlikte eksik olan değişkenlerin indicator'ları birbirinin kopyası olur.** Bir ankette ikinci sayfayı atlayanların gelir, meslek ve eğitim bilgisi birlikte boştur. Her biri için ayrı bir missing indicator eklersen üç sütun birebir aynı olur (korelasyon 1). Lineer modelde bu, [multicollinearity](#model-secimi) demektir: katsayılar kararsızlaşır ve yorumlanamaz.
+
+- **Fark et:** indicator sütunlarının korelasyon matrisine bak; 0,9'un üstü bir uyarıdır.
+- **Çöz:** aynı anda eksik olan sütunlar için tek bir ortak indicator ("2. sayfa boş") kullan, kopya sütunları at.
+
 ## Altın kural: doldurma değeri sadece train'den öğrenilir
 
 Train medyanı 70 ise, test ve canlıdaki boşluklar da **70** ile doldurulur; test setinin kendi medyanı ile değil. Regression ve kNN imputer'ları da sadece train üzerinde fit edilir. Aksi halde test bilgisi eğitime sızar (bkz. [Data leakage](#leakage)). sklearn'de imputer'ı bir `Pipeline` içine koymak bunu otomatik sağlar.

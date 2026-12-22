@@ -293,6 +293,13 @@ Dikkat çekici olan, gereken boyutun **orijinal boyuta** değil yalnızca nokta 
 
 **Kısaca:** rastgele izdüşüm, uzaklıkları yaklaşık koruyarak veriyi hızla düşük boyuta indirir; Johnson-Lindenstrauss lemması gereken boyutun yalnızca nokta sayısına ve toleransa bağlı olduğunu gösterir.
 
+**Random projection neden veriye bakmadan çalışabilir?** Rastgele matris, veri gelmeden önce bir kez üretilir. Bu iki pratik avantaj sağlar:
+
+- **Canlı akan veri:** her yeni satır geldiği anda aynı matrisle çarpılıp küçültülür. PCA'da ise önce bütün verinin kovaryansını bilmek gerekir.
+- **Az gözlem, çok değişken:** 50 hastanın 10.000 gen ölçümü varsa 10.000 × 10.000'lik kovaryans matrisi 50 gözlemle güvenilir biçimde tahmin edilemez. Random projection kovaryans hesaplamadığı için bu sorundan etkilenmez.
+
+Aynı tohumla (seed) üretilen matrisi kullanan farklı sistemler de birbirleriyle uyumlu, aynı küçük uzaya düşen veriler üretir.
+
 ## Kaynaklar nerede ayrışıyor?
 
 | Konu | Farklılık | Ne yapmalı? |
