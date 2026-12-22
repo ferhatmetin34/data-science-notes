@@ -16792,6 +16792,63 @@ SIMS.cdclab = {
   }
 };
 
+SIMS.dbtdag = {
+  get title() { return L('dbt DAG: hangi modeller çalışır, ne kadar sürer?', 'The dbt DAG: which models run, and how long does it take?'); },
+  mount(el) {
+    const N = [
+      { id: 'stg_orders', d: [], t: 2, c: 0, r: 0 }, { id: 'stg_payments', d: [], t: 1, c: 0, r: 1 }, { id: 'stg_customers', d: [], t: 1, c: 0, r: 2 },
+      { id: 'int_order_payments', d: ['stg_orders', 'stg_payments'], t: 3, c: 1, r: 0.5 },
+      { id: 'fct_orders', d: ['int_order_payments', 'stg_customers'], t: 4, c: 2, r: 0.5 }, { id: 'dim_customers', d: ['stg_customers', 'int_order_payments'], t: 2, c: 2, r: 1.8 },
+      { id: 'mart_daily_revenue', d: ['fct_orders'], t: 1, c: 3, r: 0 }, { id: 'ml_churn_features', d: ['fct_orders', 'dim_customers'], t: 3, c: 3, r: 1.4 }
+    ];
+    const byId = Object.fromEntries(N.map(n => [n.id, n]));
+    const pre = 'db' + (uid++) + '_';
+    const C = [
+      { id: 'm', label: L('seçilen model', 'selected model'), val: 'fct_orders', opts: N.map(n => [n.id, n.id]) },
+      { id: 's', label: L('selector', 'selector'), val: 'both', opts: [['all', 'dbt build (' + L('hepsi', 'everything') + ')'], ['one', '--select MODEL'], ['up', '--select +MODEL'], ['down', '--select MODEL+'], ['both', '--select +MODEL+']] },
+      { id: 'th', label: L('thread sayısı (aynı anda çalışabilen model)', 'threads (models that can run at once)'), min: 1, max: 4, step: 1, val: 1 }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Her kutu bir dbt modeli, oklar <code>ref()</code> bağımlılıkları. Kutudaki sayı modelin çalışma süresi (dakika). Bir model seç ve selector\'ı değiştir: hangi modellerin çalışacağını ve thread sayısına göre toplam sürenin nasıl değiştiğini gör.', 'Each box is a dbt model; arrows are <code>ref()</code> dependencies. The number in a box is the model\'s run time (minutes). Pick a model and change the selector: see which models will run and how total time changes with the number of threads.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const ups = id => { const s = new Set(); const go = x => byId[x].d.forEach(p => { if (!s.has(p)) { s.add(p); go(p); } }); go(id); return s; };
+    const downs = id => { const s = new Set(); const go = x => N.filter(n => n.d.includes(x)).forEach(n => { if (!s.has(n.id)) { s.add(n.id); go(n.id); } }); go(id); return s; };
+    const draw = v => {
+      let sel = new Set([v.m]); if (v.s === 'all') sel = new Set(N.map(n => n.id)); if (v.s === 'up' || v.s === 'both') ups(v.m).forEach(x => sel.add(x)); if (v.s === 'down' || v.s === 'both') downs(v.m).forEach(x => sel.add(x));
+      // list scheduling
+      const run = N.filter(n => sel.has(n.id)), fin = {}, threads = Array(v.th).fill(0), done = new Set(); let t = 0, guard = 0;
+      const startT = {};
+      while (done.size < run.length && guard++ < 100) {
+        const ready = run.filter(n => !done.has(n.id) && startT[n.id] === undefined && n.d.every(p => !sel.has(p) || (done.has(p) && fin[p] <= t)));
+        for (const n of ready) { const k = threads.findIndex(x => x <= t); if (k < 0) break; startT[n.id] = t; fin[n.id] = t + n.t; threads[k] = fin[n.id]; }
+        const next = Math.min(...Object.entries(fin).filter(([id]) => !done.has(id)).map(([, f]) => f));
+        t = next; Object.entries(fin).forEach(([id, f]) => { if (f <= t) done.add(id); });
+      }
+      const total = run.length ? Math.max(...run.map(n => fin[n.id])) : 0, serial = run.reduce((a, n) => a + n.t, 0);
+      const W = Math.max(320, svg.clientWidth || 640), narrow = W < 600;
+      const bw = narrow ? Math.min(150, (W - 20) / 2) : Math.min(160, (W - 40) / 4 - 14), bh = 40;
+      const pos = n => narrow ? { x: (n.r > 1 ? 1 : 0) * (W - bw), y: 10 + n.c * 110 + (n.r % 1 ? 0 : 0) + (n.r === 1 ? 0 : 0) } : { x: n.c * ((W - bw) / 3), y: 10 + n.r * 62 };
+      if (narrow) { const lay = { stg_orders: [0, 0], stg_payments: [1, 0], stg_customers: [0, 1], int_order_payments: [1, 1], fct_orders: [0, 2], dim_customers: [1, 2], mart_daily_revenue: [0, 3], ml_churn_features: [1, 3] }; N.forEach(n => { n.px = lay[n.id][0] * (W - bw); n.py = 10 + lay[n.id][1] * 74; }); }
+      else N.forEach(n => { const p = pos(n); n.px = p.x; n.py = p.y; });
+      const H = narrow ? 10 + 4 * 74 : 20 + 2 * 62 + bh;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+      let g = `<defs><marker id="${pre}a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#868e96"/></marker></defs>`;
+      N.forEach(n => n.d.forEach(p => { const a = byId[p]; const x1 = narrow ? a.px + bw / 2 : a.px + bw, y1 = narrow ? a.py + bh : a.py + bh / 2, x2 = narrow ? n.px + bw / 2 : n.px, y2 = narrow ? n.py : n.py + bh / 2;
+        g += `<path d="M${x1},${y1} C${narrow ? x1 : (x1 + x2) / 2},${narrow ? (y1 + y2) / 2 : y1} ${narrow ? x2 : (x1 + x2) / 2},${narrow ? (y1 + y2) / 2 : y2} ${x2},${y2}" fill="none" stroke="#adb5bd" stroke-width="1.4" marker-end="url(#${pre}a)"/>`; }));
+      N.forEach(n => { const on = sel.has(n.id), me = n.id === v.m && v.s !== 'all'; const col = n.id.startsWith('stg') ? '#2a6fdb' : n.id.startsWith('int') ? '#7b3fe4' : n.id.startsWith('ml') ? '#e0115f' : '#0a9f6e';
+        g += `<rect x="${n.px}" y="${n.py}" width="${bw}" height="${bh}" rx="8" fill="${on ? col : '#f1f3f5'}" fill-opacity="${on ? 0.16 : 1}" stroke="${on ? col : '#ced4da'}" stroke-width="${me ? 3 : 1.4}"/><text x="${n.px + bw / 2}" y="${n.py + 17}" text-anchor="middle" font-size="${narrow ? 10 : 11.5}" font-weight="600" style="fill:${on ? '#212529' : '#adb5bd'}">${n.id}</text><text x="${n.px + bw / 2}" y="${n.py + 32}" text-anchor="middle" font-size="10.5" style="fill:${on ? '#495057' : '#ced4da'}">${n.t} ${L('dk', 'min')}${on && startT[n.id] !== undefined ? ` · ${L('başlangıç: ' + startT[n.id] + '. dk', 'start: min ' + startT[n.id])}` : ''}</text>`; });
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', `${run.length} / ${N.length}`, L('çalışan model', 'models run')) + tile('a', total + L(' dk', ' min'), L(`${v.th} thread ile toplam süre`, `total time with ${v.th} thread(s)`)) + tile('', serial + L(' dk', ' min'), L('tek tek çalışsaydı', 'if run one at a time'));
+      const sx = { all: L('Bütün proje çalışır.', 'The whole project runs.'), one: L('Sadece seçilen model çalışır. Bağımlı olduğu modeller güncel değilse eski veriyle çalışır.', 'Only the selected model runs. If its parents are stale, it runs on old data.'), up: L('Seçilen model ve onun beslendiği bütün modeller (upstream) çalışır.', 'The selected model and everything it depends on (upstream) run.'), down: L('Seçilen model ve ona bağlı bütün modeller (downstream) çalışır. Bir modeli değiştirdiğinde etkilenen her şeyi yeniden üretmek için kullanılır.', 'The selected model and everything that depends on it (downstream) run. Used to rebuild everything affected when you change a model.'), both: L('Seçilen modelin hem upstream hem downstream tarafı çalışır.', 'Both the upstream and downstream sides of the selected model run.') }[v.s];
+      q('t').innerHTML = sx + ' ' + L(`dbt modelleri DAG sırasına göre çalıştırır: bir model, <code>ref()</code> ettiği bütün modeller bitmeden başlamaz. Birbirine bağlı olmayan modeller farklı thread'lerde aynı anda çalışabilir. Toplam süre en uzun bağımlılık zincirinden (critical path) kısa olamaz: thread sayısını artırmak bir noktadan sonra fayda etmez.`, `dbt runs models in DAG order: a model doesn't start until every model it <code>ref()</code>s has finished. Models that don't depend on each other can run at the same time on different threads. Total time can't be shorter than the longest dependency chain (the critical path): beyond a point, more threads don't help.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
