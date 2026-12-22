@@ -16125,6 +16125,61 @@ FIGS.restlab = el => {
   q('go').addEventListener('click', send); send();
 };
 
+SIMS.layerlab = {
+  get title() { return L('Docker layer cache: Dockerfile\'daki sıra neden önemli?', 'Docker layer cache: why does the order in a Dockerfile matter?'); },
+  mount(el) {
+    const BAD = [['FROM python:3.12-slim', 'base', 0], ['WORKDIR /app', 'none', 0.1], ['COPY . .', 'all', 1], ['RUN pip install -r requirements.txt', 'dep', 180], ['CMD ["python", "pipeline.py"]', 'none', 0.1]];
+    const GOOD = [['FROM python:3.12-slim', 'base', 0], ['WORKDIR /app', 'none', 0.1], ['COPY requirements.txt .', 'req', 0.5], ['RUN pip install -r requirements.txt', 'dep', 180], ['COPY . .', 'all', 1], ['CMD ["python", "pipeline.py"]', 'none', 0.1]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Docker image\'ı katman katman (layer) kurar ve her katmanı önbellekte tutar. Bir katmanın girdisi değişmediyse önbellekteki hazır katmanı kullanır (CACHED). Ama bir katman değişirse, ondan <b>sonraki bütün katmanlar</b> yeniden kurulur. Kütüphanelerin kurulumu 3 dakika sürüyor. Aşağıdaki değişikliklerden birini seç.', 'Docker builds an image layer by layer and caches each layer. If a layer\'s input hasn\'t changed, it uses the ready layer from the cache (CACHED). But if a layer changes, <b>every layer after it</b> is rebuilt. Installing the libraries takes 3 minutes. Pick one of the changes below.')}</p>
+<div class="btns" style="flex-wrap:wrap"><button data-k="o0" class="p">${L('Dockerfile A (kötü sıra)', 'Dockerfile A (bad order)')}</button><button data-k="o1">${L('Dockerfile B (iyi sıra)', 'Dockerfile B (good order)')}</button></div>
+<div class="btns" style="flex-wrap:wrap"><button data-k="c-code">✏️ ${L('pipeline.py\'de bir satır değiştir ve build et', 'change one line in pipeline.py and build')}</button><button data-k="c-req">📦 ${L('requirements.txt\'e kütüphane ekle ve build et', 'add a library to requirements.txt and build')}</button><button data-k="c-none">🔁 ${L('hiçbir şeyi değiştirmeden build et', 'build without changing anything')}</button></div>
+<div data-k="g"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`); let ord = 0, last = null, hist = [];
+    const build = ch => {
+      const F = ord ? GOOD : BAD; let broke = false, tot = 0;
+      const rows = F.map(([line, dep, t]) => { const hit = dep === 'all' ? (ch === 'code' || ch === 'req') : dep === 'req' ? ch === 'req' : false; if (hit) broke = true; const rebuilt = broke && dep !== 'base'; if (rebuilt) tot += t; return [line, rebuilt, t]; });
+      last = { rows, tot, ch }; hist.push([ord, ch, tot]); if (hist.length > 6) hist.shift(); draw();
+    };
+    const draw = () => {
+      ['o0', 'o1'].forEach((k, i) => q(k).className = ord === i ? 'p' : '');
+      const F = ord ? GOOD : BAD, rows = last && last.ord === ord ? last.rows : last ? null : null;
+      const R = last && last.o === ord ? last.rows : F.map(f => [f[0], null, f[2]]);
+      q('g').innerHTML = `<div style="background:#14161c;color:#e6e6e6;border-radius:10px;padding:10px 12px;font:13px/1.9 ui-monospace,monospace;overflow-x:auto">${R.map(([line, rb, t], i) => `<div style="display:flex;gap:10px;white-space:nowrap"><span style="color:#8b949e">${i + 1}</span><span style="flex:1">${line}</span>${rb === null ? '' : rb ? `<span style="color:#ff7b72">${L('yeniden kuruldu', 'rebuilt')} ${t >= 60 ? fmt(t / 60, 0) + L(' dk', ' min') : fmt(t, 1) + ' s'}</span>` : `<span style="color:#7ee787">CACHED</span>`}</div>`).join('')}</div>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      if (last && last.o === ord) { const T = last.tot; q('kp').innerHTML = tile(T > 60 ? 'x' : 'a', T >= 60 ? fmt(T / 60, 1) + L(' dk', ' min') : fmt(T, 1) + ' s', L('bu build\'in süresi', 'this build took'));
+        q('t').innerHTML = last.ch === 'code' ? (ord ? L('Sadece kod değişti. <code>requirements.txt</code> aynı kaldığı için kurulum katmanı önbellekten geldi; sadece son <code>COPY</code> yeniden çalıştı. Build birkaç saniye sürdü.', 'Only the code changed. Because <code>requirements.txt</code> stayed the same, the install layer came from the cache; only the last <code>COPY</code> ran again. The build took a few seconds.') : L('Sadece bir satır kod değişti ama <code>COPY . .</code> bütün klasörü kopyaladığı için bu katman değişti. Ondan sonra gelen <code>pip install</code> da yeniden çalıştı: 3 dakika. Günde 30 kez build eden biri için bu 1,5 saat demek.', 'Only one line of code changed, but because <code>COPY . .</code> copies the whole folder, that layer changed. The <code>pip install</code> after it ran again too: 3 minutes. For someone building 30 times a day, that\'s 1.5 hours.')) : last.ch === 'req' ? L('Kütüphane listesi değiştiği için kurulum her iki sırada da yeniden yapılmak zorunda. Bu beklenen ve doğru bir davranış.', 'The library list changed, so installation has to be redone in both orders. That\'s expected and correct.') : L('Hiçbir şey değişmedi: bütün katmanlar önbellekten geldi.', 'Nothing changed: every layer came from the cache.'); }
+      else { q('kp').innerHTML = ''; q('t').innerHTML = L('Bir değişiklik düğmesine bas.', 'Press one of the change buttons.'); }
+    };
+    const go = ch => { const F = ord ? GOOD : BAD; let broke = false, tot = 0; const rows = F.map(([line, dep, t]) => { const hit = dep === 'all' ? (ch === 'code' || ch === 'req') : dep === 'req' ? ch === 'req' : false; if (hit) broke = true; const rb = broke && dep !== 'base'; if (rb) tot += t; return [line, rb, t]; }); last = { rows, tot, ch, o: ord }; draw(); };
+    q('o0').addEventListener('click', () => { ord = 0; draw(); }); q('o1').addEventListener('click', () => { ord = 1; draw(); });
+    ['code', 'req', 'none'].forEach(c => q('c-' + c).addEventListener('click', () => go(c)));
+    go('code');
+  }
+};
+
+FIGS.volumelab = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Container silinince veri nereye gider?', 'Where does the data go when a container is deleted?')}</h3>
+<p class="lead">${L('İki PostgreSQL container\'ı var. Solundaki veriyi kendi içinde tutuyor, sağdaki bir <b>volume</b>\'a yazıyor. İkisine de sipariş ekle, sonra container\'ları sil ve yeniden oluştur.', 'There are two PostgreSQL containers. The left one keeps data inside itself; the right one writes to a <b>volume</b>. Add orders to both, then delete the containers and create them again.')}</p>
+<div class="btns" style="flex-wrap:wrap"><button class="p" data-k="add">${L('Sipariş ekle', 'Add an order')}</button><button data-k="rm">${L('docker rm: container\'ları sil', 'docker rm: delete the containers')}</button><button data-k="up">${L('docker run: yeniden oluştur', 'docker run: create again')}</button></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`); let alive = true, inA = 0, vol = 0, msg = '';
+  const draw = () => {
+    const s = q('g'), W = Math.max(320, s.clientWidth || 640), H = 220, half = W / 2, bw = Math.min(220, half - 24);
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.style.height = H + 'px';
+    const cont = (cx, n, title) => alive ? `<rect x="${cx - bw / 2}" y="34" width="${bw}" height="92" rx="10" fill="#2a6fdb" fill-opacity=".1" stroke="#2a6fdb" stroke-width="1.5"/><text x="${cx}" y="54" text-anchor="middle" font-size="12.5" font-weight="700" style="fill:var(--ink)">🐳 ${title}</text>${n !== null ? `<text x="${cx}" y="80" text-anchor="middle" font-size="12" style="fill:var(--mute)">${L('içindeki tablo', 'table inside')}</text><text x="${cx}" y="106" text-anchor="middle" font-size="20" font-weight="800" style="fill:var(--ink)">${n} ${L('sipariş', 'orders')}</text>` : `<text x="${cx}" y="96" text-anchor="middle" font-size="12" style="fill:var(--mute)">${L('veri volume\'da', 'data in volume')} ↓</text>`}` : `<rect x="${cx - bw / 2}" y="34" width="${bw}" height="92" rx="10" fill="none" stroke="var(--line)" stroke-dasharray="5 4"/><text x="${cx}" y="86" text-anchor="middle" font-size="13" style="fill:var(--mute)">${L('container yok', 'no container')}</text>`;
+    let g = cont(half / 2, inA, L('Volume\'suz', 'Without volume')) + cont(half + half / 2, null, L('Volume ile', 'With volume'));
+    g += `<rect x="${half + half / 2 - bw / 2}" y="150" width="${bw}" height="58" rx="10" fill="#0a9f6e" fill-opacity=".12" stroke="#0a9f6e" stroke-width="1.5"/><text x="${half + half / 2}" y="170" text-anchor="middle" font-size="12" style="fill:var(--mute)">💾 volume: pgdata</text><text x="${half + half / 2}" y="196" text-anchor="middle" font-size="20" font-weight="800" style="fill:var(--ink)">${vol} ${L('sipariş', 'orders')}</text>`;
+    if (alive) g += `<line x1="${half + half / 2}" y1="126" x2="${half + half / 2}" y2="150" stroke="#0a9f6e" stroke-width="2"/>`;
+    g += `<line x1="${half}" y1="20" x2="${half}" y2="${H - 6}" stroke="var(--line)"/>`;
+    s.innerHTML = g; q('t').innerHTML = msg;
+  };
+  q('add').addEventListener('click', () => { if (!alive) { msg = L('Önce container\'ları yeniden oluştur.', 'Create the containers again first.'); return draw(); } inA++; vol++; msg = L('İki veritabanına da bir sipariş yazıldı.', 'One order was written to both databases.'); draw(); });
+  q('rm').addEventListener('click', () => { alive = false; inA = 0; msg = L('Container\'lar silindi. Soldaki veri container\'ın kendi dosya sistemindeydi ve onunla birlikte yok oldu. Sağdaki veri volume\'da duruyor.', 'The containers were deleted. The left data was in the container\'s own file system and vanished with it. The right data is still in the volume.'); draw(); });
+  q('up').addEventListener('click', () => { if (alive) { msg = L('Container\'lar zaten çalışıyor.', 'The containers are already running.'); return draw(); } alive = true; msg = L(`Yeni container\'lar aynı image\'dan oluşturuldu. Soldaki boş başladı (0 sipariş). Sağdaki aynı volume\'a bağlandı ve ${vol} siparişi hemen gördü. Kural: container'lar geçicidir; saklanması gereken veri her zaman volume'da ya da container dışında bir veritabanında durmalı.`, `New containers were created from the same image. The left one started empty (0 orders). The right one attached to the same volume and saw its ${vol} orders right away. Rule: containers are temporary; data that must be kept always belongs in a volume or in a database outside the container.`); draw(); });
+  msg = L('Önce birkaç sipariş ekle.', 'Add a few orders first.'); new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

@@ -279,7 +279,7 @@ window.CURRICULUM = [
   { id: 'git', t: ['Git ve GitHub: versiyon kontrolü', 'Git and GitHub: version control'], n: [], c: true, sim: 'gitgraph', k: [] },
   { id: 'python-de', t: ['Python for data engineering', 'Python for data engineering'], n: [], c: true, sim: 'apilab', k: [] },
   { id: 'network', t: ['Networking temelleri: client-server, HTTP, REST API', 'Networking basics: client-server, HTTP, REST APIs'], n: [], c: true, sim: 'netlab', k: [] },
-  { id: 'docker', t: ['Containers: Docker ve Docker Compose', 'Containers: Docker and Docker Compose'], n: [], k: ['Image vs container, Dockerfile', 'Volumes and networks', 'Compose with Postgres'] },
+  { id: 'docker', t: ['Containers: Docker ve Docker Compose', 'Containers: Docker and Docker Compose'], n: [], c: true, sim: 'layerlab', k: [] },
  ]},
  { p: ['Database ve data modeling', 'Databases and data modeling'], d: ['Data\'yı nerede ve hangi şekilde tutacağımıza karar vermek.', 'Deciding where and in what shape to keep data.'], topics: [
   { id: 'sql', t: ['SQL ve veritabanı araçları', 'SQL and database tools'], n: ['18.1'], c: true, sim: 'indexlab', k: [] },
