@@ -102,7 +102,7 @@ async function topic(t) {
   const L = LI(), u = U(), i = ALL.indexOf(t), prev = ALL[i - 1], next = ALL[i + 1];
   $('crumb').innerHTML = `<a href="#yol-haritasi">${u.road}</a> › ${t.pi + 1}. ${esc(t.part.p[L])}`;
   $('bt').textContent = t.t[L];
-  $('bl').textContent = u.st[status(t)]; $('bl').hidden = false;
+  $('bl').textContent = ''; $('bl').hidden = true;
   chips.innerHTML = t.sim ? `<a href="#sim">${u.sim}</a>` : '';
   doc.className = '';
   let h = '';
