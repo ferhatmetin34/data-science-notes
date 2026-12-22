@@ -17334,6 +17334,70 @@ ${layers.map((l, i) => `<tr><td style="font-weight:600">${l}</td>${own.map(o => 
 <tr><td style="color:#6c757d">${L('örnek', 'example')}</td>${ex.map(e => `<td style="font-size:11px;color:#6c757d;text-align:center">${e}</td>`).join('')}</tr></tbody></table></div>
 <p class="note">${L('Sağa gittikçe sağlayıcı daha çok katmanı üstlenir: sen daha az işle uğraşırsın ama kontrolün de azalır. Bir şey hiçbir modelde sağlayıcıya geçmez: <b>verinin kendisi ve ona kimin erişebildiği</b>. SaaS\'ta bile kullanıcı hesaplarını ve paylaşım ayarlarını sen yönetirsin. Buna <b>shared responsibility model</b> (paylaşılan sorumluluk modeli) denir.', 'Moving right, the provider takes over more layers: you have less to manage, but also less control. One thing never passes to the provider in any model: <b>the data itself and who can access it</b>. Even with SaaS, you manage user accounts and sharing settings. This is called the <b>shared responsibility model</b>.')}</p></div>`;
 };
+SIMS.tfplan = {
+  get title() { return L('terraform plan: kod, state ve gerçek dünya', 'terraform plan: code, state and the real world'); },
+  mount(el) {
+    const pre = 'tf' + (uid++) + '_';
+    const C = [
+      { id: 'n', label: L('worker VM sayısı (kodda)', 'worker VMs (in code)'), min: 0, max: 5, step: 1, val: 3 },
+      { id: 't', label: 'instance_type', val: 't3.small', opts: [['t3.small', 't3.small'], ['t3.large', 't3.large']] },
+      { id: 'img', label: L('makine image\'ı (AMI)', 'machine image (AMI)'), val: 'v1', opts: [['v1', 'ami-ubuntu-22'], ['v2', 'ami-ubuntu-24']] },
+      { id: 'ver', label: L('bucket versioning', 'bucket versioning'), val: 'off', opts: [['off', L('kapalı', 'off')], ['on', L('açık', 'on')]] },
+      { id: 'reg', label: L('bucket bölgesi', 'bucket region'), val: 'eu', opts: [['eu', 'eu-central-1'], ['us', 'us-east-1']] },
+      { id: 'dr', label: L('biri konsoldan elle değişiklik yaptı mı?', 'did someone change things by hand in the console?'), val: 'no', opts: [['no', L('hayır', 'no')], ['yes', L('evet: worker-0 t3.xlarge yapıldı', 'yes: worker-0 set to t3.xlarge')]] }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Şu anda bulutta 2 worker VM (t3.small, ami-ubuntu-22) ve versioning\'i kapalı bir bucket (eu-central-1) var; Terraform state dosyası da bunu biliyor. Kodu değiştir ve <code>terraform plan</code>\'ın ne yapacağını gör. Hiçbir şey <code>apply</code> denmeden değişmez.', 'Right now the cloud has 2 worker VMs (t3.small, ami-ubuntu-22) and a bucket with versioning off (eu-central-1); the Terraform state file knows this too. Change the code and see what <code>terraform plan</code> would do. Nothing changes until you say <code>apply</code>.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<pre data-k="p" style="font-size:12px;line-height:1.55;white-space:pre;overflow-x:auto;background:#f8f9fa;border:1px solid #e9ecef;border-radius:8px;padding:10px 12px;margin:10px 0"></pre>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const draw = v => {
+      const cur = n => ({ type: v.dr === 'yes' && n === 0 ? 't3.xlarge' : 't3.small', ami: 'ami-ubuntu-22' });
+      const ami = v.img === 'v1' ? 'ami-ubuntu-22' : 'ami-ubuntu-24';
+      const lines = []; let add = 0, chg = 0, del = 0, rep = 0;
+      const G = s => `<span style="color:#2b8a3e">${s}</span>`, Y = s => `<span style="color:#e8590c">${s}</span>`, R = s => `<span style="color:#c92a2a">${s}</span>`, M = s => `<span style="color:#7048e8">${s}</span>`;
+      for (let i = 0; i < Math.max(2, v.n); i++) {
+        const name = `aws_instance.worker[${i}]`;
+        if (i >= 2) { add++; lines.push(G(`  + resource "${name}" {`), G(`      + instance_type = "${v.t}"`), G(`      + ami           = "${ami}"`), G('    }')); continue; }
+        if (i >= v.n) { del++; lines.push(R(`  - resource "${name}" {`), R(`      - instance_type = "${cur(i).type}"`), R('    }')); continue; }
+        const c = cur(i), dT = c.type !== v.t, dA = c.ami !== ami;
+        if (dA) { rep++; add++; del++; lines.push(M(`-/+ resource "${name}" {`) + `  ${R(L('# yeniden yaratılacak', '# must be replaced'))}`, M(`      ~ ami           = "${c.ami}" -> "${ami}"`) + `  ${R('# forces replacement')}`); if (dT) lines.push(M(`      ~ instance_type = "${c.type}" -> "${v.t}"`)); lines.push(M('    }')); }
+        else if (dT) { chg++; lines.push(Y(`  ~ resource "${name}" {`), Y(`      ~ instance_type = "${c.type}" -> "${v.t}"`), Y('    }')); }
+      }
+      const bChg = v.ver === 'on', bRep = v.reg === 'us';
+      if (bRep) { rep++; add++; del++; lines.push(M('-/+ resource "aws_s3_bucket.lake" {') + `  ${R(L('# yeniden yaratılacak', '# must be replaced'))}`, M('      ~ region = "eu-central-1" -> "us-east-1"') + `  ${R('# forces replacement')}`, M('    }')); }
+      if (bChg) { chg++; lines.push(Y('  ~ resource "aws_s3_bucket_versioning.lake" {'), Y('      ~ status = "Suspended" -> "Enabled"'), Y('    }')); }
+      const head = `$ terraform plan\n${L('Terraform aşağıdaki işlemleri yapacak:', 'Terraform will perform the following actions:')}\n\n`;
+      q('p').innerHTML = head + (lines.length ? lines.join('\n') : L('No changes. Kod ile gerçek dünya aynı.', 'No changes. Your infrastructure matches the configuration.')) + `\n\n<b>Plan: ${add} to add, ${chg} to change, ${del} to destroy.</b>`;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(add ? 'a' : '', '+' + add, L('oluşturulacak', 'to create')) + tile('', '~' + chg, L('yerinde değişecek', 'to change in place')) + tile(del ? 'x' : '', '−' + del, L('silinecek', 'to destroy'));
+      const notes = [];
+      if (rep) notes.push(L('<b>-/+</b> satırları "sil ve yeniden yarat" demektir: bazı ayarlar (image, bucket bölgesi) yerinde değiştirilemez. Bir bucket\'ı yeniden yaratmak içindeki bütün verinin silinmesi demektir; bu yüzden önemli kaynaklarda <code>prevent_destroy</code> koruması kullanılır ve plan her zaman <code>apply</code>\'dan önce okunur.', '<b>-/+</b> lines mean "destroy and recreate": some settings (the image, a bucket\'s region) can\'t be changed in place. Recreating a bucket means deleting all the data in it; that\'s why important resources get <code>prevent_destroy</code> protection and the plan is always read before <code>apply</code>.'));
+      if (v.dr === 'yes') notes.push(L('<b>Drift:</b> biri worker-0\'ı konsoldan t3.xlarge yapmış. Kod hâlâ başka bir tip söylediği için Terraform bu elle değişikliği geri almak istiyor. Kalıcı olması gerekiyorsa değişiklik koda yazılmalıdır.', '<b>Drift:</b> someone changed worker-0 to t3.xlarge in the console. The code still says another type, so Terraform wants to undo the manual change. If it should stay, the change has to be written into the code.'));
+      if (v.n < 2) notes.push(L(`Worker sayısını ${v.n}'a indirmek ${2 - v.n} VM'in silinmesi demek.`, `Lowering the worker count to ${v.n} means ${2 - v.n} VM${2 - v.n > 1 ? 's are' : ' is'} destroyed.`));
+      if (!notes.length) notes.push(L('Terraform istenen durumu (kod) bilinen durumla (state) ve buluttaki gerçek durumla karşılaştırır, sadece farkı uygular. Aynı kodla <code>apply</code>\'ı iki kez çalıştırmak ikinci seferde hiçbir şey yapmaz: Terraform idempotent\'tir.', 'Terraform compares the desired state (code) with the known state (state file) and the real state in the cloud, and applies only the difference. Running <code>apply</code> twice with the same code does nothing the second time: Terraform is idempotent.'));
+      q('t').innerHTML = notes.join(' ');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.tfflow = el => {
+  const st = (n, t, s, col) => `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;flex:1;min-width:130px;background:${col}0d"><div style="font-size:11px;color:${col};font-weight:700">${n}</div><div style="font-weight:700;font-size:13px;font-family:monospace">${t}</div><div style="font-size:11.5px;color:#495057;margin-top:3px">${s}</div></div>`;
+  const a = `<div style="align-self:center;color:#868e96;font-size:18px">→</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Terraform iş akışı', 'The Terraform workflow')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+${st('1', L('kodu yaz', 'write code'), L('<code>main.tf</code>: hangi kaynaklar, hangi ayarlarla', '<code>main.tf</code>: which resources, with which settings'), '#495057')}${a}
+${st('2', 'terraform init', L('provider eklentilerini indirir, state yerini (backend) bağlar', 'downloads provider plugins, connects the state location (backend)'), '#1971c2')}${a}
+${st('3', 'terraform plan', L('kod + state + gerçek durum → yapılacakların listesi', 'code + state + real state → list of changes'), '#7048e8')}${a}
+${st('4', 'terraform apply', L('planı uygular, state\'i günceller', 'carries out the plan, updates the state'), '#2b8a3e')}
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
+<div style="flex:1;min-width:220px;border:1.5px dashed #e8590c;border-radius:10px;padding:8px 10px"><div style="font-weight:700;font-size:13px;color:#e8590c">${L('State dosyası', 'State file')}</div><div style="font-size:12px;color:#495057">${L('Terraform\'un hafızası: hangi kod bloğu buluttaki hangi kaynağa karşılık geliyor (örneğin <code>worker[0]</code> = <code>i-0a12…</code>). Ekipte bir <b>remote backend</b>\'de (S3, GCS, Terraform Cloud) tutulur ve aynı anda iki kişi <code>apply</code> yapmasın diye <b>kilitlenir</b>. İçinde şifreler olabileceği için Git\'e konmaz.', 'Terraform\'s memory: which code block maps to which resource in the cloud (for example <code>worker[0]</code> = <code>i-0a12…</code>). In a team it lives in a <b>remote backend</b> (S3, GCS, Terraform Cloud) and is <b>locked</b> so two people can\'t <code>apply</code> at the same time. It may contain secrets, so it is never put in Git.')}</div></div>
+<div style="flex:1;min-width:220px;border:1.5px dashed #1971c2;border-radius:10px;padding:8px 10px"><div style="font-weight:700;font-size:13px;color:#1971c2">Provider</div><div style="font-size:12px;color:#495057">${L('Terraform\'u bir platformun API\'sine bağlayan eklenti: <code>aws</code>, <code>google</code>, <code>azurerm</code>, ama ayrıca <code>kubernetes</code>, <code>snowflake</code>, <code>datadog</code>, <code>github</code>. Aynı dil yüzlerce farklı sistemi yönetir.', 'A plugin connecting Terraform to a platform\'s API: <code>aws</code>, <code>google</code>, <code>azurerm</code>, but also <code>kubernetes</code>, <code>snowflake</code>, <code>datadog</code>, <code>github</code>. The same language manages hundreds of different systems.')}</div></div>
+</div></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
