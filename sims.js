@@ -15228,6 +15228,84 @@ SIMS.rellab = {
   }
 };
 
+// ---- db:nosqllab ----
+SIMS.nosqllab = {
+  get title() { return L('NoSQL\'de iki temel karar: quorum ayarı ve partition key', 'Two core decisions in NoSQL: quorum settings and the partition key'); },
+  mount(el) {
+    const pre = 'nq' + (uid++) + '_';
+    const KEYS = [['sid', L('sipariş no', 'order id')], ['rid', L('restoran no', 'restaurant id')], ['salt', L('restoran no + salt', 'restaurant id + salt')], ['hr', L('sipariş saati', 'order hour')], ['day', L('tarih (tek gün)', 'date (one day)')]];
+    const C = [
+      { id: 'md', label: L('ne incelensin?', 'what to explore?'), opts: [['q', L('quorum: eski veri okuma ve dayanıklılık', 'quorum: stale reads and fault tolerance')], ['p', L('partition key: yük dağılımı', 'partition key: load spread')]], val: 'q' },
+      { id: 'n', label: L('kopya sayısı, N', 'number of replicas, N'), min: 1, max: 7, step: 1, val: 3 },
+      { id: 'w', label: L('yazma onayı, W', 'write acks, W'), min: 1, max: 7, step: 1, val: 1 },
+      { id: 'r', label: L('okumada sorulan kopya, R', 'replicas asked on read, R'), min: 1, max: 7, step: 1, val: 1 },
+      { id: 'dl', label: L('kopyalara yayılma süresi, ortalama (ms)', 'mean propagation delay (ms)'), min: 10, max: 200, step: 10, val: 50 },
+      { id: 'tt', label: L('yazmadan kaç ms sonra okunuyor', 'read this many ms after the write'), min: 0, max: 300, step: 10, val: 0 },
+      { id: 'f', label: L('çöken sunucu sayısı', 'servers down'), min: 0, max: 6, step: 1, val: 0 },
+      { id: 'k', label: 'partition key', opts: KEYS, val: 'rid' },
+      { id: 'np', label: L('partition sayısı', 'number of partitions'), min: 4, max: 32, step: 1, val: 12 },
+      { id: 'sk', label: L('restoran çarpıklığı (Zipf üssü)', 'restaurant skew (Zipf exponent)'), min: 0, max: 1.5, step: 0.1, val: 1.1, f: x => fmt(x, 1) },
+      { id: 'sl', label: L('salt sayısı', 'number of salts'), min: 2, max: 16, step: 1, val: 8 },
+      { id: 'vw', label: L('bakılan zaman', 'time window'), opts: [['day', L('bütün gün', 'whole day')], ['peak', L('en yoğun saat', 'busiest hour')]], val: 'peak' }];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('İlk modda bir kayıt N sunucuda kopyalanıyor. Yazma W kopya onaylayınca biter, okuma R kopyaya sorar; kalan kopyalar yeni değeri biraz sonra alır. Yazmadan kısa süre sonra okuyan birinin eski değeri görme olasılığına ve kaç sunucu çökerse sistemin yazmayı ya da okumayı durduracağına bakıyoruz. İkinci modda bir yemek siparişi uygulamasının günlük 120.000 siparişi partition\'lara dağıtılıyor; seçtiğin partition key\'e göre bazı partition\'ların nasıl aşırı yüklendiğini görüyorsun.', 'In the first mode a record is copied to N servers. A write finishes once W copies acknowledge it, a read asks R copies; the remaining copies receive the new value a little later. We look at the chance that someone reading shortly after a write sees the old value, and how many servers can fail before writes or reads stop. In the second mode a food delivery app\'s 120,000 daily orders are spread over partitions; you see how some partitions get overloaded depending on the partition key you pick.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g" style="max-width:600px;display:block;margin:auto"></svg>
+<div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`);
+    const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+    const comb = (n, k) => { if (k < 0 || k > n) return 0; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+    const stale = (N, W, R, t, m) => comb(N - W, R) / comb(N, R) * Math.exp(-R * t / m);
+    const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const hw = [...Array(11).fill(1), ...Array(3).fill(8), ...Array(5).fill(2), ...Array(4).fill(9), 1];
+    const draw = P => {
+      const isq = P.md === 'q';
+      const showQ = ['n', 'w', 'r', 'dl', 'tt', 'f'], showP = ['k', 'np', 'sk', 'sl', 'vw'];
+      for (const c of C) if (c.id !== 'md') el.querySelector(`label[for="${pre + c.id}"]`).style.display = (isq ? showQ : showP).includes(c.id) ? '' : 'none';
+      const svg = q('g'), W0 = Math.max(300, svg.clientWidth || 560);
+      if (isq) {
+        const N = P.n, Wq = Math.min(P.w, N), R = Math.min(P.r, N), f = Math.min(P.f, N);
+        const H = 220, l = 46, r = 12, t = 24, b = 34; svg.setAttribute('viewBox', `0 0 ${W0} ${H}`); svg.style.height = H + 'px';
+        const X = v => l + (W0 - l - r) * v / 300, Y = v => t + (H - t - b) * (1 - v);
+        let g = `<text x="${l}" y="14" font-size="12" fill="currentColor">${L('eski değer okuma olasılığı, yazmadan sonra geçen süreye göre', 'chance of reading the old value, by time since the write')}</text>`;
+        for (let i = 0; i <= 4; i++) { const v = i / 4; g += `<line x1="${l}" y1="${Y(v)}" x2="${W0 - r}" y2="${Y(v)}" stroke="var(--line)" opacity="${i ? 0.4 : 1}"/><text x="${l - 4}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v * 100, 0)}%</text>`; }
+        for (let s = 0; s <= 300; s += 50) g += `<text x="${X(s)}" y="${H - 18}" font-size="10.5" text-anchor="middle" fill="currentColor">${s}</text>`;
+        g += `<text x="${(l + W0 - r) / 2}" y="${H - 3}" font-size="10.5" text-anchor="middle" fill="currentColor">ms</text>`;
+        const pts = []; for (let s = 0; s <= 300; s += 3) pts.push([s, stale(N, Wq, R, s, P.dl)]);
+        g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="#4c6ef5" stroke-width="2.5"/>`;
+        const cur = stale(N, Wq, R, P.tt, P.dl);
+        g += `<circle cx="${X(P.tt)}" cy="${Y(cur)}" r="5" fill="#f08c00"/>`;
+        svg.innerHTML = g;
+        const alive = N - f, wOk = alive >= Wq, rOk = alive >= R, strong = R + Wq > N;
+        q('kp').innerHTML = tile(cur > 0.05 ? 'a' : '', fmt(cur * 100, 1) + '%', L('eski okuma olasılığı', 'stale read chance')) + tile('', strong ? 'R + W > N' : 'R + W ≤ N', strong ? L('okuma ve yazma kümesi kesişir', 'read and write sets overlap') : L('kesişme garanti değil', 'overlap not guaranteed'))
+          + tile(wOk ? '' : 'a', wOk ? L('çalışıyor', 'working') : L('duruyor', 'stopped'), L(`yazma (${N - Wq} çökmeye dayanır)`, `writes (tolerate ${N - Wq} failures)`)) + tile(rOk ? '' : 'a', rOk ? L('çalışıyor', 'working') : L('duruyor', 'stopped'), L(`okuma (${N - R} çökmeye dayanır)`, `reads (tolerate ${N - R} failures)`));
+        q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L(`Yatay eksen yazmadan sonra geçen süre, dikey eksen okumanın eski değeri görme olasılığıdır. Eğri, okumanın sorduğu R kopyanın hepsinin yazmayı onaylamamış kopyalar arasından seçilmesi ve bunların henüz güncellenmemiş olması olasılığıdır; turuncu nokta seçtiğin anı gösterir. R + W > N olduğunda eğri sıfıra yapışır: okuma ve yazma en az bir ortak kopyada buluşur. Bunun bedeli dayanıklılıktır; W büyüdükçe yazma, R büyüdükçe okuma daha az sunucu kaybına dayanır. Çöken sunucu sayısını artırıp hangi ayarın önce durduğuna bak.`, `The horizontal axis is time since the write, the vertical axis the chance that a read sees the old value. The curve is the chance that all R copies the read asks come from copies that did not acknowledge the write and have not yet been updated; the orange dot is the moment you picked. When R + W > N the curve sits at zero: the read and the write meet on at least one shared copy. The price is fault tolerance; larger W means writes survive fewer server losses, larger R the same for reads. Raise the number of servers down to see which setting stops first.`);
+        return; }
+      // partition modu
+      const np = P.np, n = 120000, nr = 2000, rnd = mulberry(7);
+      const pw = Array.from({ length: nr }, (_, i) => 1 / (i + 1) ** P.sk), cs = []; let acc = 0; const tot = pw.reduce((a, v) => a + v, 0); for (const v of pw) { acc += v / tot; cs.push(acc); }
+      const hc = []; acc = 0; const ht = hw.reduce((a, v) => a + v, 0); for (const v of hw) { acc += v / ht; hc.push(acc); }
+      const pick = (c, u) => { let lo = 0, hi = c.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (c[m] < u) lo = m + 1; else hi = m; } return lo; };
+      const hsh = x => (Math.imul(x, 2654435761) >>> 0) % np;
+      const load = new Array(np).fill(0), loadPk = new Array(np).fill(0); let top = 0;
+      for (let i = 0; i < n; i++) { const rs = pick(cs, rnd()), hr = pick(hc, rnd()), sl = Math.floor(rnd() * P.sl); if (rs === 0) top++;
+        const p = P.k === 'sid' ? hsh(i) : P.k === 'rid' ? hsh(rs) : P.k === 'salt' ? hsh(rs * P.sl + sl) : P.k === 'hr' ? hr % np : 0;
+        load[p]++; if (hr === 20) loadPk[p]++; }
+      const L0 = P.vw === 'peak' ? loadPk : load, mean = L0.reduce((a, v) => a + v, 0) / np, mx = Math.max(...L0), ratio = mx / mean;
+      const H = 210, l = 50, r = 10, t = 24, b = 30; svg.setAttribute('viewBox', `0 0 ${W0} ${H}`); svg.style.height = H + 'px';
+      const bw = (W0 - l - r) / np, Y = v => t + (H - t - b) * (1 - v / (mx * 1.08));
+      let g = `<text x="${l}" y="14" font-size="12" fill="currentColor">${L('partition başına sipariş', 'orders per partition')} (${P.vw === 'peak' ? L('en yoğun saat', 'busiest hour') : L('bütün gün', 'whole day')})</text>`;
+      for (let i = 0; i <= 4; i++) { const v = mx * 1.08 * i / 4; g += `<text x="${l - 4}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="currentColor">${fmt(v, 0)}</text>`; }
+      L0.forEach((v, i) => { const x = l + i * bw + bw * 0.12; g += `<rect x="${x}" y="${Y(v)}" width="${bw * 0.76}" height="${Y(0) - Y(v)}" fill="${v === mx && ratio > 1.3 ? '#c92a2a' : '#4c6ef5'}"/>`; if (np <= 16 || i % 2 === 0) g += `<text x="${x + bw * 0.38}" y="${H - 14}" font-size="10" text-anchor="middle" fill="currentColor">${i + 1}</text>`; });
+      g += `<line x1="${l}" y1="${Y(mean)}" x2="${W0 - r}" y2="${Y(mean)}" stroke="#2f9e44" stroke-dasharray="5 4"/><text x="${W0 - r}" y="${Y(mean) - 4}" font-size="10.5" text-anchor="end" fill="#2f9e44">${L('eşit dağılım', 'even split')}</text>`;
+      svg.innerHTML = g;
+      q('kp').innerHTML = tile(ratio > 1.5 ? 'a' : '', fmt(ratio, 2) + '×', L('en yoğun / ortalama', 'busiest / average')) + tile('', fmt(top / n * 100, 1) + '%', L('en büyük restoranın payı', 'share of the largest restaurant')) + tile('', P.k === 'salt' ? fmt(P.sl, 0) : '1', L('bir restoranı okumak için sorulan partition', 'partitions read for one restaurant'));
+      q('t').innerHTML = `<b>${L('Grafik nasıl okunur?', 'How to read the chart')}</b> ` + L('Her çubuk bir partition\'a düşen sipariş sayısıdır; yeşil kesikli çizgi işin eşit bölündüğü durum, kırmızı çubuk en yoğun partition\'dır. Sistemin hızını en yoğun partition belirler, çünkü o sunucu dolunca diğerlerinin boş olması işe yaramaz. Sipariş saatini key yapıp bakılan zamanı "bütün gün"den "en yoğun saat"e çevir: gün toplamında makul görünen dağılım, o saatte bütün yazmaların tek partition\'a gittiğini gizler. Salt büyük restoranı birden çok partition\'a böler, ama o restoranın siparişlerini okumak için salt sayısı kadar partition\'a sormak gerekir. ', 'Each bar is the number of orders landing on one partition; the green dashed line is an even split and the red bar the busiest partition. The busiest partition sets the system\'s speed, because once that server is full it does not help that the others are idle. Make the order hour the key and switch the time window from "whole day" to "busiest hour": a spread that looks reasonable over the day hides that in that hour all writes go to a single partition. Salting splits the big restaurant over several partitions, but reading that restaurant\'s orders then means asking as many partitions as there are salts. ');
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

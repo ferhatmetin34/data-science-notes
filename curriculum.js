@@ -285,7 +285,7 @@ window.CURRICULUM = [
   { id: 'sql', t: ['SQL ve veritabanı araçları', 'SQL and database tools'], n: ['18.1'], c: true, sim: 'indexlab', k: [] },
   { id: 'oltp-olap', t: ['OLTP vs OLAP, row vs columnar storage', 'OLTP vs OLAP, row vs columnar storage'], n: [], c: true, sim: 'storelab', k: [] },
   { id: 'iliskisel-model', t: ['Relational modeling: ER diagram, normalization, ACID', 'Relational modeling: ER diagrams, normalization, ACID'], n: [], c: true, sim: 'rellab', k: [] },
-  { id: 'nosql', t: ['NoSQL databases', 'NoSQL databases'], n: [], k: ['Key-value, document, wide-column, graph', 'Schema-on-write vs schema-on-read'] },
+  { id: 'nosql', t: ['NoSQL databases', 'NoSQL databases'], n: [], c: true, sim: 'nosqllab', k: [] },
   { id: 'arama-motorlari', t: ['Elasticsearch ve arama motorları', 'Elasticsearch and search engines'], n: [], c: true, sim: 'esclab', k: [] },
   { id: 'boyutsal-model', t: ['Dimensional modeling: star schema, snowflake, SCD', 'Dimensional modeling: star schema, snowflake, SCDs'], n: [], k: ['Fact and dimension tables, grain', 'Slowly changing dimensions (Type 1, 2)', 'Data Vault and One Big Table'] },
   { id: 'veri-formatlari', t: ['Data formats: CSV, JSON, Avro, Parquet', 'Data formats: CSV, JSON, Avro, Parquet'], n: [], k: ['Serialization and compression', 'Schema evolution', 'Parquet row groups and predicate pushdown'] },
