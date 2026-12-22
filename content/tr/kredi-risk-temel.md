@@ -318,7 +318,7 @@ Basel formülü Vasicek modelinin bir genellemesine, Gordy'nin (2003) **asimptot
 
 ## Kaynaklar nerede ayrışıyor?
 
-Üç nokta öne çıkar. Birincisi beklenmeyen kaybın tanımıdır: Ong (1999) gibi eski risk yönetimi kitapları ve KMV'nin portföy yaklaşımı UL'yi kayıp dağılımının standart sapması olarak verir; Basel çerçevesi, Bluhm, Overbeck ve Wagner (2010) ve Baesens, Rösch ve Scheule (2016) ise yüksek bir kuantil ile beklenen kayıp arasındaki farkı kullanır. Sağa çarpık kredi kayıplarında bu iki tanım çok farklı sermaye verir; bir kaynağı okurken hangisinin kastedildiğine bakmak gerekir.
+Üç nokta öne çıkar. Birincisi beklenmeyen kaybın tanımıdır: eski risk yönetimi kitapları ve KMV'nin portföy yaklaşımı UL'yi kayıp dağılımının standart sapması olarak verir; Basel çerçevesi ve yeni kredi riski kitapları ise yüksek bir kuantil ile beklenen kayıp arasındaki farkı kullanır. Sağa çarpık kredi kayıplarında bu iki tanım çok farklı sermaye verir; bir kaynağı okurken hangisinin kastedildiğine bakmak gerekir.
 
 İkincisi beklenen kayıp formülündeki LGD'dir. Birçok giriş kaynağı EL = PD × LGD × EAD'yi bağımsızlık varsayımını belirtmeden yazar. Schuermann (2004) ve Altman, Resti ve Sironi (2005) temerrüt oranları ile geri kazanım oranları arasında güçlü bir negatif ilişki bulmuştur; Basel de bu yüzden LGD'nin temerrüt sayısıyla ağırlıklandırılmış ortalama ve kötü dönem değeri olmasını ister.
 

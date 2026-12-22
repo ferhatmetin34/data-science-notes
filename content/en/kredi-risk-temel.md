@@ -318,7 +318,7 @@ The Basel formula rests on a generalisation of the Vasicek model, Gordy's (2003)
 
 ## Where do sources disagree?
 
-Three points stand out. The first is the definition of unexpected loss: older risk management books such as Ong (1999) and KMV's portfolio approach give UL as the standard deviation of the loss distribution; the Basel framework, Bluhm, Overbeck and Wagner (2010) and Baesens, Rösch and Scheule (2016) use the difference between a high quantile and expected loss. For right-skewed credit losses the two definitions give very different capital; when reading a source, check which one is meant.
+Three points stand out. The first is the definition of unexpected loss: older risk management books and KMV's portfolio approach give UL as the standard deviation of the loss distribution; the Basel framework and newer credit risk books use the difference between a high quantile and expected loss. For right-skewed credit losses the two definitions give very different capital; when reading a source, check which one is meant.
 
 The second is the LGD in the expected loss formula. Many introductory sources write EL = PD × LGD × EAD without stating the independence assumption. Schuermann (2004) and Altman, Resti and Sironi (2005) found a strong negative relationship between default rates and recovery rates; this is why Basel requires LGD to be a default-weighted average and a downturn value.
 
