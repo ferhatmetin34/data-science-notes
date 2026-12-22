@@ -15589,6 +15589,68 @@ FIGS.randresp = el => {
   q('b').addEventListener('click', run); q('p').addEventListener('input', run); run();
 };
 
+SIMS.sharelab = {
+  get title() { return L('Secret sharing: kimse kimsenin sayısını görmeden toplam', 'Secret sharing: a total without anyone seeing anyone\'s number'); },
+  mount(el) {
+    const H = [L('Hastane A', 'Hospital A'), L('Hastane B', 'Hospital B'), L('Hastane C', 'Hospital C')], S = [L('Sunucu 1', 'Server 1'), L('Sunucu 2', 'Server 2'), L('Sunucu 3', 'Server 3')], M = 1000;
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Üç hastane toplam diyabetli hasta sayısını öğrenmek istiyor ama kimse kendi sayısını göstermek istemiyor. Her hastane kendi sayısını rastgele görünen üç parçaya böler ve her sunucuya bir parça yollar. Parçalar 1000\'lik bir "saat" üzerinde toplanır: 1000\'i geçince baştan sayılır (mod 1000).', 'Three hospitals want the total number of diabetic patients, but none wants to reveal its own count. Each hospital splits its number into three random-looking pieces and sends one piece to each server. The pieces are added on a 1000-hour "clock": past 1000 the count wraps around (mod 1000).')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 20px">${H.map((h, i) => `<label><span>${h}: <b data-k="v${i}"></b></span><input type="range" min="0" max="300" step="1" value="${[120, 85, 64][i]}" data-k="s${i}"></label>`).join('')}</div>
+<div class="btns"><button class="p" data-k="b">${L('Yeni rastgele parçalar', 'New random pieces')}</button><button data-k="sw">${L('Sunucu 1 ne görüyor?', 'What does Server 1 see?')}</button></div>
+<div class="tbl" data-k="tb"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`); let R = [], only = false;
+    const reroll = () => { R = [0, 1, 2].map(() => [Math.floor(Math.random() * M), Math.floor(Math.random() * M)]); };
+    const draw = () => {
+      const v = [0, 1, 2].map(i => +q('s' + i).value); v.forEach((x, i) => q('v' + i).textContent = x);
+      const sh = v.map((x, i) => [R[i][0], R[i][1], ((x - R[i][0] - R[i][1]) % M + 2 * M) % M]);
+      const col = j => sh.reduce((a, r) => a + r[j], 0) % M, cs = [0, 1, 2].map(col), tot = cs.reduce((a, b) => a + b, 0) % M;
+      const cell = (j, txt) => `<td style="text-align:center;${only && j ? 'color:var(--line);background:var(--soft)' : ''}${j === 0 ? ';font-weight:700' : ''}">${only && j ? '🔒' : txt}</td>`;
+      let h = `<table><thead><tr><th></th><th>${L('gerçek sayı', 'true count')}</th>${S.map(s => `<th style="text-align:center">→ ${s}</th>`).join('')}</tr></thead><tbody>`;
+      v.forEach((x, i) => { h += `<tr><td><b>${H[i]}</b></td><td style="text-align:center">${only ? '🔒' : x}</td>${sh[i].map((p, j) => cell(j, p)).join('')}</tr>`; });
+      h += `<tr style="border-top:2px solid var(--ink)"><td><b>${L('sunucunun toplamı', 'server\'s total')}</b></td><td></td>${cs.map((c, j) => cell(j, `${sh.map(r => r[j]).join(' + ')} → <b>${c}</b>`)).join('')}</tr></tbody></table>`;
+      q('tb').innerHTML = h;
+      const tile = (c, a, l) => `<div class="${c}"><b>${a}</b><span>${l}</span></div>`;
+      q('kp').innerHTML = tile('a', tot, L('ortak sonuç: sunucu toplamlarının toplamı (mod 1000)', 'joint result: sum of server totals (mod 1000)')) + tile('', v.reduce((a, b) => a + b, 0), L('kontrol: gerçek toplam', 'check: true total'));
+      q('t').innerHTML = only ? L('Sunucu 1 yalnızca kendi sütununu görür: üç rastgele sayı ve onların toplamı. Bu sayılar 0 ile 999 arasında tamamen rastgele olduğu için hiçbir hastanenin gerçek sayısı hakkında bilgi vermez. Gerçek sayıyı bulmak için üç sunucunun da birlikte hile yapması (collusion) gerekir.', 'Server 1 sees only its own column: three random numbers and their sum. Because these numbers are completely random between 0 and 999, they reveal nothing about any hospital\'s true count. Recovering a true count would need all three servers to cheat together (collusion).') : L(`Her satırda üç parça toplanınca (mod 1000) hastanenin gerçek sayısı çıkar. Her sunucu sadece kendi sütununu toplar. Üç sunucu toplamı birleştirilince ${cs.join(' + ')} = ${cs.reduce((a, b) => a + b, 0)} → mod 1000 = <b>${tot}</b>, yani gerçek toplam. Toplama işlemi gizli veriler üzerinde yapıldı, ama hiçbir sayı açığa çıkmadı.`, `In each row the three pieces add up (mod 1000) to the hospital's true count. Each server adds only its own column. Combining the three server totals gives ${cs.join(' + ')} = ${cs.reduce((a, b) => a + b, 0)} → mod 1000 = <b>${tot}</b>, the true total. The addition was done on secret data, yet no number was revealed.`);
+    };
+    R = [[517, 303], [902, 411], [150, 679]];
+    q('b').addEventListener('click', () => { reroll(); draw(); });
+    q('sw').addEventListener('click', () => { only = !only; q('sw').textContent = only ? L('Hepsini göster', 'Show everything') : L('Sunucu 1 ne görüyor?', 'What does Server 1 see?'); draw(); });
+    [0, 1, 2].forEach(i => q('s' + i).addEventListener('input', draw)); draw();
+  }
+};
+
+FIGS.paillier = el => {
+  const n = 35, n2 = 1225, lam = 12, mu = 3;
+  const pw = (b, e, m) => { let r = 1; b %= m; while (e > 0) { if (e & 1) r = r * b % m; b = b * b % m; e >>= 1; } return r; };
+  const enc = (m, r) => pw(n + 1, m, n2) * pw(r, n, n2) % n2, dec = c => ((pw(c, lam, n2) - 1) / n) * mu % n;
+  const RS = [2, 3, 4, 6, 8, 9, 11, 12, 13, 16];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Şifreli sayıları açmadan toplamak (oyuncak Paillier)', 'Adding encrypted numbers without opening them (toy Paillier)')}</h3>
+<p class="lead">${L('Çok küçük anahtarlı (n = 35) bir oyuncak örnek. İki maaşı şifreleyip buluta gönderiyorsun. Bulut şifreli sayıları sadece çarpıyor, hiçbirini açmıyor. Sonucu sen açınca iki maaşın toplamını görüyorsun.', 'A toy example with a tiny key (n = 35). You encrypt two salaries and send them to the cloud. The cloud only multiplies the encrypted numbers and opens none of them. When you decrypt the result, you see the sum of the two salaries.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 20px"><label><span>a: <b data-k="av"></b></span><input type="range" min="0" max="20" value="12" data-k="a"></label><label><span>b: <b data-k="bv"></b></span><input type="range" min="0" max="20" value="9" data-k="b"></label></div>
+<div class="btns"><button class="p" data-k="r">${L('Aynı sayıları yeniden şifrele', 'Re-encrypt the same numbers')}</button></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`); let ra = 2, rb = 3;
+  const draw = () => {
+    const a = +q('a').value, b = +q('b').value; q('av').textContent = a; q('bv').textContent = b;
+    const ca = enc(a, ra), cb = enc(b, rb), cc = ca * cb % n2, d = dec(cc), s = q('g'), W = Math.max(330, s.clientWidth || 600), Hh = 230;
+    s.setAttribute('viewBox', `0 0 ${W} ${Hh}`); s.style.height = Hh + 'px';
+    const narrow = W < 520, c1 = narrow ? W * 0.17 : W * 0.15, c2 = W * 0.5, c3 = narrow ? W * 0.83 : W * 0.85, bw = narrow ? 92 : 130;
+    const box = (x, y, t1, t2, col, lock) => `<rect x="${x - bw / 2}" y="${y}" width="${bw}" height="44" rx="8" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-width="1.5"/><text x="${x}" y="${y + 18}" text-anchor="middle" font-size="12" style="fill:var(--mute)">${t1}</text><text x="${x}" y="${y + 36}" text-anchor="middle" font-size="15" font-weight="700" style="fill:var(--ink)">${lock ? '🔒 ' : ''}${t2}</text>`;
+    const ar = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#pa${el.dataset.u})"/>`;
+    el.dataset.u = el.dataset.u || Math.random().toString(36).slice(2, 7);
+    s.innerHTML = `<defs><marker id="pa${el.dataset.u}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>
+<text x="${c1}" y="14" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${L('Sen', 'You')}</text><text x="${c2}" y="14" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${L('Bulut', 'Cloud')}</text><text x="${c3}" y="14" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ink)">${L('Sen', 'You')}</text>`
+      + box(c1, 28, 'a', a, '#2a6fdb') + box(c1, 150, 'b', b, '#2a6fdb')
+      + box(c2, 28, 'Enc(a)', ca, '#f08c00', 1) + box(c2, 150, 'Enc(b)', cb, '#f08c00', 1) + box(c2, 89, '× mod 1225', cc, '#f08c00', 1)
+      + box(c3, 89, 'Dec', d, '#0a9f6e')
+      + ar(c1 + bw / 2, 50, c2 - bw / 2 - 2, 50) + ar(c1 + bw / 2, 172, c2 - bw / 2 - 2, 172) + ar(c2, 73, c2, 88) + ar(c2, 149, c2, 134) + ar(c2 + bw / 2, 111, c3 - bw / 2 - 2, 111);
+    q('t').innerHTML = L(`Bulut ${ca} × ${cb} = ${ca * cb} hesapladı ve 1225'e bölümünden kalanı aldı: <b>${cc}</b>. Bu sayı ne a'ya ne b'ye benziyor. Sen bunu gizli anahtarınla açınca <b>${d}</b> çıkıyor, yani a + b = ${a + b}${a + b >= n ? ` (35'i geçtiği için mod 35: ${(a + b) % n}; gerçek sistemlerde n yüzlerce basamaklıdır ve bu sorun olmaz)` : ''}. "Yeniden şifrele" düğmesi aynı sayıları farklı rastgele değerlerle şifreler: şifreli sayılar değişir, sonuç değişmez. Bu sayede bulut aynı maaşın iki kez gönderildiğini bile anlayamaz.`, `The cloud computed ${ca} × ${cb} = ${ca * cb} and took the remainder after dividing by 1225: <b>${cc}</b>. This number looks like neither a nor b. When you open it with your secret key you get <b>${d}</b>, which is a + b = ${a + b}${a + b >= n ? ` (since it exceeds 35, mod 35: ${(a + b) % n}; in real systems n has hundreds of digits and this is not a problem)` : ''}. The "re-encrypt" button encrypts the same numbers with different random values: the ciphertexts change, the result doesn't. That way the cloud can't even tell that the same salary was sent twice.`);
+  };
+  q('r').addEventListener('click', () => { ra = RS[Math.floor(Math.random() * RS.length)]; rb = RS[Math.floor(Math.random() * RS.length)]; draw(); });
+  q('a').addEventListener('input', draw); q('b').addEventListener('input', draw); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
