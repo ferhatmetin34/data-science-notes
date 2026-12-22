@@ -15863,6 +15863,113 @@ SIMS.delife = {
   }
 };
 
+SIMS.shelllab = {
+  get title() { return L('Mini terminal: komutları pipe ile birleştir', 'Mini terminal: chain commands with pipes'); },
+  mount(el) {
+    const LOG = ['192.168.1.5 - - [22/Dec/2026:09:14:02] "GET /urunler HTTP/1.1" 200 512', '10.0.0.7 - - [22/Dec/2026:09:14:05] "GET /sepet HTTP/1.1" 200 230', '192.168.1.5 - - [22/Dec/2026:09:15:11] "POST /odeme HTTP/1.1" 500 87', '172.16.0.3 - - [22/Dec/2026:09:15:40] "GET /urunler HTTP/1.1" 200 512', '192.168.1.5 - - [22/Dec/2026:09:16:02] "POST /odeme HTTP/1.1" 500 87', '10.0.0.7 - - [22/Dec/2026:09:17:30] "GET /kampanya HTTP/1.1" 404 41', '192.168.1.9 - - [22/Dec/2026:09:18:12] "GET /urunler HTTP/1.1" 200 512', '172.16.0.3 - - [22/Dec/2026:09:19:55] "POST /odeme HTTP/1.1" 200 140', '192.168.1.5 - - [22/Dec/2026:09:20:01] "POST /odeme HTTP/1.1" 500 87', '10.0.0.7 - - [22/Dec/2026:09:21:44] "GET /urunler HTTP/1.1" 200 512'];
+    const CSV = ['tarih,sehir,urun,tutar', '2026-12-20,Istanbul,filtre,120', '2026-12-20,Ankara,espresso,250', '2026-12-20,Izmir,filtre,120', '2026-12-21,Istanbul,frenchpress,480', '2026-12-21,Istanbul,espresso,250', '2026-12-21,Ankara,filtre,120', '2026-12-22,Izmir,espresso,250', '2026-12-22,Istanbul,filtre,120'];
+    const FS = { '/home/ayse': { t: 'd' }, '/home/ayse/access.log': { t: 'f', m: 'rw-r--r--', c: LOG }, '/home/ayse/satislar.csv': { t: 'f', m: 'rw-r--r--', c: CSV }, '/home/ayse/notlar.txt': { t: 'f', m: 'rw-------', c: [L('yarın: odeme hatasina bak', 'tomorrow: look at the payment error'), L('kahve siparis et', 'order coffee')] }, '/home/ayse/scripts': { t: 'd' }, '/home/ayse/scripts/yedekle.sh': { t: 'f', m: 'rw-r--r--', c: ['#!/bin/bash', 'set -euo pipefail', 'tar -czf yedek_$(date +%F).tar.gz /home/ayse/satislar.csv', 'echo "yedek tamam"'] } };
+    const EX = [['ls -l', L('dosyaları ayrıntılı listele', 'list files in detail')], ['head -n 3 satislar.csv', L('ilk 3 satır', 'first 3 lines')], ['grep " 500 " access.log | wc -l', L('kaç tane 500 hatası var?', 'how many 500 errors?')], ["cut -d' ' -f1 access.log | sort | uniq -c | sort -nr", L('en çok istek atan IP\'ler', 'IPs with the most requests')], ['grep Istanbul satislar.csv | cut -d, -f4', L('İstanbul satış tutarları', 'Istanbul sale amounts')], ['cut -d, -f3 satislar.csv | grep -v urun | sort | uniq -c', L('ürün başına satış sayısı', 'sales per product')], ['chmod 755 scripts/yedekle.sh', L('script\'i çalıştırılabilir yap', 'make the script executable')]];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Gerçek bir terminalin küçük bir taklidi. Desteklenen komutlar: <code>pwd ls cd cat head tail wc grep sort uniq cut chmod echo</code>, pipe <code>|</code> ve <code>&gt;</code>. Bir örneğe tıkla ya da kendin yaz. Her pipe adımının çıktısı bir sonrakinin girdisi olur.', 'A small imitation of a real terminal. Supported commands: <code>pwd ls cd cat head tail wc grep sort uniq cut chmod echo</code>, the pipe <code>|</code> and <code>&gt;</code>. Click an example or type your own. Each pipe step\'s output becomes the next step\'s input.')}</p>
+<div class="btns" data-k="ex" style="flex-wrap:wrap">${EX.map((e, i) => `<button data-i="${i}" title="${e[1]}" style="font-family:ui-monospace,monospace;font-size:12.5px">${e[0].replace(/</g, '&lt;')}</button>`).join('')}</div>
+<div style="background:#14161c;color:#e6e6e6;border-radius:10px;padding:10px 12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:220px;max-height:340px;overflow:auto" data-k="out"></div>
+<div style="display:flex;gap:8px;margin-top:8px"><input data-k="in" style="flex:1;min-width:0;font:14px ui-monospace,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:8px" placeholder="${L('komut yaz ve Enter\'a bas', 'type a command and press Enter')}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="p" data-k="go">${L('Çalıştır', 'Run')}</button></div>
+<p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let cwd = '/home/ayse', hist = [];
+    const abs = p => { if (!p) return cwd; let parts = (p.startsWith('/') ? p : cwd + '/' + p).split('/'), out = []; parts.forEach(x => { if (!x || x === '.') return; if (x === '..') out.pop(); else out.push(x); }); return '/' + out.join('/'); };
+    const tok = s => { const out = []; let cur = '', qch = null, has = false; for (const ch of s) { if (qch) { if (ch === qch) qch = null; else cur += ch; } else if (ch === '"' || ch === "'") { qch = ch; has = true; } else if (/\s/.test(ch)) { if (cur || has) out.push(cur); cur = ''; has = false; } else cur += ch; } if (cur || has) out.push(cur); return out; };
+    const file = p => { const f = FS[abs(p)]; if (!f) throw L(`${p}: böyle bir dosya yok`, `${p}: no such file`); if (f.t === 'd') throw L(`${p}: bu bir klasör`, `${p}: is a directory`); return f.c; };
+    const flag = (a, f) => { const i = a.indexOf(f); if (i < 0) return null; const v = a[i + 1]; a.splice(i, 2); return v; };
+    const run1 = (args, input) => {
+      const cmd = args.shift(), files = () => args.filter(a => !a.startsWith('-')), src = () => files().length ? files().flatMap(file) : (input || []);
+      switch (cmd) {
+        case 'pwd': return [cwd];
+        case 'echo': return [args.join(' ')];
+        case 'cd': { const d = abs(args[0] || '/home/ayse'); if (!FS[d] || FS[d].t !== 'd') throw L(`cd: ${args[0]}: böyle bir klasör yok`, `cd: ${args[0]}: no such directory`); cwd = d; return []; }
+        case 'ls': { const long = args.includes('-l'), d = abs(files()[0]); const kids = Object.keys(FS).filter(k => k !== d && k.startsWith(d + '/') && !k.slice(d.length + 1).includes('/')).sort();
+          return kids.map(k => { const f = FS[k], n = k.split('/').pop(); return long ? `${f.t === 'd' ? 'd' : '-'}${f.t === 'd' ? 'rwxr-xr-x' : f.m}  ayse  ${String(f.t === 'd' ? 4096 : f.c.join('\n').length + 1).padStart(5)}  ${n}${f.t === 'd' ? '/' : ''}` : n + (f.t === 'd' ? '/' : ''); }); }
+        case 'cat': return src();
+        case 'head': case 'tail': { const raw = flag(args, '-n'), n = raw == null ? 10 : Math.abs(+raw); const s = src(); if (cmd === 'tail' && raw && raw.startsWith('+')) return s.slice(n - 1); return cmd === 'head' ? s.slice(0, n) : s.slice(Math.max(0, s.length - n)); }
+        case 'wc': { const s = src(); return [String(args.includes('-w') ? s.join(' ').split(/\s+/).filter(Boolean).length : s.length)]; }
+        case 'grep': { const v = args.includes('-v'), i = args.includes('-i'), rest = args.filter(a => a !== '-v' && a !== '-i'), pat = rest.shift(); if (pat == null) throw 'grep: pattern?'; const s = rest.length ? rest.flatMap(file) : (input || []);
+          return s.filter(l => (i ? l.toLowerCase().includes(pat.toLowerCase()) : l.includes(pat)) !== v); }
+        case 'sort': { const n = args.includes('-n'), r = args.includes('-r') || args.includes('-nr') || args.includes('-rn'), nn = n || args.includes('-nr') || args.includes('-rn'); const s = src().slice(); s.sort((a, b) => nn ? parseFloat(a) - parseFloat(b) : a < b ? -1 : a > b ? 1 : 0); return r ? s.reverse() : s; }
+        case 'uniq': { const c = args.includes('-c'), out = []; src().forEach(l => { const last = out[out.length - 1]; if (last && last[1] === l) last[0]++; else out.push([1, l]); }); return out.map(([k, l]) => c ? `${String(k).padStart(7)} ${l}` : l); }
+        case 'cut': { let d = null, f = null; args = args.map(a => a.startsWith('-d') && a.length > 2 ? ['-d', a.slice(2)] : a.startsWith('-f') && a.length > 2 ? ['-f', a.slice(2)] : [a]).flat(); d = flag(args, '-d'); f = flag(args, '-f'); if (d == null) d = '\t'; if (!f) throw 'cut: -f?';
+          const idx = f.split(',').map(x => +x - 1); return src().map(l => idx.map(i => l.split(d)[i] ?? '').join(d)); }
+        case 'chmod': { const [mode, p] = args, fp = abs(p); if (!FS[fp]) throw L(`chmod: ${p}: böyle bir dosya yok`, `chmod: ${p}: no such file`); if (!/^[0-7]{3}$/.test(mode)) throw L('chmod: bu mini terminal sadece 755 gibi sayısal modları anlar', 'chmod: this mini terminal only understands numeric modes like 755');
+          FS[fp].m = [...mode].map(d => { d = +d; return (d & 4 ? 'r' : '-') + (d & 2 ? 'w' : '-') + (d & 1 ? 'x' : '-'); }).join(''); return []; }
+        case undefined: return [];
+        default: throw L(`${cmd}: bu mini terminalde yok`, `${cmd}: not in this mini terminal`);
+      }
+    };
+    const run = line => {
+      let out = null, redir = null; const m = line.match(/^(.*?)\s>\s*(\S+)\s*$/); if (m) { line = m[1]; redir = m[2]; }
+      const steps = line.split('|').map(s => s.trim()).filter(Boolean);
+      try { steps.forEach((s, i) => { out = run1(tok(s), i ? out : null); });
+        if (redir) { FS[abs(redir)] = { t: 'f', m: 'rw-r--r--', c: out || [] }; out = []; } return { ok: out || [], steps: steps.length }; }
+      catch (e) { return { err: String(e) }; }
+    };
+    const exec = line => {
+      line = line.trim(); if (!line) return; const r = run(line);
+      hist.push(`<div><span style="color:#7ee787">ayse@kahve</span>:<span style="color:#79c0ff">${esc(cwd.replace('/home/ayse', '~') || '/')}</span>$ ${esc(line)}</div>` + (r.err ? `<div style="color:#ff7b72">${esc(r.err)}</div>` : r.ok.length ? `<pre style="margin:0;white-space:pre-wrap;color:#e6e6e6;background:none;padding:0">${esc(r.ok.join('\n'))}</pre>` : ''));
+      if (hist.length > 12) hist.shift(); q('out').innerHTML = hist.join(''); q('out').scrollTop = 1e6;
+      q('t').innerHTML = r.err ? L('Hata mesajını oku: çoğu zaman sorunun ne olduğunu tam olarak söyler.', 'Read the error message: it usually says exactly what is wrong.') : r.steps > 1 ? L(`Bu komut ${r.steps} adımlı bir pipeline. Her adım tek bir küçük iş yapar ve çıktısını bir sonrakine verir. Unix'in temel fikri budur: küçük araçları birleştirerek büyük işler yapmak.`, `This command is a ${r.steps}-step pipeline. Each step does one small job and hands its output to the next. This is the core Unix idea: build big jobs by combining small tools.`) : '';
+    };
+    q('ex').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { q('in').value = EX[+b.dataset.i][0]; exec(q('in').value); }));
+    q('go').addEventListener('click', () => exec(q('in').value));
+    q('in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); exec(q('in').value); } });
+    exec('ls -l');
+  }
+};
+
+FIGS.chmodlab = el => {
+  const W = [L('Sahip (user)', 'Owner (user)'), L('Grup (group)', 'Group'), L('Diğerleri (others)', 'Others')], P = [['r', 4, L('okuma', 'read')], ['w', 2, L('yazma', 'write')], ['x', 1, L('çalıştırma', 'execute')]];
+  let st = [[1, 1, 1], [1, 0, 1], [1, 0, 0]];
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Dosya izinleri: rwx ve sayılar', 'File permissions: rwx and numbers')}</h3><p class="lead">${L('Kutulara tıkla. Her izin bir sayıya karşılık gelir: okuma 4, yazma 2, çalıştırma 1. Her grubun sayısı, açık izinlerin toplamıdır.', 'Click the boxes. Each permission has a number: read 4, write 2, execute 1. Each group\'s digit is the sum of its open permissions.')}</p><div class="tbl" data-k="g"></div><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const draw = () => {
+    let h = `<table><thead><tr><th></th>${P.map(p => `<th style="text-align:center">${p[0]} = ${p[1]}<br><small>${p[2]}</small></th>`).join('')}<th style="text-align:center">${L('toplam', 'sum')}</th></tr></thead><tbody>`;
+    W.forEach((w, i) => { const sum = st[i].reduce((a, v, j) => a + v * P[j][1], 0);
+      h += `<tr><td><b>${w}</b></td>${P.map((p, j) => `<td style="text-align:center"><button data-c="${i}${j}" style="min-width:48px;font:700 15px ui-monospace,monospace;${st[i][j] ? 'background:#0a9f6e;color:#fff;border-color:#0a9f6e' : ''}">${st[i][j] ? p[0] : '-'}</button></td>`).join('')}<td style="text-align:center;font:700 18px ui-monospace,monospace">${st[i].map((v, j) => v ? P[j][1] : 0).join('+')} = ${sum}</td></tr>`; });
+    q('g').innerHTML = h + '</tbody></table>';
+    q('g').querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { const [i, j] = b.dataset.c.split('').map(Number); st[i][j] ^= 1; draw(); }));
+    const oct = st.map(r => r.reduce((a, v, j) => a + v * P[j][1], 0)).join(''), sym = st.map(r => r.map((v, j) => v ? P[j][0] : '-').join('')).join('');
+    q('kp').innerHTML = `<div class="a"><b>${oct}</b><span>chmod ${oct} ${L('dosya', 'file')}</span></div><div><b style="font-family:ui-monospace,monospace">-${sym}</b><span>${L('ls -l çıktısında görünen', 'what ls -l shows')}</span></div>`;
+    const warn = st[2][1] ? L(' Dikkat: "diğerleri" yazabiliyor. Sistemdeki herkes bu dosyayı değiştirebilir; bu neredeyse her zaman bir güvenlik hatasıdır.', ' Careful: "others" can write. Anyone on the system can change this file; that is almost always a security mistake.') : '';
+    q('t').innerHTML = L(`Sık görülen değerler: <b>755</b> script'ler ve klasörler (herkes okur ve çalıştırır, sadece sahip değiştirir), <b>644</b> normal dosyalar, <b>600</b> gizli dosyalar (şifre, SSH anahtarı: sadece sahip okur).`, `Common values: <b>755</b> for scripts and folders (everyone reads and runs, only the owner changes), <b>644</b> for normal files, <b>600</b> for secret files (passwords, SSH keys: only the owner reads).`) + warn;
+  };
+  draw();
+};
+
+FIGS.cronlab = el => {
+  const PRE = [['0 2 * * *', L('her gece 02:00', 'every night at 02:00')], ['*/15 * * * *', L('her 15 dakikada', 'every 15 minutes')], ['0 9 * * 1-5', L('hafta içi her sabah 09:00', 'weekdays at 09:00')], ['30 6 1 * *', L('her ayın 1\'i 06:30', 'the 1st of every month at 06:30')], ['0 */6 * * *', L('6 saatte bir', 'every 6 hours')]];
+  const F = [[L('dakika', 'minute'), 0, 59], [L('saat', 'hour'), 0, 23], [L('ayın günü', 'day of month'), 1, 31], [L('ay', 'month'), 1, 12], [L('haftanın günü (0 = Pazar)', 'day of week (0 = Sunday)'), 0, 6]];
+  const DN = L('Paz Pzt Sal Çar Per Cum Cmt', 'Sun Mon Tue Wed Thu Fri Sat').split(' ');
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Cron ifadesini okumak', 'Reading a cron expression')}</h3><p class="lead">${L('Cron beş alanla "ne zaman çalışsın?" sorusunu cevaplar. Bir örnek seç ya da ifadeyi kendin değiştir; aşağıda sonraki çalışma zamanları hesaplanır.', 'Cron answers "when should it run?" with five fields. Pick an example or edit the expression yourself; the next run times are computed below.')}</p>
+<div class="btns" data-k="pre" style="flex-wrap:wrap">${PRE.map((p, i) => `<button data-i="${i}" style="font-family:ui-monospace,monospace;font-size:12.5px">${p[0]}</button>`).join('')}</div>
+<input data-k="in" value="0 2 * * *" style="width:100%;box-sizing:border-box;font:20px ui-monospace,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0" spellcheck="false" autocomplete="off"><div class="tbl" data-k="g"></div><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  const parse = (s, lo, hi) => { const set = new Set(); for (const part of s.split(',')) { let [r, step] = part.split('/'); step = step ? +step : 1; let a = lo, b = hi; if (r !== '*') { const m = r.split('-').map(Number); a = m[0]; b = m.length > 1 ? m[1] : (part.includes('/') ? hi : m[0]); } if ([a, b, step].some(x => isNaN(x)) || a < lo || b > hi || step < 1) throw 0; for (let v = a; v <= b; v += step) set.add(v); } return set; };
+  const draw = () => {
+    const parts = q('in').value.trim().split(/\s+/); let rows = '', ok = parts.length === 5, sets = [];
+    try { if (!ok) throw 0; sets = parts.map((p, i) => parse(p, F[i][1], F[i][2])); } catch (e) { ok = false; }
+    rows = `<table><thead><tr>${F.map(f => `<th style="text-align:center">${f[0]}</th>`).join('')}</tr></thead><tbody><tr>${F.map((f, i) => `<td style="text-align:center;font:700 18px ui-monospace,monospace">${esc(parts[i] || '?')}</td>`).join('')}</tr><tr>${F.map((f, i) => `<td style="text-align:center;font-size:13px">${ok ? desc(parts[i], i) : ''}</td>`).join('')}</tr></tbody></table>`;
+    q('g').innerHTML = rows;
+    if (!ok) { q('t').innerHTML = L('İfade geçersiz: tam olarak 5 alan olmalı ve her alan kendi aralığında olmalı.', 'Invalid expression: there must be exactly 5 fields and each must be within its range.'); return; }
+    const runs = []; let d = new Date(2026, 11, 22, 10, 7, 0, 0);
+    for (let k = 0; k < 600000 && runs.length < 5; k++) { d = new Date(d.getTime() + 60000); if (sets[0].has(d.getMinutes()) && sets[1].has(d.getHours()) && sets[2].has(d.getDate()) && sets[3].has(d.getMonth() + 1) && sets[4].has(d.getDay())) runs.push(new Date(d)); }
+    const f2 = n => String(n).padStart(2, '0');
+    q('t').innerHTML = L('Şu an 22 Aralık 2026 Salı 10:07 olsun. Sonraki çalışmalar: ', 'Say it is now Tuesday 22 December 2026, 10:07. Next runs: ') + runs.map(r => `<b>${DN[r.getDay()]} ${f2(r.getDate())}.${f2(r.getMonth() + 1)} ${f2(r.getHours())}:${f2(r.getMinutes())}</b>`).join(', ') + '.';
+  };
+  const esc = s => String(s).replace(/</g, '&lt;');
+  const desc = (p, i) => p === '*' ? L('her', 'every') : p.startsWith('*/') ? L(`her ${p.slice(2)}`, `every ${p.slice(2)}`) : i === 4 ? p.replace(/\d/g, d => DN[+d] || d) : p;
+  q('pre').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { q('in').value = PRE[+b.dataset.i][0]; draw(); }));
+  q('in').addEventListener('input', draw); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };
