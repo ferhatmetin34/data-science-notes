@@ -316,7 +316,7 @@ window.CURRICULUM = [
   { id: 'spark', t: ['Apache Spark', 'Apache Spark'], n: [], c: true, sim: 'sparklab', k: [] },
   { id: 'streaming-temel', t: ['Stream processing kavramları', 'Stream processing concepts'], n: [], c: true, sim: 'windowlab', k: [] },
   { id: 'kafka', t: ['Message queues ve Apache Kafka', 'Message queues and Apache Kafka'], n: [], c: true, sim: 'kafkalab', k: [] },
-  { id: 'stream-engine', t: ['Stream processing engines ve real-time analytics', 'Stream processing engines and real-time analytics'], n: [], k: ['Flink and Spark Structured Streaming', 'Real-time OLAP'] },
+  { id: 'stream-engine', t: ['Stream processing engines ve real-time analytics', 'Stream processing engines and real-time analytics'], n: [], c: true, sim: 'latencylab', k: [] },
  ]},
  { p: ['Cloud, DevOps ve governance', 'Cloud, DevOps and governance'], d: ['Sistemi buluta taşımak, otomatikleştirmek ve güvenli tutmak.', 'Moving the system to the cloud, automating it and keeping it safe.'], topics: [
   { id: 'cloud', t: ['Cloud computing temelleri', 'Cloud computing basics'], n: [], k: ['IaaS, PaaS, SaaS, serverless', 'Compute, storage, VPC, IAM', 'GCP, AWS, Azure equivalents'] },

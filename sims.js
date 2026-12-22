@@ -17235,6 +17235,57 @@ FIGS.kafkalog = el => {
 <div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:460px;height:auto">${g}</svg></div>
 <p class="note">${L('Her kutu bir mesaj, içindeki sayı onun <b>offset</b>\'i, yani partition içindeki sıra numarası. Mesajlar okununca silinmez; iki consumer group aynı mesajları birbirinden bağımsız, kendi hızında okur ve her biri kendi offset\'ini saklar. Turuncu kutular group A\'nın henüz okumadığı mesajlar: partition 0\'da group A\'nın lag\'i 3, group B\'nin lag\'i 6. Mesajlar ayarlanan saklama süresi (örneğin 7 gün) dolunca silinir.', 'Each box is a message, and the number in it is its <b>offset</b>, its position in the partition. Messages aren\'t deleted when they\'re read; two consumer groups read the same messages independently, each at its own pace, and each keeps its own offset. The orange boxes are messages group A hasn\'t read yet: in partition 0, group A\'s lag is 3 and group B\'s lag is 6. Messages are deleted when the configured retention period (say 7 days) runs out.')}</p></div>`;
 };
+SIMS.latencylab = {
+  get title() { return L('Micro-batch mi, sürekli işleme mi? Gecikme ve kararlılık', 'Micro-batch or continuous? Latency and stability'); },
+  mount(el) {
+    const pre = 'lt' + (uid++) + '_';
+    const TI = [0.1, 0.2, 0.3, 0.5, 1, 2, 5, 10];
+    const C = [
+      { id: 'm', label: L('motor', 'engine'), val: 'mb', opts: [['mb', L('micro-batch (Spark)', 'micro-batch (Spark)')], ['ct', L('olay olay (Flink)', 'record at a time (Flink)')]] },
+      { id: 't', label: L('trigger aralığı (micro-batch)', 'trigger interval (micro-batch)'), min: 0, max: TI.length - 1, step: 1, val: 4, f: v => fmt(TI[v], 1) + L(' sn', ' s') },
+      { id: 'r', label: L('gelen olay (bin/sn)', 'incoming events (thousand/s)'), min: 5, max: 45, step: 5, val: 20, f: v => fmt(v, 0) + 'k' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Varsayım: motor saniyede 50.000 olay işleyebiliyor; her micro-batch\'in sabit bir başlatma maliyeti var (0,2 saniye). Çizgi, 60 saniye boyunca her an gelen bir olayın ne kadar gecikmeyle işlendiğini gösteriyor. Micro-batch\'te testere dişi oluşur: batch\'in başında gelen olay en uzun, sonunda gelen en kısa bekler.', 'Assumptions: the engine can process 50,000 events per second; each micro-batch has a fixed start-up cost (0.2 seconds). The line shows how long an event arriving at each moment over 60 seconds waits before it is processed. Micro-batching makes a sawtooth: an event arriving at the start of a batch waits longest, one arriving at the end waits least.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const draw = v => {
+      const thr = 50, o = 0.2, r = v.r, T = TI[v.t], D = 60, segs = [];
+      if (v.m === 'ct') { for (let a = 0; a < D; a += 1) segs.push({ a, b: a + 1, lo: 0.002, hi: 0.102, w: r }); }
+      else { let free = 0; for (let s = 0; s < D - 1e-9; s += T) { const b = Math.min(D, s + T), start = Math.max(b, free), n = r * (b - s), end = start + o + n / thr; free = end; segs.push({ a: s, b, lo: end - b, hi: end - s, w: n }); } }
+      const samples = []; segs.forEach(sg => { for (let i = 0; i < 20; i++) samples.push(sg.lo + (sg.hi - sg.lo) * (i + 0.5) / 20); });
+      samples.sort((x, y) => x - y); const P = p => samples[Math.min(samples.length - 1, Math.floor(p * samples.length))];
+      const mx = Math.max(0.15, ...segs.map(s => s.hi)) * 1.1;
+      const F = frame(svg, { x0: 0, x1: D, y0: 0, y1: mx, h: 220, l: 50, tf: x => fmt(x, 0), yf: y => y < 1 ? fmt(y * 1000, 0) + ' ms' : fmt(y, y < 10 ? 1 : 0) + L(' sn', ' s'), xl: L('olayın geliş zamanı (saniye)', 'event arrival time (seconds)'), yl: L('gecikme', 'delay') });
+      let g = '';
+      const top = [], bot = []; segs.forEach(s => { top.push([s.a, s.hi], [s.b, s.lo]); bot.push([s.a, s.hi], [s.b, s.lo]); });
+      g += segs.map(s => `<path d="M${F.X(s.a)},${F.Y(s.hi)}L${F.X(s.b)},${F.Y(s.lo)}L${F.X(s.b)},${F.Y(0)}L${F.X(s.a)},${F.Y(0)}Z" fill="${v.m === 'ct' ? '#0b7285' : '#7048e8'}" fill-opacity="0.18"/><path d="M${F.X(s.a)},${F.Y(s.hi)}L${F.X(s.b)},${F.Y(s.lo)}" stroke="${v.m === 'ct' ? '#0b7285' : '#7048e8'}" stroke-width="1.4" fill="none"/>`).join('');
+      svg.innerHTML = F.ax + g;
+      const p1 = o + r * T / thr, stable = v.m === 'ct' || p1 <= T + 1e-9, Tmin = o / (1 - r / thr);
+      const fmtS = y => y < 1 ? fmt(y * 1000, 0) + ' ms' : fmt(y, 1) + L(' sn', ' s');
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile('', fmtS(P(0.5)), L('medyan gecikme', 'median delay')) + tile(P(0.99) > 5 ? 'x' : '', fmtS(P(0.99)), L('p99 gecikme', 'p99 delay')) + tile(stable ? 'a' : 'x', stable ? L('kararlı', 'stable') : L('geride kalıyor', 'falling behind'), L('sistem durumu', 'system state'));
+      q('t').innerHTML = v.m === 'ct' ? L(`Flink her olayı geldiği anda işler. Olaylar ağda küçük tampon (buffer) bloklarıyla taşınır ve bir tampon en geç 100 ms içinde gönderilir; bu yüzden gecikme birkaç milisaniye ile yaklaşık 100 ms arasındadır. Bedeli: her olay için ayrı iş yapıldığından sistem daha karmaşıktır; state ve checkpoint yönetimi daha çok özen ister.`, `Flink processes each event as it arrives. Events travel over the network in small buffer blocks, and a buffer is sent within 100 ms at the latest, so the delay is between a few milliseconds and about 100 ms. The cost: since work happens per event, the system is more complex, and state and checkpoints need more care.`)
+        : L(`Elle hesap: ${fmt(T, 1)} saniyelik bir batch'te ${fmt(r * T, 1)} bin olay birikir. İşlemesi 0,2 + ${fmt(r * T, 1)} / 50 = ${fmt(p1, 2)} saniye sürer. ${stable ? `Bu, ${fmt(T, 1)} saniyeden kısa; her batch bir sonraki gelmeden biter. Bir olay en fazla ${fmt(T, 1)} saniye batch'in kapanmasını, sonra ${fmt(p1, 2)} saniye işlenmesini bekler: en çok yaklaşık ${fmt(T + p1, 2)} saniye.` : `Bu, ${fmt(T, 1)} saniyeden UZUN: her batch bir sonrakinin başlamasını geciktiriyor ve gecikme sürekli büyüyor. Sistem hiçbir zaman yetişemez.`} Kararlılık sınırı: T × (1 − ${r}/50) > 0,2 olmalı, yani T > ${fmt(Tmin, 2)} saniye. Aralığı küçültmek gecikmeyi azaltır, ama sabit maliyet yüzünden bir noktadan sonra sistemi bozar.`,
+          `By hand: ${fmt(r * T, 1)} thousand events pile up in a ${fmt(T, 1)}-second batch. Processing them takes 0.2 + ${fmt(r * T, 1)} / 50 = ${fmt(p1, 2)} seconds. ${stable ? `That's shorter than ${fmt(T, 1)} seconds, so each batch finishes before the next one is due. An event waits at most ${fmt(T, 1)} seconds for its batch to close, then ${fmt(p1, 2)} seconds to be processed: at most about ${fmt(T + p1, 2)} seconds.` : `That's LONGER than ${fmt(T, 1)} seconds: each batch delays the start of the next, and the delay keeps growing. The system can never catch up.`} The stability limit: T × (1 − ${r}/50) > 0.2, so T > ${fmt(Tmin, 2)} seconds. A shorter interval lowers the delay, but because of the fixed cost, past a point it breaks the system.`);
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.rtarch = el => {
+  const b = (t, s, col) => `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;background:${col}10;min-width:120px;flex:1"><div style="font-weight:700;font-size:13px;color:${col}">${t}</div><div style="font-size:11.5px;color:#495057;margin-top:2px">${s}</div></div>`;
+  const a = `<div style="align-self:center;color:#868e96;font-size:18px">→</div>`;
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Gerçek zamanlı analitik için tipik bir mimari', 'A typical architecture for real-time analytics')}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch">
+${b(L('Kaynaklar', 'Sources'), L('uygulama olayları, CDC, sensörler', 'app events, CDC, sensors'), '#495057')}${a}
+${b('Kafka', L('olayları sırayla ve kalıcı olarak taşır', 'carries events in order, durably'), '#0b7285')}${a}
+${b(L('Akış motoru', 'Stream engine'), L('Flink / Spark: temizle, zenginleştir, pencere hesapları, feature\'lar', 'Flink / Spark: clean, enrich, window aggregates, features'), '#7048e8')}${a}
+<div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:150px">${b('Real-time OLAP', L('Pinot / Druid / ClickHouse: saniyenin altında sorgu', 'Pinot / Druid / ClickHouse: sub-second queries'), '#e8590c')}${b(L('Online feature store / API', 'Online feature store / API'), L('modelin canlı skorlaması', 'live model scoring'), '#2b8a3e')}${b('Lakehouse', L('uzun süreli saklama, batch analiz, eğitim', 'long-term storage, batch analysis, training'), '#1971c2')}</div>
+</div>
+<p class="note">${L('Kafka olayları bir kez toplar; akış motoru onları işleyip birkaç hedefe birden yazar. Kullanıcıya dönük dashboard\'lar real-time OLAP veritabanından, canlı model feature store\'dan, analistler ve model eğitimi lakehouse\'tan okur. Aynı olaylar birden çok amaçla, birbirini bekletmeden kullanılır.', 'Kafka collects events once; the stream engine processes them and writes to several targets at once. User-facing dashboards read from the real-time OLAP database, the live model reads from the feature store, and analysts and model training read from the lakehouse. The same events serve several purposes without holding each other up.')}</p></div>`;
+};
 
 window.SIMS = SIMS;
 window.FIGS = FIGS;
