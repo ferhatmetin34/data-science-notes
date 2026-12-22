@@ -16378,6 +16378,94 @@ FIGS.quorum = el => {
   ['n', 'w', 'r'].forEach(k => q(k).addEventListener('input', draw)); new ResizeObserver(draw).observe(el); draw();
 };
 
+SIMS.retrylab = {
+  get title() { return L('Retry fırtınası: sunucu düzelince ne olur?', 'Retry storm: what happens when the server comes back?'); },
+  mount(el) {
+    const pre = 'rt' + (uid++) + '_';
+    const C = [
+      { id: 'st', label: L('tekrar deneme stratejisi', 'retry strategy'), val: 'imm', opts: [['imm', L('hemen tekrar dene (0,1 s)', 'retry immediately (0.1 s)')], ['fix', L('hep 1 saniye bekle', 'always wait 1 second')], ['exp', L('exponential backoff (0,5 → 1 → 2 → 4 s ...)', 'exponential backoff (0.5 → 1 → 2 → 4 s ...)')], ['jit', L('exponential backoff + jitter', 'exponential backoff + jitter')]] },
+      { id: 'out', label: L('kesintinin süresi', 'outage length'), min: 2, max: 20, step: 1, val: 10, f: v => v + ' s' }
+    ];
+    el.innerHTML = `<span class="tag">Simulation</span><h3>${this.title}</h3>
+<p class="lead">${L('Bir servis saniyede en fazla 100 istek kaldırabiliyor ve normalde saniyede 50 istek alıyor. 5. saniyede servis çöküyor; tam o sırada 1.000 kullanıcı da sayfayı açmaya çalışıyor. Hata alan istemci tekrar deniyor, ama en fazla 8 kez. 8. denemede de başarısız olursa vazgeçiyor ve kullanıcı hata görüyor. Kapasiteyi aşan istekler de hata alıyor. Grafik, her saniye servise ulaşan istek sayısını gösteriyor.', 'A service can handle at most 100 requests per second and normally gets 50. At second 5 it crashes, and at that very moment 1,000 users try to open the page. A client that gets an error retries, at most 8 times. If the 8th try also fails, it gives up and the user sees an error. Requests over capacity also fail. The chart shows how many requests reach the service each second.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px">${controls(C, pre)}</div>
+<svg class="ch" data-k="g"></svg><div class="kp" data-k="kp"></div><p class="note" data-k="t"></p>`;
+    const q = k => el.querySelector(`[data-k=${k}]`), svg = q('g');
+    const run = (st, outLen) => {
+      const dt = 0.1, T = 120, B = T * 10, cap = 10, sched = Array.from({ length: B }, () => []), r = mulb(7), o0 = 50, o1 = 50 + outLen * 10;
+      for (let b = 0; b < B; b++) for (let i = 0; i < 5; i++) sched[b].push(1);
+      for (let i = 0; i < 1000; i++) sched[50 + Math.floor(r() * 10)].push(1);
+      const delay = k => st === 'imm' ? 0.1 : st === 'fix' ? 1 : st === 'exp' ? Math.min(32, 0.5 * 2 ** (k - 1)) : r() * Math.min(32, 0.5 * 2 ** (k - 1));
+      const att = new Float64Array(T); let gave = 0, tot = 0, ok0 = 0;
+      for (let b = 0; b < B; b++) { const L0 = sched[b]; tot += L0.length; att[Math.floor(b * dt)] += L0.length; let ok = (b >= o0 && b < o1) ? 0 : cap;
+        for (const k of L0) { if (ok > 0) { ok--; ok0++; continue; } if (k >= 8) { gave++; continue; } const nb = b + Math.max(1, Math.round(delay(k) / dt)); if (nb < B) sched[nb].push(k + 1); } }
+      return { att, gave, waste: tot - ok0 };
+    };
+    const draw = v => {
+      const R = run(v.st, v.out), T = 60, mx = Math.max(400, ...R.att.slice(0, T));
+      const F = frame(svg, { x0: 0, x1: T, y0: 0, y1: mx * 1.05, h: 240, l: 48, tf: x => fmt(x, 0) + 's', yf: y => fmt(y, 0), xl: L('zaman', 'time'), yl: L('saniyedeki istek', 'requests per second') });
+      let g = F.ax + `<rect x="${F.X(5)}" y="${F.Y(mx * 1.05)}" width="${F.X(5 + v.out) - F.X(5)}" height="${F.Y(0) - F.Y(mx * 1.05)}" fill="#e0115f" fill-opacity=".08"/><text x="${F.X(5) + 4}" y="${F.Y(mx * 1.05) + 14}" font-size="11" style="fill:#e0115f">${L('kesinti', 'outage')}</text>`;
+      const bw = F.X(1) - F.X(0); for (let t = 0; t < T; t++) g += `<rect x="${F.X(t) + 0.5}" y="${F.Y(Math.min(R.att[t], mx * 1.05))}" width="${Math.max(1, bw - 1)}" height="${F.Y(0) - F.Y(Math.min(R.att[t], mx * 1.05))}" fill="#2a6fdb" fill-opacity=".75"/>`;
+      g += `<line x1="${F.X(0)}" x2="${F.X(T)}" y1="${F.Y(100)}" y2="${F.Y(100)}" stroke="#0a9f6e" stroke-width="2" stroke-dasharray="6 4"/><text x="${F.X(T)}" y="${F.Y(100) - 5}" text-anchor="end" font-size="11" style="fill:#0a9f6e">${L('kapasite = 100', 'capacity = 100')}</text>`;
+      svg.innerHTML = g;
+      const tile = (c, a, b) => `<div class="${c}"><b>${a}</b><span>${b}</span></div>`;
+      q('kp').innerHTML = tile(R.gave > 300 ? 'x' : 'a', fmt(R.gave, 0), L('8 denemeden sonra vazgeçen (hata gören) istek', 'requests that gave up after 8 tries (saw an error)')) + tile('', fmt(R.waste, 0), L('boşa giden deneme (servisi yoran)', 'wasted attempts (load on the service)')) + tile('', fmt(Math.max(...R.att), 0), L('en yüksek saniyelik yük', 'peak load per second'));
+      const txt = {
+        imm: L('Hemen tekrar deneyen istemciler servisi saniyede binlerce istekle döver. 8 deneme 1 saniye bile sürmeden tükenir. Servis düzeldiğinde istemcilerin çoğu çoktan vazgeçmiştir: neredeyse herkes hata görür.', 'Clients that retry immediately hammer the service with thousands of requests per second. The 8 tries are used up in under a second. By the time the service recovers, most clients have already given up: almost everyone sees an error.'),
+        fix: L('Sabit 1 saniye beklemek yükü azaltır, ama 8 deneme yaklaşık 7 saniyede biter: kesinti bundan uzunsa istemciler yine vazgeçer. Üstelik bütün başarısız istekler aynı anda tekrar dener ve her saniye kapasiteyi aşan bir dalga gelir.', 'A fixed 1-second wait lowers the load, but 8 tries are over in about 7 seconds: if the outage is longer, clients still give up. And all failed requests retry in lockstep, so every second a wave arrives that exceeds capacity.'),
+        exp: L('Exponential backoff ile bekleme süreleri katlanarak uzar, böylece istemciler kesintiyi bekleyebilir ve yük hızla düşer. Ama aynı anda hata alan istemciler yine aynı anda tekrar dener. Grafikteki sivri dalgalara bak: her dalga kapasiteyi aşar ve birçok istek boşa gider.', 'With exponential backoff, waits double each time, so clients can outlast the outage and the load drops quickly. But clients that failed together still retry together. Look at the sharp spikes in the chart: each one exceeds capacity and many attempts are wasted.'),
+        jit: L('Jitter, her bekleme süresine rastgelelik ekler. Tekrar denemeler zamana yayılır, dalgalar düzleşir ve servis düzeldiğinde istekler sırayla karşılanır. Vazgeçen istek sayısı en düşük seviyeye iner. Pratikte önerilen yöntem budur.', 'Jitter adds randomness to each wait. Retries spread out over time, the spikes flatten, and once the service recovers requests are served one after another. The number of requests that give up drops to its lowest. This is the method recommended in practice.')
+      };
+      q('t').innerHTML = txt[v.st];
+    };
+    wire(el, C, pre, draw);
+  }
+};
+
+FIGS.cpap = el => {
+  el.innerHTML = `<div class="sim" style="margin:0"><span class="tag">${L('Şekil', 'Figure')}</span><h3>${L('Ağ koptuğunda: CP mi, AP mi?', 'When the network splits: CP or AP?')}</h3>
+<p class="lead">${L('Stok sayısını tutan 3 kopya var: ikisi İstanbul\'da, biri Frankfurt\'ta. Başta stok = 5. Ağı kopar, sonra iki tarafta da birer satış yap.', 'There are 3 copies holding a stock count: two in Istanbul, one in Frankfurt. At first, stock = 5. Cut the network, then make a sale on each side.')}</p>
+<div class="ctl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px"><label><span>${L('sistem tipi', 'system type')}</span><select data-k="m"><option value="cp">${L('CP: tutarlılığı seç', 'CP: choose consistency')}</option><option value="ap">${L('AP: erişilebilirliği seç', 'AP: choose availability')}</option></select></label></div>
+<div class="btns"><button class="p" data-k="cut"></button><button data-k="sell">${L('İki tarafta da 1 satış yap', 'Sell 1 on each side')}</button><button data-k="rs">${L('Baştan başla', 'Start over')}</button></div>
+<svg class="ch" data-k="g"></svg><p class="note" data-k="t"></p></div>`;
+  const q = k => el.querySelector(`[data-k=${k}]`);
+  let S;
+  const reset = () => { S = { cut: false, ist: 5, fra: 5, sold: false, healed: false, msgI: '', msgF: '' }; };
+  reset();
+  const draw = () => {
+    const ap = q('m').value === 'ap', svg = q('g'), W = Math.max(320, svg.clientWidth || 640), narrow = W < 560, H = narrow ? 250 : 200;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+    q('cut').textContent = S.cut ? L('Ağı düzelt', 'Heal the network') : L('Ağı kopar', 'Cut the network');
+    const bw = narrow ? 80 : 110, bh = 54, iy = 46, xI1 = 16, xI2 = xI1 + bw + 14, xF = W - bw - 16, mid = (xI2 + bw + xF) / 2;
+    const node = (x, val, ok, lab) => `<rect x="${x}" y="${iy}" width="${bw}" height="${bh}" rx="8" fill="${ok ? '#e7f5ff' : '#f1f3f5'}" stroke="${ok ? '#2a6fdb' : '#adb5bd'}" stroke-width="1.5"/><text x="${x + bw / 2}" y="${iy + 20}" text-anchor="middle" font-size="12" style="fill:#495057">${lab}</text><text x="${x + bw / 2}" y="${iy + 42}" text-anchor="middle" font-size="16" font-weight="700">${L('stok', 'stock')} ${val}</text>`;
+    let g = `<text x="${(xI1 + xI2 + bw) / 2}" y="${iy - 12}" text-anchor="middle" font-size="13" font-weight="600">İstanbul</text><text x="${xF + bw / 2}" y="${iy - 12}" text-anchor="middle" font-size="13" font-weight="600">Frankfurt</text>`;
+    g += node(xI1, S.ist, true, L('kopya 1', 'copy 1')) + node(xI2, S.ist, true, L('kopya 2', 'copy 2')) + node(xF, S.fra, !(S.cut && !ap), L('kopya 3', 'copy 3'));
+    g += `<line x1="${xI2 + bw + 4}" x2="${xF - 4}" y1="${iy + bh / 2}" y2="${iy + bh / 2}" stroke="${S.cut ? '#e0115f' : '#0a9f6e'}" stroke-width="3" ${S.cut ? 'stroke-dasharray="6 5"' : ''}/>`;
+    if (S.cut) { const yy = iy + bh / 2; g += `<rect x="${mid - 14}" y="${yy - 14}" width="28" height="28" rx="14" fill="#fff" stroke="#e0115f" stroke-width="2"/><path d="M${mid - 6},${yy - 6} L${mid + 6},${yy + 6} M${mid + 6},${yy - 6} L${mid - 6},${yy + 6}" stroke="#e0115f" stroke-width="3" stroke-linecap="round"/><text x="${mid}" y="${yy + 30}" text-anchor="middle" font-size="11" style="fill:#e0115f">${L('ağ koptu', 'network split')}</text>`; }
+    const wrap = (x, y, txt, col, anchor) => { const words = txt.split(' '), lines = [''], max = narrow ? 18 : 30; words.forEach(w => { if ((lines[lines.length - 1] + ' ' + w).trim().length > max) lines.push(w); else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + w).trim(); }); return lines.map((l, i) => `<text x="${x}" y="${y + i * 15}" text-anchor="${anchor}" font-size="12" style="fill:${col}">${l}</text>`).join(''); };
+    if (S.msgI) g += wrap(xI1, iy + bh + 24, S.msgI, '#0a9f6e', 'start');
+    if (S.msgF) g += wrap(xF + bw, iy + bh + 24, S.msgF, S.msgF.startsWith('✖') ? '#e0115f' : '#0a9f6e', 'end');
+    svg.innerHTML = g;
+    let t;
+    if (!S.cut && !S.sold) t = L('Ağ sağlam: üç kopya da aynı değeri görüyor. "Ağı kopar"a bas.', 'The network is fine: all three copies see the same value. Press "cut the network".');
+    else if (S.cut && !S.sold) t = L('Ağ koptu (network partition). Frankfurt İstanbul\'a ulaşamıyor. Şimdi iki tarafta da satış yapmayı dene.', 'The network has split (a network partition). Frankfurt can\'t reach Istanbul. Now try a sale on each side.');
+    else if (S.cut && S.sold) t = ap ? L('AP sistem iki tarafta da satışı kabul etti: hiçbir müşteri hata görmedi. Ama artık İstanbul ve Frankfurt <b>farklı stok</b> görüyor. Ağı düzelt ve ne olduğuna bak.', 'The AP system accepted the sale on both sides: no customer saw an error. But Istanbul and Frankfurt now see <b>different stock</b>. Heal the network and see what happens.')
+      : L('CP sistemde İstanbul tarafında 3 kopyadan 2\'si var, yani çoğunluk (majority) orada: satış kabul edildi. Frankfurt tek başına çoğunluk değil, bu yüzden yazmayı <b>reddetti</b>. Tutarlılık korundu ama Frankfurt\'taki müşteri hata gördü.', 'In the CP system the Istanbul side has 2 of 3 copies, so the majority is there: the sale was accepted. Frankfurt alone is not a majority, so it <b>rejected</b> the write. Consistency was kept, but the Frankfurt customer saw an error.');
+    else t = S.healed && ap ? L('Ağ düzeldi. İki taraf da 1 satış yaptı, yani doğru stok 5 − 2 = <b>3</b>. Ama "son yazan kazanır" kuralıyla birleştirilirse iki taraf da 4 yazdığı için sonuç <b>4</b> olur: bir satış kayboldu. AP sistemlerde bu çakışmaları doğru birleştirmek (ör. "kaç tane düştü" diye saymak) uygulamanın işidir.', 'The network is back. Each side sold 1, so the true stock is 5 − 2 = <b>3</b>. But merging with "last write wins" gives <b>4</b>, since both sides wrote 4: one sale was lost. In AP systems, merging such conflicts correctly (e.g. by counting decrements) is the application\'s job.')
+      : L('Ağ düzeldi. Frankfurt kopyası İstanbul\'daki çoğunluktan güncel değeri aldı. Bütün kopyalar yine aynı.', 'The network is back. The Frankfurt copy got the current value from the Istanbul majority. All copies agree again.');
+    q('t').innerHTML = t;
+  };
+  q('cut').addEventListener('click', () => { if (S.cut) { S.cut = false; S.healed = true; if (S.sold) { if (q('m').value === 'ap') { S.ist = S.fra = 4; S.msgI = L('birleştirildi: stok 4 (yanlış!)', 'merged: stock 4 (wrong!)'); S.msgF = ''; } else { S.fra = S.ist; S.msgF = L('güncellendi', 'updated'); S.msgI = ''; } } } else { S.cut = true; } draw(); });
+  q('sell').addEventListener('click', () => { if (S.sold) return; S.sold = true; const ap = q('m').value === 'ap';
+    if (!S.cut) { S.ist -= 2; S.fra = S.ist; S.msgI = L('✔ iki satış da kaydedildi', '✔ both sales recorded'); S.msgF = ''; S.healed = false; draw(); return; }
+    S.ist -= 1; S.msgI = L('✔ satış kabul edildi', '✔ sale accepted');
+    if (ap) { S.fra -= 1; S.msgF = L('✔ satış kabul edildi', '✔ sale accepted'); } else S.msgF = L('✖ hata: çoğunluğa ulaşılamıyor', '✖ error: cannot reach the majority');
+    draw(); });
+  q('rs').addEventListener('click', () => { reset(); draw(); });
+  q('m').addEventListener('change', () => { reset(); draw(); });
+  new ResizeObserver(draw).observe(el); draw();
+};
+
 window.SIMS = SIMS;
 window.FIGS = FIGS;
 window.SimKit = { erf, Phi, pdf, invPhi, randn, fmt, pct, nice, frame, path, area, curve, controls, wire };

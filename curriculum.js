@@ -295,7 +295,7 @@ window.CURRICULUM = [
   { id: 'mimari-stiller', t: ['Architecture styles: monolith, microservices, event-driven', 'Architecture styles: monolith, microservices, event-driven'], n: [], c: true, sim: 'archlab', k: [] },
   { id: 'cache-lb', t: ['Load balancing, caching, CDN ve rate limiting', 'Load balancing, caching, CDNs and rate limiting'], n: [], c: true, sim: 'cachelab', k: [] },
   { id: 'replication-sharding', t: ['Replication, sharding ve consistent hashing', 'Replication, sharding and consistent hashing'], n: [], c: true, sim: 'ringlab', k: [] },
-  { id: 'cap', t: ['CAP theorem, consistency models ve fault tolerance', 'The CAP theorem, consistency models and fault tolerance'], n: [], k: ['CAP and PACELC', 'Strong vs eventual consistency', 'Idempotency, retries and backoff', 'Consensus (Raft) intuition'] },
+  { id: 'cap', t: ['CAP theorem, consistency models ve fault tolerance', 'The CAP theorem, consistency models and fault tolerance'], n: [], c: true, sim: 'retrylab', k: [] },
  ]},
  { p: ['Data storage architecture', 'Data storage architecture'], d: ['Kurum genelinde data\'yı nerede biriktireceğiz.', 'Where an organisation keeps its data.'], topics: [
   { id: 'dwh', t: ['Data warehouse', 'Data warehouses'], n: [], k: ['Kimball vs Inmon', 'Cloud data warehouses', 'Partitioning, clustering and cost'] },
